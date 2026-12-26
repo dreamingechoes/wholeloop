@@ -154,6 +154,8 @@ const DURING_ROLLOUT: { [T in RunEvent['type']]: StepKind | null } = {
   'policy.released': 'release',
   'policy.overridden': 'rollout',
   'policy.reviewed': 'rollout',
+  'task.accepted': 'rollout',
+  'task.noted': 'rollout',
   'pr.body-updated': 'rollout',
   'pr.closed': 'rollout',
   'pr.followUp': 'rollout',

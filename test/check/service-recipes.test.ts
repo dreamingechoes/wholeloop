@@ -335,6 +335,53 @@ const SERVICES: Record<string, Service> = {
   },
 }
 
+// One task by its id, wherever its card is (#665). The service answers it in one request.
+const ONE = 'one task'
+SERVICES[`linear-issues, ${ONE}`] = {
+  recipe: recipeNamed('linear-issues'),
+  point: 'tasks.item',
+  env: { LINEAR_API_KEY: SECRET },
+  given: { WHOLELOOP_TASK_ID: 'ENG-1' },
+  answer: ({ url, headers, body }) => {
+    const { variables } = body as { variables: { id?: string } }
+    if (headers.authorization !== SECRET) return { status: 401, json: SECRET }
+    if (url.host !== 'api.linear.app' || variables.id !== 'ENG-1') return { status: 400, json: {} }
+    const issue = {
+      ...{ identifier: 'ENG-1', title: 'Task 1', description: 'Its text' },
+      ...{ url: 'https://linear.app/example/issue/ENG-1', assignee: { name: 'Ada' } },
+      state: { type: 'canceled' },
+    }
+    return { json: { data: { issue } } }
+  },
+  pages: 'It is one task.',
+  prints: {
+    ...{ id: 'ENG-1', title: 'Task 1', body: 'Its text', state: 'closed', assignees: ['Ada'] },
+    url: 'https://linear.app/example/issue/ENG-1',
+  },
+}
+SERVICES[`jira-issues, ${ONE}`] = {
+  recipe: recipeNamed('jira-issues'),
+  point: 'tasks.item',
+  env: {
+    JIRA_URL: 'https://example.atlassian.net',
+    JIRA_EMAIL: 'ada@example.com',
+    JIRA_API_TOKEN: SECRET,
+  },
+  given: { WHOLELOOP_TASK_ID: 'ABC-1' },
+  answer: ({ url, headers }) => {
+    const signed = `Basic ${Buffer.from(`ada@example.com:${SECRET}`).toString('base64')}`
+    if (headers.authorization !== signed) return { status: 401, json: { message: SECRET } }
+    if (url.pathname.endsWith('/myself')) return { json: { accountId: 'ada' } }
+    if (url.pathname !== '/rest/api/2/issue/ABC-1') return { status: 404, json: {} }
+    return { json: jiraIssue(1, { status: { statusCategory: { key: 'indeterminate' } } }) }
+  },
+  pages: 'It is one task.',
+  prints: {
+    ...{ id: 'ABC-1', title: 'Task 1', body: '', state: 'open', assignees: [] },
+    url: 'https://example.atlassian.net/browse/ABC-1',
+  },
+}
+
 /** These read something of this machine, or GitHub through gh, which keeps the sign-in and the pages. */
 const LOCAL: Record<string, string> = {
   'agent-docker': 'It runs a container.',
@@ -382,12 +429,28 @@ SERVICES[EXAMPLE] = {
   })),
 }
 
+SERVICES[`${EXAMPLE}, ${ONE}`] = {
+  recipe: JSON.parse(written),
+  point: 'tasks.item',
+  env: { TRACKER_TOKEN: SECRET },
+  given: { WHOLELOOP_TASK_ID: 'T-1' },
+  answer: ({ url, headers }) => {
+    if (url.host !== 'tracker.example' || headers.authorization !== `Bearer ${SECRET}`)
+      return { status: 401, json: SECRET }
+    if (url.pathname !== '/api/cards/T-1') return { status: 404, json: {} }
+    return { json: { key: 'T-1', name: 'Task 1', text: 'Its text', finished: true } }
+  },
+  pages: 'It is one task.',
+  prints: { id: 'T-1', title: 'Task 1', body: 'Its text', state: 'closed' },
+}
+
 async function reading(name: string, mode: Mode = 'good', extra: NodeJS.ProcessEnv = {}) {
   const service = SERVICES[name] as Service
   const server = await standIn(service.answer, mode)
   try {
     const read = await runRecipe(service.recipe ?? name, service.point, service, server.url, {
       ...GIVEN,
+      ...service.given,
       ...extra,
     })
     return { ...read, asked: server.asked }
@@ -414,10 +477,17 @@ it('names every recipe in the table of the guide, and only once', () => {
 })
 
 it('has a case for every recipe, or the reason why it needs none', () => {
-  const shipped = Object.keys(SERVICES).filter((name) => name !== EXAMPLE)
+  const shipped = Object.keys(SERVICES).filter((name) => !SERVICES[name]?.recipe)
   expect([...shipped, ...Object.keys(LOCAL)].sort()).toEqual(readdirSync('recipes').sort())
   for (const name of Object.keys(LOCAL))
     expect(JSON.stringify(recipeNamed(name).bindings), name).not.toMatch(/fetch\(|curl /)
+})
+
+it('brings the reading of one task with every queue', () => {
+  for (const name of readdirSync('recipes')) {
+    const { bindings } = recipeNamed(name)
+    expect(Boolean(bindings['tasks.item']), name).toBe(Boolean(bindings['tasks.queue']))
+  }
 })
 
 it.each(Object.entries(SERVICES))('%s names each variable that it needs', (name, { env }) => {

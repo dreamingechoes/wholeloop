@@ -43,6 +43,7 @@ const ENDINGS: Partial<Record<RunEvent['type'], Ended>> = {
 export function standing(run: Pick<RunState, 'id' | 'slug'>, events: RunEvent[]): Standing {
   const state: Standing = { told: false, running: false, reviewed: false, escalations: [] }
   let stoppedAt = events[0]?.at ?? ''
+  let asked: string | undefined
   const close = (at: string, how: Ended) => {
     const last = state.escalations.at(-1)
     if (last && !last.ended) last.ended = { at, how }
@@ -66,7 +67,9 @@ export function standing(run: Pick<RunState, 'id' | 'slug'>, events: RunEvent[])
       case 'factory.stopped':
         leave(event.at, 'stopped again')
         if (event.stop.reason !== 'endpoint') state.stop = event.stop
-        state.told = false
+        // The same change of its task is told once, however many times it is read.
+        state.told = event.stop.task !== undefined && event.stop.task === asked
+        if (state.told) delete state.escalations.at(-1)?.ended
         state.running = false
         state.reviewed = false
         stoppedAt = event.at
@@ -81,6 +84,7 @@ export function standing(run: Pick<RunState, 'id' | 'slug'>, events: RunEvent[])
         break
       case 'factory.escalated':
         state.told = true
+        asked = state.stop?.task
         state.escalations.push({
           run: run.id,
           slug: run.slug,
@@ -160,12 +164,18 @@ export const openRuns = (store: string, root: string) =>
 
 /**
  * The person let a stopped run go on: they allowed more rounds or accepted what was open (#523), or
- * said how the criteria are that only they can check.
+ * said how the criteria are that only they can check, or go on although the task changed.
  */
-export const letThrough = (run: RunState) =>
-  !run.factoryStop &&
-  (criteriaSettled(run, run.headless?.stop) ||
-    Boolean(run.headless?.stop?.held && run.gate && !run.gate.stopped))
+export const letThrough = (run: RunState, state: Pick<Standing, 'stop'>) =>
+  // What is ready to merge needs no turn. The pass that merges looks at it again by itself.
+  (taskAccepted(run, state.stop) && !(run.ready && !run.integrationBase)) ||
+  (!run.factoryStop &&
+    (criteriaSettled(run, run.headless?.stop) ||
+      Boolean(run.headless?.stop?.held && run.gate && !run.gate.stopped)))
+
+/** The person goes on with the work although its task changed (#665). */
+export const taskAccepted = (run: RunState, stop?: Stop) =>
+  Boolean(stop?.task && run.tasksAccepted?.includes(stop.task))
 
 /** The allowance of the day ended this run, and there is one again. */
 export const dayResumes = (run: RunState, now: number) => {

@@ -223,6 +223,7 @@ describe('wl config set and show', () => {
         '  prd.publish: unbound',
         '  tasks.track: unbound',
         '  tasks.queue: unbound',
+        '  tasks.item: unbound',
         '  tasks.comment: unbound',
         '  tasks.move: unbound',
         '  run.project: unbound',

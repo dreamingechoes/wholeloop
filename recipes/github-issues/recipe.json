@@ -4,6 +4,10 @@
       "channel": "command",
       "source": "gh issue list --state open --label wl-autonomous --limit 100 --json number,title,body,url,assignees"
     },
+    "tasks.item": {
+      "channel": "command",
+      "source": "gh issue view \"$WHOLELOOP_TASK_ID\" --json number,title,body,url,state,assignees"
+    },
     "tasks.comment": {
       "channel": "command",
       "source": "printf '%s\\n' \"$WHOLELOOP_TASK_COMMENT\" | gh issue comment \"$WHOLELOOP_TASK_ID\" --body-file -"

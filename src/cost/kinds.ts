@@ -95,6 +95,8 @@ export const STEP: { [T in Type]: StepKind | 'around' | 'reading' | 'apart' } = 
   'notes.retired': 'around',
   'policy.overridden': 'around',
   'policy.reviewed': 'around',
+  'task.accepted': 'around',
+  'task.noted': 'around',
   'pr.body-updated': 'around',
   'pr.closed': 'around',
   'pr.followUp': 'around',

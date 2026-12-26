@@ -29,6 +29,7 @@ import { findRun, listRuns } from '../state/runs.js'
 import { appendEvent, readRun } from '../state/store.js'
 import { openRuns, standing } from './escalation.js'
 import type { Pulls } from './pulls.js'
+import { taskNow } from './task-now.js'
 import { cause, type Factory } from './work.js'
 
 type Stop = Value<typeof headlessStop>
@@ -41,7 +42,7 @@ export type Verdict =
   /** It can change by itself, and nobody has to know. */
   | { is: 'waits'; why?: string }
   | { is: 'behind' }
-  | { is: 'person'; why: string; next: string }
+  | { is: 'person'; why: string; next: string; task?: string }
 
 export const mergedRuns = (store: string, root: string) =>
   listRuns(store, { repo: root }).filter(({ policyMerge }) => policyMerge)
@@ -208,6 +209,27 @@ export function judge(
   }
 }
 
+/** The verdict, unless the task was closed or asks for something else since it was taken. */
+async function stillAsked(
+  { root, store, io, notes }: Place,
+  run: RunState,
+  grant: Policy,
+  verdict: Verdict,
+): Promise<Verdict> {
+  const found = await taskNow({ root, store, env: io.env }, run, grant)
+  if (found.is === 'changed')
+    return { is: 'person', why: found.message, next: found.next, task: found.task }
+  if (found.is === 'unread')
+    return { is: 'waits', why: `its task ${run.tracker?.id} could not be read again` }
+  if (found.is === 'unlisted')
+    return person(
+      found.note,
+      `Merge ${run.pr?.url} yourself if somebody still wants it. A policy knows it once tasks.item is bound and you grant it again.`,
+    )
+  if (found.note) notes.push(`${run.slug}: ${found.note}`)
+  return verdict
+}
+
 /** Asks the host for the merge. The intent is written first, so an interruption is not repeated blindly. */
 function perform(
   place: Place,
@@ -355,7 +377,9 @@ export async function mergePass(
       if (running || answer || run.prObservation?.state !== 'OPEN') continue
       if (pullRequestStop(run, events, grant, false) || feedbackFor(run, false)) continue
       const host = hostFor(root, io.env, run.pr?.url)
-      const verdict = judge(context, grant, io, { host, branch, now })
+      const judged = judge(context, grant, io, { host, branch, now })
+      // Read last, because it says whether anybody still wants the change that is about to merge.
+      const verdict = judged.is === 'ready' ? await stillAsked(place, run, grant, judged) : judged
       if (verdict.is === 'behind') behind.push(run)
       if (verdict.is === 'waits' && verdict.why) notes.push(`${run.slug} waits: ${verdict.why}.`)
       const refused: Stop | null =
@@ -364,6 +388,7 @@ export async function mergePass(
               ...{ reason: 'person', step: 'pull request' },
               message: `${run.slug} is not merged by the policy. ${verdict.why}`,
               next: verdict.next,
+              ...(verdict.task ? { task: verdict.task } : {}),
             }
           : verdict.is === 'ready'
             ? perform(place, run, grant, verdict, branch)

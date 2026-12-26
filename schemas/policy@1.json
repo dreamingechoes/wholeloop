@@ -196,6 +196,9 @@
             "queue": {
               "type": "string"
             },
+            "task": {
+              "type": "string"
+            },
             "move": {
               "type": "string"
             },

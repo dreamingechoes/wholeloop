@@ -169,6 +169,8 @@ export const headlessStop = object({
   held: optional(literal(true)),
   /** The criteria that only the person can check. The run goes on once they said how each one is. */
   criteria: optional(array(object({ criterion: string, met: optional(boolean) }))),
+  /** The change of the task that the person is asked about, so that it is asked once (#665). */
+  task: optional(string),
   /** The person is asked about criteria that wl proposed, or refused them (#546). */
   proposal: optional(oneOf('open', 'question', 'refused')),
   /**

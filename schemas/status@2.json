@@ -529,6 +529,9 @@
                 "queue": {
                   "type": "string"
                 },
+                "task": {
+                  "type": "string"
+                },
                 "move": {
                   "type": "string"
                 },
@@ -2250,10 +2253,25 @@
               },
               "url": {
                 "type": "string"
+              },
+              "assignees": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
               }
             },
             "required": ["id", "title", "body", "url"],
             "additionalProperties": false
+          },
+          "taskNote": {
+            "type": "string"
+          },
+          "tasksAccepted": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "chosen": {
             "type": "string"
@@ -5564,6 +5582,9 @@
                       "additionalProperties": false
                     }
                   },
+                  "task": {
+                    "type": "string"
+                  },
                   "proposal": {
                     "enum": ["open", "question", "refused"]
                   },
@@ -5683,6 +5704,9 @@
                   "required": ["criterion"],
                   "additionalProperties": false
                 }
+              },
+              "task": {
+                "type": "string"
               },
               "proposal": {
                 "enum": ["open", "question", "refused"]

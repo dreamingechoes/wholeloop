@@ -67,6 +67,37 @@ export function changedMeasures(item: NonNullable<RunState['tracker']>, spec: Sp
   ]
 }
 
+/**
+ * What the task asks for now and did not before, and the other way round (#665). A ticked box asks for the
+ * same as before.
+ */
+export function changedRequest(
+  before: Pick<NonNullable<RunState['tracker']>, 'body'>,
+  now: Pick<NonNullable<RunState['tracker']>, 'body'>,
+): { added: string[]; gone: string[] } {
+  const linesOf = ({ body }: { body: string }) => {
+    const { metrics, checkpoints } = measuresIn(markdownSection(body, MEASUREMENT) ?? undefined)
+    return [
+      ...writtenCriteria(body),
+      ...metrics
+        .filter(({ metric }) => validName.test(metric))
+        .map(({ metric, target, window, kind, closingRule, source }) =>
+          [metric, kind, target, window, sourceName(source), closingRule]
+            .filter(Boolean)
+            .join(', '),
+        ),
+      ...(checkpoints?.length
+        ? [`Checkpoints: ${checkpoints.map((day) => `D+${day}`).join(', ')}`]
+        : []),
+    ].map((line) => line.trim().replace(/\s+/g, ' '))
+  }
+  const [old, latest] = [linesOf(before), linesOf(now)]
+  return {
+    added: latest.filter((line) => !old.includes(line)),
+    gone: old.filter((line) => !latest.includes(line)),
+  }
+}
+
 export const MEASURES_NEXT =
   'copy the Measurement plan section of the tracker item into the spec, with its table and its Checkpoints line. Only a baseline can change.'
 

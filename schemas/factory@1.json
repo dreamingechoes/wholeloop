@@ -285,6 +285,12 @@
           "url": {
             "type": "string"
           },
+          "assignees": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "run": {
             "type": "string"
           },
@@ -479,6 +485,9 @@
                   "required": ["criterion"],
                   "additionalProperties": false
                 }
+              },
+              "task": {
+                "type": "string"
               },
               "proposal": {
                 "enum": ["open", "question", "refused"]

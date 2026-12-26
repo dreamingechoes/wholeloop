@@ -44,10 +44,10 @@ export async function showNext(args: string[], io: Io, root: string, store: stri
     notes,
   })
   const resumes = openRuns(store, root)
-    .filter(
-      (run) =>
-        letThrough(run) || dayResumes(run, now) || standing(run, readRun(store, run.id)).answer,
-    )
+    .filter((run) => {
+      const state = standing(run, readRun(store, run.id))
+      return letThrough(run, state) || dayResumes(run, now) || state.answer
+    })
     .map(({ slug }) => slug)
   const waiting = grant
     ? budgetProblem(grant, usageFor(grant, store, io.env, undefined, now), true)

@@ -4,7 +4,9 @@ import { delimiter, join } from 'node:path'
 import { expect, it } from 'vitest'
 import { writeExecutable } from '../../measure/smoke/executable.js'
 import { run } from '../../src/cli/run.js'
+import type { Queued } from '../../src/factory/order.js'
 import { readQueue } from '../../src/factory/queue.js'
+import { parseItem } from '../../src/factory/task-now.js'
 import { resolveBindings } from '../../src/integrations/bindings.js'
 import { withValues } from '../../src/integrations/recipes.js'
 import { runCommand } from '../../src/shared/process.js'
@@ -53,6 +55,15 @@ process.exit(answer ? 0 : 1)
   return {
     wl,
     asked: (): string[] => JSON.parse(readFileSync(asked, 'utf8')),
+    /** One task, as the recipe that was applied reads it. */
+    async one(id: string) {
+      const source = resolveBindings(repo, store).find(({ point }) => point === 'tasks.item')
+      const { exitCode, stdout } = await runCommand(source?.source ?? '', {
+        ...{ cwd: repo, timeoutMs: 10_000, captureStdout: true },
+        env: { ...env, WHOLELOOP_TASK_ID: id, WHOLELOOP_TASK_URL: '' },
+      })
+      return exitCode === 0 ? parseItem(stdout ?? '', { id, url: '' }) : null
+    },
     async apply(...args: string[]) {
       const applied = await wl('config', 'apply', ...args)
       expect(applied.code, applied.err).toBe(0)
@@ -329,4 +340,36 @@ it.each([
         ])
       : '',
   )
+})
+
+it('reads one task with every recipe of GitHub and of a list, also when it is closed', async () => {
+  const one = { ...issue(1), state: 'CLOSED' }
+  for (const [name, ...values] of [
+    ['github-issues'],
+    ['github-milestone', 'milestone=1.0'],
+    ['github-column', 'owner=example', 'project=3', 'column=Todo'],
+  ] as const) {
+    const f = board({}, { issue: one })
+    await f.apply(name, ...values.flatMap((value) => ['--value', value]))
+    expect(await f.one('1'), name).toMatchObject({
+      ...{ state: 'closed', item: { id: '1', title: 'Task 1', assignees: ['ada'] } },
+    })
+    expect(f.asked().slice(0, 3), name).toEqual(['issue', 'view', '1'])
+  }
+  const list =
+    '- [x] Trim titles\n\n  ## Acceptance criteria\n  - [ ] It is trimmed\n- [ ] Export\n'
+  const f = board({ 'TODO.md': list })
+  const queue = await f.apply('markdown-list', '--value', 'file=TODO.md')
+  expect(await f.one('trim-titles')).toEqual({
+    state: 'closed',
+    item: {
+      ...{ id: 'trim-titles', title: 'Trim titles', url: '' },
+      body: '## Acceptance criteria\n- [ ] It is trimmed',
+    },
+  })
+  // The text is the one that the queue gives, because both are compared.
+  const [waiting] = await queue()
+  const { position: _position, blockedBy: _blockedBy, ...text } = waiting as Queued
+  expect((await f.one('export'))?.item).toEqual(text)
+  expect(await f.one('another')).toBeNull()
 })

@@ -67,8 +67,9 @@ export function cardState(run: RunState, events: RunEvent[], now: number): CardS
   if (run.merge || run.policyMerge?.commit || run.prObservation?.state === 'MERGED') return 'done'
   if (run.phase === 'dropped' || run.phase === 'closed' || run.ended) return 'returned'
   if (run.pr) return 'review'
-  const { stop, running, answer } = standing(run, events)
-  if (running || answer || letThrough(run) || dayResumes(run, now)) return 'taken'
+  const state = standing(run, events)
+  const { stop, running, answer } = state
+  if (running || answer || letThrough(run, state) || dayResumes(run, now)) return 'taken'
   // The allowance of a day comes back by itself. Everything else, also the end of a policy before
   // the pull request, goes on only with the person.
   if (stop) return stop.resumes ? 'taken' : 'waiting'

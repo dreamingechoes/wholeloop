@@ -149,7 +149,13 @@ async function reply({ args, env, cwd }, { print, complain, exit }) {
           await new Promise((resolve) => setTimeout(resolve, 20))
       }
       const queue = JSON.parse(readFileSync(tasks, 'utf8'))
-      print(JSON.stringify(queue.filter(({ labels }) => labels.includes(flags('--label')))))
+      print(
+        JSON.stringify(
+          queue.filter(
+            ({ labels, state }) => state !== 'CLOSED' && labels.includes(flags('--label')),
+          ),
+        ),
+      )
       exit(0)
     }
     if (subcommand === 'view') {
@@ -157,7 +163,9 @@ async function reply({ args, env, cwd }, { print, complain, exit }) {
         (item) => String(item.number) === args[2] || item.url === args[2],
       )
       if (!item) exit(1)
-      print(JSON.stringify({ ...item, labels: item.labels.map((name) => ({ name })) }))
+      print(
+        JSON.stringify({ state: 'OPEN', ...item, labels: item.labels.map((name) => ({ name })) }),
+      )
       exit(0)
     }
     if (subcommand === 'comment') {

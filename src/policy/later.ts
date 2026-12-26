@@ -84,6 +84,8 @@ export function mergeConditions(
   review: NonNullable<Policy['review']>,
   rules: MergeRules,
   method: MergeMethod,
+  /** Whether a command reads one task, or only the queue says that it is open. Null without a queue. */
+  readsTask: boolean | null,
 ): string[] {
   const least = Math.min(...review.angles.map(({ minimum }) => minimum))
   const checks = rules.checks.length
@@ -93,6 +95,13 @@ export function mergeConditions(
     `wl merges into ${branch} with nobody there, up to ${many(limit, 'change')} a day.`,
     `  It needs   ${checks}`,
     `             a review from ${many(review.angles.length, 'angle')}, ${least} or more in each`,
+    ...(readsTask === null
+      ? []
+      : [
+          readsTask
+            ? '             its task still open, asking for the same'
+            : '             its task still in the queue, because nothing reads one task here (tasks.item)',
+        ]),
     rules.queue
       ? '             its turn in the merge queue of the code host'
       : `             a branch that has the last ${branch}`,

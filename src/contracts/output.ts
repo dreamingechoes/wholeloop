@@ -1274,6 +1274,10 @@ export const outputSchemas = {
         nextTask: optional(nextTaskRecord),
         cases: optional(array(opposingCase)),
         tracker: optional(trackerItem),
+        /** What was different in the task before the work was published (#665). */
+        taskNote: optional(string),
+        /** The changes of the task that the person goes on with. */
+        tasksAccepted: optional(array(string)),
         chosen: optional(string),
         criteria: optional(agreedCriteria),
         requeuedFrom: optional(runLink),

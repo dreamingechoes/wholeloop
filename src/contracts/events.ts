@@ -452,6 +452,10 @@ export const eventSchema = union(
     fingerprint: optional(string),
     conversation: clientSession,
   }),
+  // What was different in the task before the work was published (#665). Without a note, it is as it was.
+  event('task.noted', { note: optional(string) }),
+  // The person read that the task changed, and goes on with the work as it is.
+  event('task.accepted', { task: string }),
   event('policy.reviewed', { review: reviewEvidence }),
   event('policy.overridden', { point: policyPoint, note: string }),
   event('policy.integrated', { branch: string, commit: string, policy: policyDecision }),

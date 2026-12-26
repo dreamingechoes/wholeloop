@@ -91,6 +91,10 @@ export interface RunState {
   workType: WorkType
   issue: number | null
   tracker?: Value<typeof trackerItem>
+  /** What was different in the task before the work was published. */
+  taskNote?: string
+  /** The changes of the task that the person goes on with. */
+  tasksAccepted?: string[]
   requeuedFrom?: { run: string; slug: string }
   /** Why it went before the rest of the queue (#545). */
   chosen?: string
@@ -566,6 +570,13 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         }
         break
       }
+      case 'task.noted':
+        if (event.note) state.taskNote = event.note
+        else delete state.taskNote
+        break
+      case 'task.accepted':
+        state.tasksAccepted = [...(state.tasksAccepted ?? []), event.task]
+        break
       case 'policy.reviewed':
         state.review = event.review
         break

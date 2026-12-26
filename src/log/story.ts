@@ -411,6 +411,11 @@ const TELL: Tell = {
     text !== undefined && last(before, 'factory.answered')?.text === text
       ? null
       : { text: `Answered${text ? `: ${quoted(text)}` : ''}`, matters: true },
+  'task.noted': ({ note }) => (note ? { text: note, matters: true } : null),
+  'task.accepted': () => ({
+    text: 'Its task changed, and the person goes on with the work as it is',
+    matters: true,
+  }),
   'policy.reviewed': ({ review: { findings } }) => ({
     text: `Reviewed by the person: ${findings.length ? amount(findings.length, 'finding') : 'no findings'}`,
     details: findings,

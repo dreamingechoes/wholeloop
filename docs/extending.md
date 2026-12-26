@@ -120,6 +120,42 @@ indented lines under a task are its text:
 
 The id of a task comes from its title, so a changed title is a new task. Tick the box when it is merged.
 
+### Read one task again
+
+A task can change while `wl` works on it. Before it publishes and before it merges, `wl` reads the task once more, and
+[stops when nobody wants the change as it was](autonomy.md#look-at-the-task-again-before-others-see-the-work). A queue
+often lists only what is ready to start, so a task that is not in it can still be open. This command reads one task,
+wherever its card is:
+
+```text
+wl config bind tasks.item command "./scripts/task"
+```
+
+It gets the `id` of the task in `WHOLELOOP_TASK_ID` and its page in `WHOLELOOP_TASK_URL`, and prints one JSON object with
+the fields of the queue and one more:
+
+| Field | Needed | What it says |
+| --- | --- | --- |
+| `state` | Yes | `open` or `closed`. A task that somebody discarded is closed too |
+
+With the tracker of the example above, whose cards say if they are finished:
+
+```sh
+example-tracker show "$WHOLELOOP_TASK_ID" --json | node -e '
+const card = JSON.parse(require("node:fs").readFileSync(0, "utf8"))
+console.log(JSON.stringify({
+  id: card.KEY,
+  title: card.NAME,
+  body: card.TEXT,
+  state: card.FINISHED ? "closed" : "open",
+}))
+'
+```
+
+Print the text in the same way as the queue does, because `wl` compares both. The command ends with another code than 0
+when the task cannot be read. Every recipe that has a queue brings this command, and a policy keeps the one that you had
+when you granted it.
+
 ## Move the cards of another tracker
 
 The command of `tasks.move` puts a card where its work is, with the
@@ -208,6 +244,10 @@ everybody who uses the repository:
     "tasks.queue": {
       "channel": "command",
       "source": "node -e '\nconst [list] = process.argv.slice(1)\nasync function read() {\n  const cards = []\n  for (let page = 1; page; ) {\n    const query = new URLSearchParams({ list, page })\n    const response = await fetch(\"https://tracker.example/api/cards?\" + query, {\n      headers: { Authorization: \"Bearer \" + process.env.TRACKER_TOKEN },\n    })\n    if (!response.ok) throw \"The tracker answered \" + response.status\n    const answer = await response.json()\n    cards.push(...answer.cards)\n    page = answer.nextPage\n  }\n  console.log(JSON.stringify(cards.map(({ key, name, text, waitsFor }, position) => (\n    { id: key, title: name, body: text, blockedBy: waitsFor, position }\n  ))))\n}\nread().catch((why) => {\n  console.error(typeof why === \"string\" ? why : \"The tracker could not be read\")\n  process.exitCode = 1\n})\n' -- {{list}}"
+    },
+    "tasks.item": {
+      "channel": "command",
+      "source": "node -e '\nasync function read() {\n  const { WHOLELOOP_TASK_ID: id, TRACKER_TOKEN: token } = process.env\n  const response = await fetch(\"https://tracker.example/api/cards/\" + encodeURIComponent(id), {\n    headers: { Authorization: \"Bearer \" + token },\n  })\n  if (!response.ok) throw \"The tracker answered \" + response.status\n  const { key, name, text, finished } = await response.json()\n  console.log(JSON.stringify({ id: key, title: name, body: text, state: finished ? \"closed\" : \"open\" }))\n}\nread().catch((why) => {\n  console.error(typeof why === \"string\" ? why : \"The tracker could not be read\")\n  process.exitCode = 1\n})\n'"
     }
   },
   "detect": {
@@ -234,7 +274,7 @@ Four rules keep a recipe honest:
 3. **Never repeat an answer of the service**, also when it fails, because it can hold private data. Say its status.
 4. **Know who you are.** Some services answer without a sign-in, with less. Ask who the account is first.
 
-Then try it. Both commands only read:
+`tasks.item` reads one task by its id, as [this section](#read-one-task-again) explains. Then try it. Both commands only read:
 
 ```sh
 wl config apply example-tracker --value list="Ready"

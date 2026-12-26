@@ -9,7 +9,7 @@ import {
   refusedReads,
 } from './headless.js'
 import { maintenanceRun } from './maintenance.js'
-import { agreedCriteria, laterRecord, policyRecord, trackerItem } from './policy.js'
+import { agreedCriteria, laterRecord, policyRecord, trackerFields } from './policy.js'
 import { reviewSummary } from './review.js'
 import {
   array,
@@ -174,7 +174,7 @@ export const factoryReport = object({
   service: optional(factoryService),
   items: array(
     object({
-      ...trackerItem.properties,
+      ...trackerFields,
       run: string,
       slug: string,
       requeuedFrom: optional(runLink),
@@ -222,7 +222,7 @@ export const factoryReport = object({
 /** The queue as the next pass would take it. Reading it changes nothing. */
 export const factoryNext = object({
   order: strings,
-  next: array(object({ ...trackerItem.properties, why: string, requeuedFrom: optional(runLink) })),
+  next: array(object({ ...trackerFields, why: string, requeuedFrom: optional(runLink) })),
   left: array(leftItem),
   merges: array(awaitedMerge),
   /** Items with work in progress, or in a pull request. */

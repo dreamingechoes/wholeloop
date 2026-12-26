@@ -58,6 +58,8 @@
 {"schema":"wholeloop/event@1","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"build.setup","command":"npm ci","manifests":"manifest-hash","locks":"lock-hash"}
 {"schema":"wholeloop/event@1","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"integration.prepared","preparation":{"point":"comms.readers","skill":"reader-notes","file":".wholeloop/work/trim-titles/prepared/comms.readers.md","hash":"draft-hash","evidence":"prepared by repository skill"}}
 {"schema":"wholeloop/event@1","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"policy.reviewed","review":{"tree":"checked-tree","findings":[],"heard":"no session"}}
+{"schema":"wholeloop/event@2","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"task.noted","note":"The text of its task changed after it was taken."}
+{"schema":"wholeloop/event@2","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"task.accepted","task":"changed-task"}
 {"schema":"wholeloop/event@1","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"policy.integrated","branch":"integration","commit":"checked-commit","policy":{"id":"policy-fixture","point":"integrate","heard":"policy","evidence":"checked-tree"}}
 {"schema":"wholeloop/event@1","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"policy.overridden","point":"integrate","note":"Reviewed by the person."}
 {"schema":"wholeloop/event@1","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"headless.started","client":"codex","model":null}
