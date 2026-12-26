@@ -3,6 +3,7 @@
 // can ask for more, and never for less.
 import { alteredLine } from '../build/altered.js'
 import type { RunContext } from '../build/context.js'
+import { ignoredLine } from '../build/exact.js'
 import { CliError } from '../cli/errors.js'
 import type { policyGrant } from '../contracts/policy.js'
 import type { Value } from '../contracts/schema.js'
@@ -45,8 +46,12 @@ export function grantProblem(
 export const ALTERED = 'The change alters how it is checked:'
 /** What the change alters of its own checks, unless the person already approved exactly these files. */
 function alteredFor(store: string, run: RunContext['run'], tree: string): string[] {
-  const { altered = [], checksChanged = [] } = run.lastCheck ?? {}
-  const found = [...altered.map(alteredLine), ...checksChanged]
+  const { altered = [], checksChanged = [], ignored } = run.lastCheck ?? {}
+  const found = [
+    ...altered.map(alteredLine),
+    ...checksChanged,
+    ...(ignored ? [ignoredLine(ignored)] : []),
+  ]
   if (!found.length || run.approvals !== 'spec-and-result' || run.committedTree !== tree)
     return found
   const commit = readRun(store, run.id)

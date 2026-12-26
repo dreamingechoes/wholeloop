@@ -3,6 +3,7 @@
 import { alteredLine } from '../../build/altered.js'
 import { attentionBetween, otherCommits, treeChanges } from '../../build/changes.js'
 import { checksChangedLine } from '../../build/check-changes.js'
+import { exactLines } from '../../build/exact.js'
 import { agreedLine } from '../../plan/proposal.js'
 import type { Spec } from '../../plan/spec.js'
 import { decidedAlone } from '../../plan/tracker-questions.js'
@@ -65,6 +66,7 @@ export function notesOf(
     ...(checksChanged.length
       ? [{ kind: 'altered check' as const, text: checksChangedLine(checksChanged) }]
       : []),
+    ...exactLines(run.lastCheck ?? {}).map((text) => ({ kind: 'altered check' as const, text })),
     ...(reserved?.accepted
       ? reserved.failed.map((rule) => ({
           ...{ kind: 'accepted check' as const, text: rule, why: reserved.accepted ?? '' },

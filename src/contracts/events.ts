@@ -103,6 +103,7 @@ import {
   deployment,
   frameDecision,
   heard,
+  ignoredFiles,
   learnDecision,
   rehearsalGap,
   rehearsalResult,
@@ -344,7 +345,11 @@ export const eventSchema = union(
     attempt: number,
     passed: boolean,
     tree: string,
+    /** The files as the checks left them. Before `rewrites`, nothing had run on them again. */
     after: optional(string),
+    /** What `rewritten-files` names, the only files that can differ between `tree` and `after`. */
+    rewrites: optional(array(string)),
+    ignored: optional(ignoredFiles),
     checks: array(checkResult),
     criteria: optional(array(criterionResult)),
     sensitivityProblem: optional(string),
@@ -376,6 +381,8 @@ export const eventSchema = union(
     turns: optional(array(checkCost)),
   }),
   event('reserved.accepted', { tree: string, note: string }),
+  // Files changed in both rounds of an attempt, so its result was about none of them (#703).
+  event('check.unsettled', { files: array(string) }),
   event('check.unable', { checks: array(object({ name: string, reason: string })) }),
   // The original timestamp survives when a check for the same tree is reused.
   event('check.baseline', {

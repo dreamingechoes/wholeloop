@@ -36,6 +36,17 @@ ${specText.trim().replaceAll('- [ ] ', '- ')}
 `
 
 describe('the pull request body', () => {
+  it('names what the checks wrote again and what Git ignores (#703)', () => {
+    const { lastCheck } = run
+    if (!lastCheck) throw new Error('Expected a check.')
+    const ignored = { files: ['lib/words.js'], count: 7, needed: false, reason: 'no setup' }
+    const body = request({}, { lastCheck: { ...lastCheck, rewrites: ['stamp.txt'], ignored } })
+    expect(body).toContain(
+      'The checks write stamp.txt again each time, and rewritten-files says that it does not count.',
+    )
+    expect(body).toContain('Git ignores lib/words.js and 6 more, new since the build started.')
+  })
+
   it('shows a why wrapped like a commit body as prose (#127)', () => {
     const body = request(
       {},

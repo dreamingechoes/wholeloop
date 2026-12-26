@@ -76,6 +76,29 @@ it('stops a build whose check cannot run, without an attempt and with what is mi
   expect(findRun(f.store, f.root, built.result.slug)?.attempts).toBe(0)
 })
 
+it('stops a build whose files change while they are checked, without an attempt', async () => {
+  const f = await fixture()
+  const check = 'node titles.test.js; if grep -q replace titles.js; then echo x >> stamp.txt; fi'
+  await f.invoke(['config', 'add-check', 'test', check, '--replace'])
+  execFileSync('git', ['commit', '--quiet', '-am', 'chore: change the check'], { cwd: f.root })
+  await f.invoke(['policy', 'grant', '--points', 'spec', '--until', 'built', '--hours', '0.02'])
+  const mode = { WHOLELOOP_TEST_RUN_GIVES_UP: '1' }
+  const { result: asked } = await f.invoke(idea, mode)
+  expect(await f.text(['plan', 'approve', asked.slug])).toContain('Approved')
+  const built = await f.invoke(['run', asked.slug], mode)
+  expect(built).toMatchObject({
+    code: 3,
+    result: {
+      stop: {
+        ...{ reason: 'refused', step: 'build' },
+        message: expect.stringContaining('stamp.txt changed again while the checks ran'),
+        next: expect.stringContaining('wl config set rewritten-files "stamp.txt"'),
+      },
+    },
+  })
+  expect(findRun(f.store, f.root, built.result.slug)?.attempts).toBe(0)
+})
+
 it('says from when a run goes on that the time of the day cut, and wl run goes on with it', async () => {
   const f = await fixture()
   const turn = { step: 'plan' as const, seconds: 100, tokens: 1, recorded: [] }

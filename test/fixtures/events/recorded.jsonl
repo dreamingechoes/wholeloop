@@ -132,6 +132,7 @@
 {"schema":"wholeloop/event@2","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"decision.case-ended","case":"case-1","seconds":20,"tokens":900,"conversation":{"client":"opencode","id":"case-session"}}
 {"schema":"wholeloop/event@2","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"learn.recorded","decision":"keep","note":"It works.","success":[],"heard":"yes","against":"keep"}
 {"schema":"wholeloop/event@2","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"check.unable","checks":[{"name":"lint","reason":"linter was not found"}]}
+{"schema":"wholeloop/event@2","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"check.unsettled","files":["titles.js"]}
 {"schema":"wholeloop/event@2","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"build.unreproduced","found":{"tried":"Ran the title code.","missing":"The title that fails."}}
 {"schema":"wholeloop/event@2","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"guide.given","step":"build","name":"payments","source":"repository","hash":"5f2a","file":".wholeloop/guides/payments/build.md","client":"opencode","model":"local/small"}
 {"schema":"wholeloop/event@2","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"goal.started","slug":"lighter-home","goal":"The home page weighs less than 200 KB."}
@@ -156,3 +157,4 @@
 {"schema":"wholeloop/event@2","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"reserved.extended"}
 {"schema":"wholeloop/event@2","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"reserved.accepted","tree":"b","note":"The rule asks for more than the task"}
 {"schema":"wholeloop/event@2","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"reserved.written","count":2,"left":1,"hash":"r1","writer":{"client":"claude","model":"large"},"reader":{"client":"codex","model":null},"sameModel":true,"grant":"policy-1","turns":[{"client":"claude","model":"large","seconds":20,"tokens":300}]}
+{"schema":"wholeloop/event@2","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"check.recorded","attempt":1,"passed":true,"tree":"b","after":"c","rewrites":["report.txt"],"ignored":{"files":["lib/words.js"],"count":1,"needed":false,"reason":"copy setup did not pass"},"checks":[{"name":"test","passed":true}]}

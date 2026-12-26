@@ -1,4 +1,4 @@
-// A check that rewrites files never costs an attempt, and names what it rewrote (#284).
+// A check that rewrites files never costs an attempt, and runs again on what it rewrote (#284, #703).
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
@@ -63,7 +63,7 @@ it('records the tree the checks left, names what they rewrote, and costs no atte
   const { repo, store, wl } = await building()
   const checked = await wl('check', '--for', SLUG)
   expect(checked.code, checked.out + checked.err).toBe(0)
-  expect(checked.out).toContain('The checks changed out.txt.')
+  expect(checked.out).toContain('out.txt changed while the checks ran, so they run again.')
   expect(checked.out).toContain(
     'out.txt is in .gitignore but still tracked; removing it from the index stops this.',
   )

@@ -826,10 +826,41 @@ and a spec that only the person can check. A Success command on another origin t
 setting is listed as not rehearsed, with both named, so a misspelt domain shows before approval.
 During the build, `wl check --for` verifies each criterion after the checks: the named test must have passed in their output, and `wl` runs each command
 itself. An attempt with a failed criterion is a failed attempt, and the pull request ticks what
-`wl` verified, with its evidence, leaving the rest to the reviewer. A check that rewrites files,
-such as a build that writes generated output, is named with what it changed, and the tree it
-leaves counts as checked, so it never costs another attempt. A file it rewrites that is in
-`.gitignore` but still tracked is pointed out, since removing it from the index stops this.
+`wl` verified, with its evidence, leaving the rest to the reviewer.
+
+#### What passed is what is committed
+
+A result is about the files that every check saw. `wl` looks at them before the checks and after them:
+
+| What it finds | What it does |
+| --- | --- |
+| Nothing changed | The result counts |
+| Something changed, whoever wrote it | All the checks run once more on the files of now, in the same attempt |
+| It changed again in the second round | There is no result and no attempt. It names the files |
+
+So a tool that corrects the style, or that writes generated files, passes in one attempt. A tool that writes another
+date or number each time never gives the same files twice. Say which ones do not count, and they are committed as the last
+run left them, and named in the pull request:
+
+```sh
+wl config set rewritten-files "reports/**,build-info.txt"
+```
+
+A file that is in `.gitignore` but still tracked is pointed out, since removing it from the index stops this. A file that
+changes and goes back to what it was while a check runs is not seen, because `wl` compares only the start and the end.
+
+**Files that Git ignores are not in the commit.** The checks here can find one, and nobody else will. When there are new
+ones that neither the setup nor the checks wrote, `wl` opens a clean copy of what it would commit, prepares it and runs the
+checks there. If they fail, and pass with those files, the attempt fails and names them:
+
+```text
+Git ignores lib/words.js, so the commit would not have it, and the checks fail without it.
+Correct .gitignore, or put what the change needs where Git does not ignore it.
+```
+
+When the copy cannot say, as in a project that needs something that only your machine has, the change goes on and the
+pull request says which files they are. A policy leaves such a change with you, unless it has
+[`--check-changes`](autonomy.md#a-change-that-alters-its-own-checks).
 
 A criterion checked by app command runs against the change while it runs. The repository
 declares how its app starts once, with `wl config set app-start "<command>"`; `wl config detect`
@@ -2189,6 +2220,7 @@ Every preference has a default, and a repository changes only what it needs, wit
 | `turn-env` | `none` | The names of the variables that [a turn without you and its checks](autonomy.md#choose-what-a-turn-receives-from-your-environment) also receive, separated by commas, as in `DATABASE_URL,STORYBOOK_*`. It can also be a personal setting, with `--user` |
 | `test-paths` | The usual names: a folder such as `test`, `tests`, `spec` or `__tests__`, or a name such as `*.test.*`, `*_test.*`, `test_*.*` or `*Test.*` | Comma-separated repository-relative test file glob patterns for sensitivity trials, or `none` when the project has no files for its tests |
 | `check-files` | `none` | Files that [decide whether a change passes](#when-a-change-alters-its-own-checks) and that no command of a check names, as comma-separated paths or patterns, such as `ci/**,rules/**` |
+| `rewritten-files` | `none` | Files that a check [writes differently each time](#what-passed-is-what-is-committed), as comma-separated paths or patterns, such as `reports/**`. A change in them does not run the checks again |
 | `test-report` | `none` | The files where the checks write a report in the JUnit format, separated by commas. They can be patterns, such as `reports/*.xml` |
 | `test-format` | `detect` | How a line of the checks says that a test passed or failed, as in `passed=DONE {name} in {any};failed=BROKEN {name}` |
 | `app-start` | Unset | The command that serves the app on `$PORT` for criteria checked by app command, such as `./serve`. `wl doctor --all` shows it |

@@ -1,7 +1,7 @@
 // Reads both versions of the project, so that a build can say what it alters of its own checks (#664). The
 // names of the tests that ran on the base are kept by its tree, because a base is not checked twice.
 import { existsSync } from 'node:fs'
-import { type Check, readConfig, settingIn, testPaths } from '../check/config.js'
+import { type Check, CONFIG_PATH, readConfig, settingIn, testPaths } from '../check/config.js'
 import { conventionCatalog, conventionsIn } from '../check/conventions.js'
 import { type CheckOutcome, testsOf } from '../check/run.js'
 import { contains, git, treeOf } from '../shared/git.js'
@@ -95,6 +95,23 @@ function versions(work: string, base: string, tree: string, changed: readonly st
   return { before, after }
 }
 
+/** A builder that says which files do not count while the checks run decides about its own result (#703). */
+function ownSetting({
+  before,
+  after,
+}: Pick<ReturnType<typeof versions>, 'before' | 'after'>): Altered[] {
+  const value = (text: string | null): unknown => {
+    try {
+      return (JSON.parse(text ?? 'null') as Record<string, unknown> | null)?.['rewritten-files']
+    } catch {
+      return undefined
+    }
+  }
+  return value(before(CONFIG_PATH)) === value(after(CONFIG_PATH))
+    ? []
+    : [{ path: CONFIG_PATH, reason: 'rewritten-files has another value' }]
+}
+
 export interface HowChecked {
   altered: Altered[]
   /** Adds the tests that ran on the base and do not run now, once the checks said which ones ran. */
@@ -119,19 +136,22 @@ export function howChecked(
     ...versions(work, base, tree, changed),
     testPaths: testPaths(config, conventionsIn(work).tests),
   }
-  const altered = alteredChecks({
-    ...compared,
-    // A check that has another command now is said apart, and both commands lead to what decides.
-    checks: [
-      ...checks,
-      ...(run.startChecks ?? []).filter(
-        ({ name, command }) =>
-          checks.find((check) => check.name === name && check.command !== command) !== undefined,
-      ),
-    ],
-    conventions: conventionCatalog(existsSync(work) ? work : root).loaded.values(),
-    checkFiles: !own || own === 'none' ? [] : String(own).split(','),
-  })
+  const altered = [
+    ...ownSetting(compared),
+    ...alteredChecks({
+      ...compared,
+      // A check that has another command now is said apart, and both commands lead to what decides.
+      checks: [
+        ...checks,
+        ...(run.startChecks ?? []).filter(
+          ({ name, command }) =>
+            checks.find((check) => check.name === name && check.command !== command) !== undefined,
+        ),
+      ],
+      conventions: conventionCatalog(existsSync(work) ? work : root).loaded.values(),
+      checkFiles: !own || own === 'none' ? [] : String(own).split(','),
+    }),
+  ]
   return {
     altered,
     withTests: (outcomes) => {

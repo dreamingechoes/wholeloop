@@ -161,6 +161,14 @@ describe('a review by angles under a policy', () => {
       expect(() => decide(other)).toThrow('test runs npm test, not make test')
     })
 
+    it('says the same of files that Git ignores, when nobody knows whether the change needs them', () => {
+      const other = (run: RunState) => {
+        if (run.lastCheck)
+          run.lastCheck.ignored = { files: ['lib/words.js'], count: 1, needed: false }
+      }
+      expect(() => decide(other)).toThrow('Git ignores lib/words.js, new since the build started.')
+    })
+
     it('does not count once the person looked at the same files', () => {
       const reviewed = (run: RunState) => {
         change(run)
