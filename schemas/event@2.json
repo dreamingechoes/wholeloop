@@ -7357,6 +7357,9 @@
                 },
                 "commits": {
                   "type": "number"
+                },
+                "scripts": {
+                  "type": "number"
                 }
               },
               "required": ["count", "first"],

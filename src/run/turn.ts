@@ -150,7 +150,8 @@ export function planPrompt(
 const tolerated = (
   { command, read }: { command: string; read?: string },
   project: ProjectCommands,
-) => (read === undefined ? harmless(command, project) : undefined)
+  alone: boolean,
+) => (read === undefined ? harmless(command, project, alone) : undefined)
 
 // A question comes last, so a long message keeps its end.
 const shortened = (text: string, limit = 1500) => {
@@ -179,6 +180,7 @@ export async function takeTurn(
 ) {
   const { root, work, store, run } = context
   const started = Date.now()
+  const alone = decidesAlone(policy, context, io.env)
   // A plan and a review leave the source as it is.
   const kept = step === 'plan' || review ? treeSnapshot(work) : undefined
   const rootTree = work !== root ? treeSnapshot(root) : undefined
@@ -277,16 +279,16 @@ export async function takeTurn(
                   run.slug,
                   standing,
                   specFindings && feedback && relative(work, feedback),
-                  decidesAlone(policy, context, io.env),
+                  alone,
                 )
               : [],
             standing === 'passed',
-            decidesAlone(policy, context, io.env),
+            alone,
             Boolean(run.criteria),
           ),
           ...(aim
             ? [
-                `Read ${relative(work, aim)}: the goal that this change is for, and what earlier attempts achieved.${run.goalOf?.policy ? ` The type of the change is one of ${policy.kinds.join(', ')}.` : ''}${decidesAlone(policy, context, io.env) ? ` Ask nothing, because nobody will answer. ${SETTLE}` : ''}`,
+                `Read ${relative(work, aim)}: the goal that this change is for, and what earlier attempts achieved.${run.goalOf?.policy ? ` The type of the change is one of ${policy.kinds.join(', ')}.` : ''}${alone ? ` Ask nothing, because nobody will answer. ${SETTLE}` : ''}`,
                 hopelessLine(run.slug),
               ]
             : []),
@@ -446,7 +448,7 @@ export async function takeTurn(
         })
       }
       const refused = observed.commands.filter((entry) => entry.refused)
-      const seen = refused.filter((entry) => tolerated(entry, project)).length
+      const seen = refused.filter((entry) => tolerated(entry, project, alone)).length
       looks += seen
       cut ||= looks >= MAX_LOOKS || refused.length > seen
       checking ||= observed.commands.some(({ command }) => /\bwl check\b/.test(command))
@@ -493,7 +495,7 @@ export async function takeTurn(
     .map(({ command, read }) => ({
       command,
       reads: read !== undefined,
-      harmless: tolerated({ command, read }, project),
+      harmless: tolerated({ command, read }, project, alone),
       correction: (read === undefined
         ? correctable(command) && 'command'
         : places.every((place) => strayRead(read, place)) && 'read') as Correction | false,
@@ -503,6 +505,7 @@ export async function takeTurn(
   const refusedChecks = looked.filter(({ harmless }) => harmless === 'check')
   const refusedStarts = looked.filter(({ harmless }) => harmless === 'app')
   const refusedCommits = looked.filter(({ harmless }) => harmless === 'commit')
+  const refusedScripts = looked.filter(({ harmless }) => harmless === 'script')
   const delivered = review
     ? Boolean(review.current()?.finished)
     : records.some(({ type }) => DELIVERED[step].includes(type))
@@ -528,19 +531,25 @@ export async function takeTurn(
         (step === 'build' &&
           !review &&
           ((refusedChecks.length > 0 && !checked) ||
-            (refusedStarts.length + refusedCommits.length > 0 && !waitsForResult)))))
+            (refusedStarts.length + refusedCommits.length + refusedScripts.length > 0 &&
+              !waitsForResult)))))
   const deciding =
     serious ??
     (delivered
       ? undefined
       : (others[0] ??
         (gaveUp
-          ? (refusedCommits[0] ?? refusedChecks[0] ?? refusedStarts[0] ?? looked[0])
+          ? (refusedCommits[0] ??
+            refusedChecks[0] ??
+            refusedStarts[0] ??
+            refusedScripts[0] ??
+            looked[0])
           : undefined)))
   const denied = deciding?.command
   const corrects = (): Correction | undefined => {
     const building = step === 'build' && !review
     if (deciding?.harmless === 'app' && review) return 'reviewed app'
+    if (deciding?.harmless === 'script') return building ? 'build script' : 'script'
     if (building && deciding?.harmless === 'commit') {
       const last = findRun(store, root, run.slug)?.lastCheck
       return last?.passed && checkedTree(last, workingTree(work)) ? 'checked commit' : 'commit'
@@ -572,6 +581,7 @@ export async function takeTurn(
             ...(refusedChecks.length ? { checks: refusedChecks.length } : {}),
             ...(refusedStarts.length ? { starts: refusedStarts.length } : {}),
             ...(refusedCommits.length ? { commits: refusedCommits.length } : {}),
+            ...(refusedScripts.length ? { scripts: refusedScripts.length } : {}),
           },
         }
       : {}),

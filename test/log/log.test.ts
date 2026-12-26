@@ -58,7 +58,7 @@ function eventful() {
     },
     turn('plan', { recorded: ['plan.approved'] }),
     turn('build', { refused: true, denied: 'wl status; wl rules' }),
-    turn('build', { corrected: true, looks: { count: 2, first: 'ls', starts: 1 } }),
+    turn('build', { corrected: true, looks: { count: 3, first: 'ls', starts: 1, scripts: 1 } }),
     { type: 'headless.turn-started', step: 'build', reserved: { tokens: 1000, seconds: 60 } },
     {
       type: 'headless.interrupted',
@@ -92,7 +92,7 @@ it('tells the story of a run in the order it happened', async () => {
     'Run continued: opencode fixture/builder',
     'Turn ended, plan: plan.approved (opencode fixture/builder, 60s, 1000 output tokens).',
     'Turn ended, build: no recorded step (opencode fixture/builder, 60s, 1000 output tokens). The client refused wl status; wl rules.',
-    'Turn ended, build, corrected: no recorded step (opencode fixture/builder, 60s, 1000 output tokens). 1 refused look at the repository and 1 refused start of the app, first ls.',
+    'Turn ended, build, corrected: no recorded step (opencode fixture/builder, 60s, 1000 output tokens). 1 refused look at the repository, 1 refused start of the app and 1 refused script, first ls.',
     'Continued after an interruption of the build',
     'Spec approved',
     'Build started on fix/titles',

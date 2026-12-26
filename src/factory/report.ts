@@ -66,6 +66,7 @@ function looksIn(turns: NonNullable<RunState['headless']>['turns']) {
   const checks = looks.reduce((sum, { checks = 0 }) => sum + checks, 0)
   const starts = looks.reduce((sum, { starts = 0 }) => sum + starts, 0)
   const commits = looks.reduce((sum, { commits = 0 }) => sum + commits, 0)
+  const scripts = looks.reduce((sum, { scripts = 0 }) => sum + scripts, 0)
   return {
     looks: {
       count: looks.reduce((sum, { count }) => sum + count, 0),
@@ -73,6 +74,7 @@ function looksIn(turns: NonNullable<RunState['headless']>['turns']) {
       ...(checks ? { checks } : {}),
       ...(starts ? { starts } : {}),
       ...(commits ? { commits } : {}),
+      ...(scripts ? { scripts } : {}),
     },
   }
 }
