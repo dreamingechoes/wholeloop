@@ -4,6 +4,7 @@
 import { basename, dirname, extname, posix } from 'node:path'
 import type { Check } from '../check/config.js'
 import { matchesTestPath } from '../check/test-paths.js'
+import { fileCount, type TestResults } from '../check/tests.js'
 import type { ConventionFile } from '../contracts/conventions.js'
 import type { Value } from '../contracts/schema.js'
 import type { alteredCheck } from '../contracts/shared.js'
@@ -283,14 +284,14 @@ export function alteredChecks(compared: Compared): Altered[] {
 export const incomparable = (altered: readonly Altered[]) =>
   new Set(altered.flatMap(({ checks = [] }) => checks))
 
-/** The tests that passed on the base, by check. */
+/** The tests that passed on the base, by check. A name that several have is there several times. */
 export type RanBefore = Record<string, string[]>
 
 export interface TestsCompared
   extends Pick<Compared, 'changed' | 'before' | 'after' | 'testPaths'> {
   ran: RanBefore | null
   /** What each check says now, or no names when it cannot be read. */
-  now: ReadonlyMap<string, ReadonlyMap<string, 'passed' | 'failed' | 'skipped'>>
+  now: ReadonlyMap<string, TestResults>
   /** Something else that decides changed, so a test can go without a change in its file. */
   altered: boolean
   /** The names are from exactly this base. After an update, the base itself can have removed one. */
@@ -306,6 +307,56 @@ const last = (name: string) =>
     .split(/\s+[>›]\s+|::/)
     .at(-1)
     ?.trim() ?? name
+
+/**
+ * Gives each test of the base one of its own now: the one with its full name, or else a new one with its
+ * last name, because a test can move to another file or group. The rest have no pair.
+ */
+function unpaired(names: readonly string[], results: TestResults) {
+  const left = new Map(
+    [...results.times].map(([name, { passed, failed, skipped }]) => [
+      name,
+      { ran: passed + failed, skipped },
+    ]),
+  )
+  const pair = (from: typeof left, name: string): 'ran' | 'skipped' | null => {
+    const own = from.get(name)
+    const how = own?.ran ? 'ran' : own?.skipped ? 'skipped' : null
+    if (own && how) own[how] -= 1
+    return how
+  }
+  const skipped: string[] = []
+  const rest = names.filter((name) => {
+    const how = pair(left, name)
+    if (how === 'skipped') skipped.push(name)
+    return !how
+  })
+  const moved: typeof left = new Map()
+  for (const [name, { ran, skipped }] of left) {
+    const own = moved.get(last(name)) ?? { ran: 0, skipped: 0 }
+    moved.set(last(name), { ran: own.ran + ran, skipped: own.skipped + skipped })
+  }
+  const files = new Map(
+    [...left.keys()].flatMap((name) => {
+      const now = fileCount(name)
+      return now ? [[now.file, now]] : []
+    }),
+  )
+  const gone = rest.filter((name) => {
+    const was = fileCount(name)
+    const now = was && files.get(was.file)
+    if (was && now) {
+      if (now.ran >= was.ran) return false
+      if (now.ran + now.skipped < was.ran + was.skipped) return true
+      skipped.push(name)
+      return false
+    }
+    const how = pair(moved, last(name))
+    if (how === 'skipped') skipped.push(name)
+    return !how
+  })
+  return { gone, skipped }
+}
 
 /** The tests that ran on the base and do not run any more. Pure. */
 export function goneTests(compared: TestsCompared): Altered[] {
@@ -326,9 +377,7 @@ export function goneTests(compared: TestsCompared): Altered[] {
       continue
     }
     read.add(check)
-    const known = new Set([...results.keys()].map(last))
-    const skipped = names.filter((name) => results.get(name) === 'skipped')
-    const gone = names.filter((name) => !results.has(name) && !known.has(last(name)))
+    const { gone, skipped } = unpaired(names, results)
     for (const [group, one, many] of [
       [gone, 'test no longer runs', 'tests no longer run'],
       [skipped, 'test is now skipped', 'tests are now skipped'],
@@ -337,7 +386,11 @@ export function goneTests(compared: TestsCompared): Altered[] {
       for (const name of group) {
         const words = last(name)
         const only = sameBase && files.length === 1 ? files[0] : undefined
-        const own = files.find((path) => before(path)?.includes(words)) ?? only ?? null
+        const own =
+          files.find((path) => name.includes(path)) ??
+          files.find((path) => before(path)?.includes(words)) ??
+          only ??
+          null
         // A name with a date or a folder in it changes by itself, and no file of its test did.
         if (own === null && group === gone && !(sameBase && (altered || files.length))) continue
         byFile.set(own, [...(byFile.get(own) ?? []), words])

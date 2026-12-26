@@ -117,6 +117,21 @@ export interface Change {
 const plain = (text: string) => text.replace(/\s+/g, ' ').trim()
 const quoted = (lines: readonly string[]) => lines.map((line) => `“${line}”`).join(', ')
 
+/**
+ * Whether both links are of one task. Some trackers write its title after its id, so what follows the id
+ * does not count.
+ */
+function sameLink(id: string, one: string, other: string): boolean {
+  const place = (link: string) => {
+    if (!URL.canParse(link)) return link
+    const { host, pathname, search } = new URL(link.toLowerCase())
+    const parts = pathname.split('/').filter(Boolean)
+    const at = parts.lastIndexOf(id.toLowerCase())
+    return at < 0 ? [host, ...parts, search].join('/') : [host, ...parts.slice(0, at + 1)].join('/')
+  }
+  return place(one) === place(other)
+}
+
 /** What changed since the factory took the task. */
 export function compareTask(
   before: Tracker,
@@ -129,7 +144,13 @@ export function compareTask(
   const added =
     taken || !people ? [] : (item.assignees ?? []).filter((name) => !people.includes(name))
   const asked = changedRequest(before, item)
+  // Another project can have a task with the same number.
+  const elsewhere =
+    before.id === item.id && before.url && item.url && !sameLink(item.id, before.url, item.url)
   const stops = [
+    ...(elsewhere
+      ? [`The tracker answers with ${item.url}, and the task was taken from ${before.url}.`]
+      : []),
     ...(state === 'closed' ? ['It was closed.'] : []),
     ...(added.length ? [`It was assigned to ${added.join(', ')}.`] : []),
     ...(asked.added.length ? [`It asks for something new: ${quoted(asked.added)}.`] : []),

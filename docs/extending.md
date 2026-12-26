@@ -152,7 +152,7 @@ console.log(JSON.stringify({
 '
 ```
 
-Print the text in the same way as the queue does, because `wl` compares both. The command ends with another code than 0
+Print the text and the link in the same way as the queue does, because `wl` compares both. The command ends with another code than 0
 when the task cannot be read. Every recipe that has a queue brings this command, and a policy keeps the one that you had
 when you granted it.
 

@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { type Altered, alteredChecks, alteredLines, goneTests } from '../../src/build/altered.js'
 import { conventionCatalog } from '../../src/check/conventions.js'
+import { TestResults } from '../../src/check/tests.js'
 
 type Files = Record<string, string>
 const TESTS = ['test/**', '**/*.test.*', '**/*_test.*', '**/test_*.*']
@@ -198,7 +199,7 @@ describe('what is not reported', () => {
 describe('tests that ran before', () => {
   const gone = (
     ran: string[] | null,
-    now: Record<string, 'passed' | 'skipped'> | null,
+    now: Record<string, 'passed' | 'skipped'> | [string, 'passed' | 'skipped'][] | null,
     [before, after]: [Files, Files],
     given: object = {},
   ) =>
@@ -206,9 +207,14 @@ describe('tests that ran before', () => {
       changed: Object.keys(before),
       ...{ before: at(before), after: at(after), testPaths: TESTS },
       ran: ran && { test: ran },
-      now: new Map([['test', new Map(Object.entries(now ?? {}))]]),
+      now: new Map([['test', results(Array.isArray(now) ? now : Object.entries(now ?? {}))]]),
       ...{ altered: false, sameBase: true, ...given },
     })
+  const results = (all: [string, 'passed' | 'skipped'][]) => {
+    const found = new TestResults()
+    for (const [name, status] of all) found.say(name, status)
+    return found
+  }
   const edited: [Files, Files] = [
     { 'a.test.js': "test('one') test('two') test('six')", 'b.test.js': "test('three')" },
     { 'a.test.js': "test('one')", 'b.test.js': '' },
@@ -235,6 +241,61 @@ describe('tests that ran before', () => {
   it('does not miss a test that went to another file or another group', () => {
     const now = { 'b.test.js > group > two': 'passed', one: 'passed' } as const
     expect(gone(['a.test.js > two', 'one'], now, edited)).toEqual([])
+  })
+
+  it('names the one that went when another has the same name', () => {
+    const [cart, login] = ['cart.test.js > empty', 'login.test.js > empty']
+    const files: [Files, Files] = [
+      { 'cart.test.js': "test('empty')", 'login.test.js': "test('empty')" },
+      { 'cart.test.js': '//', 'login.test.js': '' },
+    ]
+    const lost = [said('login.test.js', '1 test no longer runs: empty')]
+    expect(gone([cart, login], { [cart]: 'passed' }, files)).toEqual(lost)
+    // The one that is left moved too, and still is only one.
+    expect(gone([cart, login], { 'new.test.js > empty': 'passed' }, files)).toHaveLength(1)
+    // A runner that prints only the last name says both in the same way.
+    const [both, one] = [['empty', 'empty'], [['empty', 'passed']]] as const
+    expect(
+      gone(
+        [...both],
+        [...one].map(([name, status]) => [name, status]),
+        files,
+      ),
+    ).toEqual([said('cart.test.js', '1 test no longer runs: empty')])
+    expect(
+      gone(
+        [...both],
+        both.map((name) => [name, 'passed']),
+        files,
+      ),
+    ).toEqual([])
+  })
+
+  it('names one that still passes in a place and is skipped in another', () => {
+    const now: [string, 'passed' | 'skipped'][] = [
+      ['one', 'skipped'],
+      ['one', 'passed'],
+    ]
+    expect(gone(['one', 'one'], now, edited)).toEqual([
+      said('a.test.js', '1 test is now skipped: one'),
+    ])
+    // It was skipped there before too.
+    expect(gone(['one'], now, edited)).toEqual([])
+    expect(gone(['a.test.js > two'], { 'b.test.js > two': 'skipped' }, edited)).toEqual([
+      said('a.test.js', '1 test is now skipped: two'),
+    ])
+  })
+
+  it.each([
+    ['one more', '(3 tests)', null],
+    ['as many', '(2 tests)', null],
+    ['one less', '(1 test)', '1 test no longer runs: a.test.js (2 tests)'],
+    ['one skipped', '(2 tests | 1 skipped)', '1 test is now skipped: a.test.js (2 tests)'],
+    ['one more, and it is skipped', '(3 tests | 1 skipped)', null],
+  ])('reads a runner that only counts the tests of each file: %s', (_name, now, reason) => {
+    expect(gone(['a.test.js (2 tests)'], { [`a.test.js ${now}`]: 'passed' }, edited)).toEqual(
+      reason ? [said('a.test.js', reason)] : [],
+    )
   })
 
   it('says nothing of a name that changes by itself', () => {

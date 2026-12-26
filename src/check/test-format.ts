@@ -2,7 +2,7 @@
 // "passed=DONE {name} in {any};failed=BROKEN {name}". It is a line and not a regular expression, because
 // it is copied from the output by a person who does not have to know one.
 import { ANSI } from '../shared/text.js'
-import type { TestStatus } from './tests.js'
+import { TestResults, type TestStatus } from './tests.js'
 
 export type TestLines = { status: TestStatus; pattern: RegExp }[]
 const KINDS: readonly TestStatus[] = ['failed', 'skipped', 'passed']
@@ -48,12 +48,12 @@ export function testLines(value: string): TestLines | { problem: string } {
 export const outputLines = (output: string) => output.replace(ANSI, '').split(/\r\n?|\n/)
 
 export function formatResults(lines: readonly string[], format: TestLines) {
-  const results = new Map<string, TestStatus>()
+  const results = new TestResults()
   for (const line of lines)
     for (const { status, pattern } of format) {
       const name = pattern.exec(line)?.[1]?.trim()
       if (!name) continue
-      if (results.get(name) !== 'failed') results.set(name, status)
+      results.say(name, status)
       break
     }
   return results

@@ -740,6 +740,7 @@ again before it opens or updates the draft, before it marks it ready, and at the
 | --- | --- |
 | The task is open and asks for the same | Goes on |
 | It was closed | Stops and tells you. The work stays where it is |
+| It has the same number and its link is of another place, as a task of another project has | Stops and shows both links. A link that only has another title is the same one |
 | Somebody has it now who did not have it before, unless `queue-assigned` is `take` | Stops and names that person |
 | Its acceptance criteria, or how it is measured, changed | Stops and shows the difference |
 | Another part of its text changed | Goes on, and the pull request has a note |

@@ -40,6 +40,28 @@ it.each([
     open({ assignees: ['ada', 'grace'] }),
     ['It was assigned to grace.'],
   ],
+  [
+    'the same number in another project',
+    task({ id: '31', url: 'https://tracker.example/one/issues/31' }),
+    open({ id: '31', url: 'https://tracker.example/two/issues/31' }),
+    [
+      'The tracker answers with https://tracker.example/two/issues/31, and the task was taken from https://tracker.example/one/issues/31.',
+    ],
+  ],
+  [
+    'the same number in another project, with the number in the query',
+    task({ id: '31', url: 'https://tracker.example/one?task=31' }),
+    open({ id: '31', url: 'https://tracker.example/two?task=31' }),
+    [expect.stringContaining('/two?task=31')],
+  ],
+  [
+    'a link with another title in it',
+    task({ url: 'https://tracker.example/team/issue/T-1/trim-titles' }),
+    open({ url: 'https://tracker.example/team/issue/T-1/trim-every-title' }),
+    [],
+  ],
+  ['a link with other capitals', task(), open({ url: 'https://Tracker.example/t-1/' }), []],
+  ['no link now', task(), open({ url: '' }), []],
   ['nobody now', task({ assignees: ['ada'] }), open({ assignees: [] }), []],
   // A queue that never said who has a task cannot tell a new person from an old one.
   ['people that nobody said before', task(), open({ assignees: ['ada'] }), []],
@@ -144,6 +166,16 @@ it('asks the command of a tracker that it does not know, wherever the card is', 
   expect(await taskNow(t.place, t.run({ tasksAccepted }), t.grant())).toMatchObject({
     is: 'changed',
   })
+  // The number says nothing of which project it is from, and the person can say that it is this one.
+  t.write('T-1', { ...task({ url: 'https://tracker.example/renamed/T-1' }), state: 'open' })
+  const renamed = await taskNow(t.place, t.run(), t.grant())
+  expect(renamed).toMatchObject({
+    is: 'changed',
+    message: expect.stringContaining('/renamed/T-1, and the task was taken from'),
+    next: expect.stringContaining('--reply "go on"'),
+  })
+  const renaming = { tasksAccepted: renamed.is === 'changed' ? [renamed.task] : [] }
+  expect((await taskNow(t.place, t.run(renaming), t.grant())).is).toBe('same')
   t.write('T-1', 'Sign in first')
   expect((await taskNow(t.place, t.run(), t.grant())).is).toBe('unread')
   expect(readFileSync(join(t.store, 'asked'), 'utf8')).toContain(`${task().url}\n`)

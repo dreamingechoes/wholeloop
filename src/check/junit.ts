@@ -1,6 +1,6 @@
 // Reads the names of the tests in a report with the JUnit format, which most tools of any language can
 // write (#640). It takes the few facts that a criterion needs, so it is not an XML parser.
-import type { TestStatus } from './tests.js'
+import { TestResults, type TestStatus } from './tests.js'
 
 const ATTRIBUTES = `(?:"[^"]*"|'[^']*'|[^'">])*?`
 const CASE = new RegExp(`<testcase\\b(${ATTRIBUTES})(?:/>|>([\\s\\S]*?)</testcase>)`, 'g')
@@ -13,8 +13,8 @@ const decoded = (text: string) =>
     return code <= 0x10ffff ? String.fromCodePoint(code) : whole
   })
 
-export function junitResults(xml: string): Map<string, TestStatus> {
-  const results = new Map<string, TestStatus>()
+export function junitResults(xml: string): TestResults {
+  const results = new TestResults()
   // What a test printed can have any text, also the one of another result.
   const text = xml.replace(/<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>/g, '')
   for (const [, attributes = '', inside = ''] of text.matchAll(CASE)) {
@@ -32,7 +32,7 @@ export function junitResults(xml: string): Map<string, TestStatus> {
       : /<skipped\b/.test(inside) || /^(?:skipped|disabled|notrun|ignored)$/i.test(of('status'))
         ? 'skipped'
         : 'passed'
-    if (results.get(full) !== 'failed') results.set(full, status)
+    results.say(full, status)
   }
   return results
 }

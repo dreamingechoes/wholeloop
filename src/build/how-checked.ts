@@ -33,7 +33,7 @@ function known(store: string, root: string): Ran[] {
   }
 }
 
-/** Keeps the names of the tests that passed on a base. */
+/** Keeps the names of the tests that passed on a base, each one as many times as it did. */
 export function rememberTests(
   store: string,
   root: string,
@@ -43,7 +43,7 @@ export function rememberTests(
   const tests = Object.fromEntries(
     checks.map((check) => [
       check.name,
-      [...testsOf(check)].flatMap(([name, status]) => (status === 'passed' ? [name] : [])),
+      [...testsOf(check).times].flatMap(([name, { passed }]) => Array<string>(passed).fill(name)),
     ]),
   )
   const others = known(store, root).filter((one) => one.tree !== tree)

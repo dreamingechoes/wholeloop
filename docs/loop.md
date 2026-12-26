@@ -805,6 +805,12 @@ This change alters how it is checked:
 | Anything else that decides | You name it: `wl config set check-files "ci/**,rules/**"` |
 | Tests that ran on the base, and are skipped or do not run now | Their names, when `wl` can read them. If not, the test files that were deleted |
 
+Each test of the base needs one of its own now. One that went to another file or group is paired with a new one that has the
+same last name, so moving a test is not reported, and a second test with the name of one that was deleted does not hide it.
+When a tool only says how many tests a file has, their number is compared.
+A name that has several results in a report failed if any of them failed. If not, it passed when any of them passed, and
+the ones that are skipped now are reported too.
+
 Another part of the same file, such as a new dependency, is not reported. Many of these changes are right, so nothing is
 refused. But a test that runs in another way on the base cannot say that it fails without the change, so its criterion says
 that it was not tried and why. The fix of a [signal](autonomy.md#let-the-factory-correct-what-fails) always needs that proof. A policy leaves these changes to you, unless you
