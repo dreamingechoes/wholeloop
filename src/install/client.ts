@@ -17,8 +17,10 @@ import {
   type InstallRecord,
   type InstallResult,
   installFiles,
+  onDisk,
   readRecord,
   recordAccess,
+  retiredFiles,
   sha256,
 } from './files.js'
 import { SKILLS } from './skills.js'
@@ -55,6 +57,7 @@ export function skillsState(
   if (!record) return null
   const recorded = new Map(record.files.map((file) => [file.path, file.sha256]))
   const present = record.files.filter((file) => existsSync(join(dir, file.path)))
+  const files = skillFiles()
   return {
     dir,
     record,
@@ -63,9 +66,9 @@ export function skillsState(
       .map(({ path }) => path),
     missing: record.files.filter((file) => !present.includes(file)).map(({ path }) => path),
     older: record.version !== VERSION,
-    changed: Object.entries(skillFiles()).some(
-      ([path, content]) => recorded.get(path) !== sha256(content),
-    ),
+    changed:
+      Object.entries(files).some(([path, content]) => recorded.get(path) !== sha256(content)) ||
+      onDisk(dir, retiredFiles(record, files)).same.length > 0,
   }
 }
 
@@ -180,6 +183,9 @@ export function installedLines(
     result.status === 'already installed'
       ? `Already installed: ${names} for ${adapter.label} (${scope} scope).`
       : `Installed ${names} for ${adapter.label} (${scope} scope).`,
+    ...result.removed.map(
+      (path) => `Removed ${join(dir, path)}, which this version no longer brings.`,
+    ),
     ...result.kept.map((path) => `Kept your edited ${join(dir, path)}.`),
     // The same test as wl doctor, so the two never disagree about whether the rule is there.
     ...(rule
