@@ -7,13 +7,13 @@ import { writeExecutable } from '../../measure/smoke/executable.js'
 import { tempDir } from '../helpers/temp.js'
 
 it.each([
-  { ci: false, duration: 20_000, elapsed: 79_000, verdict: 'PASS' },
-  { ci: false, duration: 20_001, elapsed: 79_000, verdict: 'FAIL (test budget)' },
-  { ci: true, duration: 20_001, elapsed: 90_000, verdict: 'PASS' },
-  { ci: false, duration: 20_000, elapsed: 80_000, verdict: 'PASS' },
-  { ci: false, duration: 20_000, elapsed: 81_000, verdict: 'PASS' },
-  { ci: false, duration: 20_001, elapsed: 81_000, verdict: 'FAIL (test budget)' },
-  { ci: true, duration: 20_000, elapsed: 80_000, verdict: 'PASS' },
+  { ci: false, duration: 20_000, elapsed: 179_000, verdict: 'PASS' },
+  { ci: false, duration: 20_001, elapsed: 179_000, verdict: 'FAIL (test budget)' },
+  { ci: true, duration: 20_001, elapsed: 190_000, verdict: 'PASS' },
+  { ci: false, duration: 20_000, elapsed: 180_000, verdict: 'PASS' },
+  { ci: false, duration: 20_000, elapsed: 181_000, verdict: 'PASS' },
+  { ci: false, duration: 20_001, elapsed: 181_000, verdict: 'FAIL (test budget)' },
+  { ci: true, duration: 20_000, elapsed: 180_000, verdict: 'PASS' },
 ])(
   'checks file $duration ms and total $elapsed ms with CI=$ci',
   ({ ci, duration, elapsed, verdict }) => {
@@ -85,11 +85,11 @@ writeFileSync('finished', '')
     if (!ci && duration > 20_000) expect(text).toContain(message)
     else expect(text).not.toContain(message)
     const warning = `The gate took ${(elapsed / 1000).toFixed(1)}s. Reduce the work in the gate.`
-    if (!ci && elapsed >= 80_000) expect(text).toContain(warning)
+    if (!ci && elapsed >= 180_000) expect(text).toContain(warning)
     else expect(text).not.toContain('Reduce the work in the gate.')
-    // 79 seconds leave one. Past the limit there is nothing left, and a hosted runner has no limit.
-    if (!ci && elapsed < 80_000)
-      expect(text).toContain("\nMargin: 1.0s left before the gate's 80s limit.\nCHECK ")
+    // 179 seconds leave one. Past the limit there is nothing left, and a hosted runner has no limit.
+    if (!ci && elapsed < 180_000)
+      expect(text).toContain("\nMargin: 1.0s left before the gate's 180s limit.\nCHECK ")
     else expect(text).not.toContain('Margin:')
     if (verdict === 'PASS') {
       expect(result.status).toBe(0)

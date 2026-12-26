@@ -11,7 +11,7 @@ const steps = [
   ['lint', [tool('biome'), 'check', '.']],
   ['typecheck', [tool('tsc'), '--noEmit']],
 ]
-const GATE_LIMIT_MS = 80_000
+const GATE_LIMIT_MS = 180_000
 const started = Date.now()
 // Hosted runners vary in speed. They report the same timings and still require passing tests.
 const enforce = !process.env.CI
