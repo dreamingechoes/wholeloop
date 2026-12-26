@@ -169,6 +169,10 @@ export function readProof(id: string, { store, env, now, output = false }: Proof
   }
   const run = onCommit(found, log, tree)
   const checked = Boolean(tree && run.lastCheck?.passed && checkedTree(run.lastCheck, tree))
+  const checkedAt = checked
+    ? log.filter((event) => event.type === 'check.recorded' && event.passed).at(-1)?.at
+    : undefined
+  const merged = (run.merge ?? run.policyMerge ?? run.integrated)?.commit
   const text = readRunFile(store, id, writtenFile(run)) ?? ''
   const spec = parseSpec(text)
   if (run.outside)
@@ -226,6 +230,8 @@ export function readProof(id: string, { store, env, now, output = false }: Proof
   const proof = clean.walk({
     ...{ wl: VERSION, written: new Date(now).toISOString(), recorded: log.at(-1)?.at ?? '' },
     ...{ run: id, slug, title, kind: run.workType, commit, tree, checked },
+    ...(checkedAt ? { checkedAt } : {}),
+    ...(merged ? { merged } : {}),
     ...(run.pr ? { request: { name: requestName(root, env), number: run.pr.number } } : {}),
     ...(asked ? { asked } : {}),
     criteria: run.outside ? [] : criteriaOf(run, spec.sections.get('Acceptance criteria') ?? ''),

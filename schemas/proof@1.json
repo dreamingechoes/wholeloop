@@ -43,6 +43,12 @@
     "checked": {
       "type": "boolean"
     },
+    "checkedAt": {
+      "type": "string"
+    },
+    "merged": {
+      "type": "string"
+    },
     "request": {
       "type": "object",
       "properties": {

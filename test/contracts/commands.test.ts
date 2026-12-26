@@ -753,6 +753,14 @@ Flag: flag.checkout
   { name: name('log'), args: ['log', 'email-signup'] },
   { name: name('view'), args: ['view'] },
   { name: name('proof'), args: ['view', SLUG, '--json'] },
+  {
+    name: name('proof-check'),
+    args: ['view', '--verify', 'proof.html', '--again', '--yes'],
+    async before({ repo, env }) {
+      const written = await run(['view', SLUG, '--to', 'proof.html'], memoryIo(repo, env))
+      if (written !== 0) throw new Error('Expected the proof of the change.')
+    },
+  },
   { name: name('drop'), args: ['drop', 'weekly-digest', 'Nobody asked for it'] },
   { name: name('drop'), args: ['drop', SCOPED, 'The site closes'] },
   { name: name('log'), args: ['log'] },

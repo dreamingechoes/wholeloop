@@ -1,0 +1,149 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/proof-check@1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "wholeloop/proof-check@1"
+    },
+    "slug": {
+      "type": "string"
+    },
+    "commit": {
+      "type": "string"
+    },
+    "speaks": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "text": {
+      "enum": ["same", "not compared"]
+    },
+    "files": {
+      "enum": ["same", "different", "not checked", "not here"]
+    },
+    "merged": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "enum": ["same files", "same change", "different", "not there"]
+        },
+        "branch": {
+          "type": "string"
+        },
+        "commit": {
+          "type": "string"
+        },
+        "between": {
+          "type": "object",
+          "properties": {
+            "count": {
+              "type": "number"
+            },
+            "commits": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": ["count", "commits"],
+          "additionalProperties": false
+        },
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": ["state", "branch"],
+      "additionalProperties": false
+    },
+    "again": {
+      "type": "object",
+      "properties": {
+        "passed": {
+          "type": "boolean"
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "said": {
+                "enum": ["passed", "failed", "nothing"]
+              },
+              "now": {
+                "enum": ["passed", "failed", "could not run"]
+              }
+            },
+            "required": ["name", "said", "now"],
+            "additionalProperties": false
+          }
+        },
+        "criteria": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "type": "string"
+              },
+              "said": {
+                "type": "string"
+              },
+              "now": {
+                "enum": ["holds", "does not hold", "cannot be repeated here"]
+              },
+              "same": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "why": {
+                "type": "string"
+              }
+            },
+            "required": ["text", "said", "now", "same", "why"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["passed", "checks", "criteria"],
+      "additionalProperties": false
+    },
+    "lines": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "mark": {
+            "enum": ["yes", "no", "unknown", "note"]
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": ["mark", "text"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["schema", "slug", "commit", "speaks", "text", "files", "merged", "lines"],
+  "additionalProperties": false
+}

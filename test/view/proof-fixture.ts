@@ -91,8 +91,10 @@ export interface Change {
 }
 
 /** A repository with the commit of the change, and an empty store. */
-export function changed(): Change {
+/** `files` are there before the change, for a case that runs something in the repository. */
+export function changed(files: Record<string, string> = {}): Change {
   const repo = tempRepo({
+    ...files,
     'products.js': 'module.exports = (list) => list\n',
     'README.md': '# Orders\n',
   })

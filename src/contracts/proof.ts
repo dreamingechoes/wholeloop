@@ -103,6 +103,10 @@ export const proofReport = object({
   tree: nullable(string),
   /** Whether the checks passed on exactly the files of that commit. */
   checked: boolean,
+  /** When they did. */
+  checkedAt: optional(string),
+  /** The commit that brought it to its branch, when the record knows it. */
+  merged: optional(string),
   request: optional(object({ name: string, number: number })),
   asked: optional(string),
   criteria: array(proofCriterion),

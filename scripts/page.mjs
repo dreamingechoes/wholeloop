@@ -49,6 +49,21 @@ export function readPage(root) {
   ])
 }
 
+/**
+ * How the page is drawn, in one word (#686). Two pages with the same one say the same data in the same
+ * way, so a text can be compared with its data. The version of wl cannot tell it: it changes for other
+ * reasons, and not for each change of the page before a release.
+ */
+function formOf(dir) {
+  const { outputFiles } = buildSync({
+    ...{ entryPoints: [join(dir, 'page.ts')], bundle: true, minify: true, write: false },
+    ...{ format: 'esm', platform: 'node', target: 'es2022', logLevel: 'warning' },
+  })
+  const hash = createHash('sha256').update(outputFiles[0].contents)
+  for (const name of ['proof.html', 'proof.css']) hash.update(readFileSync(join(dir, name)))
+  return hash.digest('hex').slice(0, 16)
+}
+
 /** The page of a proof (#685), which has no script: only its style is allowed. */
 export function readProof(root) {
   const dir = join(root, 'src', 'view', 'proof')
@@ -63,6 +78,7 @@ export function readProof(root) {
   return filled(join(dir, 'proof.html'), [
     ['http-equiv="Content-Security-Policy" content="', policy],
     ['<style>', style],
+    ['name="wholeloop-page" content="', formOf(dir)],
     ['id="proof">', '__DATA__'],
   ])
 }

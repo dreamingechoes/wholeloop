@@ -78,6 +78,7 @@ wl view [<slug>] [--no-open]
 wl view --json
 wl view <slug> --to <file> [--with output [--yes]] [--json]
 wl view <slug> --json [--with output]
+wl view --verify <file> [--again [--yes]] [--json]
 ```
 
 ### wl log

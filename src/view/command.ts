@@ -11,6 +11,7 @@ import { mainRoot } from '../shared/git.js'
 import { storeRoot } from '../state/location.js'
 import { amount, clock } from './page/model.js'
 import { PROOF_JSON, PROOF_USAGE, proofCommand } from './proof/command.js'
+import { VERIFY_USAGE, verifyCommand } from './proof/verify.js'
 import { readView } from './read.js'
 import type { ViewReport } from './report.js'
 import { writePage } from './write.js'
@@ -40,7 +41,7 @@ function named({ work, projects }: ViewReport, slug: string, io: Io): string {
 
 export const viewCommand: Command = {
   summary: 'See all the work of every project in a page',
-  usage: [USAGE, JSON_USAGE, PROOF_USAGE, PROOF_JSON],
+  usage: [USAGE, JSON_USAGE, PROOF_USAGE, PROOF_JSON, VERIFY_USAGE],
   async run(args, io) {
     const { values, positionals } = parse(
       args,
@@ -50,11 +51,26 @@ export const viewCommand: Command = {
         to: { type: 'string' },
         with: { type: 'string' },
         yes: { type: 'boolean' },
+        verify: { type: 'string' },
+        again: { type: 'boolean' },
       },
-      [USAGE, JSON_USAGE, PROOF_USAGE].join(' | '),
+      [USAGE, JSON_USAGE, PROOF_USAGE, VERIFY_USAGE].join(' | '),
       true,
     )
     const [slug, ...more] = positionals
+    if (values.verify !== undefined) {
+      const { verify, again = false, yes = false, json = false } = values
+      if (
+        !verify ||
+        slug ||
+        values.to !== undefined ||
+        values.with !== undefined ||
+        values['no-open']
+      )
+        throw usageError('--verify needs only the file of a proof.', VERIFY_USAGE)
+      return verifyCommand(io, verify, { again, yes, json })
+    }
+    if (values.again) throw usageError('--again needs --verify and a file.', VERIFY_USAGE)
     if (more.length) throw usageError('Name one piece of work.', USAGE)
     if (values.json && values['no-open'])
       throw usageError('--json opens nothing.', slug ? PROOF_JSON : JSON_USAGE)
