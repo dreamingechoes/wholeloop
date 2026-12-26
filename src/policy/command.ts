@@ -20,8 +20,8 @@ import { routineUse, useLine } from '../maintenance/grant.js'
 import { REHEARSE, rehearse } from '../rehearse/command.js'
 import { requireRehearsal, standingLine, standingOf, withOptions } from '../rehearse/record.js'
 import { buildGate, reviewRounds } from '../run/clients.js'
-import { isOwnTerminal } from '../run/guard.js'
 import { differenceLines, seenLines } from '../seen/words.js'
+import { confirmed, inOwnTerminal } from '../shared/person.js'
 import { signalUseLine, signalUseOf } from '../signals/grant.js'
 import { signalPreference } from '../signals/sources.js'
 import { storeRoot } from '../state/location.js'
@@ -223,24 +223,20 @@ const checkChangeLines = ({ review, checkChanges }: Policy) =>
           : 'A change that alters how it is checked waits for you. --check-changes lets the policy accept it.',
       ]
 
-/** The person reads what each later point does before they give it, wherever they give it from. */
-async function confirmLater(
-  conditions: readonly string[],
+/** The person reads what a policy gives before they give it, wherever they give it from. */
+async function confirmGrant(
+  { later, all }: { later: readonly string[]; all: readonly string[] },
   given: { summary: string; json: boolean | undefined },
   root: string,
   io: Io,
 ): Promise<void> {
-  requirePerson(root, io, given.summary, 'ask the person to run it in their own terminal.')
+  if (later.length)
+    requirePerson(root, io, given.summary, 'ask the person to run it in their own terminal.')
   // A caller that reads the answer still has a person in front, who sees this before it is given.
-  ;(given.json ? io.err : io.out)(conditions.join('\n'))
-  if (given.json || !io.line || !isOwnTerminal(io.env)) return
-  const answer = await io.line('Grant it? [y/N] ')
-  if (!/^y(?:es)?$/i.test(answer?.trim() ?? ''))
-    throw new CliError(
-      'The policy was not granted.',
-      EXIT.refused,
-      'run it again when you want it.',
-    )
+  const say = given.json ? io.err : io.out
+  if (inOwnTerminal(io)) say(all.join('\n'))
+  else if (later.length) say(later.join('\n'))
+  await confirmed(io, 'Grant it?', 'The policy was not granted')
 }
 
 /** Before the policy is written, so that nothing starts with one whose limits do not hold. */
@@ -259,10 +255,17 @@ async function tryBefore(policy: Policy, io: Io, root: string, store: string) {
   )
 }
 
+const NOT_GRANTED = 'nothing was granted'
+
 async function grant(args: string[], io: Io, root: string, store: string) {
   const { policy, summary, values } = proposedPolicy(args, io, root, store, {
     asked: () =>
-      personDecides(root, io, Date.parse(storedPolicy(store, root)?.changedAt ?? '') || 0),
+      personDecides(
+        root,
+        io,
+        Date.parse(storedPolicy(store, root)?.changedAt ?? '') || 0,
+        NOT_GRANTED,
+      ),
     rules: mergeRulesOf,
   })
   if (values.preview) {
@@ -276,11 +279,27 @@ async function grant(args: string[], io: Io, root: string, store: string) {
     args.filter((arg) => arg !== '--json'),
   )
   const conditions = conditionsOf(policy)
-  if (conditions.length) await confirmLater(conditions, { summary, json: values.json }, root, io)
+  const lines = { later: conditions, all: givenLines(policy, io, root, store) }
+  await confirmGrant(lines, { summary, json: values.json }, root, io)
   if (values.isolated) await tryBefore(policy, io, root, store)
   writeRepositoryState(store, 'policy', root, policy)
   keepGrant(store, policy.id, policy)
   return show(io, root, store, values.json, enoughFor(readSamples(store).items, root, policy))
+}
+
+/** What a policy lets wl do, in the words that the person reads before they give it. */
+const givenLines = (policy: Policy, io: Io, root: string, store: string) => {
+  const reach = reachOf(policy, root, store, io.env)
+  return [
+    `It ends at ${reach.endpoint}, in ${policy.expiresAt.slice(0, 10)}. Points: ${[...policy.points, ...laterPoints(policy)].join(', ') || 'none'}.`,
+    `Kinds: ${policy.kinds.join(', ')}. Paths: ${policy.paths.join(', ')}. Forbidden: ${policy.forbid.join(', ') || 'none declared'}.`,
+    `For each change: ${policy.attempts} attempts, ${policy.maxDiff} changed lines, ${policy.tokens.run} output tokens and ${policy.seconds.run}s.`,
+    `For each day: ${policy.runs} runs, ${policy.tokens.day} output tokens and ${policy.seconds.day}s.`,
+    ...reviewLines(policy, root, store, io.env),
+    ...checkChangeLines(policy),
+    ...reservedLines(policy, { root, store, env: io.env }),
+    ...conditionsOf(policy),
+  ]
 }
 
 /** What a grant would let wl do. It writes no policy, so the person can read it first. */
@@ -307,14 +326,7 @@ function preview(
     io.out(
       [
         'Nothing is granted yet. This is what the policy would let wl do:',
-        `It ends at ${reach.endpoint}, in ${policy.expiresAt.slice(0, 10)}. Points: ${[...policy.points, ...laterPoints(policy)].join(', ') || 'none'}.`,
-        `Kinds: ${policy.kinds.join(', ')}. Paths: ${policy.paths.join(', ')}. Forbidden: ${policy.forbid.join(', ') || 'none declared'}.`,
-        `For each change: ${policy.attempts} attempts, ${policy.maxDiff} changed lines, ${policy.tokens.run} output tokens and ${policy.seconds.run}s.`,
-        `For each day: ${policy.runs} runs, ${policy.tokens.day} output tokens and ${policy.seconds.day}s.`,
-        ...reviewLines(policy, root, store, io.env),
-        ...checkChangeLines(policy),
-        ...reservedLines(policy, { root, store, env: io.env }),
-        ...conditionsOf(policy),
+        ...givenLines(policy, io, root, store),
         rehearsal
           ? standingLine(rehearsal, now)
           : `To see it act in an invented project first: ${withOptions('wl policy rehearse', options)}`,
@@ -409,26 +421,22 @@ export const policyCommand: Command = {
         `wl policy ${sub}`,
       )
       const prior = storedPolicy(store, root) ?? ask('There is no policy for this repository.')
-      personDecides(root, io, Date.parse(prior.changedAt))
       const now = new Date()
-      if (sub === 'extend' && prior.revoked) return ask('A revoked policy needs a new grant.')
-      writeRepositoryState(store, 'policy', root, {
-        ...prior,
-        changedAt: now.toISOString(),
-        ...(sub === 'revoke'
-          ? { revoked: true }
-          : {
-              expiresAt: new Date(
-                now.getTime() +
-                  positiveNumber(
-                    typeof values.expires === 'string' ? values.expires : '7',
-                    'expires',
-                    30,
-                  ) *
-                    DAY,
-              ).toISOString(),
-            }),
-      })
+      const next: Policy = { ...prior, changedAt: now.toISOString() }
+      // Taking it away only makes it safer, so nobody has to show that they are the person.
+      if (sub === 'revoke') next.revoked = true
+      else {
+        personDecides(root, io, Date.parse(prior.changedAt), 'the policy ends when it did')
+        if (prior.revoked) return ask('A revoked policy needs a new grant.')
+        const days = typeof values.expires === 'string' ? values.expires : '7'
+        next.expiresAt = new Date(
+          now.getTime() + positiveNumber(days, 'expires', 30) * DAY,
+        ).toISOString()
+        if (inOwnTerminal(io))
+          (values.json ? io.err : io.out)(givenLines(next, io, root, store).join('\n'))
+        await confirmed(io, 'Extend it?', 'The policy was not extended')
+      }
+      writeRepositoryState(store, 'policy', root, next)
       return show(io, root, store, values.json)
     }
     if (sub === 'review' || sub === 'override') {

@@ -82,7 +82,7 @@ export const answerCommand: Command = {
     } = parse(args, { json: { type: 'boolean' } }, USAGE, true)
     if (!slug || !answer?.trim() || extra.length)
       throw usageError('Name one slug and give one quoted answer.', USAGE)
-    ownTerminal(io.env)
+    ownTerminal(io)
     const report = recordAnswer(io, slug, answer)
     if (values.json) printJson(io, 'wholeloop/answer@1', report)
     else io.out(`Recorded your answer to: ${report.question}\n${report.next}`)

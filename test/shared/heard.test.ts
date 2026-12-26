@@ -107,9 +107,9 @@ it.each(['rollout', 'checkpoint', 'metric'] as const)(
       return { schema: 'wholeloop/event@1', repo, run: 'change', at: stamp(second), ...event }
     }
     const point = kind === 'rollout' ? 'rollout.updated' : 'learn.recorded'
-    expect(personSpoke([read(0, 1), read(0, 3)], repo, env, point)).toBe('yes')
-    expect(personSpoke([read(0, 1), read(1, 3)], repo, env, point)).toBe('no')
-    expect(() => requireHeard([read(0, 1), read(1, 3)], repo, env, point)).toThrow(
+    expect(personSpoke([read(0, 1), read(0, 3)], repo, { env }, point)).toBe('yes')
+    expect(personSpoke([read(0, 1), read(1, 3)], repo, { env }, point)).toBe('no')
+    expect(() => requireHeard([read(0, 1), read(1, 3)], repo, { env }, point)).toThrow(
       kind === 'rollout' ? 'exposure read 1% instead of 0%' : 'metric errors read 1',
     )
   },
@@ -291,8 +291,8 @@ it('accepts a reply for every decision until the session asks again', async () =
   } as const
   const events = [start, approval]
   p.speak([{ ...asked, message: { content: 'Approve the plan and widen the flag.' } }], tick(100))
-  expect(personSpoke(events, p.repo, p.session, 'rollout.updated')).toBe('yes')
-  expect(personSpoke(events, p.repo, p.session, 'plan.approved')).toBe('yes')
+  expect(personSpoke(events, p.repo, { env: p.session }, 'rollout.updated')).toBe('yes')
+  expect(personSpoke(events, p.repo, { env: p.session }, 'plan.approved')).toBe('yes')
   p.speak(
     [
       {
@@ -302,9 +302,9 @@ it('accepts a reply for every decision until the session asks again', async () =
     ],
     tick(300),
   )
-  expect(personSpoke(events, p.repo, p.session, 'rollout.updated')).toBe('no')
+  expect(personSpoke(events, p.repo, { env: p.session }, 'rollout.updated')).toBe('no')
   p.speak(TURNS['a written message'], tick(400))
-  expect(personSpoke(events, p.repo, p.session, 'rollout.updated')).toBe('yes')
+  expect(personSpoke(events, p.repo, { env: p.session }, 'rollout.updated')).toBe('yes')
 })
 
 it.each([
@@ -369,14 +369,14 @@ it.each([
     'plan.approved': { type: 'plan.approved', hash: 'shown', heard: 'yes' },
   } as const satisfies Record<string, NewEvent>
   for (const [index, kind] of kinds.entries()) {
-    expect(personSpoke(events, repo, env)).toBe('yes')
+    expect(personSpoke(events, repo, { env })).toBe('yes')
     events.push({
       ...record(facts[kind], index + 3),
       replyAt: stamp(2),
       session: { client: 'claude', id: SESSION },
     } as RunEvent)
   }
-  expect(personSpoke(events, repo, env)).toBe('yes')
+  expect(personSpoke(events, repo, { env })).toBe('yes')
 })
 
 describe('a second decision', () => {

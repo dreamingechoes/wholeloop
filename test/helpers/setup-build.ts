@@ -3,9 +3,9 @@ import { execFileSync, fork } from 'node:child_process'
 import { once } from 'node:events'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { delimiter, join } from 'node:path'
 import type { TestProject } from 'vitest/node'
-import { writeExecutable } from '../../measure/smoke/executable.js'
+import { LOGIN, writeExecutable } from '../../measure/smoke/executable.js'
 import { missingFromEnvironment } from '../../scripts/test-environment.mjs'
 
 export default async function setup({ config }: TestProject): Promise<() => void> {
@@ -29,6 +29,13 @@ export default async function setup({ config }: TestProject): Promise<() => void
     join(commands, 'node'),
     readFileSync('test/fixtures/node-once.sh', 'utf8').replace('__NODE__', process.execPath),
   )
+  // The gate can run inside a client, and a case that says nothing about it is of a person at their
+  // terminal (#704). Everything else that ps can say stays real.
+  const person = join(temporary, 'person')
+  mkdirSync(person)
+  writeExecutable(join(person, 'ps'), LOGIN)
+  const { PATH } = process.env
+  process.env.PATH = [person, PATH].join(delimiter)
   // Its Git commands need what the tests set for theirs.
   const host = fork('measure/smoke/gh-server.mjs', { env: { ...process.env, ...config.env } })
   // Waiting only for its message would never end when it does not start, and the runner then leaves
@@ -43,6 +50,7 @@ export default async function setup({ config }: TestProject): Promise<() => void
   return () => {
     host.disconnect()
     delete process.env.WHOLELOOP_TEST_HOST_PORT
+    if (PATH !== undefined) process.env.PATH = PATH
     delete process.env.WHOLELOOP_TEST_REPO_SEEDS
     delete process.env.WHOLELOOP_TEST_COMMANDS
     if (TMPDIR === undefined) delete process.env.TMPDIR

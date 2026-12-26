@@ -5,7 +5,6 @@
 import { homedir } from 'node:os'
 import { sessionEntries } from '../agent/records.js'
 import { CliError, EXIT } from '../cli/errors.js'
-import { detectSession } from '../cli/session.js'
 import type { ClientSession, Heard, RunEvent } from '../state/events.js'
 import {
   decisionFingerprint,
@@ -13,6 +12,8 @@ import {
   observationChange,
   observedDecisionState,
 } from './decision-state.js'
+import { HEADLESS } from './headless.js'
+import { ASK_NEXT, type Asked, nobodyHere, whereFrom } from './person.js'
 
 /** Measurements a session takes on its own; they ask the person nothing. */
 const MEASURES: ReadonlySet<RunEvent['type']> = new Set([
@@ -123,11 +124,16 @@ function latestBoundary(events: readonly RunEvent[], reply?: Reply) {
 function hearing(
   events: readonly RunEvent[],
   root: string,
-  env: NodeJS.ProcessEnv,
+  io: Asked,
   sinceAt = 0,
-): { heard: Heard | 'no'; reply?: Reply; changed?: string } {
-  const session = detectSession(env)
-  if (!session) return { heard: 'no session' }
+): { heard: Heard | 'no'; reply?: Reply; changed?: string; nobody?: string } {
+  const { env } = io
+  const place = whereFrom(io)
+  // What a turn of wl may decide is settled by its policy and by the reply that started it.
+  if (place.is === 'terminal' || (place.is !== 'session' && env[HEADLESS]))
+    return { heard: 'no session' }
+  if (place.is !== 'session') return { heard: 'no', nobody: nobodyHere(place) }
+  const { session } = place
   const context = { home: env.HOME || homedir(), env, root }
   const entries = sessionEntries(session.client, session.id, context)
   if (!entries) return { heard: 'unknown' }
@@ -152,40 +158,41 @@ export const UNHEARD_LINE = "The client's records could not show that the person
 /**
  * 'yes' when the session this command runs in holds a message the person wrote, or an answer to
  * the client's question tool, after the most recent request or decision boundary; 'no' when it holds none. 'unknown'
- * when the client's records cannot be read, and 'no session' outside any client session, where
- * the person runs wl themselves.
+ * when the client's records cannot be read, and 'no session' in the person's own terminal, where
+ * they run wl themselves.
  */
 export function personSpoke(
   events: readonly RunEvent[],
   root: string,
-  env: NodeJS.ProcessEnv,
+  io: Asked,
   _decision?: Decision,
   sinceAt = 0,
 ): Heard | 'no' {
-  return hearing(events, root, env, sinceAt).heard
+  return hearing(events, root, io, sinceAt).heard
 }
 
 /** Refuses a decision the person has not given since they were asked (#275). */
 export function requireHeard(
   events: readonly RunEvent[],
   root: string,
-  env: NodeJS.ProcessEnv,
+  io: Asked,
   _decision?: Decision,
 ) {
-  return requireReply(events, root, env).heard
+  return requireReply(events, root, io).heard
 }
 
 /** Read the reply and its hearing result together, so its recorded identity cannot race the check. */
 export function requireReply(
   events: readonly RunEvent[],
   root: string,
-  env: NodeJS.ProcessEnv,
+  io: Asked,
   /** What waits for the person, when it is not a decision. */
   wanted = { kept: 'their decision cannot be recorded', ask: 'the decision' },
   /** Nothing that the person said before this moment counts, such as what they had not seen yet. */
   sinceAt = 0,
 ) {
-  const { heard, reply, changed } = hearing(events, root, env, sinceAt)
+  const { heard, reply, changed, nobody } = hearing(events, root, io, sinceAt)
+  if (nobody) throw new CliError(`${nobody}, so ${wanted.kept}.`, EXIT.refused, ASK_NEXT)
   if (heard === 'no')
     throw new CliError(
       `${changed ? `The state changed: ${changed}. ` : ''}${UNANSWERED}, so ${wanted.kept}. A cancelled question, or the session's own reading of an earlier message, is not their answer.`,
@@ -196,6 +203,6 @@ export function requireReply(
 }
 
 /** For reads, an unanswered new question is allowed, but cannot reuse a person's prior input. */
-export function heardReply(events: readonly RunEvent[], root: string, env: NodeJS.ProcessEnv) {
-  return hearing(events, root, env).reply
+export function heardReply(events: readonly RunEvent[], root: string, io: Asked) {
+  return hearing(events, root, io).reply
 }

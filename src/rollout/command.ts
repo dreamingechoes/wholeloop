@@ -201,7 +201,7 @@ export const rolloutCommand: Command = {
         USAGE,
       )
     const loaded = loadRun(io, slug, USAGE, { allowOutside: true })
-    const context = { ...loaded, run: readOutcome(loaded, io.env) }
+    const context = { ...loaded, run: readOutcome(loaded, io) }
     const { root, store, run } = context
     requireOneRelease(run, 'wl rollout')
     const plan = releasePlan(context)
@@ -262,9 +262,9 @@ export const rolloutCommand: Command = {
         EXIT.refused,
         `run wl rollout ${run.slug}.`,
       )
-    const hearing = decision || values.sent || decline ? requireReply(history, root, io.env) : null
+    const hearing = decision || values.sent || decline ? requireReply(history, root, io) : null
     const heard = hearing?.heard
-    const reply = hearing?.reply ?? heardReply(history, root, io.env)
+    const reply = hearing?.reply ?? heardReply(history, root, io)
     let evidence = rolloutObservation(state)
     let readInputs: ReturnType<typeof inputState> = {}
     let errors: ErrorView | null = null
@@ -393,7 +393,7 @@ export const rolloutCommand: Command = {
         context,
         binding,
         history,
-        io.env,
+        io,
         pending.id,
         declared ?? undefined,
       )
@@ -485,7 +485,7 @@ export const rolloutCommand: Command = {
       context,
       binding,
       history,
-      io.env,
+      io,
       purpose,
       declared ?? undefined,
     )
@@ -571,7 +571,7 @@ export const rolloutCommand: Command = {
             period: `rollout:${purpose}`,
             personPeriod: rolloutPersonPeriod(run),
             cwd: root,
-            env: io.env,
+            io,
           })
     const criteria = criteriaFor(
       rollout,

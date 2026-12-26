@@ -8,6 +8,7 @@ import { configureFactory } from '../../measure/smoke/factory.js'
 import { prepareFixture } from '../../measure/smoke/fixture.js'
 import { run } from '../../src/cli/run.js'
 import { readReviews } from '../../src/state/reviews.js'
+import { refusedElsewhere } from '../helpers/elsewhere.js'
 import { memoryIo } from '../helpers/io.js'
 import { tempDir } from '../helpers/temp.js'
 
@@ -137,6 +138,10 @@ it('pins number, URL and branch reviews, records findings and only posts on expl
       })
     ).code,
   ).toBe(3)
+  expect(existsSync(posted)).toBe(false)
+  await refusedElsewhere('review/command 1', ['review', 'finish', first.id, '--post'], {
+    ...{ cwd: f.project, env: f.env },
+  })
   expect(existsSync(posted)).toBe(false)
   expect((await invoke(['review', 'finish', first.id, '--post'])).code).toBe(0)
   expect(readFileSync(posted, 'utf8')).toContain(`- titles.js:1 — ${note}`)

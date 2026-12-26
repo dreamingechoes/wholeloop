@@ -59,6 +59,8 @@ export function fixture() {
     },
     async command(args: string[]) {
       const io = memoryIo(project.project, project.env)
+      // The factory works as a service does, with nobody to ask.
+      if (args[0] === 'factory') delete io.confirm
       const code = await run(args, io)
       return { code, output: io.stdout.join('\n') }
     },

@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { run } from '../../src/cli/run.js'
 import { findRun } from '../../src/state/runs.js'
 import { appendEvent, readRun } from '../../src/state/store.js'
+import { refusedElsewhere } from '../helpers/elsewhere.js'
 import { committedBuild, repeatCommittedBuild, SLUG, SPEC } from '../helpers/flow.js'
 import { run as sh, tempDir } from '../helpers/temp.js'
 
@@ -198,6 +199,7 @@ describe('wl pr', () => {
       '--note',
       'Both widths and themes checked.',
     ]
+    await refusedElsewhere('pr/command 1', section, io(existing()))
     const refused = io({ ...existing(), ...session })
     expect(await run(section, refused)).toBe(3)
     expect(refused.stderr.join('')).toContain('The person has not answered')

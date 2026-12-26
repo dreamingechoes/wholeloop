@@ -7,6 +7,7 @@ import { runTurn } from '../../src/shared/headless.js'
 import { listRuns } from '../../src/state/runs.js'
 import { LOGIN, writeExecutable } from '../smoke/executable.js'
 import { firstPush } from '../smoke/origin.js'
+import { asPerson } from '../smoke/person.js'
 import { type Script, type Step, standIn } from '../tool/model.js'
 
 const NAMES = {
@@ -88,7 +89,12 @@ export async function prepare(
         : { OPENCODE_API_KEY: 'not-a-key' }),
   }
   const run = (name: string, args: string[]) =>
-    execFileSync(name, args, { cwd: project, env, encoding: 'utf8', stdio: 'pipe' }).trim()
+    execFileSync(name, args, {
+      cwd: project,
+      env: name === 'wl' ? asPerson(env) : env,
+      encoding: 'utf8',
+      stdio: 'pipe',
+    }).trim()
   writeExecutable(join(bin, 'wl'), `#!/bin/sh\nexec "${process.execPath}" "${cli}" "$@"\n`)
   // The person answers from a terminal of their own, wherever this was started.
   writeExecutable(join(bin, 'ps'), LOGIN)
@@ -160,7 +166,7 @@ export async function prepare(
       ...['run', '--idea', idea, '--type', 'fix'],
       ...chosen,
     ],
-    wl: (...args: string[]) => runTurn('wl', args, project, env, 10 * 60_000),
+    wl: (...args: string[]) => runTurn('wl', args, project, asPerson(env), 10 * 60_000),
     /** What of the turns is still in Docker. */
     left: () =>
       [

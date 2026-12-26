@@ -3,7 +3,7 @@ import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:
 import { delimiter, join } from 'node:path'
 import { expect, it } from 'vitest'
 import { ADAPTERS } from '../../adapters/index.js'
-import { writeExecutable } from '../../measure/smoke/executable.js'
+import { LOGIN, writeExecutable } from '../../measure/smoke/executable.js'
 import { run } from '../../src/cli/run.js'
 import { type Checked, shortLines } from '../../src/install/doctor-lines.js'
 import { memoryIo } from '../helpers/io.js'
@@ -19,6 +19,7 @@ async function healthy(files: Record<string, string> = FILES) {
   withOrigin(repo)
   const bin = tempDir('wl-bin-')
   readyTools(bin, [client])
+  writeExecutable(join(bin, 'ps'), LOGIN)
   writeFileSync(join(bin, 'wl'), '#!/bin/sh\n')
   chmodSync(join(bin, 'wl'), 0o755)
   const env = {
@@ -46,7 +47,7 @@ it('says in a few lines that nothing is in the way', async () => {
   const { wl } = await healthy()
   const { code, out } = await wl(['doctor'])
   expect(code, out).toBe(0)
-  expect(out.split('\n').length).toBeLessThanOrEqual(12)
+  expect(out.split('\n').length).toBeLessThanOrEqual(13)
   expect(out).toMatch(/^In the way\n {2}Nothing\.\n\nReady\n {2}✓ wl /)
   expect(out).toMatch(/✓ clients +claude: skills, rule and folder\n/)
   expect(out).toMatch(/✓ store +~\/store\n/)

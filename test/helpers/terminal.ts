@@ -43,12 +43,14 @@ export function inTerminal(
     child.stdout?.setEncoding('utf8').on('data', (text: string) => {
       output += text
       options.seen?.(output)
+      // Closed at once, a busy machine can hand the end of the input over before the last keys. The
+      // terminal has them when it shows them.
+      if (options.types && !typed.length) child.stdin?.end()
       const [after, keys] = typed[0] ?? []
       if (!after || !keys || !output.includes(after, read)) return
       read = output.indexOf(after, read) + after.length
       typed.shift()
       child.stdin?.write(keys)
-      if (!typed.length) child.stdin?.end()
     })
     child.on('error', reject)
     child.on('close', (code) => resolve({ code, output }))

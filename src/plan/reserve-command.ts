@@ -12,7 +12,7 @@ import { printJson } from '../cli/output.js'
 import { during } from '../cli/progress.js'
 import { boundCommand } from '../integrations/project-runner.js'
 import { choiceName } from '../run/choice.js'
-import { isOwnTerminal } from '../run/guard.js'
+import { ownTerminal } from '../run/guard.js'
 import { leftOut, reserveForPerson } from '../run/reserve.js'
 import { headCommit } from '../shared/git.js'
 import { storeRoot } from '../state/location.js'
@@ -121,12 +121,11 @@ export async function reservePlan(args: string[], io: Io): Promise<number> {
     })
   requireActiveRun(run)
   requireOwnPlan(run)
-  if (!isOwnTerminal(io.env))
-    throw new CliError(
+  ownTerminal(io, 'no reserved check was opened', {
+    session:
       'Reserved checks are only for the person, because this session can be the one that builds.',
-      EXIT.refused,
-      `ask the person to run wl plan reserve ${slug} in their own terminal.`,
-    )
+    next: `ask the person to run wl plan reserve ${slug} in their own terminal.`,
+  })
   const created = openReserved(store, run.id, RESERVED_TEMPLATE(slug))
   const folder = reservedFolder(store, run.id)
   if (values.write) {

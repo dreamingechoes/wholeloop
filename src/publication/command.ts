@@ -426,7 +426,7 @@ export async function publishPlan(args: string[], io: Io): Promise<number> {
       )
       return values.create ? EXIT.refused : EXIT.ok
     }
-    const { heard, reply } = requireReply(history, root, io.env)
+    const { heard, reply } = requireReply(history, root, io)
     const done = await publish(context, items, {
       heard,
       ...(reply ? { replyAt: reply.at } : {}),

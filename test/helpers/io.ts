@@ -6,6 +6,9 @@ import { ADAPTERS } from '../../adapters/index.js'
 import type { Io } from '../../src/cli/io.js'
 import { lastingDir } from './temp.js'
 
+/** Somebody at their own terminal, who says yes to what they read. A case without one takes it away. */
+const yes = async () => 'y'
+
 export interface MemoryIo extends Io {
   stdout: string[]
   stderr: string[]
@@ -52,10 +55,11 @@ export function memoryIo(cwd = process.cwd(), env: NodeJS.ProcessEnv = {}): Memo
   const stderr: string[] = []
   return {
     cwd,
-    env: env.HOME ? env : { ...fixtureClients(fixtureHome), ...env },
+    env: env.HOME ? env : { PATH: process.env.PATH, ...fixtureClients(fixtureHome), ...env },
     stdout,
     stderr,
     program: resolve('dist/wl.mjs'),
+    confirm: yes,
     out: (text) => {
       stdout.push(text)
       printed.add(text)

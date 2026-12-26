@@ -2,7 +2,7 @@
 import { symlinkSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { ADAPTERS } from '../../adapters/index.js'
-import { writeExecutable } from '../../measure/smoke/executable.js'
+import { LOGIN, writeExecutable } from '../../measure/smoke/executable.js'
 import { run } from '../../src/cli/run.js'
 import { contents, FILES, person, withOrigin } from '../helpers/own-folder.js'
 import { tempDir, tempRepo } from '../helpers/temp.js'
@@ -18,6 +18,7 @@ export function machine(clients = ['claude'], extra: NodeJS.ProcessEnv = {}) {
   const bin = tempDir('wl-tools-')
   symlinkSync(process.execPath, join(bin, 'node'))
   for (const name of clients) writeExecutable(join(bin, name), '#!/bin/sh\nexit 0\n')
+  writeExecutable(join(bin, 'ps'), LOGIN)
   const home = tempDir('wl-home-')
   const folders = Object.values(ADAPTERS).flatMap(({ environment }) =>
     environment.configVariables

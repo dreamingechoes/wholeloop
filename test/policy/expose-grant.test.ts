@@ -10,7 +10,7 @@ async function project() {
   const f = fixture()
   const invoke = async (args: string[], line = 'y') => {
     const io = memoryIo(f.project, f.env)
-    const code = await run(args, { ...io, line: async () => line })
+    const code = await run(args, { ...io, confirm: async () => line })
     return { code, out: io.stdout.join('\n'), err: io.stderr.join('\n') }
   }
   const bind = (change: string, name = 'search') =>

@@ -8,6 +8,7 @@ import { checkpointDays } from '../../src/plan/checkpoint-days.js'
 import { startingRollout } from '../../src/rollout/state.js'
 import { findRun } from '../../src/state/runs.js'
 import { appendEvent, readRun, readRunFile } from '../../src/state/store.js'
+import { refusedElsewhere } from '../helpers/elsewhere.js'
 import { committedBuild, SLUG, SPEC } from '../helpers/flow.js'
 import { run as git, repeatFixture, tempDir } from '../helpers/temp.js'
 
@@ -194,10 +195,9 @@ it.each(['iterate', 'remove'] as const)(
     expect((await f.invoke(learn)).out).toContain('Ask the person for signups')
     expect((await f.invoke([...learn, '--metric', 'signups', '--value', '6'])).code).toBe(0)
     expect((await f.invoke(learn)).out).toMatch(/\| signups .*\| 6 \|/)
-    expect(
-      (await f.invoke([...learn, '--decision', 'continue', '--note', 'See the second window.']))
-        .code,
-    ).toBe(0)
+    const go = [...learn, '--decision', 'continue', '--note', 'See the second window.']
+    await refusedElsewhere('learn/checkpoint-command 1', go, f.io())
+    expect((await f.invoke(go)).code).toBe(0)
     const second = await f.invoke(learn)
     expect(second.out).toContain('Ask the person for signups')
     expect(second.out).not.toMatch(/\| signups .*\| 6 \|/)

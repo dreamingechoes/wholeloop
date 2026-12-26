@@ -178,7 +178,7 @@ export const learnCommand: Command = {
     if (decision !== undefined && !(DECISIONS as readonly string[]).includes(decision))
       throw usageError(`The decision must be one of ${DECISIONS.join(', ')}.`, USAGE)
     const loaded = loadRun(io, positionals[0], USAGE, { allowOutside: true })
-    const context = { ...loaded, run: readOutcome(loaded, io.env) }
+    const context = { ...loaded, run: readOutcome(loaded, io) }
     const { root, store, run } = context
     requireOneRelease(run, 'wl learn')
     const released =
@@ -218,7 +218,7 @@ export const learnCommand: Command = {
           : {}),
         when: values.baseline ? 'baseline' : 'current',
         cwd: values.baseline ? context.work : root,
-        env: io.env,
+        io,
         refresh: values.baseline,
         declaration,
         redefine,
@@ -284,9 +284,9 @@ export const learnCommand: Command = {
       )
     // Checked before the deployment wait and the checks, so a refusal costs nothing (#275).
     const history = readRun(store, run.id)
-    const hearing = decision ? requireReply(history, root, io.env) : null
+    const hearing = decision ? requireReply(history, root, io) : null
     const heard = hearing?.heard
-    const reply = hearing?.reply ?? heardReply(history, root, io.env)
+    const reply = hearing?.reply ?? heardReply(history, root, io)
     const { learned } = run
     const replaces = decision && learned ? { decision: learned.decision, note: learned.note } : null
     const deployment =
@@ -328,7 +328,7 @@ export const learnCommand: Command = {
         )
       return EXIT.ok
     }
-    const metrics = await readMetrics(context, { when: 'current', cwd: root, env: io.env })
+    const metrics = await readMetrics(context, { when: 'current', cwd: root, io })
     const commandResults: SuccessCommandResults = new Map()
     const options = { cwd: root, env: io.env, timeoutMs: TIMEOUT_MS, commandResults }
     const success = await checkSuccess(spec, {

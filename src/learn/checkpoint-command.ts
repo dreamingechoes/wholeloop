@@ -163,7 +163,7 @@ async function runCheckpoint(
       period: key,
       window,
       cwd: root,
-      env: io.env,
+      io,
     })
     const parent = run.partOf
       ? readPrdFields(parseSpec(readRunFile(store, run.partOf.run, 'initiative.md') ?? '').sections)
@@ -180,7 +180,7 @@ async function runCheckpoint(
     const before = checkpoint && checkpointObservation(checkpoint)
     const anchorEvent =
       recordedDistance >= 0 ? events[events.length - 1 - recordedDistance] : undefined
-    const reply = heardReply(events, root, io.env)
+    const reply = heardReply(events, root, io)
     const prior = priorInputs(events, anchorEvent, reply, metrics, run.confirmations, key)
     checkpoint = {
       day: next.day,
@@ -217,7 +217,7 @@ async function runCheckpoint(
         EXIT.refused,
         'ask the person whether to keep, iterate or remove.',
       )
-    const hearing = requireReply(readRun(store, run.id), root, io.env)
+    const hearing = requireReply(readRun(store, run.id), root, io)
     heard = hearing.heard
     const reply = hearing.reply
     errors = await errorsForDecision(context, reading, {

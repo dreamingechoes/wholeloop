@@ -39,6 +39,7 @@ import {
   stepSources,
 } from '../run/choice-lines.js'
 import { anglePlan, fallbackClient } from '../run/clients.js'
+import { ownTerminal } from '../run/guard.js'
 import { repoRoot, validBranchName } from '../shared/git.js'
 import { storeRoot } from '../state/location.js'
 import { readUserConfig, writeUserConfig } from '../state/store.js'
@@ -53,6 +54,7 @@ import {
   configSource,
   configTarget,
   configuredChecks,
+  isPersonal,
   missingChecks,
   ownSettings,
   PROJECT_CONFIG,
@@ -64,6 +66,7 @@ import {
   SETTING_KEYS,
   SETTING_MOMENTS,
   SETTINGS,
+  settingIn,
   settingValues,
   setupCommand,
   signalSetting,
@@ -127,12 +130,12 @@ function show(
         ? { ...setting, value, source: 'file' as const, sourceFile: USER_CONFIG }
         : { ...setting, sourceFile: undefined }
     }
-    // How a person's terminal looks is never a choice of the repository.
-    if (setting.key === 'terminal') {
-      const value = user?.terminal
-      return value === 'rich' || value === 'plain'
-        ? { ...setting, value, source: 'file' as const, sourceFile: USER_CONFIG }
-        : { ...setting, value: SETTINGS.terminal.default, source: 'default' as const }
+    // How a person's terminal looks, and what runs there, is never a choice of the repository.
+    if (isPersonal(setting.key)) {
+      const value = settingIn(user, setting.key)
+      return value === undefined
+        ? { ...setting, value: SETTINGS[setting.key].default, source: 'default' as const }
+        : { ...setting, value, source: 'file' as const, sourceFile: USER_CONFIG }
     }
     const own =
       root && personal?.[setting.key] !== undefined && setting.source === 'file'
@@ -389,8 +392,8 @@ async function set(args: string[], io: Io): Promise<number> {
     throw usageError('Name the setting and its value.', SET)
   if (values.user && values.shared) throw usageError('Choose --user or --shared.', SET)
   // It is about the person and not about a repository, so it works anywhere and is never shared.
-  if (key === 'terminal') {
-    if (values.shared) throw usageError('terminal is a personal setting, so nobody shares it.', SET)
+  if (isPersonal(key)) {
+    if (values.shared) throw usageError(`${key} is a personal setting, so nobody shares it.`, SET)
     const root = repoRoot(io.cwd)
     const store = storeRoot(io.env)
     const result = withSetting(readUserConfig(store), key, value)
@@ -398,8 +401,17 @@ async function set(args: string[], io: Io): Promise<number> {
       throw new CliError(
         result.problem,
         EXIT.refused,
-        'run it as wl config set terminal rich|plain',
+        key === 'terminal'
+          ? 'run it as wl config set terminal rich|plain'
+          : `run it as wl config set ${key} <program>,<program>`,
       )
+    // Whoever is on that list could otherwise take itself off it.
+    if (key === 'agent-programs') {
+      const kept = String(settingIn(result.config, key) ?? '').split(',')
+      const before = String(settingIn(readUserConfig(store), key) ?? 'none').split(',')
+      if (before.some((name) => name !== 'none' && !kept.includes(name)))
+        ownTerminal(io, 'agent-programs stays as it was')
+    }
     writeUserConfig(store, result.config)
     return show(io, root, root ? current(root) : null, values.json)
   }

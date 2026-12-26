@@ -70,6 +70,37 @@ its recorded decision, use `wl policy override <slug> <point> --note "<why>"`.
 
 Only your explicit `--comment` grant can allow one tracker comment per item at its stop.
 
+### What counts as your decision
+
+`wl` records a decision as yours only from a place where you can have made it. It is the same for every one of them: a
+spec, a frame, a release, a rollout, a criterion that you look at, what is published, a goal, an accepted review and a
+policy.
+
+| Where the command runs | What `wl` does |
+| --- | --- |
+| The session of a client | Reads in its records whether you answered |
+| A terminal, with no client among the programs that started it | It is yours |
+| A client started it, and `wl` finds no session | Refuses |
+| There is no terminal to ask in, as in a script or a scheduled task | Refuses |
+
+```text
+$ wl policy grant --until merged --points spec,result,ready,merge </dev/null
+Nobody could be asked here, so nothing was granted.
+Next: run it in your own terminal, or answer in the session of your client.
+```
+
+- **A policy is always asked.** In your terminal, `wl policy grant`, `wl policy extend` and a `wl setup` that lets `wl` work
+  alone show what they give and wait for your yes. An empty answer gives nothing.
+- **Taking away needs nobody.** `wl policy revoke` and `wl factory stop` work from anywhere, because they only make it safer.
+- **Name the clients that `wl` does not know.** `wl config set agent-programs <name>,<name>` takes the names of programs as
+  `ps -o comm` shows them. What they start is never yours. It is a personal setting, and only you can take a name off it.
+- **`approvals none` and a policy decide as before,** because nothing that they decide is recorded as yours.
+- **`wl doctor` says it** for the place where you run it, as in `decisions  yours, because this is your own terminal.`
+
+This is against mistakes and silent guesses. It does not stop a program that wants to pass for you: one with your
+permissions can open a terminal and type in it, or write the records by itself. Against a program that you do not trust, use
+[an environment whose limits hold](#require-an-environment-whose-limits-hold), with `--isolated`.
+
 ### Try a grant before giving it
 
 A trial does not prove that your real services behave like the invented ones, or that a model works well. It shows what a

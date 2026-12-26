@@ -32,6 +32,7 @@ async function fixture(client?: 'claude' | 'codex' | 'opencode') {
   const db = join(home, 'opencode.db')
   const env = {
     HOME: home,
+    PATH: process.env.PATH,
     WHOLELOOP_HOME: store,
     CLAUDE_CONFIG_DIR: join(home, 'claude'),
     CODEX_HOME: join(home, 'codex'),
@@ -249,7 +250,7 @@ it('requests the preview origin and keeps its observation separate from producti
       {
         when: 'preview',
         cwd: f.repo,
-        env: f.env,
+        io: { env: f.env },
         preview: { site, origin },
         period: 'preview-head',
       },
@@ -286,7 +287,7 @@ it('expands window placeholders within the exact requested MCP arguments', async
       {
         when: 'current',
         cwd: f.repo,
-        env: f.env,
+        io: { env: f.env },
         period: 'checkpoint-one',
         window,
       },

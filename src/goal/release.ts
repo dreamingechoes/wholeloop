@@ -60,7 +60,7 @@ async function numberFrom(
   if (kept) return kept
   const options: ReadingOptions = {
     when: 'current',
-    ...{ cwd: root, env },
+    ...{ cwd: root, io: { env } },
     window: {
       start: new Date(now - windowDays(root) * DAY_MS).toISOString(),
       end: new Date(now).toISOString(),

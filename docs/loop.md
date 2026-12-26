@@ -32,7 +32,8 @@ for the current session, or for the only client installed when you run them from
    asked you something, and refuses the approval without one. The same check guards
    `wl frame decide` and `wl learn --decision`. Where the records cannot be read, the decision is
    recorded with `heard: unknown`, and `wl status` says it was decided without a check that you
-   spoke; outside any client session, in your own terminal, it is recorded as yours. A second
+   spoke. In your own terminal it is recorded as yours, and from anywhere else
+   [it is refused](autonomy.md#what-counts-as-your-decision). A second
    frame or learn decision names the one it replaces. One reply can answer different decisions
    until the session asks a new question.
    A plan has a budget of output tokens, `plan-budget`. Between its steps the agent runs
@@ -2214,6 +2215,7 @@ Every preference has a default, and a repository changes only what it needs, wit
 | `pr-template` | `detect` | The Markdown file that a pull request description follows. `detect` uses the one the code host reads, or the built-in shape without one. It can also be a personal setting, with `--user` |
 | `attribution` | `drop` | Whether a commit names the co-authors that the reason of a build adds. Some clients sign the work of their model: `drop` leaves those lines out and says so, and `keep` writes the co-authors as trailers at the end of the commit. It can also be a personal setting, with `--user` |
 | `terminal` | `rich` | How `wl` looks in your own terminal: `rich` has colour, lines that fit in it and the progress of a slow command, and `plain` is the text that a pipe or a client gets. It is a personal setting for every repository, and works outside one |
+| `agent-programs` | `none` | The names of other programs whose commands [are never your decision](autonomy.md#what-counts-as-your-decision), separated by commas, besides the clients that `wl` knows. It is a personal setting for every repository, and only you can take a name off it |
 | `setup` | `detect` | The command that installs what the checks need in a new worktree. `detect` uses the lockfile's, `none` runs nothing |
 | `format` | `detect` | The command `wl check --for` runs before the checks, so a commit hook has nothing left to reformat: `detect` uses the package `format` script, `none` runs nothing. It lists the files it changed; `wl doctor --all` shows it |
 | `worktree-links` | `none` | Ignored files to link, never copy, into a new worktree, such as `.env`, separated by spaces. Only paths git ignores are linked |

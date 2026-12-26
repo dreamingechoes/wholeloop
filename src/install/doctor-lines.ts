@@ -28,6 +28,8 @@ export interface Ready {
   /** Only in a repository. */
   repository?: { host: string | null; rules: number }
   recipes: { loaded: number; proposed: number }
+  /** Whose a decision made from here is, when it can be the person's (#704). */
+  decisions?: string
 }
 
 export const published = (findings: readonly Checked[]): Finding[] =>
@@ -52,7 +54,7 @@ function readyRows(findings: readonly Checked[], ready: Ready): [string, string]
   const clients = ready.clients.filter(
     ({ id }) => !findings.some(({ name, ok }) => !ok && name.startsWith(`${id} `)),
   )
-  const { repository, recipes } = ready
+  const { repository, recipes, decisions } = ready
   return [
     ...(fine('wl') ? [['wl', `${ready.version}, on your PATH`] as [string, string]] : []),
     ...(clients.length
@@ -91,6 +93,7 @@ function readyRows(findings: readonly Checked[], ready: Ready): [string, string]
       'recipes',
       `${recipes.loaded} loaded${recipes.proposed ? `, ${recipes.proposed} fit this repository: wl config detect` : ''}`,
     ],
+    ...(decisions ? [['decisions', decisions] as [string, string]] : []),
   ]
 }
 

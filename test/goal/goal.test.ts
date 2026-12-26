@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { listRuns } from '../../src/state/runs.js'
+import { refusedElsewhere } from '../helpers/elsewhere.js'
 import { run } from '../helpers/temp.js'
 import { agreedGoal, GOAL, goalProject, writtenGoal } from './fixture.js'
 import type { GoalParts } from './goal-text.js'
@@ -125,7 +126,9 @@ describe('wl goal check', () => {
   })
 
   it('takes the number of a person after a release, one at a time', async () => {
-    const { bind, invoke, json } = await writtenGoal({ read: 'Read: after each release' })
+    const { bind, invoke, json, repo, env } = await writtenGoal({
+      read: 'Read: after each release',
+    })
     await bind('page-weight', 'person', 'the monthly report')
     const first = await invoke(...check)
     expect(first.code).toBe(0)
@@ -137,7 +140,9 @@ describe('wl goal check', () => {
     expect((await invoke(...check, '--metric', 'page-errors', '--value', '3')).code).toBe(3)
     expect((await invoke(...check, '--metric', 'visits', '--value', '3')).code).toBe(3)
     expect((await invoke(...check, '--metric', 'page-weight', '--value', 'many')).code).toBe(2)
-    const said = await json(...check, '--metric', 'page-weight', '--value', '390 KB')
+    const value = [...check, '--metric', 'page-weight', '--value', '390 KB']
+    await refusedElsewhere('goal/command 1', value, { cwd: repo, env })
+    const said = await json(...value)
     expect(said).toMatchObject({
       ready: true,
       reading: { measure: { value: 390, unit: 'KB', evidence: 'declared by the person' } },

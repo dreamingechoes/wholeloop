@@ -18,6 +18,7 @@ import { readReviews, saveReviews } from '../../src/state/reviews.js'
 import { findRun } from '../../src/state/runs.js'
 import { appendEvent, newRunId, readRunFile, writeRunFile } from '../../src/state/store.js'
 import { goalText } from '../goal/goal-text.js'
+import { refusedElsewhere } from '../helpers/elsewhere.js'
 import { fakeGh, SLUG, SPEC, titleTests } from '../helpers/flow.js'
 import { isolatedClientEnv, memoryIo } from '../helpers/io.js'
 import { prdFields } from '../helpers/prd.js'
@@ -49,6 +50,8 @@ interface Case {
   name: keyof typeof outputSchemas
   args: string[]
   code?: number
+  /** The decision of the person that it records, which nobody else can make from any place (#704). */
+  decides?: string
   before?(fixture: Fixture): void | Promise<void>
 }
 
@@ -111,11 +114,12 @@ const cases: Case[] = [
   { name: name('guides'), args: ['guides', 'standard', 'build'] },
   { name: 'wholeloop/template@2', args: ['template', 'spec'] },
   { name: name('signal-template'), args: ['template', 'signal'] },
-  { name: name('policy'), args: ['policy', 'grant'] },
+  { name: name('policy'), decides: 'policy/command 2', args: ['policy', 'grant'] },
   { name: name('policy-report'), args: ['policy', 'report'] },
   { name: name('factory'), args: ['factory', 'report'] },
   {
     name: name('answer'),
+    decides: 'factory/answer 1',
     args: ['answer', 'parked-change', 'Use sentence case.'],
     before({ repo, env }) {
       const session = { client: 'opencode', id: 'fixture-parked' }
@@ -333,6 +337,7 @@ Whether it builds more at runtime.
   },
   {
     name: name('frame-decide'),
+    decides: 'frame/command 1',
     args: ['frame', 'decide', frame, 'go', '--note', 'The archive should look consistent'],
     before({ env }) {
       for (const variable of ['', '_STEP', '_CHECK']) delete env[`WHOLELOOP_HEADLESS${variable}`]
@@ -353,6 +358,7 @@ Whether it builds more at runtime.
   },
   {
     name: name('plan-approve'),
+    decides: 'plan/command 1',
     args: ['plan', 'approve', initiative],
     before({ repo }) {
       writeDoc(
@@ -384,7 +390,11 @@ New styles.
   { name: name('plan-approve'), args: ['plan', 'approve', initiative] },
   { name: name('config'), args: ['config', 'bind', 'tasks.track', 'person', 'the team board'] },
   { name: name('plan-publish'), args: ['plan', 'publish', initiative] },
-  { name: name('plan-publish'), args: ['plan', 'publish', initiative, '--create'] },
+  {
+    name: name('plan-publish'),
+    decides: 'publication/command 1',
+    args: ['plan', 'publish', initiative, '--create'],
+  },
   { name: name('config'), args: ['config', 'bind', 'tasks.track', 'none'] },
   { name: 'wholeloop/status@2', args: ['status', initiative] },
   {
@@ -392,7 +402,11 @@ New styles.
     args: ['plan', 'start', SLUG, '--in', initiative, 'Collapse spaces in titles'],
   },
   { name: name('open'), args: ['open', SLUG] },
-  { name: name('plan-reserve'), args: ['plan', 'reserve', SLUG] },
+  {
+    name: name('plan-reserve'),
+    decides: 'plan/reserve-command 1',
+    args: ['plan', 'reserve', SLUG],
+  },
   { name: name('plan-check'), args: ['plan', 'check', SLUG] },
   {
     name: name('plan-check'),
@@ -447,7 +461,7 @@ New styles.
       })
     },
   },
-  { name: name('plan-approve'), args: ['plan', 'approve', SLUG] },
+  { name: name('plan-approve'), decides: 'plan/command 2', args: ['plan', 'approve', SLUG] },
   { name: name('prepare'), args: ['prepare', SLUG, 'comms.readers'] },
   { name: name('next'), args: ['next'] },
   {
@@ -483,10 +497,11 @@ New styles.
     },
   },
   { name: 'wholeloop/build-finish@2', args: ['build', 'finish', SLUG] },
-  { name: name('policy-review'), args: ['policy', 'review', SLUG] },
+  { name: name('policy-review'), decides: 'policy/command 5', args: ['policy', 'review', SLUG] },
   {
     // A review that did not reach its minimum, without a client that has to answer.
     name: name('review-accept'),
+    decides: 'review/held 1',
     args: ['review', 'accept', SLUG, '--note', 'Nobody types a tab here.'],
     before({ repo, env }) {
       const store = env.WHOLELOOP_HOME ?? ''
@@ -613,10 +628,12 @@ New styles.
   },
   {
     name: name('learn'),
+    decides: 'learn/command 1',
     args: ['learn', SLUG, '--no-wait', '--decision', 'keep', '--note', 'It passed'],
   },
   {
     name: name('confirm'),
+    decides: 'confirm/command 1',
     args: ['confirm', SLUG, 'The titles look clear', '--note', 'They fit at the supported width.'],
     before({ repo, env }) {
       const store = env.WHOLELOOP_HOME ?? ''
@@ -653,10 +670,11 @@ New styles.
       )
     },
   },
-  { name: name('board'), args: ['learn', SLUG, '--board', '--create'] },
+  { name: name('board'), decides: 'board/command 1', args: ['learn', SLUG, '--board', '--create'] },
   { name: name('board'), args: ['learn', SLUG, '--board', '--at', 'https://boards.invalid/7'] },
   {
     name: name('rollout'),
+    decides: 'rollout/exposure 1',
     args: ['rollout', SLUG, '--exposure', '0'],
     before({ repo, env }) {
       const store = env.WHOLELOOP_HOME ?? ''
@@ -829,7 +847,7 @@ Flag: flag.checkout
       writeDoc(repo, goal, 'goal.md', goalText())
     },
   },
-  { name: name('goal-approve'), args: ['goal', 'approve', goal] },
+  { name: name('goal-approve'), decides: 'goal/command 2', args: ['goal', 'approve', goal] },
   { name: name('goal'), args: ['goal', goal] },
   { name: name('goals'), args: ['goal'] },
   { name: name('tour'), args: ['tour'] },
@@ -841,6 +859,7 @@ Flag: flag.checkout
   },
   {
     name: name('goal-allow'),
+    decides: 'goal/command 4',
     args: ['goal', goal, '--allow', 'smaller-page'],
     before({ repo, env }) {
       const store = env.WHOLELOOP_HOME ?? ''
@@ -921,6 +940,7 @@ beforeAll(async () => {
     const args = test.args.map((arg) =>
       arg === '<site>' ? origin : arg === '<old-path>' ? repo : arg,
     )
+    if (test.decides) await refusedElsewhere(test.decides, [...args, '--json'], io)
     const code = await run([...args, '--json'], io)
     expect(code, `wl ${args.join(' ')}: ${[...io.stderr, ...io.stdout].join('\n')}`).toBe(
       test.code ?? 0,

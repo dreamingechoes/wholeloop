@@ -6,6 +6,7 @@ import { configureFactory } from '../../measure/smoke/factory.js'
 import { run } from '../../src/cli/run.js'
 import { storedPolicy } from '../../src/policy/policy.js'
 import { fixture } from '../factory/fixture.js'
+import { refusedElsewhere } from '../helpers/elsewhere.js'
 import { memoryIo } from '../helpers/io.js'
 import { tempDir } from '../helpers/temp.js'
 
@@ -33,7 +34,7 @@ async function project(merging: object = {}) {
       ...(line === undefined
         ? {}
         : {
-            line: async (question: string) => {
+            confirm: async (question: string) => {
               asked.push(question)
               return line
             },
@@ -58,6 +59,9 @@ it.concurrent('shows what a merge needs before it asks, and grants only after a 
   After it   it waits for the pipeline of main. If that fails, it stops and prepares the way back
   To end it  wl policy revoke, or wl factory stop`
   const args = [...MERGED, '--merges', '3']
+  await refusedElsewhere('policy/command 1', ['policy', 'grant', ...args], {
+    ...{ cwd: f.project, env: f.env },
+  })
   const seen = await f.grant([...args, '--preview'])
   expect(seen.code, seen.err).toBe(0)
   expect(seen.out).toContain('Nothing is granted yet.')
@@ -65,7 +69,9 @@ it.concurrent('shows what a merge needs before it asks, and grants only after a 
   expect(f.stored()).toBeNull()
 
   const no = await f.grant(args, '')
-  expect(no).toMatchObject({ code: 3, asked: ['Grant it? [y/N] '], out: conditions })
+  expect(no).toMatchObject({ code: 3, asked: ['Grant it? [y/N] '] })
+  expect(no.out).toMatch(/^It ends at merged, in /)
+  expect(no.out).toContain(conditions)
   expect(f.stored()).toBeNull()
 
   const yes = await f.grant(args, 'y')

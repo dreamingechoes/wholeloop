@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { findRun } from '../../src/state/runs.js'
+import { refusedElsewhere } from '../helpers/elsewhere.js'
 import { SLUG } from '../helpers/flow.js'
 import { tempDir } from '../helpers/temp.js'
 
@@ -123,14 +124,18 @@ it('asks for an unbound person metric and retains its declared comparison baseli
   f.merge(readFileSync(join(f.gh.bin, 'body.md'), 'utf8'))
   expect((await f.invoke(['release', SLUG])).code).toBe(0)
   expect((await f.invoke(call)).out).toContain(`wl learn ${SLUG} --metric bounce`)
-  const value = await f.invoke(['learn', SLUG, '--metric', 'bounce', '--value', '0%', '--json'])
+  const given = ['learn', SLUG, '--metric', 'bounce', '--value', '0%', '--json']
+  await refusedElsewhere('metrics/read 1', given, { cwd: f.repo, env: f.env() })
+  const value = await f.invoke(given)
   expect(value.code, value.err).toBe(0)
   expect(JSON.parse(value.out).metrics[0]).toMatchObject({
     value: 0,
     evidence: 'declared by the person',
     baseline: { value: 8, provenance: expect.stringContaining('declared by the person') },
   })
-  const widened = await f.invoke(decide('widen', 'The readings are within their limits.'))
+  const widen = decide('widen', 'The readings are within their limits.')
+  await refusedElsewhere('rollout/command 1', widen, { cwd: f.repo, env: f.env() })
+  const widened = await f.invoke(widen)
   expect(widened.code, widened.err).toBe(0)
   expect(widened.out).toContain('(declared by the person)')
 })

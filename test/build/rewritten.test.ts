@@ -2,6 +2,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
+import { workingTree } from '../../src/build/tree.js'
 import { run } from '../../src/cli/run.js'
 import { specPath } from '../../src/plan/workspace.js'
 import { findRun } from '../../src/state/runs.js'
@@ -67,6 +68,14 @@ it('records the tree the checks left, names what they rewrote, and costs no atte
   expect(checked.out).toContain(
     'out.txt is in .gitignore but still tracked; removing it from the index stops this.',
   )
+  // The proof that the tests fail without the change is about the files of the second round too.
+  const { lastCheck } = findRun(store, repo, SLUG) ?? {}
+  expect(lastCheck).toMatchObject({
+    tree: workingTree(repo),
+    criteria: [
+      { status: 'passed', sensitivity: [{ test: 'collapses spaces', status: 'sensitive' }] },
+    ],
+  })
   // A second change makes the next check rewrite the file again, for the JSON.
   writeFileSync(
     join(repo, 'titles.js'),

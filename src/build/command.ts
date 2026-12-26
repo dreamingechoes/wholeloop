@@ -986,7 +986,7 @@ async function commit(args: string[], io: Io): Promise<number> {
     (run.approvals === 'spec-and-result' ||
       approvalRestriction(context.root, io.env, 'result') ||
       approvalRestriction(work, io.env, 'result'))
-  const asked = [readRun(store, run.id), context.root, io.env, tree, 'build'] as const
+  const asked = [readRun(store, run.id), context.root, io, tree, 'build'] as const
   const delegated = approval
     ? policyDecides(values.by, context, io.env, 'result', () => answeredHeadless(...asked))
     : actor(values.by)

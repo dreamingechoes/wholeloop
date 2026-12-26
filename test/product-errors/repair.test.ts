@@ -6,6 +6,7 @@ import type { RunState } from '../../src/state/project.js'
 import { findRun } from '../../src/state/runs.js'
 import { describe as describeRun } from '../../src/state/status.js'
 import { appendEvent } from '../../src/state/store.js'
+import { refusedElsewhere } from '../helpers/elsewhere.js'
 import { plan } from '../rollout/fixture.js'
 import { call, entry, fixture, SLUG } from './fixture.js'
 
@@ -23,6 +24,7 @@ it('starts a fix from an error while the change is still in its rollout', async 
   expect((await f.invoke(start(), f.session)).err).toContain('No reading of the new errors')
   await f.invoke(call, f.session)
   expect((await f.invoke(start(), f.session)).err).toContain('The person has not answered')
+  await refusedElsewhere('product-errors/repair 1', start(), { cwd: f.repo, env: f.env() })
   await f.says('Fix E-1.')
   const { out, code, err } = await f.invoke(start(), f.session)
   expect(code, err).toBe(0)
