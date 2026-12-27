@@ -72,5 +72,7 @@ in OpenCode.
 | [Write a recipe](extending/recipe.md) | How to connect a tool that your team uses |
 | [All the ways to extend it](pages.md#extending) | Another client, another code host, a reviewer of your own |
 | [Contribute](../CONTRIBUTING.md) | From a clone to a pull request |
+| [Code of conduct](../CODE_OF_CONDUCT.md) | How we treat each other |
+| [Security policy](../SECURITY.md) | How to report a problem in private, and what we promise |
 
 You do not find something? [All the pages](pages.md) has every one, in order.

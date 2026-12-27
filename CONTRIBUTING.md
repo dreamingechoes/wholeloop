@@ -3,6 +3,8 @@
 From a clone to a pull request. Every kind of help is welcome: a problem that you found, a page that was not
 clear, a tool that you use and `wl` does not know.
 
+Everybody here follows the [code of conduct](CODE_OF_CONDUCT.md).
+
 ## Prepare the repository
 
 You need Node.js 22.13 or later, Git and npm. Nothing else has to be installed or signed in.
@@ -22,6 +24,7 @@ node dist/wl.mjs --version
 
 - **A problem that you found.** [Open an issue](https://github.com/dreamingechoes/wholeloop/issues) with what you
   did, what you expected and what happened. `wl doctor` prints what we usually need to know.
+- **A security problem.** Do not open an issue. [The security policy](SECURITY.md) says how to tell us in private.
 - **An issue that is open.** Say in it that you are on it. If it is not clear, ask there before you write code.
 - **A tool or a client that is missing.** There is a guide for each one below.
 

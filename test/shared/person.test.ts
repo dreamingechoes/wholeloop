@@ -195,6 +195,21 @@ it('leaves a turn of wl to its policy, whatever started it', () => {
   expect(whereFrom(turn)).toEqual({ is: 'nowhere' })
 })
 
+it('gives and extends no policy for a turn of wl, also when something says yes', async () => {
+  const f = project()
+  const asked = async (args: string[], turn: boolean) => {
+    const io = f.io(turn ? { [HEADLESS]: 'run-1' } : {})
+    io.confirm = async () => 'y'
+    return run(args, io)
+  }
+  expect(await asked(GRANT, true)).toBe(3)
+  expect(f.stored()).toBeNull()
+  expect(await asked(GRANT, false)).toBe(0)
+  const until = f.stored()?.expiresAt
+  expect(await asked(['policy', 'extend', '--expires', '20'], true)).toBe(3)
+  expect(f.stored()?.expiresAt).toBe(until)
+})
+
 it.each([
   ['your own terminal', 'yours, because this is your own terminal.', { from: 'terminal' }],
   [
