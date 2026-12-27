@@ -1,6 +1,18 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../../README.md) › [Documentation](../../README.md) › [Reference](../../pages.md#reference) › [Commands](../commands.md) › **wl pr**
+
 # wl pr
 
 Open or update a pull request, mark it ready, or read its feedback.
+
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [wl pr](#wl-pr)
+- [wl pr --status](#wl-pr---status)
+- [wl pr start](#wl-pr-start)
+- [How it ends](#how-it-ends)
+<!-- end of the contents -->
 
 ## wl pr
 
@@ -82,4 +94,4 @@ wl pr start <branch> [--issue <number>] [--as <slug>] [--json]
 
 ---
 
-[← wl prepare](prepare.md) · [All the pages](../../README.md) · [wl done →](done.md)
+[← wl prepare](prepare.md) · [All the pages](../../pages.md) · [wl done →](done.md)

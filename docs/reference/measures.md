@@ -1,6 +1,20 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [Reference](../pages.md#reference) › **How a result is measured**
+
 # How a result is measured
 
 Where a number comes from, what it is compared with and when it is read.
+
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [Where a number comes from](#where-a-number-comes-from)
+- [Targets](#targets)
+- [The baseline](#the-baseline)
+- [The dates](#the-dates)
+- [A rehearsal on the preview](#a-rehearsal-on-the-preview)
+- [What only a person can say](#what-only-a-person-can-say)
+<!-- end of the contents -->
 
 ## Where a number comes from
 
@@ -88,4 +102,4 @@ condition to roll back that did not happen uses `--not`. A decision about a chan
 
 ---
 
-[← How a review is scored](reviews.md) · [All the pages](../README.md) · [What a turn may do →](turns.md)
+[← How a review is scored](reviews.md) · [All the pages](../pages.md) · [What a turn may do →](turns.md)

@@ -1,3 +1,6 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [Reference](../pages.md#reference) › **Skills**
+
 # Skills
 
 What you type in a client, what the model does with it and what is there at the end.
@@ -22,6 +25,8 @@ The model runs `wl` for you, one command at a time. It cannot approve, merge or 
 you, it asks and waits. In a terminal without a client, [the commands](commands.md) do the same.
 
 <!-- contents: npm run docs writes them -->
+## Table of contents
+
 - [wl-setup](#wl-setup)
 - [wl-discover](#wl-discover)
 - [wl-frame](#wl-frame)
@@ -170,4 +175,4 @@ More: [Follow the work](../guides/follow-the-work.md).
 
 ---
 
-[← wl repo](commands/repo.md) · [All the pages](../README.md) · [Settings →](settings.md)
+[← wl repo](commands/repo.md) · [All the pages](../pages.md) · [Settings →](settings.md)

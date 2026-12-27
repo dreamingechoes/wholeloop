@@ -1,6 +1,19 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../../README.md) › [Documentation](../../README.md) › [Reference](../../pages.md#reference) › [Commands](../commands.md) › **wl maintain**
+
 # wl maintain
 
 See the maintenance that routines propose, and start or dismiss it.
+
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [wl maintain](#wl-maintain)
+- [wl maintain show](#wl-maintain-show)
+- [wl maintain start](#wl-maintain-start)
+- [wl maintain dismiss](#wl-maintain-dismiss)
+- [How it ends](#how-it-ends)
+<!-- end of the contents -->
 
 ## wl maintain
 
@@ -105,4 +118,4 @@ Dismissed left-pad. The routine dependencies will not propose it again.
 
 ---
 
-[← wl answer](answer.md) · [All the pages](../../README.md) · [wl signals →](signals.md)
+[← wl answer](answer.md) · [All the pages](../../pages.md) · [wl signals →](signals.md)

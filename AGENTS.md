@@ -7,7 +7,7 @@ repository's own checks, commit exactly what passed, open a pull request. Read i
 
 - `src/` the `wl` core (TypeScript). `skills/` client-neutral skills. `adapters/<client>/` the only
   place that may know about a specific client. `measure/` live measurement, not shipped.
-- `docs/` the documentation. `docs/README.md` lists every page in its order, and
+- `docs/` the documentation. `docs/pages.md` lists every page in its order, and
   `docs/contributing/documentation.md` says how to write one. `npm run docs` writes the links between them.
 - `.agents/skills/` how to make the changes that come back, such as adding a client, a tracker or a setting.
   They are for this repository and are not shipped. `.claude/skills` is a link to them.

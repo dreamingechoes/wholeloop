@@ -1,6 +1,18 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [Reference](../pages.md#reference) › **What counts as your decision**
+
 # What counts as your decision
 
 When `wl` records something as yours, what a policy can decide, and what always stays with a person.
+
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [Where you can decide](#where-you-can-decide)
+- [What each decision needs](#what-each-decision-needs)
+- [What a policy never approves](#what-a-policy-never-approves)
+- [Hear the other side first](#hear-the-other-side-first)
+<!-- end of the contents -->
 
 ## Where you can decide
 
@@ -93,4 +105,4 @@ out. It is advice, without a score, and the record says that you had read it.
 
 ---
 
-[← Formats of the documents](documents.md) · [All the pages](../README.md) · [How a research is checked →](research.md)
+[← Formats of the documents](documents.md) · [All the pages](../pages.md) · [How a research is checked →](research.md)

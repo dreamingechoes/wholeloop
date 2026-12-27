@@ -1,6 +1,20 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [Guides](../pages.md#guides) › **Let a change go on alone**
+
 # Let a change go on alone
 
 You will have one change taken as far as its [policy](policy.md) allows, while you do something else.
+
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [Before you start](#before-you-start)
+- [Start it](#start-it)
+- [Answer it](#answer-it)
+- [Look at it meanwhile](#look-at-it-meanwhile)
+- [What can go wrong](#what-can-go-wrong)
+- [Next](#next)
+<!-- end of the contents -->
 
 ## Before you start
 
@@ -67,4 +81,4 @@ If the computer restarts, `wl run <slug>` [goes on where it was](recover.md).
 
 ---
 
-[← Give a policy and try it first](policy.md) · [All the pages](../README.md) · [When nobody will answer →](questions.md)
+[← Give a policy and try it first](policy.md) · [All the pages](../pages.md) · [When nobody will answer →](questions.md)

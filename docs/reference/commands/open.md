@@ -1,6 +1,18 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../../README.md) › [Documentation](../../README.md) › [Reference](../../pages.md#reference) › [Commands](../commands.md) › **wl open**
+
 # wl open
 
 Show where a piece of work is, open it, or take its document out.
+
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [wl open](#wl-open)
+- [wl open --print](#wl-open---print)
+- [wl open --to](#wl-open---to)
+- [How it ends](#how-it-ends)
+<!-- end of the contents -->
 
 ## wl open
 
@@ -97,4 +109,4 @@ wl open <slug> --to <file> [--json]
 
 ---
 
-[← wl log](log.md) · [All the pages](../../README.md) · [wl cost →](cost.md)
+[← wl log](log.md) · [All the pages](../../pages.md) · [wl cost →](cost.md)

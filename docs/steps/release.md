@@ -1,6 +1,20 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [The steps](../README.md#the-steps) › **Release a change**
+
 # Release a change
 
 You get release notes made of what was proven, and the change reaches people as fast as you decide.
+
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [At a glance](#at-a-glance)
+- [When to use it, and when not to](#when-to-use-it-and-when-not-to)
+- [How it works](#how-it-works)
+- [Example](#example)
+- [Options that matter](#options-that-matter)
+- [What can go wrong](#what-can-go-wrong)
+<!-- end of the contents -->
 
 ## At a glance
 
@@ -120,4 +134,4 @@ All of them: [`wl rollout`](../reference/commands/rollout.md) and [`wl release`]
 
 ---
 
-[← Open a pull request](pull-request.md) · [All the pages](../README.md) · [Learn from a change →](learn.md)
+[← Open a pull request](pull-request.md) · [All the pages](../pages.md) · [Learn from a change →](learn.md)

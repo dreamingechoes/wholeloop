@@ -1,3 +1,6 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../../README.md) › [Documentation](../../README.md) › [Reference](../../pages.md#reference) › [Commands](../commands.md) › **wl doctor**
+
 # wl doctor
 
 Check that wl, the skills and the store are ready.
@@ -47,4 +50,4 @@ wl doctor --all shows every check. wl doctor <client> looks at one client.
 
 ---
 
-[← wl setup](setup.md) · [All the pages](../../README.md) · [wl install →](install.md)
+[← wl setup](setup.md) · [All the pages](../../pages.md) · [wl install →](install.md)

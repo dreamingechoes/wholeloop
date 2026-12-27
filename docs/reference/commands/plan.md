@@ -1,8 +1,13 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../../README.md) › [Documentation](../../README.md) › [Reference](../../pages.md#reference) › [Commands](../commands.md) › **wl plan**
+
 # wl plan
 
 Start, check, review and approve a spec, or publish a PRD.
 
 <!-- contents: npm run docs writes them -->
+## Table of contents
+
 - [wl plan start](#wl-plan-start)
 - [wl plan check](#wl-plan-check)
 - [wl plan review](#wl-plan-review)
@@ -168,4 +173,4 @@ wl plan publish <initiative> [--create] [--json]
 
 ---
 
-[← wl frame](frame.md) · [All the pages](../../README.md) · [wl build →](build.md)
+[← wl frame](frame.md) · [All the pages](../../pages.md) · [wl build →](build.md)

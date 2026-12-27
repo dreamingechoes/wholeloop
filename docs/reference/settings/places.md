@@ -1,9 +1,20 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../../README.md) › [Documentation](../../README.md) › [Reference](../../pages.md#reference) › [Settings](../settings.md) › **Settings of places and appearance**
+
 # Settings of places and appearance
 
 Where the work and its files live, how a branch is called and how `wl` looks.
 
 **Who** says who can set each one. *This repository* is the team, or you in one repository. *Anyone* adds you in
 all of yours, with `--user`. *Only you* is about you, and no repository can decide it.
+
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [Where the work lives](#where-the-work-lives)
+- [How things are called and look](#how-things-are-called-and-look)
+- [An example](#an-example)
+<!-- end of the contents -->
 
 ## Where the work lives
 
@@ -35,4 +46,4 @@ wl config set terminal plain
 
 ---
 
-[← Settings of the factory](factory.md) · [All the pages](../../README.md) · [Checks →](../checks.md)
+[← Settings of the factory](factory.md) · [All the pages](../../pages.md) · [Checks →](../checks.md)

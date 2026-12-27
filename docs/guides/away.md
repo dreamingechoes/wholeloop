@@ -1,6 +1,20 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [Guides](../pages.md#guides) › **Know what happened while you were away**
+
 # Know what happened while you were away
 
 You will know in a minute what the factory did, what waits for you and whether each action had its effect.
+
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [Before you start](#before-you-start)
+- [Look when you come back](#look-when-you-come-back)
+- [Hear from it without looking](#hear-from-it-without-looking)
+- [See that each action had its effect](#see-that-each-action-had-its-effect)
+- [What can go wrong](#what-can-go-wrong)
+- [Next](#next)
+<!-- end of the contents -->
 
 ## Before you start
 
@@ -86,4 +100,4 @@ If you hear nothing, run `wl factory service status`: the factory may not be run
 
 ---
 
-[← Answer a run](answer.md) · [All the pages](../README.md) · [Recover after a crash →](recover.md)
+[← Answer a run](answer.md) · [All the pages](../pages.md) · [Recover after a crash →](recover.md)

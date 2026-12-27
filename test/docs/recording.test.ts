@@ -47,15 +47,11 @@ describe('a recording', () => {
   })
 })
 
-describe('the recording of wl tour', () => {
-  const image = readFileSync('docs/images/tour.svg', 'utf8')
-  it('says what the tour says today', () => {
-    for (const said of [
-      'Done, all tests pass.',
-      'Nothing was committed.',
-      'In your own repository:',
-    ])
-      expect(image, 'Run npm run record -- tour.').toContain(said)
+describe('the recording of wl setup', () => {
+  const image = readFileSync('docs/images/setup.svg', 'utf8')
+  it('says what the setup says today', () => {
+    for (const said of ['Which clients can work in this project?', 'Where are the tasks?'])
+      expect(image, 'Run npm run record -- setup.').toContain(said)
   })
   it('is shorter than half a minute', () =>
     expect(Number(/animation:([\d.]+)s/.exec(image)?.[1])).toBeLessThan(30))

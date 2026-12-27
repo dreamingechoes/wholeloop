@@ -1,8 +1,13 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../../README.md) › [Documentation](../../README.md) › [Reference](../../pages.md#reference) › [Commands](../commands.md) › **wl config**
+
 # wl config
 
 Declare the checks and set the preferences for this repository.
 
 <!-- contents: npm run docs writes them -->
+## Table of contents
+
 - [wl config add-check](#wl-config-add-check)
 - [wl config set](#wl-config-set)
 - [wl config show](#wl-config-show)
@@ -216,4 +221,4 @@ wl config detect [--json]
 
 ---
 
-[← wl signals](signals.md) · [All the pages](../../README.md) · [wl guides →](guides.md)
+[← wl signals](signals.md) · [All the pages](../../pages.md) · [wl guides →](guides.md)

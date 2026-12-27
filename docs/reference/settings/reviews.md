@@ -1,9 +1,22 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../../README.md) › [Documentation](../../README.md) › [Reference](../../pages.md#reference) › [Settings](../settings.md) › **Settings of the reviews**
+
 # Settings of the reviews
 
 Who looks at a plan and at a build, what they ask and how good it has to be.
 
 **Who** says who can set each one. *This repository* is the team, or you in one repository. *Anyone* adds you in
 all of yours, with `--user`. *Only you* is about you, and no repository can decide it.
+
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [The review of a build](#the-review-of-a-build)
+- [The review of a plan](#the-review-of-a-plan)
+- [The checks that a builder does not see](#the-checks-that-a-builder-does-not-see)
+- [One question at a time](#one-question-at-a-time)
+- [An example](#an-example)
+<!-- end of the contents -->
 
 ## The review of a build
 
@@ -57,4 +70,4 @@ wl config set review.security.minimum 9 --shared
 
 ---
 
-[← Settings of the checks](checks.md) · [All the pages](../../README.md) · [Settings of the models →](models.md)
+[← Settings of the checks](checks.md) · [All the pages](../../pages.md) · [Settings of the models →](models.md)

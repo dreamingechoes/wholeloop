@@ -1,8 +1,13 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [Contributing](../pages.md#contributing) › **Write documentation**
+
 # Write documentation
 
 How these pages are written, so that a new one reads like the rest.
 
 <!-- contents: npm run docs writes them -->
+## Table of contents
+
 - [Where a page goes](#where-a-page-goes)
 - [How to write it](#how-to-write-it)
 - [Examples](#examples)
@@ -26,14 +31,14 @@ How these pages are written, so that a new one reads like the rest.
 A rule that nobody needs in order to use a step goes to the reference. One that is only true inside the
 code goes to a comment there.
 
-Add the page to [the index](../README.md), under **Every page**, with one line. Its place there is its
-place in the order of reading. Then run:
+Add the page to [the list of pages](../pages.md), in its part, with one line. Its place there is its
+place in the order of reading. [The index](../README.md) only has what people look for first. Then run:
 
 ```sh
 npm run docs
 ```
 
-It writes the links at the end of each page, the contents of the long ones and the generated reference.
+It writes where the page is at its top, its table of contents, the links at its end and the generated reference.
 
 ## How to write it
 
@@ -50,7 +55,7 @@ The gate looks at what can be counted:
 | --- | --- |
 | A page, without what `npm run docs` writes in it | 300 lines |
 | A paragraph, or an item of a list. Tables and code do not count | 80 words |
-| A page that is not in the index | None |
+| A page that is not in the list | None |
 | A link or an anchor that does not exist | None |
 | A step or a guide without one of its parts, or with them in another order | None |
 | A message in **What can go wrong** that `wl` does not have. Write `…` for the part that changes | None |
@@ -137,7 +142,8 @@ than five boxes in a row.
 The README is also the page of the package on npm, which shows no Mermaid and has no folder beside it. So it has its own
 rules, and the gate looks at the page inside the package:
 
-- **150 lines and 50 words in a paragraph**, at most. A particular case goes to its page.
+- **350 lines and 80 words in a paragraph**, at most. It has one complete example, and any other goes to its page.
+- **It has no recording of a terminal.** What moves is what people remember, and it shows one command and not the idea.
 - **Its diagrams are SVG files** in `docs/images`, written by hand. They have the colours of `wl view` and a background of
   their own, because one image has to be read on a light page and on a dark one.
 - **Each image says what it shows** in its text, for whoever cannot see it.
@@ -147,7 +153,6 @@ rules, and the gate looks at the page inside the package:
 The images that move are recordings of `wl`. After you change what they show, make them again:
 
 ```sh
-npm run record -- tour
 npm run record -- setup
 npm run record -- view
 ```
@@ -238,4 +243,4 @@ one needs Chrome or Chromium.
 
 ---
 
-[← Find your way in the code](code.md) · [All the pages](../README.md)
+[← Find your way in the code](code.md) · [All the pages](../pages.md)

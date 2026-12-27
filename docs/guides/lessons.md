@@ -1,6 +1,19 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [Guides](../pages.md#guides) › **Learn from what repeats**
+
 # Learn from what repeats
 
 You will find what goes wrong again and again, and have it written where the next change reads it.
+
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [Before you start](#before-you-start)
+- [Find what repeats](#find-what-repeats)
+- [Write it down](#write-it-down)
+- [What can go wrong](#what-can-go-wrong)
+- [Next](#next)
+<!-- end of the contents -->
 
 ## Before you start
 
@@ -49,4 +62,4 @@ wl lessons --retire clear-dates --note "The test no longer depends on the hour"
 
 ---
 
-[← Know what a step costs](costs.md) · [All the pages](../README.md) · [Stop, drop or clean up →](stop.md)
+[← Know what a step costs](costs.md) · [All the pages](../pages.md) · [Stop, drop or clean up →](stop.md)

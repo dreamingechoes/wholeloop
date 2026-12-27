@@ -1,8 +1,13 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../../README.md) › [Documentation](../../README.md) › [Reference](../../pages.md#reference) › [Commands](../commands.md) › **wl factory**
+
 # wl factory
 
 Take queued items through the repository policy.
 
 <!-- contents: npm run docs writes them -->
+## Table of contents
+
 - [wl factory](#wl-factory)
 - [wl factory --watch](#wl-factory---watch)
 - [wl factory --watch --stay](#wl-factory---watch---stay)
@@ -272,4 +277,4 @@ wl factory service check [--client <id>] [--model <id>] [--json]
 
 ---
 
-[← wl run](run.md) · [All the pages](../../README.md) · [wl answer →](answer.md)
+[← wl run](run.md) · [All the pages](../../pages.md) · [wl answer →](answer.md)

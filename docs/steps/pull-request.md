@@ -1,6 +1,21 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [The steps](../README.md#the-steps) › **Open a pull request**
+
 # Open a pull request
 
 You get a draft that shows what was asked, how each criterion is proven and what is left for you to look at.
+
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [At a glance](#at-a-glance)
+- [When to use it, and when not to](#when-to-use-it-and-when-not-to)
+- [How it works](#how-it-works)
+- [Example](#example)
+- [A branch that you wrote](#a-branch-that-you-wrote)
+- [Options that matter](#options-that-matter)
+- [What can go wrong](#what-can-go-wrong)
+<!-- end of the contents -->
 
 ## At a glance
 
@@ -115,4 +130,4 @@ resolved and checked like any other change.
 
 ---
 
-[← Review a change](review.md) · [All the pages](../README.md) · [Release a change →](release.md)
+[← Review a change](review.md) · [All the pages](../pages.md) · [Release a change →](release.md)

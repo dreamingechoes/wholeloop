@@ -1,5 +1,5 @@
 // Records the pictures that move in the documentation, from the wl that was just built (#717):
-// npm run record -- <tour|setup|view>. Nobody writes what they show, so they are made again when wl changes.
+// npm run record -- <setup|view>. Nobody writes what they show, so they are made again when wl changes.
 import { execFileSync, spawn } from 'node:child_process'
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -12,14 +12,6 @@ const root = fileURLToPath(new URL('..', import.meta.url))
 const COLUMNS = 72
 
 const RECORDINGS = {
-  tour: {
-    title: 'wl tour',
-    says: 'One invented change goes from its idea to its result. The model says that it is done, wl runs the tests and refuses the commit, and the change is corrected, reviewed, proposed and measured.',
-    command: 'wl tour',
-    types: Array(3).fill(['[Enter]', '\r']),
-    lines: 20,
-    seconds: 27,
-  },
   setup: {
     title: 'wl setup',
     says: 'wl says what is ready in a repository, asks what the repository does not say, and shows everything that it will write before it writes it.',
@@ -43,8 +35,6 @@ function place(folder) {
   script('wl', `exec node "${join(root, 'dist', 'wl.mjs')}" "$@"`)
   script('claude', 'echo "2.1.0 (Claude Code)"')
   script('gh', 'exit 0')
-  // The end of the tour opens a page, and nobody is there to see it.
-  for (const name of ['open', 'xdg-open']) script(name, 'exit 0')
   // Whoever records is not always at a terminal of their own, and wl only asks there.
   script('ps', 'case "$*" in *comm=*) printf "1 login\\n" ;; *) exec /bin/ps "$@" ;; esac')
   const env = {
@@ -133,7 +123,7 @@ async function record(name, folder) {
 
 const [name = ''] = process.argv.slice(2)
 if (name !== 'view' && !Object.hasOwn(RECORDINGS, name))
-  throw new Error('Name one of them: npm run record -- <tour|setup|view>')
+  throw new Error('Name one of them: npm run record -- <setup|view>')
 const folder = realpathSync(mkdtempSync(join(tmpdir(), 'wl-record-')))
 try {
   const image = await record(name, folder)

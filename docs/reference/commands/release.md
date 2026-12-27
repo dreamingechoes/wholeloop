@@ -1,3 +1,6 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../../README.md) › [Documentation](../../README.md) › [Reference](../../pages.md#reference) › [Commands](../commands.md) › **wl release**
+
 # wl release
 
 Record a merge, and write the release notes of the change.
@@ -61,4 +64,4 @@ Next: inspect the rollout with /wl-rollout clear-dates.
 
 ---
 
-[← wl goal](goal.md) · [All the pages](../../README.md) · [wl rollout →](rollout.md)
+[← wl goal](goal.md) · [All the pages](../../pages.md) · [wl rollout →](rollout.md)

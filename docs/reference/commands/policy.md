@@ -1,8 +1,13 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../../README.md) › [Documentation](../../README.md) › [Reference](../../pages.md#reference) › [Commands](../commands.md) › **wl policy**
+
 # wl policy
 
 Grant, inspect or revoke a repository policy.
 
 <!-- contents: npm run docs writes them -->
+## Table of contents
+
 - [wl policy grant](#wl-policy-grant)
 - [wl policy rehearse](#wl-policy-rehearse)
 - [wl policy show](#wl-policy-show)
@@ -304,4 +309,4 @@ wl policy override <slug> <point> --note "<why>" [--json]
 
 ---
 
-[← wl clean](clean.md) · [All the pages](../../README.md) · [wl run →](run.md)
+[← wl clean](clean.md) · [All the pages](../../pages.md) · [wl run →](run.md)

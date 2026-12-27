@@ -1,8 +1,13 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [Reference](../pages.md#reference) › **How a criterion is proven**
+
 # How a criterion is proven
 
 What counts as evidence, for a test, a command and the running app, in any language.
 
 <!-- contents: npm run docs writes them -->
+## Table of contents
+
 - [What passed is what is committed](#what-passed-is-what-is-committed)
 - [The evidence of a test in any stack](#the-evidence-of-a-test-in-any-stack)
 - [When a change alters its own checks](#when-a-change-alters-its-own-checks)
@@ -210,4 +215,4 @@ from it: the issue's criteria and wording stay, and any change is listed under
 
 ---
 
-[← Checks](checks.md) · [All the pages](../README.md) · [Formats of the documents →](documents.md)
+[← Checks](checks.md) · [All the pages](../pages.md) · [Formats of the documents →](documents.md)

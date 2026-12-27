@@ -1,6 +1,19 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [Guides](../pages.md#guides) › **Recover after a crash**
+
 # Recover after a crash
 
 You will have interrupted work go on from its last recorded step, without anything done twice.
+
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [Before you start](#before-you-start)
+- [Go on](#go-on)
+- [What it does first](#what-it-does-first)
+- [What can go wrong](#what-can-go-wrong)
+- [Next](#next)
+<!-- end of the contents -->
 
 ## Before you start
 
@@ -48,4 +61,4 @@ run` or `wl factory` works there.
 
 ---
 
-[← Know what happened while you were away](away.md) · [All the pages](../README.md) · [Choose models →](models.md)
+[← Know what happened while you were away](away.md) · [All the pages](../pages.md) · [Choose models →](models.md)

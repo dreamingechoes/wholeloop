@@ -1,3 +1,6 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [Extending](../pages.md#extending) › **Interface reference**
+
 # Interface reference
 
 The types of an adapter and the schema of a recipe, from the code.
@@ -449,4 +452,4 @@ export interface SessionEntry {
 
 ---
 
-[← Add a code host](code-host.md) · [All the pages](../README.md) · [Find your way in the code →](../contributing/code.md)
+[← Add a code host](code-host.md) · [All the pages](../pages.md) · [Find your way in the code →](../contributing/code.md)

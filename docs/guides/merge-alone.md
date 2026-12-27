@@ -1,6 +1,22 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [Guides](../pages.md#guides) › **Merge with nobody there**
+
 # Merge with nobody there
 
 You will have changes go from their task to the default branch without a person, and stop when that branch fails.
+
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [Before you start](#before-you-start)
+- [Go as far as ready](#go-as-far-as-ready)
+- [Merge too](#merge-too)
+- [When the default branch fails](#when-the-default-branch-fails)
+- [Changes that alter their own checks](#changes-that-alter-their-own-checks)
+- [Stop it](#stop-it)
+- [What can go wrong](#what-can-go-wrong)
+- [Next](#next)
+<!-- end of the contents -->
 
 ## Before you start
 
@@ -97,4 +113,4 @@ Both also stop a merge that was not asked for yet: `wl` looks once more just bef
 
 ---
 
-[← Take tasks from a tracker](queue.md) · [All the pages](../README.md) · [Release with nobody there →](release-alone.md)
+[← Take tasks from a tracker](queue.md) · [All the pages](../pages.md) · [Release with nobody there →](release-alone.md)

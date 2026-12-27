@@ -1,6 +1,21 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [Guides](../pages.md#guides) › **Checks that the builder does not see**
+
 # Checks that the builder does not see
 
 You will have some checks that only you know, so that a change cannot do exactly what the tests look at and nothing more.
+
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [Before you start](#before-you-start)
+- [Write them](#write-them)
+- [What happens in the build](#what-happens-in-the-build)
+- [Have a model write them](#have-a-model-write-them)
+- [How secret they are](#how-secret-they-are)
+- [What can go wrong](#what-can-go-wrong)
+- [Next](#next)
+<!-- end of the contents -->
 
 ## Before you start
 
@@ -86,4 +101,4 @@ because it can read what you can. With [an environment of its own](isolation.md#
 
 ---
 
-[← Review from several angles](angles.md) · [All the pages](../README.md) · [Rules and templates →](rules-and-templates.md)
+[← Review from several angles](angles.md) · [All the pages](../pages.md) · [Rules and templates →](rules-and-templates.md)

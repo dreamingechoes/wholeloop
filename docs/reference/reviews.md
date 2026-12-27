@@ -1,6 +1,18 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [Reference](../pages.md#reference) › **How a review is scored**
+
 # How a review is scored
 
 What each question looks for, how a score is counted, and what a round reads.
+
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [The questions](#the-questions)
+- [The score](#the-score)
+- [The rounds](#the-rounds)
+- [What it costs](#what-it-costs)
+<!-- end of the contents -->
 
 ## The questions
 
@@ -74,4 +86,4 @@ model were confirmed, and what they cost.
 
 ---
 
-[← How a research is checked](research.md) · [All the pages](../README.md) · [How a result is measured →](measures.md)
+[← How a research is checked](research.md) · [All the pages](../pages.md) · [How a result is measured →](measures.md)

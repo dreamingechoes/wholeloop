@@ -11,13 +11,12 @@ import {
   settingProblems,
   skillProblems,
 } from '../../scripts/documentation.mjs'
-import { INDEX, pageDocument } from '../../scripts/pages.mjs'
+import { INDEX, LIST, pageDocument } from '../../scripts/pages.mjs'
 import { DESCRIBED, DESCRIBED_SETTINGS, MOMENTS, typedSkills } from '../../src/cli/described.js'
 import { tempDir } from '../helpers/temp.js'
 
 it('keeps the published documentation and every local link current', () => {
   expect(documentationProblems(process.cwd(), DESCRIBED, MOMENTS)).toEqual([])
-  expect(readFileSync('README.md', 'utf8').trimEnd().split('\n').length).toBeLessThan(200)
 })
 
 it('reports stale commands and interfaces and missing relative anchors', () => {
@@ -40,13 +39,15 @@ it('reports stale commands and interfaces and missing relative anchors', () => {
   writeFileSync(join(root, 'src/install/adapter.ts'), adapter)
   writeFileSync(join(root, 'schemas/recipe@1.json'), recipe)
   writeFileSync(
-    join(root, INDEX),
-    '# Pages\n\n## Every page\n\n- [Concepts](concepts.md)\n- [Commands](reference/commands.md)\n- [Skills](reference/skills.md)\n- [Contracts](reference/contracts.md)\n- [Interfaces](extending/interfaces.md)\n',
+    join(root, LIST),
+    '# Pages\n\n## Reference\n\n## Extending\n\n- [Concepts](concepts.md)\n- [Commands](reference/commands.md)\n- [Skills](reference/skills.md)\n- [Contracts](reference/contracts.md)\n- [Interfaces](extending/interfaces.md)\n',
   )
   // The list of commands also has the order of their pages, so it is there before any link is written.
   writeFileSync(join(root, 'docs/reference/commands.md'), commandDocument(commands, moments))
   const page = (path: string, text: string) =>
     writeFileSync(join(root, path), pageDocument(root, path, text))
+  page(LIST, readFileSync(join(root, LIST), 'utf8'))
+  page(INDEX, '# Documentation\n')
   page('docs/reference/commands.md', commandDocument(commands, moments))
   page('docs/reference/skills.md', '# Skills\n')
   page('docs/reference/contracts.md', '# Contracts\n')

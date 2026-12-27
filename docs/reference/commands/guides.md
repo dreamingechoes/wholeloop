@@ -1,3 +1,6 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../../README.md) › [Documentation](../../README.md) › [Reference](../../pages.md#reference) › [Commands](../commands.md) › **wl guides**
+
 # wl guides
 
 Show the guides of each step and which model reads each one.
@@ -38,4 +41,4 @@ Write one in .wholeloop/guides/<name>/, and choose it with wl config set guides 
 
 ---
 
-[← wl config](config.md) · [All the pages](../../README.md) · [wl rules →](rules.md)
+[← wl config](config.md) · [All the pages](../../pages.md) · [wl rules →](rules.md)

@@ -1,3 +1,6 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../../README.md) › [Documentation](../../README.md) › [Reference](../../pages.md#reference) › [Commands](../commands.md) › **wl answer**
+
 # wl answer
 
 Answer a parked run, for the factory watch to resume it.
@@ -34,4 +37,4 @@ No watch is running. Start one with wl factory --watch to resume it.
 
 ---
 
-[← wl factory](factory.md) · [All the pages](../../README.md) · [wl maintain →](maintain.md)
+[← wl factory](factory.md) · [All the pages](../../pages.md) · [wl maintain →](maintain.md)

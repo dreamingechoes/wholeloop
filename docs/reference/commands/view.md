@@ -1,6 +1,20 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../../README.md) › [Documentation](../../README.md) › [Reference](../../pages.md#reference) › [Commands](../commands.md) › **wl view**
+
 # wl view
 
 See all the work of every project in a page.
+
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [wl view](#wl-view)
+- [wl view --json](#wl-view---json)
+- [wl view --to](#wl-view---to)
+- [wl view <slug> --json](#wl-view---json)
+- [wl view --verify](#wl-view---verify)
+- [How it ends](#how-it-ends)
+<!-- end of the contents -->
 
 ## wl view
 
@@ -119,4 +133,4 @@ To run its checks again on that commit: wl view --verify clear-dates.html --agai
 
 ---
 
-[← wl status](status.md) · [All the pages](../../README.md) · [wl log →](log.md)
+[← wl status](status.md) · [All the pages](../../pages.md) · [wl log →](log.md)

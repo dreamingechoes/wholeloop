@@ -1,6 +1,20 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [Guides](../pages.md#guides) › **Stop, drop or clean up**
+
 # Stop, drop or clean up
 
 You will end a piece of work at any step, with its reason written down and nothing left behind.
+
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [Before you start](#before-you-start)
+- [End it here](#end-it-here)
+- [Abandon it](#abandon-it)
+- [Clean up a build](#clean-up-a-build)
+- [What can go wrong](#what-can-go-wrong)
+- [Next](#next)
+<!-- end of the contents -->
 
 ## Before you start
 
@@ -59,4 +73,4 @@ commits that are not merged stays, and so does the remote one.
 
 ---
 
-[← Learn from what repeats](lessons.md) · [All the pages](../README.md) · [Give a policy and try it first →](policy.md)
+[← Learn from what repeats](lessons.md) · [All the pages](../pages.md) · [Give a policy and try it first →](policy.md)

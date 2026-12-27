@@ -1,6 +1,20 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [The steps](../README.md#the-steps) › **Frame a problem**
+
 # Frame a problem
 
 You get a problem written on one page, and a decision: go ahead, wait or leave it.
+
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [At a glance](#at-a-glance)
+- [When to use it, and when not to](#when-to-use-it-and-when-not-to)
+- [How it works](#how-it-works)
+- [Example](#example)
+- [Options that matter](#options-that-matter)
+- [What can go wrong](#what-can-go-wrong)
+<!-- end of the contents -->
 
 ## At a glance
 
@@ -95,4 +109,4 @@ All of them: [`wl frame`](../reference/commands/frame.md) and [the settings of p
 
 ---
 
-[← Research a question](research.md) · [All the pages](../README.md) · [Plan a change →](plan.md)
+[← Research a question](research.md) · [All the pages](../pages.md) · [Plan a change →](plan.md)

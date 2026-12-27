@@ -1,3 +1,6 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../../README.md) › [Documentation](../../README.md) › [Reference](../../pages.md#reference) › [Settings](../settings.md) › **Settings of the models**
+
 # Settings of the models
 
 Which client and which model do each part of the work, and which guide they read.
@@ -8,6 +11,16 @@ all of yours, with `--user`. *Only you* is about you, and no repository can deci
 In a session, the model is the one that you chose in your client. These settings are for what `wl` starts by
 itself: runs with nobody there, readers and reviewers. Unset, a more general setting decides, and in the end the
 client of the session.
+
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [Build](#build)
+- [Read and review](#read-and-review)
+- [What they read](#what-they-read)
+- [More precise ones](#more-precise-ones)
+- [An example](#an-example)
+<!-- end of the contents -->
 
 ## Build
 
@@ -70,4 +83,4 @@ wl config set review-model provider/large --user
 
 ---
 
-[← Settings of the reviews](reviews.md) · [All the pages](../../README.md) · [Settings of the factory →](factory.md)
+[← Settings of the reviews](reviews.md) · [All the pages](../../pages.md) · [Settings of the factory →](factory.md)

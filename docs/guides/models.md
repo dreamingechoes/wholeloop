@@ -1,6 +1,21 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [Guides](../pages.md#guides) › **Choose models**
+
 # Choose models
 
 You will have each step done by the model that suits it, and know from your own numbers whether it was a good choice.
+
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [Before you start](#before-you-start)
+- [Choose one for each step](#choose-one-for-each-step)
+- [Choose the model by how difficult the task is](#choose-the-model-by-how-difficult-the-task-is)
+- [See whether it works](#see-whether-it-works)
+- [Choose the guide that a model reads](#choose-the-guide-that-a-model-reads)
+- [What can go wrong](#what-can-go-wrong)
+- [Next](#next)
+<!-- end of the contents -->
 
 ## Before you start
 
@@ -106,4 +121,4 @@ A model that the client does not know stops the run at its step, with the error 
 
 ---
 
-[← Recover after a crash](recover.md) · [All the pages](../README.md) · [Review from several angles →](angles.md)
+[← Recover after a crash](recover.md) · [All the pages](../pages.md) · [Review from several angles →](angles.md)

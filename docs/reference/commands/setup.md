@@ -1,6 +1,18 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../../README.md) › [Documentation](../../README.md) › [Reference](../../pages.md#reference) › [Commands](../commands.md) › **wl setup**
+
 # wl setup
 
 Get this repository ready for its first change.
+
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [wl setup](#wl-setup)
+- [wl setup --apply](#wl-setup---apply)
+- [wl setup --try](#wl-setup---try)
+- [How it ends](#how-it-ends)
+<!-- end of the contents -->
 
 ## wl setup
 
@@ -99,4 +111,4 @@ Checks: test
 
 ---
 
-[← wl tour](tour.md) · [All the pages](../../README.md) · [wl doctor →](doctor.md)
+[← wl tour](tour.md) · [All the pages](../../pages.md) · [wl doctor →](doctor.md)

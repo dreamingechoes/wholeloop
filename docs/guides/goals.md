@@ -1,8 +1,13 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [Guides](../pages.md#guides) › **Work towards a goal**
+
 # Work towards a goal
 
 You will reach a number that no single change gives, or know why it was not reached, with what each attempt moved.
 
 <!-- contents: npm run docs writes them -->
+## Table of contents
+
 - [Before you start](#before-you-start)
 - [Agree the goal](#agree-the-goal)
 - [Make an attempt](#make-an-attempt)
@@ -138,4 +143,4 @@ one starts from the one before without waiting for you.
 
 ---
 
-[← Split an initiative](initiatives.md) · [All the pages](../README.md) · [Send the proof of a change →](proof.md)
+[← Split an initiative](initiatives.md) · [All the pages](../pages.md) · [Send the proof of a change →](proof.md)

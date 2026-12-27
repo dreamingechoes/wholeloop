@@ -1,3 +1,6 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [Extending](../pages.md#extending) › **Write a maintenance routine**
+
 # Write a maintenance routine
 
 Have a small piece of work proposed on its day.
@@ -72,4 +75,4 @@ major versions and what the dependencies bring with them.
 
 ---
 
-[← Write a guide](guide.md) · [All the pages](../README.md) · [Write a convention →](convention.md)
+[← Write a guide](guide.md) · [All the pages](../pages.md) · [Write a convention →](convention.md)

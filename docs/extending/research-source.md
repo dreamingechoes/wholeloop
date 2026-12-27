@@ -1,6 +1,16 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [Extending](../pages.md#extending) › **Add a source of research**
+
 # Add a source of research
 
 Let a research ask a place that is neither the repository nor the web.
+
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [Bind it](#bind-it)
+- [A tool in a turn that `wl` starts](#a-tool-in-a-turn-that-wl-starts)
+<!-- end of the contents -->
 
 ## Bind it
 
@@ -77,4 +87,4 @@ with `toolsUsed`. Without it, the brief says that its sources were not checked.
 
 ---
 
-[← Tell the person about a run](notifications.md) · [All the pages](../README.md) · [Write an angle →](angle.md)
+[← Tell the person about a run](notifications.md) · [All the pages](../pages.md) · [Write an angle →](angle.md)

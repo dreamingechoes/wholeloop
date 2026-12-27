@@ -1,6 +1,17 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../../README.md) › [Documentation](../../README.md) › [Reference](../../pages.md#reference) › [Commands](../commands.md) › **wl lessons**
+
 # wl lessons
 
 Find recurring patterns across recorded runs, with their evidence.
+
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [wl lessons](#wl-lessons)
+- [wl lessons --retire](#wl-lessons---retire)
+- [How it ends](#how-it-ends)
+<!-- end of the contents -->
 
 ## wl lessons
 
@@ -54,4 +65,4 @@ wl lessons --retire <build> --note "<why>" [--json]
 
 ---
 
-[← wl learn](learn.md) · [All the pages](../../README.md) · [wl clean →](clean.md)
+[← wl learn](learn.md) · [All the pages](../../pages.md) · [wl clean →](clean.md)

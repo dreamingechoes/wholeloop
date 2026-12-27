@@ -1,3 +1,6 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../../README.md) › [Documentation](../../README.md) › [Reference](../../pages.md#reference) › [Commands](../commands.md) › **wl done**
+
 # wl done
 
 End work with its decision or its approved spec.
@@ -34,4 +37,4 @@ Next: nothing. /wl-plan --from unreadable-dates <idea> opens it again.
 
 ---
 
-[← wl pr](pr.md) · [All the pages](../../README.md) · [wl drop →](drop.md)
+[← wl pr](pr.md) · [All the pages](../../pages.md) · [wl drop →](drop.md)

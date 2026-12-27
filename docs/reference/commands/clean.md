@@ -1,6 +1,17 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../../README.md) › [Documentation](../../README.md) › [Reference](../../pages.md#reference) › [Commands](../commands.md) › **wl clean**
+
 # wl clean
 
 Remove the worktree and branch of a finished build, or old folders.
+
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [wl clean](#wl-clean)
+- [wl clean --old-folders](#wl-clean---old-folders)
+- [How it ends](#how-it-ends)
+<!-- end of the contents -->
 
 ## wl clean
 
@@ -51,4 +62,4 @@ wl clean [--old-folders] [--json]
 
 ---
 
-[← wl lessons](lessons.md) · [All the pages](../../README.md) · [wl policy →](policy.md)
+[← wl lessons](lessons.md) · [All the pages](../../pages.md) · [wl policy →](policy.md)

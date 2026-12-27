@@ -1,6 +1,20 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [The steps](../README.md#the-steps) › **Review a change**
+
 # Review a change
 
 You get the problems that somebody who did not write the change can see, each one with its file and its line.
+
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [At a glance](#at-a-glance)
+- [When to use it, and when not to](#when-to-use-it-and-when-not-to)
+- [How it works](#how-it-works)
+- [Example](#example)
+- [Options that matter](#options-that-matter)
+- [What can go wrong](#what-can-go-wrong)
+<!-- end of the contents -->
 
 ## At a glance
 
@@ -101,4 +115,4 @@ All of them: [`wl review`](../reference/commands/review.md) and [the settings of
 
 ---
 
-[← Build a change](build.md) · [All the pages](../README.md) · [Open a pull request →](pull-request.md)
+[← Build a change](build.md) · [All the pages](../pages.md) · [Open a pull request →](pull-request.md)

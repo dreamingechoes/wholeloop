@@ -1,3 +1,6 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../../README.md) › [Documentation](../../README.md) › [Reference](../../pages.md#reference) › [Commands](../commands.md) › **wl drop**
+
 # wl drop
 
 Drop work before its merge and show what it left.
@@ -33,4 +36,4 @@ Dropped other-languages. Reason: The new calendar solves it
 
 ---
 
-[← wl done](done.md) · [All the pages](../../README.md) · [wl goal →](goal.md)
+[← wl done](done.md) · [All the pages](../../pages.md) · [wl goal →](goal.md)

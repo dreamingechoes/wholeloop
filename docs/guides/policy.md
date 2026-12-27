@@ -1,8 +1,13 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [Guides](../pages.md#guides) › **Give a policy and try it first**
+
 # Give a policy and try it first
 
 You will have written down what `wl` may decide without you, up to where and until when, and seen it act before it does.
 
 <!-- contents: npm run docs writes them -->
+## Table of contents
+
 - [Before you start](#before-you-start)
 - [Choose how far it goes](#choose-how-far-it-goes)
 - [Try it](#try-it)
@@ -148,4 +153,4 @@ An option that you write wins over its preset. Nothing limits the hours of the c
 
 ---
 
-[← Stop, drop or clean up](stop.md) · [All the pages](../README.md) · [Let a change go on alone →](run-alone.md)
+[← Stop, drop or clean up](stop.md) · [All the pages](../pages.md) · [Let a change go on alone →](run-alone.md)

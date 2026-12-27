@@ -1,6 +1,21 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [The steps](../README.md#the-steps) › **Learn from a change**
+
 # Learn from a change
 
 You get what the change did, next to what it was for, and a decision: keep it, try again or remove it.
+
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [At a glance](#at-a-glance)
+- [When to use it, and when not to](#when-to-use-it-and-when-not-to)
+- [How it works](#how-it-works)
+- [Example](#example)
+- [A change that was not built with wl](#a-change-that-was-not-built-with-wl)
+- [Options that matter](#options-that-matter)
+- [What can go wrong](#what-can-go-wrong)
+<!-- end of the contents -->
 
 ## At a glance
 
@@ -116,4 +131,4 @@ Without a slug, `wl lessons` and the skill show [what repeats](../guides/lessons
 
 ---
 
-[← Release a change](release.md) · [All the pages](../README.md) · [Follow the work →](../guides/follow-the-work.md)
+[← Release a change](release.md) · [All the pages](../pages.md) · [Follow the work →](../guides/follow-the-work.md)

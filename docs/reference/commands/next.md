@@ -1,3 +1,6 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../../README.md) › [Documentation](../../README.md) › [Reference](../../pages.md#reference) › [Commands](../commands.md) › **wl next**
+
 # wl next
 
 Say what to do next in this repository, and the command for it.
@@ -34,4 +37,4 @@ Follow it now.
 
 ---
 
-[← wl uninstall](uninstall.md) · [All the pages](../../README.md) · [wl status →](status.md)
+[← wl uninstall](uninstall.md) · [All the pages](../../pages.md) · [wl status →](status.md)

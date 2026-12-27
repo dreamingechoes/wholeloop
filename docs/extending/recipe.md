@@ -1,6 +1,16 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [Extending](../pages.md#extending) › **Write a recipe**
+
 # Write a recipe
 
 Connect a tool once, so that another project does it with one command.
+
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [The file](#the-file)
+- [Every part of the work](#every-part-of-the-work)
+<!-- end of the contents -->
 
 ## The file
 
@@ -113,4 +123,4 @@ The recipes of a service follow its public documentation:
 
 ---
 
-[← JSON contracts](../reference/contracts.md) · [All the pages](../README.md) · [Connect the tools of a project →](project-tools.md)
+[← JSON contracts](../reference/contracts.md) · [All the pages](../pages.md) · [Connect the tools of a project →](project-tools.md)

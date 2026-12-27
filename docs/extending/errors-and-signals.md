@@ -1,6 +1,16 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [Extending](../pages.md#extending) › **Read errors and signals**
+
 # Read errors and signals
 
 Bring what goes wrong in production, from the place that knows it.
+
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [Read new errors](#read-new-errors)
+- [Write a source of signals](#write-a-source-of-signals)
+<!-- end of the contents -->
 
 ## Read new errors
 
@@ -141,4 +151,4 @@ reminder: `wl signals` says where to look, and does not read it.
 
 ---
 
-[← Create a board](board.md) · [All the pages](../README.md) · [Tell the person about a run →](notifications.md)
+[← Create a board](board.md) · [All the pages](../pages.md) · [Tell the person about a run →](notifications.md)

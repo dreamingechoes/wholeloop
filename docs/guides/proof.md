@@ -1,6 +1,20 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [Guides](../pages.md#guides) › **Send the proof of a change**
+
 # Send the proof of a change
 
 You will have one page that says what was done and how it is proven, which somebody without your records can check.
+
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [Before you start](#before-you-start)
+- [Write the page](#write-the-page)
+- [Check a page that you received](#check-a-page-that-you-received)
+- [Write one for each change](#write-one-for-each-change)
+- [What can go wrong](#what-can-go-wrong)
+- [Next](#next)
+<!-- end of the contents -->
 
 ## Before you start
 
@@ -72,4 +86,4 @@ wl config set proof-folder ~/proofs --user
 
 ---
 
-[← Work towards a goal](goals.md) · [All the pages](../README.md) · [Follow a launch →](launch.md)
+[← Work towards a goal](goals.md) · [All the pages](../pages.md) · [Follow a launch →](launch.md)

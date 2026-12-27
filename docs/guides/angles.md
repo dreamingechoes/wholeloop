@@ -1,9 +1,14 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [Guides](../pages.md#guides) › **Review from several angles**
+
 # Review from several angles
 
 You will have one reader for each question about a change, a score that `wl` counts, and a build that waits until it is good
 enough.
 
 <!-- contents: npm run docs writes them -->
+## Table of contents
+
 - [Before you start](#before-you-start)
 - [Review a change once](#review-a-change-once)
 - [Hold a build back until it is good enough](#hold-a-build-back-until-it-is-good-enough)
@@ -143,4 +148,4 @@ A model or a policy can never lower a minimum or accept what is open.
 
 ---
 
-[← Choose models](models.md) · [All the pages](../README.md) · [Checks that the builder does not see →](reserved-checks.md)
+[← Choose models](models.md) · [All the pages](../pages.md) · [Checks that the builder does not see →](reserved-checks.md)

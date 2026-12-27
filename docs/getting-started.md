@@ -1,6 +1,21 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../README.md) › [Documentation](README.md) › **Getting started**
+
 # Getting started
 
 You will have `wl` on your machine, a repository ready for it and a first change in a draft pull request.
+
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [Before you start](#before-you-start)
+- [Install it](#install-it)
+- [See one change first](#see-one-change-first)
+- [Get a repository ready](#get-a-repository-ready)
+- [Your first change](#your-first-change)
+- [What can go wrong](#what-can-go-wrong)
+- [Next](#next)
+<!-- end of the contents -->
 
 ## Before you start
 
@@ -107,4 +122,4 @@ browser.
 
 ---
 
-[All the pages](README.md) · [Concepts →](concepts.md)
+[All the pages](pages.md) · [Philosophy →](philosophy.md)

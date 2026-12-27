@@ -1,6 +1,17 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [Reference](../pages.md#reference) › **How a research is checked**
+
 # How a research is checked
 
 What `wl` compares in a brief, how several readers share a question, and what a second model says about it.
+
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [What is compared](#what-is-compared)
+- [One reader for each source](#one-reader-for-each-source)
+- [A second model that reads the sources](#a-second-model-that-reads-the-sources)
+<!-- end of the contents -->
 
 ## What is compared
 
@@ -75,4 +86,4 @@ the result beside the finding. When you correct the brief, only what changed los
 
 ---
 
-[← What counts as your decision](decisions.md) · [All the pages](../README.md) · [How a review is scored →](reviews.md)
+[← What counts as your decision](decisions.md) · [All the pages](../pages.md) · [How a review is scored →](reviews.md)

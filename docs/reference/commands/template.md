@@ -1,3 +1,6 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../../README.md) › [Documentation](../../README.md) › [Reference](../../pages.md#reference) › [Commands](../commands.md) › **wl template**
+
 # wl template
 
 Show the template that a spec, PRD, issue or pull request follows.
@@ -53,4 +56,4 @@ $ wl template spec --default
 
 ---
 
-[← wl rules](rules.md) · [All the pages](../../README.md) · [wl repo →](repo.md)
+[← wl rules](rules.md) · [All the pages](../../pages.md) · [wl repo →](repo.md)

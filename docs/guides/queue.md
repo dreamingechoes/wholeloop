@@ -1,8 +1,13 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [Guides](../pages.md#guides) › **Take tasks from a tracker**
+
 # Take tasks from a tracker
 
 You will have the tasks of your tracker built one after another, in the order that you choose, and shown on your board.
 
 <!-- contents: npm run docs writes them -->
+## Table of contents
+
 - [Before you start](#before-you-start)
 - [Connect the place where the tasks are](#connect-the-place-where-the-tasks-are)
 - [Say whose tasks count](#say-whose-tasks-count)
@@ -139,4 +144,4 @@ it leave one comment in each task.
 
 ---
 
-[← Limit what a turn can reach](isolation.md) · [All the pages](../README.md) · [Merge with nobody there →](merge-alone.md)
+[← Limit what a turn can reach](isolation.md) · [All the pages](../pages.md) · [Merge with nobody there →](merge-alone.md)

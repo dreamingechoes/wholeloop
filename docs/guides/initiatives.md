@@ -1,9 +1,14 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [Guides](../pages.md#guides) › **Split an initiative**
+
 # Split an initiative
 
 You will have a large idea divided into small changes, each one built, reviewed and merged by itself, with one result to
 look at in the end.
 
 <!-- contents: npm run docs writes them -->
+## Table of contents
+
 - [Before you start](#before-you-start)
 - [Write the plan of all of it](#write-the-plan-of-all-of-it)
 - [Build it slice by slice](#build-it-slice-by-slice)
@@ -143,4 +148,4 @@ most initiatives need none.
 
 ---
 
-[← Follow the work](follow-the-work.md) · [All the pages](../README.md) · [Work towards a goal →](goals.md)
+[← Follow the work](follow-the-work.md) · [All the pages](../pages.md) · [Work towards a goal →](goals.md)

@@ -40,7 +40,7 @@ function missingParts(root, path, parts, start) {
   const own = titles.filter((title) => parts.includes(title))
   if (!problems.length && own.join() !== parts.join())
     problems.push(`${path} has its parts in another order: ${parts.join(', ')}.`)
-  if (!new RegExp(`^# .+\\n\\n${start} `).test(text))
+  if (!new RegExp(`^# .+\\n\\n${start} `, 'm').test(text))
     problems.push(`${path} does not begin with what the reader gets, as in “${start} …”.`)
   return problems
 }

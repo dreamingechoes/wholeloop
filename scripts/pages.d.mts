@@ -1,4 +1,5 @@
 export const INDEX: string
+export const LIST: string
 export function anchorOf(title: string): string
 export function pagesOf(root: string): { title: string; path: string }[]
 export function pageDocument(root: string, path: string, text: string): string

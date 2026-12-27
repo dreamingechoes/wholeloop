@@ -1,3 +1,6 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../../README.md) › [Documentation](../../README.md) › [Reference](../../pages.md#reference) › [Commands](../commands.md) › **wl tour**
+
 # wl tour
 
 See one invented change go from its idea to its result, in a minute.
@@ -53,4 +56,4 @@ In your own repository: wl setup
 
 ---
 
-[← Commands](../commands.md) · [All the pages](../../README.md) · [wl setup →](setup.md)
+[← Commands](../commands.md) · [All the pages](../../pages.md) · [wl setup →](setup.md)

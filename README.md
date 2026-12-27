@@ -2,34 +2,234 @@
 
 # wholeloop
 
-**Take an idea to a reviewed pull request with a coding agent, and have proof that it works.**
+**A development harness for your AI coding client: take an idea from its first question to tested code, a careful release and a measured result.**
 
 [![Check](https://github.com/dreamingechoes/wholeloop/actions/workflows/check.yml/badge.svg)](https://github.com/dreamingechoes/wholeloop/actions/workflows/check.yml)
 [![Node.js 22.13 or newer](https://img.shields.io/badge/node-%E2%89%A5%2022.13-4e2a8e)](https://nodejs.org)
 [![MIT](https://img.shields.io/badge/license-MIT-4e2a8e)](LICENSE)
 
-![A recording of wl tour. An invented change gets its spec, the model says that all tests pass, wl runs them, finds one that fails and commits nothing. Then the change is corrected, reviewed, proposed and measured](docs/images/tour.svg)
+Your coding client already has a capable model. wholeloop adds **the process around it**: which questions to ask before building, what counts as evidence, where you decide, and what is remembered between conversations.
 
-That is `wl tour`, with everything real but the model and the code host. It needs no account, and it leaves nothing behind.
-The same steps, as text:
+It works inside Claude Code, Codex and OpenCode. Use one step for a small job, the whole loop for a feature, or leave it working by itself as a small software factory.
 
-1. **Spec.** Titles keep repeated spaces. Two criteria, each with its test. You approve it.
-2. **Build.** The model says "Done, all tests pass." `wl` runs them, one fails, and nothing is committed.
-3. **Build again.** It is corrected, and both criteria pass.
-4. **Review.** One problem is found and corrected. `wl` commits exactly what passed.
-5. **Draft.** The pull request has the evidence of each criterion.
-6. **Result.** After the release, a number says whether it helped.
+## Table of contents
+
+- [Why wholeloop](#why-wholeloop)
+- [How it works](#how-it-works)
+- [The loop](#the-loop)
+  - [What it never does on its own](#what-it-never-does-on-its-own)
+  - [Where to start](#where-to-start)
+- [One change, step by step](#one-change-step-by-step)
+  - [1. The idea becomes a plan](#1-the-idea-becomes-a-plan)
+  - [2. The plan becomes code](#2-the-plan-becomes-code)
+  - [3. Somebody else reads it](#3-somebody-else-reads-it)
+  - [4. You accept it](#4-you-accept-it)
+  - [5. People get it](#5-people-get-it)
+  - [6. You find out whether it helped](#6-you-find-out-whether-it-helped)
+- [Three ways to use it](#three-ways-to-use-it)
+- [Get started](#get-started)
+- [Principles](#principles)
+- [What it works with](#what-it-works-with)
+- [Documentation](#documentation)
+
+## Why wholeloop
+
+Follow two people through the life of one feature.
+
+The first looks at the data before starting. The second opens the editor. They are now solving two different problems, and nobody will notice until the review.
+
+The model gives each of them an answer. The first argues with it. The second accepts it. On the screen, both answers look equally finished.
+
+The feature is merged. A month later, the first looks at whether anything changed. The second is already on the next one.
+
+**The model was the same in every one of those moments. The process around it was not.** And they do not have to be two people: they can be you, on a calm Monday and on a rushed Friday.
+
+A better model does not solve this, because everybody gets the same one on the same day. A faster tool gives you more of the process that you already have, also when you have none. That process usually lives in somebody's head: in a prompt that worked last week, in a checklist that one person remembers, in a long conversation that forgot its own decisions.
+
+**wholeloop writes that process down and runs it the same way every time.** It fixes *the questions*: what to ask before building, what proves that it works, who decides, what *done* means. It leaves *the answers* to you and to your repository.
+
+That is what we call a **harness**. An agent is a model plus a harness. The model is rented, and it changes every few months. The harness is the half that is yours. [The whole idea](docs/philosophy.md) has a page of its own.
+
+## How it works
+
+wholeloop has two parts that work together:
+
+- **Skills in your coding client.** Short instructions that your client loads, such as `wl-plan` or `wl-review`. They use your model and your tools to ask questions, write a plan, edit code and review it.
+- **`wl`, a command-line program with no model inside.** It keeps the order, runs your checks, sets the limits and remembers every decision. These rules are code with tests, so they are the same the first time and the hundredth.
+
+Three things follow from that:
+
+- **Your work survives the conversation.** Close the client, open another one or restart the computer. The next session goes on from the last step, with everything that was decided.
+- **Your repository leads.** Each step looks for the rules, the checks and the conventions that it already has, and follows them. Any language and any tool.
+- **Nobody has to be believed.** When the model says that it is done, `wl` runs the checks and looks. What it saw is what counts.
 
 ## The loop
 
-![Research, frame, plan, build, review, pull request, release and learn, one after another and back to the start. A model does each step, wl checks it and records it, and you decide in six of them](docs/images/loop.svg)
+The path has **four parts**: *Define* what is worth building, *Build* it until it is proven, *Release* it with care and *Learn* whether it helped.
 
-You can start at any step and leave after any other. Most changes start with a plan. Each step has
-[its own page](docs/README.md#the-steps).
+![The loop in four parts. Define: research, frame, plan and slice. Build: build, check and review until green, then commit and pull request. Release: merge and roll out. Learn: measure and decide. What we learn feeds the next idea, and yellow marks where a person decides](docs/images/loop.svg)
 
-## Try it
+The yellow marks are **where you decide**. They are always the same few places, so you know when you are needed and when you can leave.
 
-You need Node.js 22.13 or newer, and Git.
+### What it never does on its own
+
+- Send a message to the people who use your product.
+- Merge, release or give a change to more people, unless you wrote a policy that allows it.
+- Say that you approved something when you did not.
+- Send your code or your records to us. There is no server and no account.
+
+### Where to start
+
+Every step can be used alone. Nobody has to do the ones before it:
+
+| You have | Ask for | You get |
+| --- | --- | --- |
+| An idea, or a small fix | [`wl-plan`](docs/steps/plan.md) | A short plan to approve, ready to be built |
+| A problem that nobody has confirmed | [`wl-frame`](docs/steps/frame.md) | Who has it, what proves it, and your decision to go on, wait or drop it |
+| A question | [`wl-discover`](docs/steps/research.md) | An answer where each finding names its source, and what nobody knows |
+| Code or a pull request to look at | [`wl-review`](docs/steps/review.md) | Its problems, each one with its line, or none |
+| Something that is already released | [`wl-learn`](docs/steps/learn.md) | What it changed, and your decision to keep, improve or remove it |
+| A number to reach | [`wl-goal`](docs/guides/goals.md) | One change after another, measured, until it is there |
+
+## One change, step by step
+
+Let us follow one change through the whole loop. An application shows the dates of its invoices as `2026-12-07`. Some people read the day as the month, and they write to support.
+
+The example is in Claude Code. In Codex, write `$wl-plan` where it says `/wl-plan`. In OpenCode, write `@wl-plan`. The words of a model are never the same twice, so take them here as an illustration.
+
+### 1. The idea becomes a plan
+
+You say what you want, as you would say it to a colleague:
+
+```text
+/wl-plan People read the dates of an invoice wrong. Write them in words.
+```
+
+The model does not start to code. It reads how your application shows dates today, and asks what your idea leaves open: *Is it only for invoices, or also for emails? Does anybody copy that date into another program?*
+
+With your answers it writes a **spec**, a plan of less than a page:
+
+```markdown
+## Goal
+Everybody reads the date of an invoice the same way.
+
+## Acceptance criteria
+- [ ] The month has its name — checked by test "the month has its name"
+- [ ] The day is the same in any time zone — checked by test "same day everywhere"
+- [ ] An invoice is easy to read — checked by the person
+
+## Success
+- [ ] Few questions about dates — checked by metric "questions-about-dates" at most 2
+
+## Out of scope
+The dates of the emails.
+```
+
+Look at the end of each line. **Every criterion says how it will be proven**: by a test, by a number or by you. `wl` refuses a plan with a criterion that nobody could check, because that is where most misunderstandings hide.
+
+> **You decide:** is this what you want? Say *yes*, or say what to change. Nothing is built before that.
+
+### 2. The plan becomes code
+
+```text
+/wl-build clear-dates
+```
+
+`clear-dates` is the name that the plan gave to this change. From here you can do something else: it is built on its own branch and in its own folder, so yours stays as you left it.
+
+The model writes the code and its tests. Then `wl` runs the checks of your project and looks at each criterion. The first time, something is wrong:
+
+| | What `wl` saw | What the model did with it |
+| --- | --- | --- |
+| **Attempt 1** | Your tests pass. *Same day everywhere* fails | It read the failure: in New York, the invoice showed 6 December. It corrected how the date is read |
+| **Attempt 2** | Everything passes, and the new tests **fail without the change** | It has nothing to correct |
+
+That last detail matters. A test that also passes on the old code proves nothing, so `wl` runs the new tests on the old code to find out.
+
+There is a limit of attempts. When they run out, it stops and shows you where it got stuck, instead of trying all night.
+
+### 3. Somebody else reads it
+
+The model that wrote the code is the worst one to judge it. Open a new session and ask for a review:
+
+```text
+/wl-review clear-dates
+```
+
+It reads the change with fresh eyes and with the rules of your repository, and says each problem with its file and its line:
+
+```text
+1. important, correctness: dates.js:6
+   A day that is empty becomes “NaN undefined NaN”
+```
+
+Nobody had thought of an invoice without a date. It goes back to the build, it is corrected, and the checks run again.
+
+For what is delicate, ask for several readers at once. One looks only at security, another only at the tests, each with the model that you choose. And you can say which score a change needs before it goes on.
+
+### 4. You accept it
+
+The build shows you what it has, criterion by criterion:
+
+| Criterion | How it was proven |
+| --- | --- |
+| The month has its name | Its test passes, and fails without the change |
+| The day is the same in any time zone | Its test passes, and fails without the change |
+| An invoice is easy to read | **Yours to look at** |
+
+> **You decide:** you open three invoices, you read them well, and you say *yes*.
+
+`wl` commits **exactly the files that passed**. If one of them changed after the checks, even by a space, they have to pass again. Then it opens a draft pull request that already tells why the change exists, how each criterion was proven and what the review found. Whoever reads it does not start from zero.
+
+### 5. People get it
+
+You merge it. `wl` writes the release notes from what was proven, not from what somebody remembers.
+
+If the change has a switch, `/wl-rollout clear-dates` goes with you step by step: first 5% of the people, then half, then everybody. Before each step, it puts the numbers that you chose in front of you.
+
+> **You decide:** is it going well enough to give it to more people?
+
+### 6. You find out whether it helped
+
+A week later:
+
+```text
+/wl-learn clear-dates
+```
+
+The plan promised at most two questions a week about dates. `wl` reads the number of today from the place that you said, and puts it next to that promise:
+
+| | Promised | Today | |
+| --- | --- | --- | --- |
+| **Questions about dates** | At most 2 | 1 | Met |
+
+> **You decide:** keep it, improve it or remove it.
+
+Your answer stays with its reason. And if the same mistake appears in several changes, wholeloop tells you, and suggests what to write in your repository so that it does not come back.
+
+**That was the whole loop.** You wrote a handful of messages and took five decisions, with the merge. Everything between them, which is what a rushed Friday leaves out, was the harness.
+
+## Three ways to use it
+
+The same loop can be used in three ways. **They are not levels and they have no order.** Use the one that fits what you have in front of you, and change whenever you want:
+
+![Three independent ways: in your client, in your terminal or as a factory. The three use the same loop and the same record](docs/images/ways.svg)
+
+**In your client**, when you want to think with the model, decide each thing or do a single step. It is the example above.
+
+**In your terminal**, when you know what you want and prefer to do something else. You write one command, `wl run clear-dates`, and there is no conversation: it calls the model of your client for each step, runs the checks and goes on. It stops at the first decision that is yours, and tells you how to answer.
+
+**As a factory**, when there is work waiting: the issues with a label, the errors of production, a goal, the small maintenance that nobody does. `wl factory --watch` takes one task after another, and what needs you waits for you without stopping the rest.
+
+What it may decide alone is in a [**policy**](docs/guides/policy.md) that you write: which decisions, which files, how many tokens and until which day. It begins with nothing allowed. `wl policy rehearse` shows how it would behave with an invented project, before you trust it with yours.
+
+And because the record is the same, you can mix them. Plan a change with Claude Code in the morning, let `wl run` build it during lunch, and answer from Codex what the factory left for you.
+
+## Get started
+
+You need **Node.js 22.13** or newer, **Git**, and a coding client that already works: Claude Code, Codex or OpenCode. To open pull requests, also `gh` or `glab` with your account signed in.
+
+### 1. Install it
 
 ```sh
 git clone https://github.com/dreamingechoes/wholeloop.git
@@ -37,72 +237,103 @@ cd wholeloop
 npm ci
 npm run build
 npm link
-wl tour
 ```
 
-Then, in a project of yours:
+The last line puts one command in your terminal, `wl`. It has no account and starts nothing by itself. To see it work before you
+touch a project of yours, `wl tour` takes one invented change through the loop, without a client and without a model.
+
+### 2. Get your project ready
 
 ```sh
+cd your-project
 wl setup
+```
+
+`wl setup` reads the project and asks only what it cannot find out:
+
+| It asks | Why |
+| --- | --- |
+| Which command proves that a change works | It is how everything will be checked. It proposes the ones that it finds |
+| What a new copy of the project needs | Each change has its own folder, which may need its packages |
+| How much you want to decide | The plan and the result, only the plan, or what your policy says |
+| Which client and model do each step | One for everything is a good start |
+
+Press Enter to accept what it recommends. At the end it shows every file that it will write, and writes nothing until you say yes. It also puts the skills in your client.
+
+### 3. Try it before you trust it
+
+```sh
 wl setup --try
 ```
 
-The first one asks what your project does not say, and writes nothing until you accept. The second one proves that a change
-can be built there.
-
-Now open your client in that project and give it an idea:
+It copies your main branch, prepares it and runs your checks there, as a build will do:
 
 ```text
-/wl-plan Collapse repeated spaces in titles
+Tried main (9f2c41b) in a worktree of its own, now removed.
+Nothing to install.
+✓ test  node --test --test-reporter=spec  0.3s
+A build can work here.
 ```
 
-It writes a short spec for you to approve, and says what comes next. [Getting started](docs/getting-started.md) goes with you
-up to the pull request.
+If something is missing, you find out now and not in the middle of a change.
 
-## Why you can trust the result
+### 4. Make a first change
 
-A model says that it is done. `wl` is an ordinary program, and it looks for itself:
+Restart your client, open it in the project and ask for something small:
 
-![When a model says that all tests pass, wl runs the checks itself. When it says that it added a test, wl runs it without the change too. When it says what it changed, wl commits exactly the files that passed. When it says that it reviewed the work, wl counts the problems and the score](docs/images/trust.svg)
+| Claude Code | Codex | OpenCode |
+| --- | --- | --- |
+| `/wl-plan Remove the double spaces of a title` | `$wl-plan Remove the double spaces of a title` | `@wl-plan Remove the double spaces of a title` |
 
-- It works with **the checks that your project already has**, in any language.
-- Everything is recorded **on your machine**, also what failed. `wl` sends it nowhere.
-- Each decision has the name of whoever took it. `wl` never says that you approved what a policy did.
+It asks, writes the plan and tells you what comes next. [Getting started](docs/getting-started.md) goes with you until the pull request.
 
-[How each criterion is proven](docs/reference/evidence.md) has the details, and
-[the proof of a change](docs/guides/proof.md) is a page that somebody else can check.
+### 5. See where everything is
 
-## How much it decides alone
+```sh
+wl view
+```
 
-![Four ways of working. With you at each step, you decide the spec, the result, the merge and whether it helped. With you on the spec, wl decides the result. With drafts while nobody is there, a policy decides the spec and the result. In a factory that never stops, a policy decides the four](docs/images/who-decides.svg)
+It opens a page with the work of all your projects: what needs you first, how each change was proven, what it cost and whether it helped. [Follow the work](docs/guides/follow-the-work.md) explains it. In the terminal, `wl status` says what needs you and `wl next` what to do now.
 
-`wl setup` proposes the second way. Take the first one while you get to know it. When you want more, `wl policy rehearse` shows what a policy would do, in an invented project and
-before you give it. [Give a policy and try it first](docs/guides/policy.md) explains it.
+![The page of wl view with invented projects: what needs the person, a question about one change, the results and the factory](docs/images/view.svg)
+
+## Principles
+
+1. **Agent = model + harness.** The model is rented. The harness is yours, and it is what makes your results consistent.
+2. **Ask, never guess.** What is missing becomes a question. What nobody knows stays written as unknown.
+3. **Proof, not promises.** *All tests pass* is a sentence. A result counts when `wl` saw it, on the files that are committed.
+4. **The same process, your content.** The order, the limits and the record are code. What each step writes is about your problem.
+5. **Your repository first.** Its rules, its checks and its tools go before ours, whatever they are.
+6. **People own every decision, at the moment or in advance.** Decide each time, or write a policy that decides within your limits. What a policy did is never told as yours.
+7. **Always legible.** You can see what it is doing, why it stopped, what it cost and how to go back.
+8. **Done means measured, not merged.** The loop goes on after the merge, because that is where you find out whether it mattered.
+9. **Small enough for any model.** Short instructions and few calls, so that a model on your own computer can do a step too.
+
+[The philosophy](docs/philosophy.md) explains where each one comes from.
 
 ## What it works with
 
-| For | It works with |
+| | |
 | --- | --- |
-| **Clients** | Claude Code, Codex and OpenCode. The skills have the same names in the three |
-| **Code hosts** | GitHub with `gh`, and GitLab with `glab` |
-| **Tasks** | GitHub issues, or [any tracker with a command or an API](docs/extending/tracker.md) |
-| **Your project** | Any language and any tool, as long as a command can say whether it works |
+| **Clients** | Claude Code, Codex and OpenCode, with the same skills |
+| **Models** | Any that your client can use, also on your own hardware. Each step can have its own |
+| **Your project** | Any language. It needs a command that ends well when a change is right |
+| **Code hosts** | GitHub and GitLab. The factory needs GitHub for now |
+| **Your services** | Tasks, numbers, errors, flags and messages, through a command, an API or a tool of your client. [Recipes](docs/extending/recipe.md) connect the usual ones, and you start without any |
 | **Your computer** | macOS and Linux |
 
-The factory needs GitHub for now. [Recipes](docs/extending/recipe.md) connect the metrics, flags and notifications that you
-already use.
+## Documentation
 
-## Where to go next
+| I want to… | Start here | Then read |
+| --- | --- | --- |
+| Make my first change | [Getting started](docs/getting-started.md) | [Plan a change](docs/steps/plan.md) |
+| Understand the idea | [Philosophy](docs/philosophy.md) | [Concepts](docs/concepts.md) |
+| Know one step well | [The steps](docs/README.md#the-steps) | [Skills](docs/reference/skills.md) |
+| See all my work in one page | [Follow the work](docs/guides/follow-the-work.md) | [Know what a step costs](docs/guides/costs.md) |
+| Look up a command or a setting | [Commands](docs/reference/commands.md) | [Settings](docs/reference/settings.md) |
+| Let it work alone | [Give a policy and try it first](docs/guides/policy.md) | [Keep the factory running](docs/guides/factory.md) |
+| Connect the tools of my team | [Write a recipe](docs/extending/recipe.md) | [Connect a tracker](docs/extending/tracker.md) |
 
-| You want to | Go to |
-| --- | --- |
-| Make a first change | [Getting started](docs/getting-started.md) |
-| Know what a step does | [The steps](docs/README.md#the-steps) |
-| Let it work while you sleep | [Give a policy and try it first](docs/guides/policy.md) |
-| Give it the tasks of a tracker | [Take tasks from a tracker](docs/guides/queue.md) |
-| Have a change reviewed by several readers | [Review from several angles](docs/guides/angles.md) |
-| See all your work in one page | [Follow the work](docs/guides/follow-the-work.md) |
-| Look something up | [Commands](docs/reference/commands.md), [settings](docs/reference/settings.md) and [every page](docs/README.md) |
-
-Plans and decisions are in the [issues](https://github.com/dreamingechoes/wholeloop/issues), and [CONTRIBUTING.md](CONTRIBUTING.md)
-goes from a clone to a pull request. The license is [MIT](LICENSE).
+[The documentation](docs/README.md) begins there. Plans and decisions are in the
+[issues](https://github.com/dreamingechoes/wholeloop/issues), and [CONTRIBUTING.md](CONTRIBUTING.md) goes from a clone to a pull
+request. The license is [MIT](LICENSE).

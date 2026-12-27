@@ -1,6 +1,16 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [Extending](../pages.md#extending) › **Run in another environment**
+
 # Run in another environment
 
 Run the checks of a project, or the turns of a model, in a container or on another machine.
+
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [Project commands in another environment](#project-commands-in-another-environment)
+- [Turns in another environment](#turns-in-another-environment)
+<!-- end of the contents -->
 
 ## Project commands in another environment
 
@@ -224,4 +234,4 @@ change cannot bring its own version of the script.
 
 ---
 
-[← Write a convention](convention.md) · [All the pages](../README.md) · [Add a client →](client.md)
+[← Write a convention](convention.md) · [All the pages](../pages.md) · [Add a client →](client.md)
