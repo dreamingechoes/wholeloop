@@ -122,7 +122,15 @@ function modelsOf(pattern: string, first: boolean): string {
 
 export const guidesCommand: Command = {
   summary: 'Show the guides of each step and which model reads each one',
-  usage: [USAGE],
+  forms: [
+    {
+      usage: USAGE,
+      schemas: ['guides@1'],
+      does: 'Say which guide each model reads at each step, or print one.',
+      example: 'wl guides',
+    },
+  ],
+  options: { '<name>': 'The guide to print, and its step, as in standard build.' },
   async run(args, io) {
     const { values, positionals } = parse(args, { json: { type: 'boolean' } }, USAGE, true)
     const [name, step, ...extra] = positionals

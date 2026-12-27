@@ -21,7 +21,18 @@ const ACTIVITY = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 
 export const prepareCommand: Command = {
   summary: 'Hand preparation to a repository skill and record its local draft',
-  usage: [USAGE],
+  forms: [
+    {
+      usage: USAGE,
+      schemas: ['prepare@1'],
+      does: 'Say which skill of the repository writes a draft, and record the draft when it is there.',
+      example: 'wl prepare clear-dates comms.customers',
+    },
+  ],
+  options: {
+    '<point>': 'What the draft is for, as you bound it, such as comms.customers.',
+    activity: 'The step of the launch that it belongs to, when there are several.',
+  },
   async run(args, io) {
     const {
       values,

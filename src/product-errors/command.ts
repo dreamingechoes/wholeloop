@@ -11,8 +11,9 @@ import { type ErrorView, errorBinding, errorReadings, readErrors, reportOf } fro
 import { refuse, shownError, unknownError } from './shown.js'
 import { ERRORS_NEXT, errorLines } from './text.js'
 
-export const ERRORS_USAGE =
-  'wl learn <slug> --errors [--json] | wl learn <slug> --error <id> --known --note "<why>" [--json]'
+export const ERRORS_LIST = 'wl learn <slug> --errors [--json]'
+export const ERROR_KNOWN = 'wl learn <slug> --error <id> --known --note "<why>" [--json]'
+const ERRORS_USAGE = `${ERRORS_LIST} | ${ERROR_KNOWN}`
 
 interface Options {
   errors?: boolean

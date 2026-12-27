@@ -443,7 +443,42 @@ async function tryTests(io: Io, root: string, args: string[], options: Options):
 
 export const setupCommand: Command = {
   summary: 'Get this repository ready for its first change',
-  usage: [LOOK, APPLY, TRY],
+  forms: [
+    {
+      usage: LOOK,
+      schemas: ['setup@1'],
+      does: 'Read the repository and ask what it does not say. It writes nothing before you accept.',
+      example: 'wl setup',
+    },
+    {
+      name: '--apply',
+      usage: APPLY,
+      schemas: ['setup@1'],
+      does: 'Write the answers to the questions, as a client does after asking you.',
+      options: { shared: 'Keep them in .wholeloop/config.json, for everyone who works here.' },
+    },
+    {
+      name: '--try',
+      usage: TRY,
+      schemas: ['setup-try@1'],
+      does: 'Prove in a separate worktree that the checks run and that wl can read their tests.',
+      options: {
+        shared: 'Keep the way to read the tests in .wholeloop/config.json, for everyone.',
+      },
+      example: 'wl setup --try',
+    },
+  ],
+  options: {
+    page: 'Print what it found and its questions, without asking them here.',
+    apply:
+      'The code that wl setup printed. When the repository changed since then, nothing is written.',
+    '<choice>': 'The name of a question with its answer, as in work=spec. none leaves it as it is.',
+    preview: 'Show what the answers would write, and write nothing.',
+    try: 'Run the preparation and the checks once. The worktree is removed afterwards.',
+    'test-report=<file>': 'The file where the checks write a report in the JUnit format.',
+    'test-format=<lines>': 'How a line of the checks says that a test passed or failed.',
+  },
+  negative: 'Something is missing before a change can start, or the trial did not pass.',
   async run(args, io) {
     const { values, positionals } = parse(
       args,

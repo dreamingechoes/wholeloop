@@ -427,16 +427,64 @@ function result(args: string[], io: Io): number {
 
 export const discoverCommand: Command = {
   summary: 'Research a question into a sourced brief, within a token budget',
-  usage: [
-    START_USAGE,
-    ANGLE_USAGE,
-    RUN_USAGE,
-    ASK_USAGE,
-    CHECK_USAGE,
-    FINISH_USAGE,
-    VERIFY_USAGE,
-    RESULT_USAGE,
+  forms: [
+    {
+      usage: START_USAGE,
+      schemas: ['discover-start@1'],
+      does: 'Open a question, with its budget and the places where its answer can be.',
+      example: 'wl discover start date-formats "Which date formats do we use?"',
+    },
+    {
+      usage: ANGLE_USAGE,
+      schemas: ['discover-angles@1'],
+      does: 'List the readers of a question, add one, or leave one out.',
+    },
+    {
+      usage: RUN_USAGE,
+      schemas: ['discover-run@1'],
+      does: 'Send every reader at the same time, each one to its source.',
+    },
+    {
+      usage: ASK_USAGE,
+      schemas: ['discover-ask@1'],
+      does: 'Ask one connected source, such as your analytics, and print its answer as data.',
+    },
+    {
+      usage: CHECK_USAGE,
+      schemas: ['discover-check@1'],
+      does: 'Say how much of the budget is spent, and whether to go on.',
+      example: 'wl discover check date-formats',
+    },
+    {
+      usage: FINISH_USAGE,
+      schemas: ['discover-finish@1'],
+      does: 'Check the sources of the brief and record it.',
+      example: 'wl discover finish date-formats',
+    },
+    {
+      usage: VERIFY_USAGE,
+      schemas: ['discover-verify@1'],
+      does: 'Have another model look for each finding in its source.',
+    },
+    {
+      usage: RESULT_USAGE,
+      schemas: ['discover-result@1'],
+      does: 'Correct what that check said about one finding, once somebody looked.',
+      options: { note: 'What the source says instead.' },
+    },
   ],
+  options: {
+    sources: 'The only places to look, separated by commas. Without it, those of research-sources.',
+    guide: 'The guide that the model reads for this step. Without it, the one of its settings.',
+    '<name>': 'The name of the reader. Without it, wl lists the ones that there are.',
+    source: 'The source that this reader looks at. Its question goes after it.',
+    skip: 'Leave that reader out, and say why.',
+    client: 'The client for this time. Without it, the one of your settings.',
+    model: 'The model for this time. Without it, the one of your settings.',
+    without: 'A required source that could not be used. It needs --note.',
+    note: 'The reason, in your words.',
+  },
+  negative: 'A source or a reader did not answer.',
   async run(args, io) {
     const [sub, ...rest] = args
     if (sub === 'start') return start(rest, io)

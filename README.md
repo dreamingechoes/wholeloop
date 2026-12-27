@@ -82,7 +82,7 @@ check records the exact tree that can be committed. Once the draft pull request 
 it with the review skill in a fresh session and decide when to merge.
 
 For fixes and features, at least one new test must fail without the change. The
-[`test-sensitivity`](docs/reference/settings.md#every-setting) setting relaxes or skips that trial.
+[`test-sensitivity`](docs/reference/settings/checks.md#read-the-tests) setting relaxes or skips that trial.
 
 When the repository sets `app-start`, a criterion can be checked by app command: `wl` starts the
 change on a local port, runs the command against it with `WHOLELOOP_APP_URL`, and stops it. A

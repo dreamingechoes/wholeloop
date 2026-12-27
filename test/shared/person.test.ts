@@ -113,7 +113,7 @@ it.each([
   }
   const no = await ask(GRANT, answer)
   expect([no.code, no.asked, f.stored()]).toEqual([3, ['Grant it? [y/N] '], null])
-  expect(no.out).toContain('It ends at draft after your wl policy review, in ')
+  expect(no.out).toContain('It ends at draft after your wl policy review, on ')
   expect((await ask(GRANT, 'y')).code).toBe(0)
   const until = f.stored()?.expiresAt
   const extend = await ask(['policy', 'extend', '--expires', '20'], answer)

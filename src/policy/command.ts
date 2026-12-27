@@ -22,6 +22,14 @@ import { ask, DAY, type Policy, policySummary, storedPolicy } from './policy.js'
 
 const REVIEW = 'wl policy review <slug> [--finding "<open finding>"] [--json]'
 
+const SHOW = 'wl policy show [--json]'
+
+const REVOKE = 'wl policy revoke [--json]'
+
+const EXTEND = 'wl policy extend [--expires <days>] [--json]'
+
+const REPORT = 'wl policy report [--since <date>] [--json]'
+
 const OVERRIDE = 'wl policy override <slug> <point> --note "<why>" [--json]'
 
 const text = { type: 'string' } as const
@@ -30,32 +38,107 @@ const bool = { type: 'boolean' } as const
 
 export const policyCommand: Command = {
   summary: 'Grant, inspect or revoke a repository policy',
-  usage: [
-    GRANT,
-    REHEARSE,
-    'wl policy show|revoke [--json]',
-    'wl policy extend [--expires <days>] [--json]',
-    'wl policy report [--since <date>] [--json]',
-    REVIEW,
-    OVERRIDE,
+  forms: [
+    {
+      usage: GRANT,
+      schemas: ['policy@1'],
+      does: 'Say what wl may decide without you, until when and within which limits.',
+      example: 'wl policy grant --until draft --points spec,result --review angles',
+    },
+    {
+      usage: REHEARSE,
+      schemas: ['policy-rehearsal@1'],
+      does: 'Try a grant in an invented project before you give it.',
+    },
+    {
+      usage: SHOW,
+      schemas: ['policy@1'],
+      does: 'Show the policy of this repository and what is left of its limits.',
+      example: 'wl policy show',
+    },
+    {
+      usage: REVOKE,
+      schemas: ['policy@1'],
+      does: 'Take the policy away now. Work that is open waits for you.',
+      example: 'wl policy revoke',
+    },
+    {
+      usage: EXTEND,
+      schemas: ['policy@1'],
+      does: 'Give the active policy more time. Its limits stay as they are.',
+      options: { expires: 'How many days from now, 30 at most. Without it, 7.' },
+      example: 'wl policy extend --expires 14',
+    },
+    {
+      usage: REPORT,
+      schemas: ['policy-report@1'],
+      does: 'List what the policy decided, with the evidence of each decision.',
+      example: 'wl policy report',
+    },
+    {
+      usage: REVIEW,
+      schemas: ['policy-review@1'],
+      does: 'Record that you reviewed the exact files of a build or of a pull request.',
+    },
+    {
+      usage: OVERRIDE,
+      schemas: ['policy@1'],
+      does: 'Replace a decision of the policy with yours.',
+    },
   ],
+  options: {
+    preset: 'The limits to start from: overnight, for a few hours, or week. Without it, week.',
+    until: 'Where the work ends. Without it, draft: a draft pull request that waits for you.',
+    integration: 'The branch that gets the work, with --until integrated. Never the default one.',
+    points: 'What it decides: spec, result, ready, integrate, merge, release, expose, learn.',
+    kinds: 'The kinds of change that it takes, separated by commas. Without it, fix.',
+    paths: 'The only paths that a change can touch. Without it, all of them.',
+    forbid: 'The paths that a change can never touch.',
+    attempts: 'How many attempts at the checks each build has.',
+    'max-diff': 'The most lines that a change can add and delete.',
+    runs: 'How many pieces of work it can start in a day.',
+    tokens: 'The most output tokens for one piece of work, and for a day, as in 24000,64000.',
+    hours: 'The most hours for one piece of work, and for a day, as in 1,4.',
+    expires: 'How many days it lasts, 30 at most. Without it, 7.',
+    review: 'Who reviews: person, or angles, which are other models with a minimum.',
+    'check-changes': 'Also go on when a change touches its own checks, if the review passes it.',
+    questions:
+      'Who answers the questions of a plan: person, or model, which writes its choice down.',
+    criteria:
+      'For a task without criteria: ask the person, or take the proposed ones if a review passes them.',
+    comment: 'Leave one comment in the task when it stops.',
+    move: 'Move the card of the task on your board.',
+    maintain: 'The routines that can start work, each with its number for seven days.',
+    signals:
+      'The sources whose signals can start a correction, each with its number for seven days.',
+    goals: 'The goals to work at, each with its number of attempts for seven days.',
+    merges: 'How many changes it can merge in a day. Without it, the same as --runs.',
+    revert: 'Merge the change that undoes a merge which broke the default branch.',
+    expose: 'How far it can take each flag, as in new-search=100.',
+    'follow-ups': 'Make a task of a decision to iterate or to remove.',
+    iterations: 'How many times in a row it can decide to iterate. Without it, 2.',
+    isolated: 'Run each turn in the environment that you connected, and nowhere else.',
+    reserved: 'Do not start a build without checks that the builder never sees.',
+    preview: 'Show the whole grant and give nothing.',
+    read: 'Also run once your own commands that only read. Without it, wl asks.',
+    since: 'From this day, as in 2027-01-31. Without it, everything.',
+    finding: 'A problem that you found. The change goes back to its builder.',
+    '<options of grant>': 'Any option of wl policy grant, written the same.',
+    '<point>': 'The decision that you replace: spec, result, ready or integrate.',
+    note: 'Why.',
+  },
+  negative: 'A situation of the trial did not go as it should.',
   async run(args, io) {
     const [sub, ...rest] = args
     const root = requireRoot(io.cwd)
     const store = storeRoot(io.env)
     if (sub === 'grant') return grant(rest, io, root, store)
     if (sub === 'rehearse') return rehearse(rest, io, root, store)
-    if (sub === 'show')
-      return show(io, root, store, parse(rest, { json: bool }, 'wl policy show').values.json)
+    if (sub === 'show') return show(io, root, store, parse(rest, { json: bool }, SHOW).values.json)
     if (sub === 'report') {
-      const { values } = parse(
-        rest,
-        { json: bool, since: text },
-        'wl policy report [--since <date>]',
-      )
+      const { values } = parse(rest, { json: bool, since: text }, REPORT)
       const since = values.since ? Date.parse(values.since) : 0
-      if (!Number.isFinite(since))
-        throw usageError('Use an ISO date for --since.', 'wl policy report [--since <date>]')
+      if (!Number.isFinite(since)) throw usageError('Use an ISO date for --since.', REPORT)
       const summary = policySummary(store, root)
       const runs = listRuns(store, { repo: root })
       const decisions = runs
@@ -132,15 +215,18 @@ export const policyCommand: Command = {
       return show(io, root, store, values.json)
     }
     if (sub === 'review' || sub === 'override') {
+      // Each form refuses the option of the other one, which it would not use.
+      const asked: {
+        values: { json?: boolean; finding?: string; note?: string }
+        positionals: string[]
+      } =
+        sub === 'review'
+          ? parse(rest, { json: bool, finding: text }, REVIEW, true)
+          : parse(rest, { json: bool, note: text }, OVERRIDE, true)
       const {
         values,
         positionals: [slug, point, ...extra],
-      } = parse(
-        rest,
-        { json: bool, finding: text, note: text },
-        sub === 'review' ? REVIEW : OVERRIDE,
-        true,
-      )
+      } = asked
       if (!slug || extra.length || (sub === 'review' && point))
         throw usageError('Name one build.', sub === 'review' ? REVIEW : OVERRIDE)
       const { run, work } = loadRun(io, slug, sub === 'review' ? REVIEW : OVERRIDE)

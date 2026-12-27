@@ -22,7 +22,16 @@ const USAGE = 'wl repo moved <old-path> [--json]'
 
 export const repoCommand: Command = {
   summary: 'Link the recorded work of a repository again after moving it',
-  usage: [USAGE],
+  forms: [
+    {
+      usage: USAGE,
+      schemas: ['repo-moved@1'],
+      does: 'Find the recorded work again after the folder of the repository moved.',
+      example: 'wl repo moved ~/old/dates',
+    },
+  ],
+  options: { '<old-path>': 'The folder where it was.' },
+  negative: 'A worktree could not be linked again.',
   async run(args, io) {
     const [sub, ...rest] = args
     if (sub !== 'moved') throw usageError('Say where the repository was.', USAGE)

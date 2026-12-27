@@ -4,8 +4,8 @@ import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { build } from 'esbuild'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { undocumentedSettings } from '../../scripts/documentation.mjs'
-import { SETTING_KEYS } from '../../src/check/settings.js'
+import { settingProblems } from '../../scripts/documentation.mjs'
+import { DESCRIBED_SETTINGS } from '../../src/cli/described.js'
 import { memoryIo } from '../helpers/io.js'
 import { tempDir, tempRepo } from '../helpers/temp.js'
 
@@ -23,7 +23,7 @@ const INVENTED = `
 
 type Bundle = {
   run: typeof import('../../src/cli/run.js')['run']
-  SETTING_KEYS: string[]
+  DESCRIBED_SETTINGS: typeof DESCRIBED_SETTINGS
 }
 let wl: Bundle
 
@@ -32,7 +32,7 @@ beforeAll(async () => {
   await build({
     stdin: {
       contents:
-        "export { run } from './src/cli/run.ts'\nexport { SETTING_KEYS } from './src/check/settings.ts'\n",
+        "export { run } from './src/cli/run.ts'\nexport { DESCRIBED_SETTINGS } from './src/cli/described.ts'\n",
       resolveDir: resolve('.'),
       loader: 'ts',
     },
@@ -76,9 +76,9 @@ describe('a setting added in its place', () => {
   })
 
   it('is asked for by the check of the documentation', () => {
-    expect(undocumentedSettings(process.cwd(), SETTING_KEYS)).toEqual([])
-    expect(undocumentedSettings(process.cwd(), wl.SETTING_KEYS)).toEqual([
-      'No page of docs/ says what the setting title-style decides.',
+    expect(settingProblems(process.cwd(), DESCRIBED_SETTINGS)).toEqual([])
+    expect(settingProblems(process.cwd(), wl.DESCRIBED_SETTINGS)).toEqual([
+      'The setting title-style needs one row in one page of docs/reference/settings/.',
     ])
   })
 })

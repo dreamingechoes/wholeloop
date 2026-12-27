@@ -1,7 +1,6 @@
 // The event log keeps the observed step separate from an action the person still has to take.
 import type { rollout } from '../contracts/rollout.js'
 import type { Value } from '../contracts/schema.js'
-import type { Rollout } from '../plan/prd-fields.js'
 import type { RunState } from '../state/run-state.js'
 import { unknownExposure } from './exposure.js'
 

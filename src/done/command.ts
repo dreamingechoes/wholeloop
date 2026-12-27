@@ -82,7 +82,15 @@ function ending(run: RunState, runs: readonly RunState[]): string {
 
 export const doneCommand: Command = {
   summary: 'End work with its decision or its approved spec',
-  usage: [USAGE],
+  forms: [
+    {
+      usage: USAGE,
+      schemas: ['done@1'],
+      does: 'End work that goes on somewhere else: a decision to go ahead, an approved spec or a goal.',
+      example: 'wl done unreadable-dates --note "The team of invoices plans it"',
+    },
+  ],
+  options: { note: 'Who goes on with it, or why it ends here.' },
   async run(args, io) {
     const { values, positionals } = parse(
       args,

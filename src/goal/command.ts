@@ -57,7 +57,6 @@ const APPROVE_USAGE = 'wl goal approve <slug> [--json]'
 const SHOW_USAGE = 'wl goal [<slug>] [--json]'
 const CONTINUE_USAGE = 'wl goal <slug> --continue "<idea>" [--json]'
 const ALLOW_USAGE = 'wl goal <slug> --allow <attempt> [--json]'
-const USAGE = [START_USAGE, CHECK_USAGE, APPROVE_USAGE, SHOW_USAGE, CONTINUE_USAGE, ALLOW_USAGE]
 const STEPS = ['start', 'check', 'approve']
 
 interface Place {
@@ -532,7 +531,52 @@ async function show(args: string[], io: Io): Promise<number> {
 
 export const goalCommand: Command = {
   summary: 'Agree a result with its number, and see how far it is',
-  usage: USAGE,
+  forms: [
+    {
+      usage: START_USAGE,
+      schemas: ['goal-start@1'],
+      does: 'Open the document of a goal: a result, the number that shows it and its limits.',
+      example: 'wl goal start faster-search "A search answers in less than 200 ms"',
+    },
+    {
+      usage: CHECK_USAGE,
+      schemas: ['goal-check@1'],
+      does: 'Say what the document still needs, and read its number once.',
+      example: 'wl goal check faster-search',
+    },
+    {
+      usage: APPROVE_USAGE,
+      schemas: ['goal-approve@1'],
+      does: 'Agree the goal. From then on its number is read by wl alone.',
+      example: 'wl goal approve faster-search',
+    },
+    {
+      usage: SHOW_USAGE,
+      schemas: ['goals@1', 'goal@1'],
+      does: 'Say how far each goal is, or tell one with its attempts.',
+      options: { '<slug>': 'One goal. Without it, all the open ones.' },
+      example: 'wl goal',
+    },
+    {
+      name: '--continue',
+      usage: CONTINUE_USAGE,
+      schemas: ['plan-start@1'],
+      does: 'Try again after a goal stopped for lack of gains.',
+    },
+    {
+      name: '--allow',
+      usage: ALLOW_USAGE,
+      schemas: ['goal-allow@1'],
+      does: 'Let an attempt go on although it changed a file that measures the goal.',
+    },
+  ],
+  options: {
+    metric: 'A number of the goal that only a person can read.',
+    value: 'What it is now, with its unit.',
+    continue: 'What to try next.',
+    allow: 'The attempt that you looked at.',
+  },
+  negative: 'The number could not be read, so nobody can agree the goal yet.',
   async run(args, io) {
     const [sub, ...rest] = args
     if (sub === 'start') return start(rest, io)

@@ -98,8 +98,16 @@ They are in the order in which they can be read. Each one ends with a link to th
 
 ### Reference
 
-- [Commands](reference/commands.md): every command and all its forms.
+- [Commands](reference/commands.md): a page for each one, with its options and an example.
+- [Skills](reference/skills.md): what you type in a client, and what each skill leaves.
 - [Settings](reference/settings.md): what can be changed, and who it applies to.
+- [Settings of approvals and budgets](reference/settings/approvals.md): what stops for you.
+- [Settings of research, plans and goals](reference/settings/plans.md): sources, templates and ends.
+- [Settings of the checks](reference/settings/checks.md): how a build is prepared and its tests are read.
+- [Settings of the reviews](reference/settings/reviews.md): who looks, and how good it has to be.
+- [Settings of the models](reference/settings/models.md): which client and model do each part.
+- [Settings of the factory](reference/settings/factory.md): the queue, the merges and what you hear.
+- [Settings of places and appearance](reference/settings/places.md): folders, branches and the terminal.
 - [Checks](reference/checks.md): which commands prove a change, and how they are found.
 - [How a criterion is proven](reference/evidence.md): what counts as evidence, in any language.
 - [Files](reference/files.md): where everything is, and who can reach it.

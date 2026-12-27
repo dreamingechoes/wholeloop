@@ -57,7 +57,25 @@ function retire(slug: string, reason: string | undefined, json: boolean, io: Io)
 
 export const lessonsCommand: Command = {
   summary: 'Find recurring patterns across recorded runs, with their evidence',
-  usage: [USAGE, RETIRE_USAGE],
+  forms: [
+    {
+      usage: USAGE,
+      schemas: ['lessons@1'],
+      does: 'Say what has happened in several pieces of work, and what to do about it.',
+      example: 'wl lessons',
+    },
+    {
+      name: '--retire',
+      usage: RETIRE_USAGE,
+      schemas: ['lessons-retire@1'],
+      does: 'Stop repeating the notes of a build, because what they describe is corrected.',
+    },
+  ],
+  options: {
+    all: 'Look at every repository, and not only at this one.',
+    retire: 'The build with those notes.',
+    note: 'Why they no longer apply.',
+  },
   async run(args, io) {
     const { values } = parse(
       args,

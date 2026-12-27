@@ -48,7 +48,25 @@ function reportPayload(report: ReturnType<typeof costReport>) {
 
 export const costCommand: Command = {
   summary: 'Report what each step of a run cost, from the client session files',
-  usage: [USAGE, BY_USAGE],
+  forms: [
+    {
+      usage: USAGE,
+      schemas: ['cost@1'],
+      does: 'Say what each step took in tokens and in time, from the records of the client.',
+      example: 'wl cost clear-dates',
+    },
+    {
+      name: '--by',
+      usage: BY_USAGE,
+      schemas: ['cost-difficulty@1', 'cost-angles@1'],
+      does: 'Compare the models that did the same kind of work.',
+      example: 'wl cost --by difficulty',
+    },
+  ],
+  options: {
+    '<slug>': 'One piece of work, step by step. Without it, a line for each one.',
+    by: 'difficulty: how builds went with each model. angle: what each reviewer found.',
+  },
   async run(args, io) {
     const { values, positionals } = parse(
       args,

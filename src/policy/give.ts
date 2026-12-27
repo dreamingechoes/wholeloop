@@ -29,6 +29,10 @@ import { reservedLines, reservingOf } from './reserved-grant.js'
 import { noteShown, requirePerson } from './shown.js'
 import { underGrant, variableLines, variablesOf } from './variables.js'
 
+/** The root alone would be a point before the one that ends the sentence. */
+const pathsText = ({ paths }: Pick<Policy, 'paths'>) =>
+  paths.includes('.') ? 'all' : paths.join(', ')
+
 export function show(
   io: Io,
   root: string,
@@ -85,7 +89,7 @@ export function show(
               `Practical endpoint: ${reach.endpoint}.`,
             ]
           : []),
-        `Kinds: ${policy.kinds.join(', ')}. Paths: ${policy.paths.join(', ')}. Forbidden: ${policy.forbid.join(', ') || 'none declared'}.`,
+        `Kinds: ${policy.kinds.join(', ')}. Paths: ${pathsText(policy)}. Forbidden: ${policy.forbid.join(', ') || 'none declared'}.`,
         `Per build: ${policy.attempts} attempts, ${policy.maxDiff} diff lines, ${policy.tokens.run} output tokens and ${policy.seconds.run}s.`,
         ...(rounds && rounds > policy.attempts
           ? [
@@ -267,8 +271,8 @@ export async function grant(args: string[], io: Io, root: string, store: string)
 export const givenLines = (policy: Policy, io: Io, root: string, store: string) => {
   const reach = reachOf(policy, root, store, io.env)
   return [
-    `It ends at ${reach.endpoint}, in ${policy.expiresAt.slice(0, 10)}. Points: ${[...policy.points, ...laterPoints(policy)].join(', ') || 'none'}.`,
-    `Kinds: ${policy.kinds.join(', ')}. Paths: ${policy.paths.join(', ')}. Forbidden: ${policy.forbid.join(', ') || 'none declared'}.`,
+    `It ends at ${reach.endpoint}, on ${policy.expiresAt.slice(0, 10)}. Points: ${[...policy.points, ...laterPoints(policy)].join(', ') || 'none'}.`,
+    `Kinds: ${policy.kinds.join(', ')}. Paths: ${pathsText(policy)}. Forbidden: ${policy.forbid.join(', ') || 'none declared'}.`,
     `For each change: ${policy.attempts} attempts, ${policy.maxDiff} changed lines, ${policy.tokens.run} output tokens and ${policy.seconds.run}s.`,
     `For each day: ${policy.runs} runs, ${policy.tokens.day} output tokens and ${policy.seconds.day}s.`,
     ...authorsLine(policy),

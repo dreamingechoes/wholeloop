@@ -19,7 +19,7 @@ import { formatRuns, statusRuns } from '../status/runs.js'
 
 export const here: Command = {
   summary: 'Say what needs you here',
-  usage: ['wl'],
+  forms: [{ usage: 'wl', does: 'Say what waits for you here, and what to do next.' }],
   async run(_args, io) {
     const root = requireRoot(io.cwd)
     const store = storeRoot(io.env)

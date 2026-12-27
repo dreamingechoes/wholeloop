@@ -978,6 +978,20 @@ it.each(cases.map((test, index) => ({ ...test, index })))(
   },
 )
 
+/** A failure, and what only a reader that wl started prints. The help of a person has neither. */
+const NOT_SAID = ['error@1', 'discover-finding@1', 'discover-read@1', 'case-said@1']
+
+it('prints what the help and the reference say that each command prints', () => {
+  const said = Object.entries(COMMANDS).flatMap(([command, { forms }]) =>
+    forms.flatMap(({ schemas = [] }) => schemas.map((schema) => `${command} wholeloop/${schema}`)),
+  )
+  const others = cases
+    .filter(({ name }) => !NOT_SAID.includes(name.slice('wholeloop/'.length)))
+    .map(({ args, name }) => `${args[0]} ${name}`)
+    .filter((one) => !said.includes(one))
+  expect(others).toEqual([])
+})
+
 it('covers every command and public output schema', () => {
   expect([...new Set(cases.map(({ args }) => args[0]))].sort()).toEqual(
     Object.keys(COMMANDS).sort(),

@@ -10,7 +10,7 @@ import { printJson } from '../shared/output.js'
 import { unreproducedText } from '../signals/proof.js'
 import { appendEvent } from '../state/store.js'
 import { loadRun } from './context.js'
-import { ANSWER_USAGE, NOTE_USAGE, UNREPRODUCED_USAGE } from './usage.js'
+import { ANSWERS, NOTE_USAGE, UNREPRODUCED_USAGE } from './usage.js'
 
 /** A note is one line a lesson can quote, not a report. */
 const NOTE_LIMIT = 300
@@ -84,17 +84,17 @@ export async function answer(args: string[], io: Io): Promise<number> {
   const { values, positionals } = parse(
     args,
     { json: { type: 'boolean' }, spec: { type: 'string' } },
-    ANSWER_USAGE,
+    ANSWERS,
     true,
   )
   const number = Number(positionals[1])
   const spec = values.spec !== undefined
   const reason = (values.spec ?? positionals[2])?.trim() ?? ''
   if (!reason || positionals.length > (spec ? 2 : 3))
-    throw usageError('Give the number of the finding and one quoted reason.', ANSWER_USAGE)
+    throw usageError('Give the number of the finding and one quoted reason.', ANSWERS)
   if (reason.includes('\n') || reason.length > NOTE_LIMIT)
-    throw usageError(`A reason is one line of at most ${NOTE_LIMIT} characters.`, ANSWER_USAGE)
-  const { root, store, run } = loadRun(io, positionals[0], ANSWER_USAGE)
+    throw usageError(`A reason is one line of at most ${NOTE_LIMIT} characters.`, ANSWERS)
+  const { root, store, run } = loadRun(io, positionals[0], ANSWERS)
   const gate = heldGate(run)
   const review = gate?.used ? gate.reviews.at(-1) : openFollowUp(run)
   if (!review)
@@ -104,7 +104,7 @@ export async function answer(args: string[], io: Io): Promise<number> {
       `see the build with wl build finish ${run.slug}.`,
     )
   if (!review.findings[number - 1])
-    throw usageError(`Name a finding from 1 to ${review.findings.length}.`, ANSWER_USAGE)
+    throw usageError(`Name a finding from 1 to ${review.findings.length}.`, ANSWERS)
   // A review that only advises holds nothing back, so its reports show the reason and the build goes on.
   const wants = spec && Boolean(gate?.used)
   const next = !wants

@@ -63,7 +63,30 @@ function openRollout(slug: string | undefined, io: Io) {
 
 export const rolloutCommand: Command = {
   summary: 'Read flag exposure and prepare the next rollout step',
-  usage: [USAGE, startUsage('rollout')],
+  forms: [
+    {
+      usage: USAGE,
+      schemas: ['rollout@1'],
+      does: 'Say who sees the change now, whether the next step is safe, and how to take it.',
+      example: 'wl rollout clear-dates',
+    },
+    {
+      usage: startUsage('rollout'),
+      schemas: ['outcome-start@1'],
+      does: 'Follow the rollout of a change that was built without wl.',
+    },
+  ],
+  options: {
+    exposure: 'The percentage that sees it now, when you read it because no command can.',
+    decision:
+      'What you decide. adopt takes a percentage that somebody set outside, and restore undoes it.',
+    note: 'Why, or where and when a message was sent.',
+    applied: 'You changed the flag as wl prepared it. wl reads it to be sure.',
+    sent: 'The message for that audience is sent. It needs --note.',
+    'decline-binding': 'Do not read the flag with the command that wl proposes. It needs --note.',
+    change: 'The pull request, its address, or a commit of the default branch.',
+    since: 'The day when a change without a commit was done, as in 2027-01-31.',
+  },
   async run(args, io) {
     if (args[0] === 'start') return startOutcome('rollout', args.slice(1), io)
     const {

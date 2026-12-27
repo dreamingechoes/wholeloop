@@ -1,27 +1,37 @@
 // The CLI registry and extension declarations are authoritative; generated docs cannot drift.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import {
   brokenLinks,
   commandDocument,
+  commandPage,
   documentationProblems,
   extensionDocument,
+  settingProblems,
+  skillProblems,
 } from '../../scripts/documentation.mjs'
 import { INDEX, pageDocument } from '../../scripts/pages.mjs'
-import { COMMANDS, MOMENTS } from '../../src/cli/commands.js'
+import { DESCRIBED, DESCRIBED_SETTINGS, MOMENTS, typedSkills } from '../../src/cli/described.js'
 import { tempDir } from '../helpers/temp.js'
 
 it('keeps the published documentation and every local link current', () => {
-  expect(documentationProblems(process.cwd(), COMMANDS, MOMENTS)).toEqual([])
+  expect(documentationProblems(process.cwd(), DESCRIBED, MOMENTS)).toEqual([])
   expect(readFileSync('README.md', 'utf8').trimEnd().split('\n').length).toBeLessThan(200)
 })
 
 it('reports stale commands and interfaces and missing relative anchors', () => {
   const root = tempDir()
-  for (const dir of ['docs/reference', 'docs/extending', 'schemas', 'src/install'])
+  for (const dir of ['docs/reference/commands', 'docs/extending', 'schemas', 'src/install'])
     mkdirSync(join(root, dir), { recursive: true })
-  const commands = { sample: { summary: 'A sample command', usage: ['wl sample'] } }
+  const form = {
+    name: '',
+    usage: 'wl sample',
+    does: 'Try it.',
+    lines: ['wl sample'],
+    explained: [],
+  }
+  const commands = { sample: { summary: 'A sample command', forms: [form] } }
   const moments = [{ title: 'Try it', commands: ['sample'] }]
   const template =
     '<!-- generated: adapter -->\n<!-- end: adapter -->\n<!-- generated: recipe -->\n<!-- end: recipe -->\n'
@@ -31,11 +41,16 @@ it('reports stale commands and interfaces and missing relative anchors', () => {
   writeFileSync(join(root, 'schemas/recipe@1.json'), recipe)
   writeFileSync(
     join(root, INDEX),
-    '# Pages\n\n## Every page\n\n- [Concepts](concepts.md)\n- [Commands](reference/commands.md)\n- [Interfaces](extending/interfaces.md)\n',
+    '# Pages\n\n## Every page\n\n- [Concepts](concepts.md)\n- [Commands](reference/commands.md)\n- [Skills](reference/skills.md)\n- [Contracts](reference/contracts.md)\n- [Interfaces](extending/interfaces.md)\n',
   )
+  // The list of commands also has the order of their pages, so it is there before any link is written.
+  writeFileSync(join(root, 'docs/reference/commands.md'), commandDocument(commands, moments))
   const page = (path: string, text: string) =>
     writeFileSync(join(root, path), pageDocument(root, path, text))
   page('docs/reference/commands.md', commandDocument(commands, moments))
+  page('docs/reference/skills.md', '# Skills\n')
+  page('docs/reference/contracts.md', '# Contracts\n')
+  page('docs/reference/commands/sample.md', commandPage('sample', commands.sample, {}))
   page('docs/extending/interfaces.md', extensionDocument(template, adapter, recipe))
   page('docs/concepts.md', '# Glossary\n\n## Run\n\n## Run\n')
   const readme =
@@ -57,14 +72,63 @@ it('reports stale commands and interfaces and missing relative anchors', () => {
   ])
   writeFileSync(join(root, 'README.md'), `${readme}[Unknown](docs/concepts.md#missing)\n`)
   expect(
-    documentationProblems(
-      root,
-      { ...commands, another: { summary: 'New', usage: ['wl another'] } },
-      [{ title: 'Try it', commands: ['sample', 'another'] }],
-    ),
+    documentationProblems(root, { ...commands, another: { summary: 'New', forms: [form] } }, [
+      { title: 'Try it', commands: ['sample', 'another'] },
+    ]),
   ).toEqual([
     'docs/reference/commands.md is stale; run npm run docs.',
+    'docs/reference/commands/another.md is stale; run npm run docs.',
     'docs/extending/interfaces.md is stale; run npm run docs.',
     'README.md: docs/concepts.md#missing',
+  ])
+})
+
+it('explains every setting as the code has it, in one page', () => {
+  expect(settingProblems(process.cwd(), DESCRIBED_SETTINGS)).toEqual([])
+})
+
+it('finds a row of a setting that says something else than the code', () => {
+  const root = tempDir()
+  mkdirSync(join(root, 'docs/reference/settings'), { recursive: true })
+  const rows = (...lines: string[]) =>
+    writeFileSync(
+      join(root, 'docs/reference/settings/work.md'),
+      [
+        '| Setting | What | Takes | Default | Who |',
+        '| --- | --- | --- | --- | --- |',
+        ...lines,
+      ].join('\n'),
+    )
+  const settings = {
+    limit: { default: '3', who: 'Anyone', takes: (value: string) => /^\d+$/.test(value) },
+  }
+  const good = '| `limit` | Attempts | A number, as in `5` | `3` | Anyone |'
+  rows(good)
+  expect(settingProblems(root, settings)).toEqual([])
+  const page = 'docs/reference/settings/work.md'
+  const missing = 'The setting limit needs one row in one page of docs/reference/settings/.'
+  for (const [lines, problem] of [
+    [[], missing],
+    [[good, good], missing],
+    [[good.replace('`3`', '`4`')], `${page} says that limit is 4, and it is 3.`],
+    [[good.replace('Anyone', 'Only you')], `${page} says Only you for limit, and it is Anyone.`],
+    [[good.replace('`5`', '`many`')], `${page} says that limit takes many, and it does not.`],
+    [[good.replace(', as in `5`', '')], `${page} has no value for limit to copy.`],
+    [[good, good.replace('`limit`', '`lost`')], `${page} explains lost, which is not a setting.`],
+  ] as const) {
+    rows(...lines)
+    expect(settingProblems(root, settings)).toEqual([problem])
+  }
+})
+
+it('has every skill, with what a person types in each client', () => {
+  const skills = typedSkills(readdirSync('skills'))
+  expect(skillProblems(process.cwd(), skills)).toEqual([])
+  const another = typedSkills(['wl-invented'])
+  const typed = another['wl-invented'] ?? []
+  expect(typed.length).toBeGreaterThan(2)
+  expect(skillProblems(process.cwd(), another)).toEqual([
+    'docs/reference/skills.md has no section for wl-invented.',
+    ...typed.map((one) => `docs/reference/skills.md does not say that wl-invented is ${one}.`),
   ])
 })

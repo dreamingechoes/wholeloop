@@ -33,7 +33,21 @@ const listJson = ({ found, source, ...detection }: Detection) => ({
 
 export const checkCommand: Command = {
   summary: "Run the repository's own checks and summarise failures",
-  usage: [USAGE],
+  forms: [
+    {
+      usage: USAGE,
+      schemas: ['check@2', 'check-list@1'],
+      does: 'Run the checks of the repository, and show only what failed.',
+      example: 'wl check',
+    },
+  ],
+  options: {
+    list: 'Say which checks there are and where they come from. It runs none.',
+    bail: 'Stop at the first check that fails.',
+    timeout: 'The most that each check can take. Without it, the one of the repository, or 600.',
+    for: 'Check that build against its spec too, and record the result. It counts as an attempt.',
+  },
+  negative: 'A check failed.',
   async run(args, io) {
     const { values } = parse(
       args,

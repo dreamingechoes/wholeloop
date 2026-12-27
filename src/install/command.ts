@@ -1,5 +1,6 @@
 // wl install and wl uninstall: the skills of wl in the folder of a client, and taking them out again.
 import { join } from 'node:path'
+import { ADAPTERS } from '../../adapters/index.js'
 import { skillInvoker } from '../agent/skill.js'
 import { parse } from '../shared/args.js'
 import type { Command } from '../shared/command.js'
@@ -20,11 +21,25 @@ const accessJson = ({ status, file, folder, ...rest }: AccessResult) => ({
 })
 
 const INSTALL_USAGE = 'wl install <client> [--scope user|project] [--json]'
+const CLIENTS = `One of ${Object.keys(ADAPTERS).join(', ')}.`
+/** The core names no client, so the example takes the first one. */
+const [EXAMPLE = ''] = Object.keys(ADAPTERS)
 const UNINSTALL_USAGE = 'wl uninstall <client> [--scope user|project] [--json]'
 
 export const installCommand: Command = {
   summary: 'Install the skills into a coding agent',
-  usage: [INSTALL_USAGE],
+  forms: [
+    {
+      usage: INSTALL_USAGE,
+      schemas: ['install@1'],
+      does: 'Copy the skills of wl to a client, and let it run wl without asking each time.',
+      example: `wl install ${EXAMPLE}`,
+    },
+  ],
+  options: {
+    '<client>': CLIENTS,
+    scope: 'user, for all your repositories, or project, for this one. Without it, user.',
+  },
   async run(args, io) {
     const { values, positionals } = parse(
       args,
@@ -70,7 +85,18 @@ export const installCommand: Command = {
 
 export const uninstallCommand: Command = {
   summary: 'Remove the skills that wl install wrote',
-  usage: [UNINSTALL_USAGE],
+  forms: [
+    {
+      usage: UNINSTALL_USAGE,
+      schemas: ['uninstall@1'],
+      does: 'Take out of a client what wl install wrote. What you changed yourself stays.',
+      example: `wl uninstall ${EXAMPLE}`,
+    },
+  ],
+  options: {
+    '<client>': CLIENTS,
+    scope: 'The scope that you installed: user or project. Without it, user.',
+  },
   async run(args, io) {
     const { values, positionals } = parse(
       args,

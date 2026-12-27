@@ -19,6 +19,10 @@ export function parse<T extends NonNullable<ParseArgsConfig['options']>>(
         : undefined
     const names = [...Object.keys(options), 'help'].map((name) => `--${name}`)
     const meant = typed && didYouMean(typed, names)
-    throw usageError(meant ? `Unknown option ${typed}. ${meant}` : reason, usage)
+    // What it takes goes with the error, so that a test can compare it with what the help explains.
+    throw Object.assign(
+      usageError(meant ? `Unknown option ${typed}. ${meant}` : reason, usage),
+      typed ? { accepted: Object.keys(options) } : {},
+    )
   }
 }

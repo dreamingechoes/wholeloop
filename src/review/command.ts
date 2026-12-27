@@ -126,7 +126,55 @@ function start(
 
 export const reviewCommand: Command = {
   summary: 'Review a pull request or branch, and record what it finds',
-  usage: [RUN, SHOW, ANGLES, ACCEPT, START, FINDING, FINISH],
+  forms: [
+    {
+      usage: RUN,
+      schemas: ['review-run@1'],
+      does: 'Review a change with a reader for each question, each one with its score.',
+    },
+    {
+      usage: SHOW,
+      schemas: ['review-run@1'],
+      does: 'Show the last review of a change, or the one with that id.',
+    },
+    {
+      usage: ANGLES,
+      schemas: ['review-angles@1'],
+      does: 'List the questions that a review asks, or print one of them.',
+      example: 'wl review angles',
+    },
+    {
+      usage: ACCEPT,
+      schemas: ['review-accept@1'],
+      does: 'Take a build with what its review left open. Only you can.',
+    },
+    {
+      usage: START,
+      schemas: ['review@1'],
+      does: 'Open a review that this same session does, with the change to read.',
+    },
+    {
+      usage: FINDING,
+      schemas: ['review@1'],
+      does: 'Record one problem, at its line.',
+      options: { note: 'What goes wrong there, and when.' },
+    },
+    { usage: FINISH, schemas: ['review@1'], does: 'Close that review.' },
+  ],
+  options: {
+    '<target>': 'A pull request, by its number or its address, or a branch.',
+    angles: 'The questions of this review, separated by commas. Without it, review-angles.',
+    client: 'The client for this time. Without it, the one of your settings.',
+    model: 'The model for this time. Without it, the one of your settings.',
+    '<name>': 'Print the file of that question, to copy it and write yours.',
+    default: 'The built-in one, although the repository has another with its name.',
+    plan: 'The questions for a spec, and not for a change.',
+    note: 'Why you take it so.',
+    file: 'The file, from the root of the repository.',
+    line: 'The line, one that the change touches.',
+    post: 'Publish the review on the pull request. Only you can, from your own terminal.',
+  },
+  negative: 'A question did not reach its minimum, or a reader did not answer.',
   async run(args, io) {
     const [sub, ...rest] = args
     if (angleTurn(io.env)) return answerAngle(sub, rest, io)
@@ -159,18 +207,24 @@ export const reviewCommand: Command = {
       }
       if (sub !== 'finding' && sub !== 'finish')
         throw usageError('Choose run, show, angles, start, finding or finish.', RUN)
-      const { values, positionals } = parse(
-        rest,
-        {
-          file: { type: 'string' },
-          line: { type: 'string' },
-          note: { type: 'string' },
-          post: { type: 'boolean' },
-          json: { type: 'boolean' },
-        },
-        sub === 'finding' ? FINDING : FINISH,
-        true,
-      )
+      const asked: {
+        values: { file?: string; line?: string; note?: string; post?: boolean; json?: boolean }
+        positionals: string[]
+      } =
+        sub === 'finding'
+          ? parse(
+              rest,
+              {
+                file: { type: 'string' },
+                line: { type: 'string' },
+                note: { type: 'string' },
+                json: { type: 'boolean' },
+              },
+              FINDING,
+              true,
+            )
+          : parse(rest, { post: { type: 'boolean' }, json: { type: 'boolean' } }, FINISH, true)
+      const { values, positionals } = asked
       const [id] = positionals
       if (!id || positionals.length !== 1)
         throw usageError('Name one review id.', sub === 'finding' ? FINDING : FINISH)
@@ -178,13 +232,7 @@ export const reviewCommand: Command = {
       if (!record) throw new CliError(`No review named ${id} here.`, EXIT.refused, START)
       if (sub === 'finding') {
         const line = Number(values.line)
-        if (
-          !values.file ||
-          !values.note?.trim() ||
-          !Number.isSafeInteger(line) ||
-          line < 1 ||
-          values.post
-        )
+        if (!values.file || !values.note?.trim() || !Number.isSafeInteger(line) || line < 1)
           throw usageError('Give a changed file, positive line and finding.', FINDING)
         if (record.angles)
           return ask(
@@ -217,8 +265,6 @@ export const reviewCommand: Command = {
         emit(io, record, values.json)
         return EXIT.ok
       }
-      if (values.file || values.line || values.note)
-        throw usageError('Use finding to record a file and note.', FINDING)
       if (values.post) {
         ownTerminal(io, 'nothing was posted')
         if (!record.url) return ask('This branch review has no pull request to post to.')

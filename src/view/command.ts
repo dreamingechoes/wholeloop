@@ -41,7 +41,49 @@ function named({ work, projects }: ViewReport, slug: string, io: Io): string {
 
 export const viewCommand: Command = {
   summary: 'See all the work of every project in a page',
-  usage: [USAGE, JSON_USAGE, PROOF_USAGE, PROOF_JSON, VERIFY_USAGE],
+  forms: [
+    {
+      usage: USAGE,
+      does: 'Write a page with the work of every project and open it in your browser.',
+      example: 'wl view --no-open',
+    },
+    {
+      name: '--json',
+      usage: JSON_USAGE,
+      schemas: ['view@1'],
+      does: 'Print the same as one object. It writes no page.',
+    },
+    {
+      name: '--to',
+      usage: PROOF_USAGE,
+      schemas: ['proof@1'],
+      does: 'Write the proof of one change in a file that you can send.',
+      example: 'wl view clear-dates --to clear-dates.html',
+    },
+    {
+      name: '<slug> --json',
+      usage: PROOF_JSON,
+      schemas: ['proof@1'],
+      does: 'Print the proof of one change as an object.',
+    },
+    {
+      name: '--verify',
+      usage: VERIFY_USAGE,
+      schemas: ['proof-check@1'],
+      does: 'Say whether the proof that you received speaks of the files of this repository.',
+      example: 'wl view --verify clear-dates.html',
+    },
+  ],
+  options: {
+    '<slug>': 'Open the page at that piece of work.',
+    'no-open': 'Write the page and print its address, without opening it.',
+    to: 'The new file for the proof.',
+    with: 'output adds the end of what each check printed. It can have private data, so wl asks first.',
+    yes: 'Do not ask. For a script, once you know what would be shown or run.',
+    verify: 'The file of the proof.',
+    again: 'Also run the checks of the repository at that commit, in a copy that is removed.',
+  },
+  negative: 'The page does not speak of the files of this repository.',
   async run(args, io) {
     const { values, positionals } = parse(
       args,
