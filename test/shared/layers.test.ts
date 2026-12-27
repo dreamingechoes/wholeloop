@@ -32,7 +32,7 @@ it('has the source of wholeloop in its layers, with fewer pairs each time', () =
   expect(layerProblems('.')).toEqual([])
   const { both } = JSON.parse(readFileSync('scripts/layers.json', 'utf8'))
   // A new pair needs another one to leave. Lower the number when the list gets shorter.
-  expect(Object.keys(both).length).toBeLessThanOrEqual(67)
+  expect(Object.keys(both).length).toBeLessThanOrEqual(66)
 })
 
 it('accepts imports that go down, and the entry of a command beside its part', () => {

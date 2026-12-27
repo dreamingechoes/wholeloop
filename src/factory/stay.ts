@@ -18,7 +18,8 @@ import {
 import { takeRepositoryTask } from '../state/store.js'
 import { factorySetting } from './settings.js'
 import { type Known, policyNotices, tellNotices } from './tell.js'
-import { type WatchOptions, watchFactory } from './watch.js'
+import { watchFactory } from './watch.js'
+import type { WatchOptions } from './watch-state.js'
 
 const MINUTE = 60_000
 /** A watch that worked for this long was not failing, so an error after it counts as the first. */

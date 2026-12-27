@@ -3,11 +3,11 @@ import { metricName } from '../metrics/plan.js'
 import { baselineLimit, meetsTarget, relativeChange } from '../metrics/value.js'
 import { parseSuccessCriterion, type SuccessCheck } from '../plan/criteria.js'
 import type { Measurement, Rollout } from '../plan/prd-fields.js'
+import { derivedExit } from '../plan/rollout-steps.js'
 import type { MetricReport, PersonCheck } from '../state/events.js'
 import type { RolloutState } from './state.js'
 
 type Criterion = RolloutState['criteria'][number]
-export const derivedExit = (text: string) => /^(\d+(?:\.\d+)?)% exit met$/i.exec(text.trim())
 
 function comparison(report: MetricReport, target: string) {
   const format = (value: number, unit?: string) =>

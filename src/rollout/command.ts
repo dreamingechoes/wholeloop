@@ -1,162 +1,64 @@
-// Rollout prepares what the person will do. Only an observed or declared read-back advances it.
-import {
-  BOARD_NOTES,
-  type BoardStanding,
-  boardLines,
-  boardNotes,
-  boardStandingOf,
-} from '../board/standing.js'
 import { loadRun, requireOneRelease } from '../build/context.js'
 import { resolveBindings } from '../integrations/bindings.js'
-import {
-  preparationLines,
-  repositoryHandoffs,
-  type SkillHandoff,
-} from '../integrations/repository-skill.js'
-import { readMetrics } from '../metrics/read.js'
 import { readOutcome } from '../outcome/document.js'
 import { startOutcome, startUsage } from '../outcome/start.js'
-import {
-  decisionFingerprint,
-  observationChange,
-  rolloutObservation,
-} from '../person/decision-state.js'
+import { rolloutObservation } from '../person/decision-state.js'
 import { heardReply, requireReply } from '../person/heard.js'
-import { inputState, priorInputs } from '../person/reply-inputs.js'
 import { initiativeComplete, missingSlices } from '../plan/initiative.js'
-import { baselineProblem, readPrdFields } from '../plan/prd-fields.js'
-import { type ErrorView, errorObservation, readErrors } from '../product-errors/read.js'
-import { errorsForDecision } from '../product-errors/shown.js'
-import { ERRORS_NEXT, errorLines } from '../product-errors/text.js'
 import { releasePlan } from '../release/launch.js'
-import { writeReleaseSection } from '../release/sections.js'
-import { flagSeen, record as keepSeen } from '../seen/record.js'
 import { parse } from '../shared/args.js'
 import type { Command } from '../shared/command.js'
 import { CliError, EXIT, usageError } from '../shared/errors.js'
 import type { Io } from '../shared/io.js'
-import { printJson } from '../shared/output.js'
 import { listRuns } from '../state/runs.js'
-import { appendEvent, newRunId, readRun } from '../state/store.js'
+import { readRun } from '../state/store.js'
+import { applyChange, recordSent } from './answers.js'
 import { proposeFlagBinding } from './binding-proposal.js'
-import { criteriaFor, preventsWidening } from './criteria.js'
-import { flagChange, percentOf, readExposure } from './exposure.js'
-import { messagesFor } from './messages.js'
-import { ROLLOUT_NOTES, rolloutNotes } from './notes.js'
-import {
-  type PendingRollout,
-  type RolloutState,
-  rolloutDue,
-  rolloutLine,
-  rolloutPersonPeriod,
-  startingRollout,
-  stepNumbers,
-  unsent,
-} from './state.js'
+import { percentOf } from './exposure.js'
+import { observeRollout } from './observe.js'
+import { response } from './response.js'
+import { DECISIONS, type Decision, finish, prepare, type Rolling, show } from './rolling.js'
+import { type RolloutState, startingRollout } from './state.js'
 
 const USAGE =
   'wl rollout <slug> [--exposure <percent> | --decision widen|hold|rollback|adopt|restore --note "<why>" | --applied [--exposure <percent>] | --sent <audience> --note "<where and when>" | --decline-binding --note "<why>"] [--json]'
-const DECISIONS = ['widen', 'hold', 'rollback', 'adopt', 'restore'] as const
 
-function criterionCommand(slug: string, criterion: RolloutState['criteria'][number]) {
-  const { kind, confirm, reading } = criterion
-  if (confirm)
-    return `wl confirm ${slug} '${confirm.replaceAll("'", "'\\''")}'${kind === 'rollback' ? ' --not' : ''} --note "<what the person saw>"`
-  if (reading) return `wl learn ${slug} --metric ${reading} --value "<reading>"`
-  return null
-}
-
-function response(
-  io: Io,
-  slug: string,
-  run: string,
-  state: RolloutState,
-  json?: boolean,
-  proposal?: NonNullable<ReturnType<typeof proposeFlagBinding>>,
-  handoffs: SkillHandoff[] = [],
-  preparedLines: string[] = [],
-  board: BoardStanding | null = null,
-  errors: ErrorView | null = null,
-) {
-  if (json)
-    printJson(io, 'wholeloop/rollout@1', {
-      run,
-      slug,
-      rollout: state,
-      ...(proposal ? { bindingProposal: proposal } : {}),
-      ...(handoffs.length ? { handoffs } : {}),
-      ...(board ? { board } : {}),
-      ...(errors ? { errors: errors.report } : {}),
-    })
-  else if (proposal)
-    io.out(
-      [
-        `The merged slice ${proposal.slice} has a Success command reading ${state.flag}.`,
-        proposal.command,
-        `Next: offer the binding, or record the person's decline with wl rollout ${slug} --decline-binding --note "<why>".`,
-      ].join('\n'),
+/** The run with its approved plan, once its change is out and the rollout is its own. */
+function openRollout(slug: string | undefined, io: Io) {
+  const loaded = loadRun(io, slug, USAGE, { allowOutside: true })
+  const context = { ...loaded, run: readOutcome(loaded, io) }
+  const { root, store, run } = context
+  requireOneRelease(run, 'wl rollout')
+  const plan = releasePlan(context)
+  const rollout = plan.rollout
+  if (!rollout)
+    throw new CliError(
+      run.outside
+        ? `The outcome of ${run.slug} has no rollout.`
+        : 'The approved plan has no rollout.',
+      EXIT.refused,
+      run.outside
+        ? `wl rollout start ${run.slug} adds its flag and its steps.`
+        : 'read the rollout section of the approved plan.',
     )
-  else
-    io.out(
-      [
-        ...(state.drift
-          ? [
-              `Exposure moved outside a recorded step: read ${state.drift.observed}%, last recorded ${state.drift.recorded}%.`,
-              `Next: ask the person whether to record it with wl rollout ${slug} --decision adopt --note "<why>" or prepare the previous exposure with wl rollout ${slug} --decision restore --note "<why>".`,
-            ]
-          : []),
-        `Rollout: ${rolloutLine({ rollout: state })} (${state.exposure.evidence}).`,
-        ...(state.exposure.detail ? [state.exposure.detail] : []),
-        ...boardLines(board),
-        ...preparedLines,
-        ...(state.baselineProblems ?? []),
-        ...state.criteria.map(
-          ({ kind, text, met, evidence, value }) =>
-            `- ${kind}: ${text} · ${met === null ? 'unverified' : met ? 'met' : 'not met'}${value ? ` (${value})` : ''} (${evidence})`,
-        ),
-        ...state.criteria.flatMap((criterion) => {
-          const command = criterionCommand(slug, criterion)
-          return command
-            ? [`Run ${command}.`]
-            : criterion.note
-              ? [`Checked by the person: ${criterion.note}`]
-              : []
-        }),
-        ...errorLines(errors?.report, slug),
-        ...(state.decision
-          ? [
-              `Decision: ${state.decision.correction ?? state.decision.decision} · ${state.decision.note}`,
-            ]
-          : []),
-        ...(state.pending
-          ? [
-              `Prepared change: ${state.pending.change}`,
-              ...state.pending.messages.flatMap(({ audience, text, skill }) => [
-                `Draft for ${audience}${skill ? ` (prepare with ${skill})` : ''}:`,
-                text,
-              ]),
-              `Next: run wl rollout ${slug} --applied after the person applies the change.`,
-            ]
-          : state.due === 'observe' && state.exposure.channel === 'person'
-            ? [
-                `Next: ask the person for the exposure, then run wl rollout ${slug} --exposure <percent>.`,
-              ]
-            : errors?.report.errors.length
-              ? [ERRORS_NEXT]
-              : []),
-        ...(state.steps.at(-1)?.policy
-          ? unsent(state).flatMap(({ audience, text }) => [
-              `Draft for ${audience}, which the policy did not send:`,
-              text,
-              `Once it is sent, run wl rollout ${slug} --sent ${audience} --note "<where>".`,
-            ])
-          : []),
-        ...state.sent.map(
-          ({ audience, note, evidence }) => `Sent to ${audience}: ${note} (${evidence}).`,
-        ),
-      ].join('\n'),
+  if (plan.inherited && run.partOf)
+    throw new CliError(
+      `The rollout belongs to ${plan.owner}.`,
+      EXIT.refused,
+      `run wl rollout ${plan.owner}.`,
     )
-  return EXIT.ok
+  const runs = run.kind === 'initiative' ? listRuns(store, { repo: root }) : []
+  if (!run.merge && !run.outside && !initiativeComplete(run, runs))
+    throw new CliError(
+      run.scopeOf
+        ? `The rollout starts after every slice of ${run.slug} merges. ${missingSlices(run, runs)}`
+        : 'The rollout starts after the change merges.',
+      EXIT.refused,
+      run.kind === 'initiative'
+        ? 'record the merges of the initiative slices.'
+        : `run wl release ${run.slug} after merging.`,
+    )
+  return { context, plan, rollout }
 }
 
 export const rolloutCommand: Command = {
@@ -182,7 +84,7 @@ export const rolloutCommand: Command = {
       true,
     )
     const note = values.note?.trim()
-    const decision = values.decision as (typeof DECISIONS)[number] | undefined
+    const decision = values.decision as Decision | undefined
     const decline = values['decline-binding'] === true
     const declared = percentOf(values.exposure)
     if (
@@ -200,42 +102,11 @@ export const rolloutCommand: Command = {
         'Choose one rollout action, give its note when needed, and use exposure between 0 and 100.',
         USAGE,
       )
-    const loaded = loadRun(io, slug, USAGE, { allowOutside: true })
-    const context = { ...loaded, run: readOutcome(loaded, io) }
+    const { context, plan, rollout } = openRollout(slug, io)
     const { root, store, run } = context
-    requireOneRelease(run, 'wl rollout')
-    const plan = releasePlan(context)
-    const rollout = plan.rollout
-    if (!rollout)
-      throw new CliError(
-        run.outside
-          ? `The outcome of ${run.slug} has no rollout.`
-          : 'The approved plan has no rollout.',
-        EXIT.refused,
-        run.outside
-          ? `wl rollout start ${run.slug} adds its flag and its steps.`
-          : 'read the rollout section of the approved plan.',
-      )
-    if (plan.inherited && run.partOf)
-      throw new CliError(
-        `The rollout belongs to ${plan.owner}.`,
-        EXIT.refused,
-        `run wl rollout ${plan.owner}.`,
-      )
-    const runs = run.kind === 'initiative' ? listRuns(store, { repo: root }) : []
-    if (!run.merge && !run.outside && !initiativeComplete(run, runs))
-      throw new CliError(
-        run.scopeOf
-          ? `The rollout starts after every slice of ${run.slug} merges. ${missingSlices(run, runs)}`
-          : 'The rollout starts after the change merges.',
-        EXIT.refused,
-        run.kind === 'initiative'
-          ? 'record the merges of the initiative slices.'
-          : `run wl release ${run.slug} after merging.`,
-      )
     const { held, ...kept } = run.rollout ?? startingRollout(rollout.flag)
     // What the policy waited for ends with a decision of the person, or with their change in place.
-    let state: RolloutState = held && !decision && !values.applied ? { ...kept, held } : kept
+    const state: RolloutState = held && !decision && !values.applied ? { ...kept, held } : kept
     const history = readRun(store, run.id)
     const bindings = resolveBindings(root, store)
     const binding = bindings.find(({ point }) => point === rollout.flag)
@@ -265,389 +136,31 @@ export const rolloutCommand: Command = {
     const hearing = decision || values.sent || decline ? requireReply(history, root, io) : null
     const heard = hearing?.heard
     const reply = hearing?.reply ?? heardReply(history, root, io)
-    let evidence = rolloutObservation(state)
-    let readInputs: ReturnType<typeof inputState> = {}
-    let errors: ErrorView | null = null
-
-    const record = (next: RolloutState, decided = false) => {
-      const current = readRun(store, run.id).filter(({ type }) => type === 'rollout.updated').length
-      if (current !== history.filter(({ type }) => type === 'rollout.updated').length)
-        throw new CliError(
-          'The recorded rollout changed while reading it.',
-          EXIT.refused,
-          `run wl rollout ${run.slug} again.`,
-        )
-      appendEvent(store, run.id, root, {
-        type: 'rollout.updated',
-        rollout: next,
-        ...(decided && heard
-          ? {
-              heard,
-              decisionState: decisionFingerprint([...evidence, ...errorObservation(errors)]),
-              ...(reply ? { replyAt: reply.at } : {}),
-            }
-          : readInputs),
-      })
-      writeReleaseSection(
-        store,
-        run.id,
-        plan.spec.title || run.slug,
-        ROLLOUT_NOTES,
-        rolloutNotes(next),
-      )
-      writeReleaseSection(store, run.id, run.slug, BOARD_NOTES, boardNotes(run.board))
-    }
-    const show = (next: RolloutState) => {
-      const action = next.pending ?? next.steps.at(-1)
-      const handoffs = action
-        ? repositoryHandoffs(
-            context,
-            action.messages.map(({ audience }) => `comms.${audience}`),
-            io.env,
-            action.id,
-          )
-        : []
-      return response(
-        io,
-        run.slug,
-        run.id,
-        next,
-        values.json,
-        undefined,
-        handoffs,
-        values.json ? [] : handoffs.flatMap((handoff) => preparationLines(context, handoff)),
-        // A step that was applied a moment ago already puts the board behind.
-        boardStandingOf({ ...context, run: { ...run, rollout: next } }),
-        // After a decision the person knows them, and the next action is the one to read.
-        decision && !errors?.unseen.length ? null : errors,
-      )
-    }
-    const finish = (next: RolloutState) => {
-      record(next, Boolean(heard))
-      return show(next)
-    }
-    const verifyReading = (
-      seen: RolloutState,
-      adjusted?: ReturnType<typeof rolloutObservation>,
-    ) => {
-      const observed = rolloutObservation(seen)
-      const changed = run.rollout && observationChange(evidence, adjusted ?? observed)
-      if (heard === 'yes' && changed) {
-        record(seen)
-        throw new CliError(
-          `The state changed: ${changed}.`,
-          EXIT.refused,
-          `show the updated rollout to the person and ask for their decision before running wl rollout ${run.slug} again.`,
-        )
-      }
-      evidence = observed
-    }
-
-    const period = `rollout:${state.steps.at(-1)?.id ?? 'start'}`
-    // Going back to 0% never waits for a tracker, and holding or widening can depend on what it saw.
-    const seeErrors = async () => {
-      errors = await errorsForDecision(
-        context,
-        { env: io.env, period },
-        { heard, reply, show: `wl rollout ${run.slug}` },
-      )
+    const rolling: Rolling = {
+      ...{ io, json: values.json, context, plan, rollout, history, bindings, binding, state },
+      ...{ decision, note, declared, heard, reply, errors: null, readInputs: {} },
+      period: `rollout:${state.steps.at(-1)?.id ?? 'start'}`,
+      evidence: rolloutObservation(state),
     }
 
     if (decline && note) {
-      state = { ...state, bindingDeclined: note }
-      if (declared === null) return finish(state)
+      rolling.state = { ...state, bindingDeclined: note }
+      if (declared === null) return finish(rolling, rolling.state)
     }
-
-    if (values.sent !== undefined) {
-      const action = state.pending ?? state.steps.at(-1)
-      const activity = action?.id ?? 'release'
-      const audience = values.sent
-      const known =
-        action?.messages.some((message) => message.audience === audience) ??
-        plan.launch.some((item) => item.audience === audience)
-      if (!known || !note)
-        throw new CliError(
-          `No prepared message for ${audience}.`,
-          EXIT.refused,
-          'choose an audience from the release or rollout drafts.',
-        )
-      const sent = { activity, audience, note, evidence: 'declared by the person' as const }
-      return finish({
-        ...state,
-        sent: [
-          ...state.sent.filter((item) => item.activity !== activity || item.audience !== audience),
-          sent,
-        ],
-      })
-    }
-
-    if (values.applied) {
-      const pending = state.pending
-      if (!pending)
-        throw new CliError(
-          'No rollout change is prepared.',
-          EXIT.refused,
-          `run wl rollout ${run.slug} first.`,
-        )
-      const exposure = await readExposure(
-        context,
-        binding,
-        history,
-        io,
-        pending.id,
-        declared ?? undefined,
-      )
-      if (exposure.percent !== pending.percent)
-        throw new CliError(
-          `The prepared step needs ${pending.percent}%, and the read-back was ${exposure.percent === null ? 'unavailable' : `${exposure.percent}%`}.`,
-          EXIT.refused,
-          exposure.channel === 'person'
-            ? `ask the person to confirm the flag setting, then run wl rollout ${run.slug} --applied --exposure <percent>.`
-            : `confirm the flag setting and run wl rollout ${run.slug} --applied again.`,
-        )
-      const steps = [
-        ...state.steps,
-        {
-          id: pending.id,
-          step: pending.step,
-          decision: pending.decision,
-          ...(pending.correction ? { correction: pending.correction } : {}),
-          at: new Date().toISOString(),
-          note: pending.note,
-          exposure,
-          messages: pending.messages,
-          ...(pending.policy ? { policy: pending.policy } : {}),
-          ...(pending.numbers ? { numbers: pending.numbers } : {}),
-        },
-      ]
-      const step = pending.step
-      const next = { ...state, exposure, pending: null, step, steps, criteria: [] }
-      const ended = finish({
-        ...next,
-        due: rolloutDue(next, stepNumbers(rollout, exposure.percent).next),
-      })
-      keepSeen(
-        { root, store, run: run.id },
-        flagSeen(
-          pending.percent,
-          exposure.channel === 'person'
-            ? { result: 'not seen', reason: 'a person said it, and nothing read the flag' }
-            : { result: 'seen' },
-        ),
-      )
-      return ended
-    }
-
+    if (values.sent !== undefined) return recordSent(rolling, values.sent)
+    if (values.applied) return applyChange(rolling)
     if (decision === 'widen' && state.pending)
       throw new CliError(
         'A change is already prepared.',
         EXIT.refused,
         `read it back with wl rollout ${run.slug} --applied.`,
       )
-
-    const prepare = (
-      current: RolloutState,
-      action: PendingRollout['decision'],
-      why: string,
-      percent: number,
-      step: number | null,
-      correction?: 'restore',
-    ) => {
-      const pending: PendingRollout = {
-        id: newRunId('rollout'),
-        step,
-        decision: action,
-        note: why,
-        percent,
-        change: flagChange(
-          ...([rollout.flag, percent, binding] as const),
-          current.exposure.percent ?? current.steps.at(-1)?.exposure.percent ?? 0,
-        ),
-        messages: correction ? [] : messagesFor(context, plan, bindings, percent),
-        ...(correction ? { correction } : {}),
-        evidence: 'prepared',
-      }
-      return finish({
-        ...current,
-        due: 'apply',
-        pending,
-        decision: { decision: action, note: why, ...(correction ? { correction } : {}) },
-      })
-    }
     if (state.pending) {
-      if (decision === 'hold' && note) return finish({ ...state, decision: { decision, note } })
-      if (decision === 'rollback' && note) return prepare(state, decision, note, 0, null)
-      return show(state)
+      if (decision === 'hold' && note)
+        return finish(rolling, { ...state, decision: { decision, note } })
+      if (decision === 'rollback' && note) return prepare(rolling, state, decision, note, 0, null)
+      return show(rolling, state)
     }
-
-    const purpose = `${decision === 'widen' ? 'widen' : 'observe'}:${state.steps.at(-1)?.id ?? 'start'}`
-    const reading = await readExposure(
-      context,
-      binding,
-      history,
-      io,
-      purpose,
-      declared ?? undefined,
-    )
-    const exposure =
-      reading.channel === 'person' &&
-      reading.percent === null &&
-      state.exposure.channel === 'person' &&
-      state.exposure.percent !== null
-        ? state.exposure
-        : reading
-    const recorded = state.steps.at(-1)?.exposure.percent ?? 0
-    const { drift: _priorDrift, ...known } = state
-    if (exposure.percent !== null && exposure.percent !== recorded) {
-      const { step, next } = stepNumbers(rollout, exposure.percent)
-      const seen = { ...known, exposure, criteria: [] }
-      if (decision === 'restore' || decision === 'adopt')
-        verifyReading({ ...seen, due: 'observe', drift: { recorded, observed: exposure.percent } })
-      if (decision === 'restore' && note)
-        return prepare(
-          seen,
-          recorded > exposure.percent ? 'widen' : 'rollback',
-          note,
-          recorded,
-          state.step,
-          'restore',
-        )
-      if (decision === 'adopt' && note && (step !== null || exposure.percent === 0)) {
-        const change = {
-          correction: 'adopt' as const,
-          decision: exposure.percent > recorded ? ('widen' as const) : ('rollback' as const),
-          note,
-        }
-        const applied = {
-          ...change,
-          id: newRunId('rollout'),
-          step,
-          at: new Date().toISOString(),
-          exposure,
-          messages: [],
-        }
-        const adopted = {
-          ...seen,
-          step,
-          steps: [...state.steps, applied],
-          decision: change,
-        }
-        return finish({ ...adopted, due: rolloutDue(adopted, next) })
-      }
-      const drifted = {
-        ...seen,
-        due: 'observe' as const,
-        drift: { recorded, observed: exposure.percent },
-      }
-      if (decision) {
-        record(drifted)
-        throw new CliError(
-          `Exposure moved outside a recorded step: read ${exposure.percent}%, last recorded ${recorded}%.`,
-          EXIT.refused,
-          `run wl rollout ${run.slug} to review the options with the person.`,
-        )
-      }
-      return finish(drifted)
-    }
-    if (decision === 'adopt' || decision === 'restore')
-      throw new CliError(
-        'There is no observed exposure drift to resolve.',
-        EXIT.refused,
-        `run wl rollout ${run.slug}.`,
-      )
-    if (decision === 'hold' || decision === 'rollback') verifyReading({ ...known, exposure })
-    if (decision === 'hold' && note) {
-      await seeErrors()
-      return finish({ ...known, exposure, decision: { decision, note } })
-    }
-    if (decision === 'rollback' && note) return prepare(known, decision, note, 0, null)
-    const { step, next } = stepNumbers(rollout, exposure.percent)
-    const measurements = readPrdFields(plan.spec.sections).metrics
-    const metrics =
-      exposure.percent === null
-        ? []
-        : await readMetrics(context, {
-            when: 'current',
-            period: `rollout:${purpose}`,
-            personPeriod: rolloutPersonPeriod(run),
-            cwd: root,
-            io,
-          })
-    const criteria = criteriaFor(
-      rollout,
-      step,
-      next,
-      metrics,
-      measurements,
-      run.confirmations,
-      state.steps,
-    )
-    const baselineProblems = measurements.flatMap((measurement) => {
-      const problem = baselineProblem(measurement)
-      return problem &&
-        metrics.find(({ metric }) => metric === measurement.metric)?.baseline?.value == null
-        ? [problem]
-        : []
-    })
-    const seen = {
-      ...known,
-      step,
-      exposure,
-      criteria,
-      baselineProblems: baselineProblems.length ? baselineProblems : undefined,
-    }
-    const anchor = [...history].reverse().find((event) => event.type === 'rollout.updated')
-    const prior = priorInputs(
-      history,
-      anchor,
-      reply,
-      metrics,
-      run.confirmations,
-      rolloutPersonPeriod(run),
-    )
-    const adjusted = prior.adjusted
-      ? rolloutObservation({
-          ...seen,
-          due: rolloutDue(seen, next),
-          criteria: criteriaFor(
-            rollout,
-            step,
-            next,
-            prior.metrics,
-            measurements,
-            prior.confirmations,
-            state.steps,
-          ),
-        })
-      : undefined
-    readInputs = inputState(reply, evidence, adjusted)
-    if (decision === 'widen' && note) {
-      verifyReading({ ...seen, due: rolloutDue(seen, next) }, adjusted)
-      await seeErrors()
-      const target = next === null ? undefined : rollout.steps[next - 1]
-      const failed = preventsWidening(criteria)
-      if (!target || exposure.percent === null || failed.length) {
-        record({ ...seen, due: rolloutDue(seen, next) })
-        const reason = !target
-          ? 'Exposure does not have a next approved step.'
-          : failed
-              .map(
-                (criterion) =>
-                  `${criterion.kind}: ${criterion.text}. Run ${criterionCommand(run.slug, criterion) ?? `wl rollout ${run.slug}`}.`,
-              )
-              .join(' ')
-        throw new CliError(
-          `Cannot widen. ${reason}${baselineProblems.length ? ` ${baselineProblems.join(' ')}` : ''}`,
-          EXIT.refused,
-          `review the recorded exposure and criteria with wl rollout ${run.slug}.`,
-        )
-      }
-      const steps = seen.steps.map((item, index) =>
-        index === seen.steps.length - 1 && item.step === step ? { ...item, exitMet: true } : item,
-      )
-      return prepare({ ...seen, steps }, decision, note, target.exposure, next)
-    }
-    if (!decision) errors = await readErrors(context, { env: io.env, period })
-    return finish({ ...seen, due: rolloutDue(seen, next) })
+    return observeRollout(rolling)
   },
 }

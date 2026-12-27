@@ -12,6 +12,7 @@ const steps = [
   ['lint', [tool('biome'), 'check', '.']],
   ['typecheck', [tool('tsc'), '--noEmit']],
   ['layers', ['node', join('scripts', 'layers.mjs')]],
+  ['size', ['node', join('scripts', 'size.mjs')]],
 ]
 const GATE_LIMIT_MS = 180_000
 const started = Date.now()

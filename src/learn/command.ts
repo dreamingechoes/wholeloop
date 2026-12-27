@@ -9,8 +9,9 @@ import { ERRORS_USAGE, errorsCommandRun } from '../product-errors/command.js'
 import { parse } from '../shared/args.js'
 import type { Command } from '../shared/command.js'
 import { usageError } from '../shared/errors.js'
-import { AGAINST_USAGE, FINAL, learn, METRIC_USAGE, REHEARSAL_USAGE, USAGE } from './learn.js'
+import { learn } from './learn.js'
 import { NEXT_USAGE, nextTaskCommand } from './next-task.js'
+import { AGAINST_USAGE, FINAL, METRIC_USAGE, REHEARSAL_USAGE, USAGE } from './options.js'
 
 export const learnCommand: Command = {
   summary: 'Check whether a released change succeeded, and record the decision',

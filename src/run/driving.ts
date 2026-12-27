@@ -24,7 +24,7 @@ import { asksForSpec } from './reply.js'
 import { reviewSummaryOf } from './review.js'
 import { endpoint } from './stage.js'
 import type { Stop } from './stops.js'
-import type { Reply } from './turn.js'
+import type { Reply } from './turn-request.js'
 
 export const USAGE =
   'wl run <slug> [--reply "<answer>"] [--client <id>] [--model <id>] [--guide <name>] [--json]'
