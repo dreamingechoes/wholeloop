@@ -188,8 +188,8 @@ wl run --idea "Show the dates of an invoice in words" --type feat
 | --- | --- |
 | The sections that your team uses | Name your own file in `spec-template`. [Templates](../guides/rules-and-templates.md#use-your-own-templates) |
 | Other readers before you | `wl config set plan-minimum 8`. They [review the plan](../guides/angles.md#review-a-spec), and you see it when it is good enough |
-| Another model for the plans | `wl config set plan-model <model>`, for the plans that are written with nobody there. In your client, it is the model of your session. [Models](../reference/settings/models.md) |
-| To plan with nobody there | A [policy](../guides/policy.md) with the point `spec`. It approves only a plan that keeps the criteria of its task word for word |
+| Another model for the plans | `wl config set plan-model <model>`, for the plans of `wl run` and of the factory. In your client, it is the model of your session. [Models](../reference/settings/models.md) |
+| To plan without a conversation | A [policy](../guides/policy.md) with the point `spec`. It approves only a plan that keeps the criteria of its task word for word |
 
 ## Questions
 

@@ -3,7 +3,24 @@
 
 # Write a convention
 
-Teach wl the checks of a tool or a language with one file.
+> **In short.** `wl setup` finds the checks of a project because it knows how each kind is usually checked. For one that
+> it does not know, you write that once, in a file without code.
+
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [When you want it](#when-you-want-it)
+- [The file](#the-file)
+- [Situations that you will meet](#situations-that-you-will-meet)
+- [Questions](#questions)
+<!-- end of the contents -->
+
+## When you want it
+
+You have several projects of the same kind, and in each one `wl setup` asks you the same.
+
+**For one project you do not need it.** Say the command once with `wl config add-check`. Any language and any tool works
+that way.
 
 ## The file
 
@@ -43,11 +60,27 @@ JSON file with data and no code. Imagine a language whose projects have a `zed.p
   before the languages.
 - **`members`** reads the folders of a workspace in the same way.
 
-Then `wl check --list` says what it finds, and `wl setup --try` proves it in a separate worktree. One with the name
-of another replaces it: the one of the repository goes first, then yours, then the one of `wl`. The
-[ones that come with `wl`](../../conventions) are good examples, and
-[convention@1](../../schemas/convention@1.json) is the format. A convention that comes with `wl` also needs a small
-project in `test/check/conventions.test.ts`.
+Then `wl check --list` says what it finds, and `wl setup --try` proves it in a separate worktree. One with the name of
+another replaces it: the one of the repository goes first, then yours, then the one of `wl`. The
+[ones that come with `wl`](../../conventions) are good examples, and [convention@1](../../schemas/convention@1.json) is
+the format. A convention that comes with `wl` also needs a small project in `test/check/conventions.test.ts`.
+
+## Situations that you will meet
+
+**It proposes the wrong command.** Look at `when`. The first check of each name that fits is used, so put the most
+particular one first.
+
+**The checks pass, and no test has a name.** `wl` does not understand what the tool prints. Say it with `lines`, or
+better with `report` if the tool can write one.
+
+## Questions
+
+**Does it run anything to find out?** No. It only looks at which files there are and what they say.
+
+**Can I send it to you?** Please do. It needs a small project that proves it, as the last part says.
+
+**Related:** [Checks](../reference/checks.md) · [`wl check`](../reference/commands/check.md) ·
+[How a criterion is proven](../reference/evidence.md)
 
 <!-- navigation: npm run docs writes it -->
 

@@ -3,9 +3,9 @@
 
 # What a turn may do
 
-What a model can run, read and receive in a turn that `wl` starts with nobody there.
+What a model can run, read and receive in a turn that `wl` starts by itself, with `wl run` or as a factory.
 
-A headless turn does one step, such as a plan or a build. `wl` reads its own records afterwards to know what happened, and
+A turn does one step without a conversation, such as a plan or a build. `wl` reads its own records afterwards to know what happened, and
 never what the turn says about itself. The pull request, the merge and the release need no model: `wl` does them.
 
 <!-- contents: npm run docs writes them -->
@@ -29,7 +29,7 @@ depends on what it was:
 | A project check, or a command that a criterion names | Goes on, and the model runs `wl check` |
 | A start of the app, with the text of `app-start` | Goes on. `wl check` starts it when a criterion needs it |
 | `git add` or `git commit` | Goes on. Only `wl` commits |
-| A script written in the command, when [nobody answers its questions](../guides/questions.md) | Goes on without it |
+| A script written in the command, when [nobody answers its questions](../guides/answer.md#let-the-model-settle-a-question) | Goes on without it |
 | Any other chain around a `wl` command | One more turn, with the rule |
 | A read outside the checkout before the step has its result | One more turn, with the rule |
 | The fifth of these in one turn, or a turn that ends without its result because of one | One more turn, with the rule |

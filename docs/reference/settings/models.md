@@ -9,7 +9,7 @@ Which client and which model do each part of the work, and which guide they read
 all of yours, with `--user`. *Only you* is about you, and no repository can decide it.
 
 In a session, the model is the one that you chose in your client. These settings are for what `wl` starts by
-itself: runs with nobody there, readers and reviewers. Unset, a more general setting decides, and in the end the
+itself: `wl run`, the factory, readers and reviewers. Unset, a more general setting decides, and in the end the
 client of the session.
 
 <!-- contents: npm run docs writes them -->
@@ -26,8 +26,8 @@ client of the session.
 
 | Setting | What it decides | Takes | Default | Who |
 | --- | --- | --- | --- | --- |
-| `run-client` | Every step of a run with nobody there | A client, as in `codex` | Unset | Anyone |
-| `run-model` | Every step of a run with nobody there | A model, as in `provider/model` | Unset | Anyone |
+| `run-client` | Every step of `wl run` and of the factory | A client, as in `codex` | Unset | Anyone |
+| `run-model` | Every step of `wl run` and of the factory | A model, as in `provider/model` | Unset | Anyone |
 | `plan-client` | Its plans, instead of the one of the run | A client, as in `codex` | Unset | Anyone |
 | `plan-model` | Its plans, instead of the one of the run | A model, as in `provider/model` | Unset | Anyone |
 | `build-client` | Its builds, instead of the one of the run | A client, as in `codex` | Unset | Anyone |
@@ -48,8 +48,8 @@ client of the session.
 | `review-refute-model` | The second look at what a review found | A model, as in `provider/model` | Unset | Anyone |
 | `research-client` | The readers of a research | A client, as in `codex` | Unset | Anyone |
 | `research-model` | The readers of a research | A model, as in `provider/model` | Unset | Anyone |
-| `reserve-client` | Who writes [reserved checks](../../guides/reserved-checks.md#write-them). Once one of the two is set, runs with nobody there have them | A client, as in `codex` | Unset | Anyone |
-| `reserve-model` | Who writes [reserved checks](../../guides/reserved-checks.md#write-them). Once one of the two is set, runs with nobody there have them | A model, as in `provider/model` | Unset | Anyone |
+| `reserve-client` | Who writes [reserved checks](../../guides/reserved-checks.md#write-them). Once one of the two is set, `wl run` and the factory have them | A client, as in `codex` | Unset | Anyone |
+| `reserve-model` | Who writes [reserved checks](../../guides/reserved-checks.md#write-them). Once one of the two is set, `wl run` and the factory have them | A model, as in `provider/model` | Unset | Anyone |
 | `against-client` | The case against a decision | A client, as in `codex` | Unset | Anyone |
 | `against-model` | The case against a decision | A model, as in `provider/model` | Unset | Anyone |
 

@@ -1,0 +1,103 @@
+// The stories of the documentation, with their commands in the same order (#738). What wl prints in a story
+// comes from here, so it cannot promise something that does not happen.
+import { rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, it, vi } from 'vitest'
+import { eventually } from '../helpers/crash.js'
+import * as project from './examples-project.js'
+import {
+  alone,
+  atTheSameMoment,
+  bind,
+  build,
+  expectKept,
+  invented,
+  MINUTE,
+  merge,
+  shownIn,
+} from './invented.js'
+
+atTheSameMoment()
+
+describe('the stories', () => {
+  it('a first change', async () => {
+    const f = invented(project.TITLES)
+    await f.wl('wl config add-check test "npm test"')
+    await f.wl('wl plan start tidy-titles "Remove the double spaces of a title"')
+    f.doc('tidy-titles', 'spec.md', project.TITLE_SPEC)
+    await f.wl('wl plan check tidy-titles')
+    await f.wl('wl plan approve tidy-titles')
+    const save = await build(f, 'tidy-titles', project.TITLE_FIRST)
+    await f.wl('wl check --for tidy-titles', 1)
+    save(project.TITLE_DONE)
+    await f.wl('wl check --for tidy-titles')
+    await f.wl('wl build finish tidy-titles')
+    await f.wl('wl status tidy-titles')
+    await f.wl('wl build commit tidy-titles --message "fix(titles): leave one space between words"')
+    await f.wl('wl pr tidy-titles')
+    merge(f, 'tidy-titles')
+    await f.wl('wl release tidy-titles')
+    await f.wl('wl log tidy-titles')
+  })
+
+  it('a large idea', async () => {
+    const f = invented(project.INVOICES)
+    await f.wl('wl frame start confusing-invoices "People do not understand their invoice"')
+    f.doc('confusing-invoices', 'problem.md', project.INVOICE_PROBLEM)
+    await f.wl('wl frame decide confusing-invoices go --note "Nine questions in a month"')
+    await f.wl(
+      'wl plan start readable-invoices --type initiative "Everybody understands an invoice"',
+    )
+    f.doc('readable-invoices', 'initiative.md', project.PRD)
+    await f.wl('wl plan check readable-invoices')
+    await f.wl('wl plan approve readable-invoices')
+    await f.wl('wl status readable-invoices')
+    for (const { slug, start, spec, files, message } of project.SLICES) {
+      await f.wl(start)
+      f.doc(slug, 'spec.md', spec)
+      await f.wl(`wl plan check ${slug}`)
+      await f.wl(`wl plan approve ${slug}`)
+      await build(f, slug, files)
+      await f.wl(`wl check --for ${slug}`)
+      await f.wl(`wl build finish ${slug}`)
+      await f.wl(`wl build commit ${slug} --message "${message}"`)
+      await f.wl(`wl pr ${slug}`)
+      merge(f, slug)
+      await f.wl(`wl release ${slug}`)
+    }
+    writeFileSync(join(f.bin, 'exposure'), '0')
+    await bind(f, 'flag.readable-invoices', `cat ${join(f.bin, 'exposure')}`)
+    await f.wl('wl rollout readable-invoices')
+    await f.wl('wl rollout readable-invoices --decision widen --note "The team has seen it"')
+    writeFileSync(join(f.bin, 'exposure'), '100')
+    await f.wl('wl rollout readable-invoices --applied')
+    vi.setSystemTime(Date.now() + 31 * 24 * 60 * MINUTE)
+    await f.wl('wl learn readable-invoices --metric questions-about-invoices --value 2')
+    await f.wl('wl learn readable-invoices --decision keep --note "From nine to two"')
+  })
+
+  it('a first night of the factory', async () => {
+    const f = await alone('invoices-show-month-as-number')
+    await f.wl('wl factory next')
+    f.write('question', 'Should the month have its whole name?')
+    /** Waits until the watch ends the run for this. A watch sleeps, so the clock has to move. */
+    const stops = (reason: string) =>
+      eventually(() => {
+        f.pass(100)
+        return f.work('invoices-show-month-as-number')?.headless?.stop?.reason === reason
+      }, 20 * MINUTE)
+    const watch = f.wl('wl factory --watch --interval 0.001')
+    await stops('person')
+    await f.wl('wl status invoices-show-month-as-number')
+    rmSync(join(f.bin, 'question'))
+    await f.wl('wl answer invoices-show-month-as-number "Yes, with its whole name"')
+    await stops('endpoint')
+    await f.wl('wl factory stop')
+    await watch
+    await f.wl('wl factory report')
+    await f.wl('wl policy report')
+  })
+})
+
+it('has what every command of a story prints', () =>
+  expectKept('docs/stories/examples.json', shownIn('stories')))

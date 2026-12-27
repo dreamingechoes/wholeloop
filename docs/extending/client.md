@@ -3,14 +3,25 @@
 
 # Add a client
 
-Use wl from a client that does not come with it.
+> **In short.** A client is the program where you talk to a model. One file tells `wl` how to call it, where its skills
+> go and how to read its sessions.
 
 <!-- contents: npm run docs writes them -->
 ## Table of contents
 
+- [When you want it](#when-you-want-it)
 - [Walk through the Claude Code adapter](#walk-through-the-claude-code-adapter)
 - [A client module](#a-client-module)
+- [Situations that you will meet](#situations-that-you-will-meet)
+- [Questions](#questions)
 <!-- end of the contents -->
+
+## When you want it
+
+You use a client that is not Claude Code, Codex or OpenCode, and it can load skills and run a command.
+
+You need to write some JavaScript. If you only want another *model*, you do not need this:
+[choose it in the client that you have](../guides/models.md).
 
 ## Walk through the Claude Code adapter
 
@@ -20,10 +31,11 @@ Follow its code in this order:
 1. `invoke` builds the skill invocation from its name and arguments. `skillsDir` and `settingsFile`
    use the supplied scope and context to locate user or project skills and permission settings.
    The adapter's `rule`, `ruleSnippet` and `hasRule` describe and recognise the plain `wl` command rule.
-2. The [headless module](../../adapters/claude/headless.ts) builds native [headless turn](../concepts.md#headless-turn) arguments and reads
+2. The [headless module](../../adapters/claude/headless.ts) builds the arguments of a [turn](../glossary.md#t-to-z) without a conversation and reads
    the client's stream for its session id, commands and refusals. The core controls the permitted
    paths and the policy's step.
-3. The [session reader](../../adapters/claude/sessions.ts) interprets the native [session](../concepts.md#session) records as common
+3. The [session reader](../../adapters/claude/sessions.ts) interprets the native [session](../glossary.md#q-to-s)
+   records as common
    entries. Cost and the person's recorded answers use that interface.
 4. [The registry](../../adapters/index.ts) supplies the bundled adapters to the core. The
    [conformance suite](../../test/adapters/conformance.test.ts) exercises installation, rules, sessions
@@ -32,12 +44,11 @@ Follow its code in this order:
 
 ## A client module
 
-A client module is executable code. Save the following example as `example-client.mjs` in a
-directory you control. The default export implements the
-[adapter interface](../../src/install/adapter.ts). This minimal example describes a fictional
-client with a rule file, skill locations and session variable. A real adapter implements
-its client's invocation, headless arguments and output trace. Optional record readers
-enable observed session costs and client-tool results.
+A client module is executable code. Save the following example as `example-client.mjs` in a directory you control. The
+default export implements the [adapter interface](../../src/install/adapter.ts). This minimal example describes a
+fictional client with a rule file, skill locations and session variable. A real adapter implements its client's
+invocation, headless arguments and output trace. Optional record readers enable observed session costs and client-tool
+results.
 
 ```js
 import { join } from 'node:path'
@@ -99,6 +110,24 @@ install paths, rule recognition and session detection checks alongside the usual
 findings. These conformance checks need no client binary. A module that fails a required check
 is excluded from the registry. Repository configuration cannot declare client modules, because
 opening a clone must never load its code as an adapter.
+
+## Situations that you will meet
+
+**The skills work, and `wl run` does not.** Then `headless` is missing or wrong: it says how to start your client
+without a conversation.
+
+**The cost is always unknown.** Your client does not write its tokens, or the module does not read them. Everything else
+works without it.
+
+## Questions
+
+**Can a project bring its own?** No. A client module is a program that runs with your permissions, so only you can
+choose it.
+
+**Can it come with `wl`?** Yes, and then everybody has it. [Add a client to the repository](../../adapters/README.md)
+says how.
+
+**Related:** [Interface reference](../reference/interfaces.md) · [`wl doctor`](../reference/commands/doctor.md)
 
 <!-- navigation: npm run docs writes it -->
 

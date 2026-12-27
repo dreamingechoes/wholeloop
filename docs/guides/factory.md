@@ -3,23 +3,31 @@
 
 # Keep the factory running
 
-You will have work taken, built and corrected all the time, also after a restart, and you will hear only when it needs you.
+> **In short.** The factory takes tasks one after another, builds them within your policy and goes on after a restart.
+> What needs you waits for you, and does not stop the rest.
 
 <!-- contents: npm run docs writes them -->
 ## Table of contents
 
-- [Before you start](#before-you-start)
+- [When you want it](#when-you-want-it)
 - [Make one pass](#make-one-pass)
 - [Keep it watching](#keep-it-watching)
 - [Have your system keep it](#have-your-system-keep-it)
 - [Let it correct its drafts](#let-it-correct-its-drafts)
 - [Collect the work in one branch](#collect-the-work-in-one-branch)
 - [When it takes nothing new](#when-it-takes-nothing-new)
-- [What can go wrong](#what-can-go-wrong)
-- [Next](#next)
+- [Situations that you will meet](#situations-that-you-will-meet)
+- [Questions](#questions)
 <!-- end of the contents -->
 
-## Before you start
+## When you want it
+
+There is always work waiting that you never start: the small corrections of the tracker, the errors of production, the
+old dependencies.
+
+**Start with one pass** and read what it did. Only then leave it running.
+
+You need:
 
 - A [policy](policy.md), and [somewhere to take tasks from](queue.md).
 - [A way to tell you](away.md#hear-from-it-without-looking). Without it, you have to look.
@@ -29,20 +37,21 @@ You will have work taken, built and corrected all the time, also after a restart
 ```text
 $ wl factory
 …
-- 31 Invoices show the month as a number: none (40s, 640 output tokens).
-  …
+- 31 Invoices show the month as a number: draft (40s, 11200 output tokens).
+…
   Why now: place 1 in the queue
-  The plan turn ended without the required recorded progress. Next:
-  wl run invoices-show-month-as-number --reply "<answer>"
+  Pull request: https://github.com/example/dates/pull/1 (no checks)
+…
 Not now:
   32  Show the time of a payment: of kind feature, which is not a kind of work, and the policy
       covers fix
-Total: 40s, 640 output tokens.
+…
+Total: 40s, 11200 output tokens.
 …
 ```
 
-That model stopped to ask something, and `wl status` shows the question. The task waits for you and does not hold back the
-rest. This is what a pass does:
+One task is now a draft, and the other says why it waits. If the model had needed to ask something, `wl status` would
+show the question. That task waits for you and does not hold back the rest. This is what a pass does:
 
 ```mermaid
 flowchart TB
@@ -66,11 +75,11 @@ flowchart TB
 wl factory --watch
 ```
 
-It makes a pass every five minutes, with one task at a time, until the policy ends. `wl config set factory-parallel 2` allows
-two.
+It makes a pass every five minutes, with one task at a time, until the policy ends. `wl config set factory-parallel 2`
+allows two.
 
-`Ctrl-C` and `wl factory stop` end it when the active work finishes. It also ends when the limits of the day are spent. With
-`--stay` it waits for the next day instead, and so does the service.
+`Ctrl-C` and `wl factory stop` end it when the active work finishes. It also ends when the limits of the day are spent.
+With `--stay` it waits for the next day instead, and so does the service.
 
 ## Have your system keep it
 
@@ -90,22 +99,23 @@ The first line only shows what the second one writes.
 | Go on | `wl factory start` |
 | Take it away | `wl factory service remove --apply` |
 
-It is a launch agent on macOS and a user unit on Linux, one for each repository. Installing it gives no permission: without
-a policy it takes no work. It starts at once, so run `wl factory stop` first when you want it to wait. It starts again after an error, and gives up after `factory-restarts` in a row.
+It is a launch agent on macOS and a user unit on Linux, one for each repository. Installing it gives no permission:
+without a policy it takes no work. It starts at once, so run `wl factory stop` first when you want it to wait. It starts
+again after an error, and gives up after `factory-restarts` in a row.
 
 It does not run while a laptop sleeps. If you move the repository, remove the service first and install it again after.
 
-Anything that keeps a program alive can do the same with `wl factory --watch --stay`, for example a container. A scheduler
-can run `wl factory`, which ends by itself.
+Anything that keeps a program alive can do the same with `wl factory --watch --stay`, for example a container. A
+scheduler can run `wl factory`, which ends by itself.
 
 ## Let it correct its drafts
 
-At each pass, before new work, it reads the pull requests that it made. When a check failed, or somebody with write access
-asked for a change in a line, it makes one correction on the same branch. It never runs a failed check again, and leaves a
-question to you.
+At each pass, before new work, it reads the pull requests that it made. When a check failed, or somebody with write
+access asked for a change in a line, it makes one correction on the same branch. It never runs a failed check again, and
+leaves a question to you.
 
-That correction is one more attempt, so give it room with `--attempts`. The [whole list](../reference/factory.md#what-an-open-pull-request-gets)
-is in the reference.
+That correction is one more attempt, so give it room with `--attempts`. The
+[whole list](../reference/factory.md#what-an-open-pull-request-gets) is in the reference.
 
 ## Collect the work in one branch
 
@@ -114,8 +124,8 @@ task starts from there. One pull request brings all of it to you. The default br
 
 ## When it takes nothing new
 
-One task that fails is parked, and the next one is taken. When the problem is not of the task, the factory waits and goes on
-by itself when it ends:
+One task that fails is parked, and the next one is taken. When the problem is not of the task, the factory waits and
+goes on by itself when it ends:
 
 ```text
 Nothing new since 2026-12-01T02:10:00.000Z: npm test fails on main. It goes on when main changes, and looks again at 2026-12-01T03:10:00.000Z.
@@ -125,9 +135,32 @@ The same happens when a client has no sign-in, when an account reached its limit
 `factory-fallback codex,opencode:<model>` names the clients to use meanwhile. [All the
 causes](../reference/factory.md#what-makes-it-wait) are in the reference.
 
-## What can go wrong
+## Situations that you will meet
 
-| Message | What to do |
+**You come back and there is nothing.** `wl factory report` says why. Usually there was no task that the policy covers,
+the checks failed on the main branch or the limits of the day were spent. `wl factory next` shows what it would take
+now, and what it would not.
+
+**It spent the day on one hard task.** Put `--runs` and `--tokens` in the policy, so that a day has room for others. Or
+leave the hard ones out, with a label of their own in the tracker.
+
+**The laptop goes to sleep, and the factory too.** It goes on when the machine wakes up. For a whole night, leave the
+computer on, or use one that always is.
+
+**You need the machine for something else.** `wl factory stop` lets the active work finish and takes nothing new.
+`wl factory start` goes on.
+
+## Questions
+
+**Does it need a server?** No. It is the same `wl`, on your computer, with your clients. Nothing is sent to us.
+
+**Can it work on several projects?** One factory for each one. `wl factory service install --apply` in each repository
+leaves them all running.
+
+**Can two people have it for the same repository?** Yes, but both can take the same task. Have each one read a queue of
+their own, with its own label.
+
+| When it says | Do this |
 | --- | --- |
 | `There is no policy for this repository.` | [Give one](policy.md) |
 | `A factory watch already has this repository’s queue.` | One is enough. Follow it with `wl status` |
@@ -135,13 +168,11 @@ causes](../reference/factory.md#what-makes-it-wait) are in the reference.
 | `It failed … times in a row and takes no more work.` | Read the last error with `wl factory service status`, then `wl factory start` |
 | `wl did not answer from your login shell, which is where the service starts it.` | Run the command that the message shows, to see what your shell lacks |
 
-## Next
-
-- [Know what happened while you were away](away.md)
-- [Turn what goes wrong into tasks](signals.md)
+**Related:** [A first night of the factory](../stories/first-night.md) ·
+[What the factory does](../reference/factory.md) · [`wl factory`](../reference/commands/factory.md)
 
 <!-- navigation: npm run docs writes it -->
 
 ---
 
-[← Release with nobody there](release-alone.md) · [All the pages](../pages.md) · [Turn what goes wrong into tasks →](signals.md)
+[← Let a policy release](release-alone.md) · [All the pages](../pages.md) · [Turn what goes wrong into tasks →](signals.md)

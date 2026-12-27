@@ -25,10 +25,10 @@ all of yours, with `--user`. *Only you* is about you, and no repository can deci
 | --- | --- | --- | --- | --- |
 | `queue-order` | [Which task goes first](../../guides/queue.md#see-what-it-would-take) | `source`, or some of `priority`, `position` and `oldest`, with commas | `source` | Anyone |
 | `queue-priorities` | The names of the priorities in your tracker, the highest first | Names with commas, as in `P0,P1,P2` | `urgent,high,normal,low` | Anyone |
-| `queue-incomplete` | What happens with [a task without criteria](../../guides/questions.md#say-what-a-task-without-criteria-needs) | `skip`, `ask` or `propose` | `ask` | Anyone |
+| `queue-incomplete` | What happens with [a task without criteria](../../guides/answer.md#say-what-a-task-without-criteria-needs) | `skip`, `ask` or `propose` | `ask` | Anyone |
 | `queue-states` | What your board calls [each state of a task](../../guides/queue.md#move-the-cards-of-your-board) | Pairs with commas, as in `taken=In progress,review=In review`, or `none` | `none` | Anyone |
 | `queue-assigned` | Whether the factory takes a task that somebody has assigned | `skip` or `take` | `skip` | Anyone |
-| `queue-authors` | Whose tasks start with nobody there. Every layer counts, so a personal value only makes it stricter | `writers`, `anyone` or names of accounts, with commas | `writers` | Anyone |
+| `queue-authors` | Whose tasks the factory starts by itself. Every layer counts, so a personal value only makes it stricter | `writers`, `anyone` or names of accounts, with commas | `writers` | Anyone |
 | `queue-signals` | When the corrections of [signals](../../guides/signals.md#let-the-factory-correct-them) go, next to the queue | `after`, `before` or `urgent` | `after` | Anyone |
 | `queue-goals` | When the attempts at [a goal](../../guides/goals.md#let-the-factory-make-the-attempts) go, next to the queue | `after` or `before` | `after` | Anyone |
 
@@ -116,7 +116,7 @@ tracker.
 wl config set queue-incomplete propose
 ```
 
-A task without criteria is no longer left for you. The model proposes them, and your [policy](../../guides/questions.md)
+A task without criteria is no longer left for you. The model proposes them, and your [policy](../../guides/answer.md#say-what-a-task-without-criteria-needs)
 says whether that is enough to go on.
 
 <!-- navigation: npm run docs writes it -->

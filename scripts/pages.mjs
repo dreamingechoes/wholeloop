@@ -17,6 +17,7 @@ const REFERENCE = ['Reference', `${LIST}#reference`]
 /** Where a page is, by its folder. The first one that fits is the closest. */
 const PLACES = [
   ['docs/steps/', [['The steps', `${INDEX}#the-steps`]]],
+  ['docs/stories/', [['Stories', `${LIST}#stories`]]],
   ['docs/guides/', [['Guides', `${LIST}#guides`]]],
   ['docs/reference/commands/', [REFERENCE, ['Commands', COMMANDS]]],
   ['docs/reference/skills/', [REFERENCE, ['Skills', SKILLS]]],

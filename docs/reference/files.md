@@ -20,7 +20,7 @@ Where the records, the settings and the working files are, and who can reach the
 | What | Where |
 | --- | --- |
 | Specs, briefs, other working files and build worktrees | One folder for each repository in `~/.wholeloop/projects/` |
-| Your settings, and the record of what happened | The [store](../concepts.md#store), which `wl doctor` names and only `wl` writes |
+| Your settings, and the record of what happened | The [store](../glossary.md#q-to-s), which `wl doctor` names and only `wl` writes |
 | Settings, recipes and lessons that a team shares | `.wholeloop/` in the repository, once somebody runs a command with `--shared` or adds one |
 
 The folder of a repository comes from its path. Two repositories, or two clones of one, never
@@ -64,7 +64,7 @@ takes back only that entry. When it cannot change the file safely, it prints the
 to add. `wl doctor` says whether each client has access.
 
 That entry covers the folders of all your repositories, so an interactive session in one can
-edit the working files of another. It does not cover the store. A headless turn receives access
+edit the working files of another. It does not cover the store. A turn that `wl` starts receives access
 to its own worktree and working files only, whatever your settings allow.
 
 <!-- navigation: npm run docs writes it -->

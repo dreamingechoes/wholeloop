@@ -10,7 +10,7 @@ import { anchorOf, documentPages, missingPages, pageDocument, pageProblems } fro
 
 const COMMANDS = 'docs/reference/commands.md'
 const SKILLS = 'docs/reference/skills.md'
-const INTERFACES = 'docs/extending/interfaces.md'
+const INTERFACES = 'docs/reference/interfaces.md'
 
 const pageOf = (name) => `docs/reference/commands/${name}.md`
 const cell = (text) => text.replaceAll('|', '\\|')

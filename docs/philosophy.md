@@ -56,7 +56,7 @@ It is also an option and never a duty. Write any part by hand, and the checks tr
 
 A confident guess is the most expensive mistake of an agent, because it does not look like a mistake. A machine that is wrong and says so is easy to correct. One that is wrong with confidence gives you polished work on a false idea.
 
-**In wholeloop:** what is missing becomes a question before the plan is written. When nobody knows, the plan says that nobody knows. With nobody there to answer, the change waits, and the others go on.
+**In wholeloop:** what is missing becomes a question before the plan is written. When nobody knows, the plan says that nobody knows. When you are not there to answer, the change waits, and the others go on.
 
 ### 2. Proof, not promises
 

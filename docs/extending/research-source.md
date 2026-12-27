@@ -3,14 +3,23 @@
 
 # Add a source of research
 
-Let a research ask a place that is neither the repository nor the web.
+> **In short.** A research can also ask your documents, your numbers or a person. You say once where it is and what it
+> knows, and `wl-discover` uses it when the question needs it.
 
 <!-- contents: npm run docs writes them -->
 ## Table of contents
 
+- [When you want it](#when-you-want-it)
 - [Bind it](#bind-it)
 - [A tool in a turn that `wl` starts](#a-tool-in-a-turn-that-wl-starts)
+- [Situations that you will meet](#situations-that-you-will-meet)
+- [Questions](#questions)
 <!-- end of the contents -->
+
+## When you want it
+
+The answer to *why did we do it like this?* is in a document that no research finds, because it only looks in the
+repository and on the web.
 
 ## Bind it
 
@@ -55,8 +64,8 @@ Unknowns.
 
 ## A tool in a turn that `wl` starts
 
-Your own session reaches every tool that you connected. A turn that `wl` starts gets none of them, or exactly the one that
-you bound:
+Your own session reaches every tool that you connected. A turn that `wl` starts gets none of them, or exactly the one
+that you bound:
 
 ```console
 $ wl doctor opencode
@@ -67,7 +76,8 @@ $ wl doctor opencode
 - **The connection stays with the client.** `wl` names a server that you already configured. It never reads, copies or
   stores a key, and it changes no file of the client.
 - **Everything else is refused**, also another tool of the same server and one that your own settings allow.
-- **It is asked first.** Before a turn, the client starts its connections and says how they are, without calling a model.
+- **It is asked first.** Before a turn, the client starts its connections and says how they are, without calling a
+  model.
   `wl` tells apart a server that is not declared, one that fails, one that asks somebody to sign in and a tool that the
   server does not have.
 
@@ -83,8 +93,27 @@ needs no account.
 `wl discover finish` compares the findings with the records of the client. A client module gives them
 with `toolsUsed`. Without it, the brief says that its sources were not checked.
 
+## Situations that you will meet
+
+**It never uses your source.** Look at what you wrote in `--about`. The model only has that line to choose. *Decisions
+about prices since 2024* says more than *Wiki*.
+
+**It brings pages and pages.** Print less. What helps is the paragraph with its address, and not the document.
+
+**The place asks for a sign-in.** Sign in once with your client, in your own session. In a turn that `wl` starts nobody
+can do it.
+
+## Questions
+
+**Does the model see everything that is there?** It sees what your command prints, or what the tool of your client
+answers.
+
+**Can a source be required?** Yes, with `research-required`. Then no research ends without it.
+
+**Related:** [Research a question](../steps/research.md) · [How a research is checked](../reference/research.md)
+
 <!-- navigation: npm run docs writes it -->
 
 ---
 
-[← Tell the person about a run](notifications.md) · [All the pages](../pages.md) · [Write an angle →](angle.md)
+[← Have it tell you somewhere else](notifications.md) · [All the pages](../pages.md) · [Write an angle →](angle.md)

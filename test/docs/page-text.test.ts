@@ -32,6 +32,8 @@ const step = {
   diagram: DIAGRAM,
   example: '$ wl sample\nDone: 3 things\n',
   message: 'It did not work.',
+  guideStart: '> **In short.** You will have more.',
+  guideParts: ['When you want it', 'Do it', 'Situations that you will meet', 'Questions'],
 }
 
 /** One step and one guide, with the mistake of a case. */
@@ -41,7 +43,10 @@ function pages(change: Partial<typeof step> = {}) {
     mkdirSync(dirname(join(root, path)), { recursive: true })
     writeFileSync(join(root, path), text)
   }
-  const { start, parts, clients, diagram, example, message } = { ...step, ...change }
+  const { start, parts, clients, diagram, example, message, guideStart, guideParts } = {
+    ...step,
+    ...change,
+  }
   const inside: Record<string, string> = {
     // What a command prints can have a heading, and the part goes on after it.
     'Do it': `\`\`\`text\n## A title\n\`\`\`\n\n${clients}\n\`\`\`mermaid\n${diagram}\`\`\`\n`,
@@ -50,10 +55,12 @@ function pages(change: Partial<typeof step> = {}) {
   }
   const text = parts.map((part) => `## ${part}\n\n${inside[part] ?? 'A line.\n'}`).join('\n')
   write('docs/steps/sample.md', `# Do it\n\n${start}\n\n${text}`)
-  write(
-    'docs/guides/sample.md',
-    '# Do more\n\nYou will have more.\n\n## Before you start\n\nNothing.\n\n## What can go wrong\n\n| Message | What to do |\n| --- | --- |\n| `It did not work.` | Try again |\n\n## Next\n\nNothing.\n',
+  const answers = '| When it says | Do this |\n| --- | --- |\n| `It did not work.` | Try again |\n'
+  const guide = guideParts.map(
+    (part) => `## ${part}\n\n${part === 'Questions' ? answers : 'A line.\n'}`,
   )
+  write('docs/guides/sample.md', `# Do more\n\n${guideStart}\n\n${guide.join('\n')}`)
+  mkdirSync(join(root, 'docs/extending'))
   write(GUIDE, '```mermaid\nclassDef think fill:#fff\n```\n')
   write(
     'src/sample.ts',
@@ -66,8 +73,10 @@ describe('the pages of this repository', () => {
   const root = process.cwd()
   it('have the parts of their kind', () => expect(partProblems(root)).toEqual([]))
   it('show what the commands print', () => {
-    const recorded = JSON.parse(readFileSync('docs/reference/examples.json', 'utf8'))
-    expect(exampleProblems(root, recorded, BY_HAND)).toEqual([])
+    const recorded = (folder: string) =>
+      JSON.parse(readFileSync(`docs/${folder}/examples.json`, 'utf8'))
+    const [reference, stories] = [recorded('reference'), recorded('stories')]
+    expect(exampleProblems(root, reference, BY_HAND, stories)).toEqual([])
   })
   it('name only messages that wl has', () =>
     expect(messageProblems(root, codeOf(root))).toEqual([]))
@@ -98,6 +107,11 @@ describe('a page with a mistake', () => {
       `${path} does not begin with what the reader gets, as in “> **In short.** …”.`,
     ],
     [{ clients: '' }, `${path} does not say how to call it in each client.`],
+    [{ guideParts: step.guideParts.slice(0, 3) }, 'docs/guides/sample.md has no part “Questions”.'],
+    [
+      { guideStart: 'You will have more.' },
+      'docs/guides/sample.md does not begin with what the reader gets, as in “> **In short.** …”.',
+    ],
   ])('is found by its parts: %j', (change, problem) => {
     expect(partProblems(pages(change))).toEqual([problem])
   })

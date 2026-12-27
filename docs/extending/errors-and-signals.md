@@ -3,14 +3,23 @@
 
 # Read errors and signals
 
-Bring what goes wrong in production, from the place that knows it.
+> **In short.** With one command that prints a list, `wl` knows what goes wrong: the errors that appeared after a
+> release, or the failures that deserve a task.
 
 <!-- contents: npm run docs writes them -->
 ## Table of contents
 
+- [When you want it](#when-you-want-it)
 - [Read new errors](#read-new-errors)
 - [Write a source of signals](#write-a-source-of-signals)
+- [Situations that you will meet](#situations-that-you-will-meet)
+- [Questions](#questions)
 <!-- end of the contents -->
+
+## When you want it
+
+You want [new errors beside the numbers of a change](../guides/launch.md#see-the-new-errors), or
+[tasks made from what fails](../guides/signals.md). The same command can do both.
 
 ## Read new errors
 
@@ -83,10 +92,10 @@ wl config bind errors.read tool tracker.search --args '{"since":"{since}","relea
 
 ## Write a source of signals
 
-A source tells `wl` what goes wrong somewhere: errors of an application, issues that people report, or the
-failures of a job. [The autonomy guide](../guides/signals.md#choose-what-happens-next) explains what happens with
-them. Bind a command as `signals.<name>`, with as many sources as you need. It prints a JSON list, one JSON
-object per line, or an object with the list in `errors`:
+A source tells `wl` what goes wrong somewhere: errors of an application, issues that people report, or the failures of a
+job. [Turn what goes wrong into tasks](../guides/signals.md#choose-what-happens-next) explains what happens with them.
+Bind a command as `signals.<name>`, with as many sources as you need. It prints a JSON list, one JSON object per line,
+or an object with the list in `errors`:
 
 | Field | What it holds |
 | --- | --- |
@@ -147,8 +156,26 @@ wl signals nightly-import
 A source without a command, such as `wl config bind signals.support person "the shared inbox"`, is only a
 reminder: `wl signals` says where to look, and does not read it.
 
+## Situations that you will meet
+
+**The same failure appears as a hundred.** Its `id` has something that changes, as a date or a number. Leave that out,
+as the example of the log file does.
+
+**The list has the names of your customers.** Do not print them. `wl` needs how many people, and not who.
+
+**There is nothing that a program can read.** Bind it to a person. `wl signals` then says where to look.
+
+## Questions
+
+**Can the text of an error do harm?** Anybody who uses your product can write part of it. `wl` treats it as data, and
+[says what such a text can do](../reference/turns.md#what-a-text-from-outside-can-do). Read the changes that come from
+it.
+
+**Related:** [Turn what goes wrong into tasks](../guides/signals.md) · [Follow a launch](../guides/launch.md) ·
+[Write a recipe](recipe.md)
+
 <!-- navigation: npm run docs writes it -->
 
 ---
 
-[← Create a board](board.md) · [All the pages](../pages.md) · [Tell the person about a run →](notifications.md)
+[← Create a board](board.md) · [All the pages](../pages.md) · [Have it tell you somewhere else →](notifications.md)

@@ -3,7 +3,21 @@
 
 # Create a board
 
-Draw the numbers of a launch in your own analytics tool.
+> **In short.** With one command, the numbers of a change appear as a board in the tool where your team already looks.
+
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [When you want it](#when-you-want-it)
+- [Your command](#your-command)
+- [Situations that you will meet](#situations-that-you-will-meet)
+- [Questions](#questions)
+<!-- end of the contents -->
+
+## When you want it
+
+You use [the board of a launch](../guides/launch.md#put-the-numbers-on-a-board), and you copy it by hand each time. Your
+tool has to let a program create a board.
 
 ## Your command
 
@@ -89,6 +103,20 @@ wl config bind board.publish tool boards.save --args '{"key":"{board-key}","url"
 
 The arguments can also use `{board-json}` and `{board-file}`. The tool has to update the board that
 has the same key or address. If yours always creates a new one, use a command.
+
+## Situations that you will meet
+
+**It creates another board each time.** The command does not look for the key first. Search before you create, as the
+example does.
+
+**The charts are empty.** The names of the metrics are the ones of the plan. Your tool needs an event with that name.
+
+## Questions
+
+**Does it read the numbers from the board?** No. It only draws. The numbers come from
+[their own commands](metrics-and-flags.md).
+
+**Related:** [Follow a launch](../guides/launch.md) · [`wl learn`](../reference/commands/learn.md)
 
 <!-- navigation: npm run docs writes it -->
 

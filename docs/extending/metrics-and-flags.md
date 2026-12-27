@@ -3,20 +3,47 @@
 
 # Connect metrics and flags
 
-Read the numbers of a change, and move its flag, with the tools that you use.
+> **In short.** With one command that prints a number, `wl` reads by itself what you would look at in a dashboard. With
+> another one, it reads and changes a feature flag.
 
 <!-- contents: npm run docs writes them -->
 ## Table of contents
 
+- [When you want it](#when-you-want-it)
+- [Connect one number](#connect-one-number)
 - [A metrics recipe](#a-metrics-recipe)
 - [Walk through an exposure recipe](#walk-through-an-exposure-recipe)
 - [Change a flag only from where it was read](#change-a-flag-only-from-where-it-was-read)
+- [Situations that you will meet](#situations-that-you-will-meet)
+- [Questions](#questions)
 <!-- end of the contents -->
+
+## When you want it
+
+A plan says *checked by metric*, and each time you open the dashboard, copy the number and paste it. Or a rollout asks
+you at which percentage the flag is.
+
+Connect the number that you look at most. The rest can wait.
+
+## Connect one number
+
+A command that prints the number is enough. This one counts the questions of the last seven days in a file that your
+support tool writes:
+
+```sh
+wl config bind metric.questions-about-dates command "node scripts/questions.mjs"
+```
+
+It can print only a number, as in `17`, or a number with its unit, as in `1.4 s`. From now on, a plan can say
+`checked by metric "questions-about-dates" at most 2`, and `wl` reads it before and after.
+
+For more than one project, make it [a recipe](recipe.md). The next part does it from the beginning, in a folder that you
+can throw away.
 
 ## A metrics recipe
 
-Start in a fresh source clone, build the CLI and create a disposable Git repository and store.
-This installs a local launcher for the exercise without changing your normal client or global CLI.
+You can try all of it without touching a project of yours. This makes an empty repository and a store of its own, in a
+clone of wholeloop:
 
 ```sh
 npm ci
@@ -32,8 +59,8 @@ cd "$scratch/project"
 mkdir -p .wholeloop/recipes/example-metrics
 ```
 
-Create `.wholeloop/recipes/example-metrics/recipe.json` in the disposable repository. This recipe
-uses an example `example-metrics count` reader that prints an observed count.
+Save this as `.wholeloop/recipes/example-metrics/recipe.json` in that repository. It says that `example-metrics count`
+prints the number:
 
 ```json
 {
@@ -49,7 +76,7 @@ uses an example `example-metrics count` reader that prints an observed count.
 }
 ```
 
-Create the example reader in the temporary binary directory already on PATH:
+Write that program, which only prints 17:
 
 ```sh
 cat > "$scratch/bin/example-metrics" <<'SCRIPT'
@@ -70,20 +97,15 @@ wl config apply example-metrics
 wl config show --json
 ```
 
-Detection reports the recipe's source and suggests it when its point is unbound. Applying
-records the binding. The configuration report contains `metric.signups` with channel `command`
-and source `example-metrics count`, so a Measurement row naming that point uses the reader. Other
-indicators can name configured MCP servers or dependencies in `package.json`, `Gemfile`,
-`pyproject.toml` and `go.mod`.
+The first line finds the recipe, because its program is there. The second one connects it. In the third one you see
+`metric.signups` with its command. A recipe can also be found by a tool of your client, or by a dependency in
+`package.json`, `Gemfile`, `pyproject.toml` or `go.mod`.
 
-For a personal recipe, put the same file at `recipes/example-metrics/recipe.json` under the per-user
-wholeloop store (whose location `wl doctor` prints). The repository recipe wins over the personal
-recipe, which wins over the bundled one. The repository layer also recognises
-`recipes/<name>/recipe.json` as a fallback to `.wholeloop/recipes`. Each candidate is checked
-against [recipe@1](../../schemas/recipe@1.json) and the binding rules.
+To have it in all your projects, put the same file in `recipes/example-metrics/recipe.json` of your store, whose place
+`wl doctor` prints. The one of the repository goes first, then yours, then the one of `wl`.
+[recipe@1](../../schemas/recipe@1.json) is the format.
 
-Invalid candidates are reported and ignored, and the next valid source can supply the recipe. A
-recipe only records declarations after a person chooses its apply command.
+One that is not valid is named and left out. A recipe does nothing until somebody applies it.
 
 ## Walk through an exposure recipe
 
@@ -98,8 +120,7 @@ something off has to work from anywhere. `wl rollout` substitutes the approved f
 and prepares the command for the person.
 
 The next observation reads exposure through the bound command, and the recorded response carries its
-[evidence label](../concepts.md#evidence-label). See [Releasing in
-steps](../steps/release.md#do-it).
+[evidence label](../glossary.md#d-to-f). See [Releasing in steps](../steps/release.md#do-it).
 
 The [HTTP page weight recipe](../../recipes/http-page-weight/recipe.json) demonstrates a command
 reading a metric with a supplied origin. The [PostHog signup recipe](../../recipes/posthog-signups/recipe.json)
@@ -137,6 +158,27 @@ When the service has no condition, read the flag in the command just before you 
 the two, much shorter than the one without it. Let the command go down from any place, because turning something off has
 to work wherever somebody left it. `wl policy grant --preview` and `wl doctor --all` say which commands can refuse. A
 command without `{from}` works as well, and nobody can refuse there.
+
+## Situations that you will meet
+
+**The number is right, and `wl` says that it cannot read it.** It prints something else with it, as a title. Print only
+the number, or say which part it is with a [selector](../reference/measures.md#where-a-number-comes-from).
+
+**The number of yesterday is another one today.** Some tools go on counting for hours. Read a period that has ended.
+
+**You do not want `wl` to touch your flags.** Then connect only the command that reads. `wl` tells you what to change,
+and you do it.
+
+## Questions
+
+**Is my data sent somewhere?** The command runs in your computer. `wl` keeps the number, where it came from and when it
+was read.
+
+**What if there is no program?** Say it in the plan as *checked by the person*, or bind the name with the channel
+`person`. You will be asked for it.
+
+**Related:** [How a result is measured](../reference/measures.md) · [Release a change](../steps/release.md) ·
+[Let a policy release](../guides/release-alone.md)
 
 <!-- navigation: npm run docs writes it -->
 

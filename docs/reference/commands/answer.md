@@ -75,7 +75,7 @@ If the factory is looking for work, it goes on by itself. If not, start it or us
 
 <!-- end: codes -->
 
-**Related:** [Answer a run](../../guides/answer.md) · [When nobody will answer](../../guides/questions.md)
+**Related:** [Answer what it asks](../../guides/answer.md)
 
 <!-- navigation: npm run docs writes it -->
 

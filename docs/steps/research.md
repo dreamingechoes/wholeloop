@@ -187,4 +187,4 @@ difference is the page: it has sources, it says what is not known, and another c
 
 ---
 
-[← Concepts](../concepts.md) · [All the pages](../pages.md) · [Frame a problem →](frame.md)
+[← A first night of the factory](../stories/first-night.md) · [All the pages](../pages.md) · [Frame a problem →](frame.md)

@@ -3,21 +3,24 @@
 
 # Rules and templates
 
-You will have every change follow the rules that your repository already has, and look the way your team wants.
+> **In short.** `wl` follows the rules and the templates that your repository already has. You can see which ones it
+> found, add a line that it understands and use your own documents.
 
 <!-- contents: npm run docs writes them -->
 ## Table of contents
 
-- [Before you start](#before-you-start)
+- [When you want it](#when-you-want-it)
 - [See which rules it found](#see-which-rules-it-found)
 - [Say something that `wl` understands](#say-something-that-wl-understands)
 - [Use your own templates](#use-your-own-templates)
 - [What the pull request says](#what-the-pull-request-says)
-- [What can go wrong](#what-can-go-wrong)
-- [Next](#next)
+- [Situations that you will meet](#situations-that-you-will-meet)
+- [Questions](#questions)
 <!-- end of the contents -->
 
-## Before you start
+## When you want it
+
+Your team has a way to do things, and a change that ignores it is a change that somebody has to correct.
 
 Nothing. `wl` reads what is there: guidance for agents, contribution guides, templates, hooks, owners and skills.
 
@@ -29,8 +32,8 @@ guidance: AGENTS.md
 guidance: .wholeloop/config.json · settings
 ```
 
-`wl rules --step build --for <slug>` says which ones apply to one step of one change. The model reads them before it works,
-and your hooks always run.
+`wl rules --step build --for <slug>` says which ones apply to one step of one change. The model reads them before it
+works, and your hooks always run.
 
 When two of them disagree, this is the order:
 
@@ -78,21 +81,40 @@ $ wl template spec --default
 …
 ```
 
-You can add sections, change their order and explain each one in an HTML comment. Keep the ones that `wl` reads, with their
-names: [the formats of the documents](../reference/documents.md) lists them. Every section that you add needs an answer, or
-`N/A — <reason>`, before the plan is approved.
+You can add sections, change their order and explain each one in an HTML comment. Keep the ones that `wl` reads, with
+their names: [the formats of the documents](../reference/documents.md) lists them. Every section that you add needs an
+answer, or `N/A — <reason>`, before the plan is approved.
 
 Work that has started keeps the template that it started with.
 
 ## What the pull request says
 
-It begins with what the build wrote for the reviewer: the problem, what changes, how to try it and what was rejected. Then
-come the criteria with their evidence, the checks and the review, each one in the section of your template that asks for it.
-`wl pr <slug> --update` writes it again and keeps what you edited.
+It begins with what the build wrote for the reviewer: the problem, what changes, how to try it and what was rejected.
+Then come the criteria with their evidence, the checks and the review, each one in the section of your template that
+asks for it. `wl pr <slug> --update` writes it again and keeps what you edited.
 
-## What can go wrong
+## Situations that you will meet
 
-| Message | What to do |
+**It does not follow a rule that is written.** Run `wl rules --step build` and look for the file. If it is not there, it
+is in a place that nobody reads: move the rule to the guidance of the repository. If it is there, it may be one sentence
+among two hundred.
+
+**You have no rules written.** You do not need them to start. When you correct the same thing twice, write that one.
+
+**Your template asks for a section that this change does not need.** Write `N/A` and why. It is an answer, and the plan
+is complete.
+
+**Each person of the team has another way.** What is shared goes in the repository, with `--shared`. What is only yours
+goes with `--user`, and never changes what the team asks for.
+
+## Questions
+
+**Which file should I use for the rules?** The one that you already have, such as `AGENTS.md`. `wl` reads the usual
+ones.
+
+**Are my commit hooks run?** Always. `wl` never goes around one.
+
+| When it says | Do this |
 | --- | --- |
 | `… is set by ….` | A file of the repository decides it. Change the rule there |
 | `There are uncommitted settings in ….` | Decide with `wl build start <slug> --settings commit`, `use` or `leave` |
@@ -100,9 +122,8 @@ come the criteria with their evidence, the checks and the review, each one in th
 
 `wl doctor` names a template that cannot be used.
 
-## Next
-
-- [Write a guide](../extending/guide.md), for how your team builds
+**Related:** [Learn from what repeats](lessons.md) · [The formats of the documents](../reference/documents.md) ·
+[`wl rules`](../reference/commands/rules.md) · [`wl template`](../reference/commands/template.md)
 
 <!-- navigation: npm run docs writes it -->
 

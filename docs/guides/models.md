@@ -3,30 +3,37 @@
 
 # Choose models
 
-You will have each step done by the model that suits it, and know from your own numbers whether it was a good choice.
+> **In short.** Each kind of work can have its own client and its own model: a large one to plan, a small one to build,
+> another one to review. `wl cost` says whether it was a good choice.
 
 <!-- contents: npm run docs writes them -->
 ## Table of contents
 
-- [Before you start](#before-you-start)
+- [When you want it](#when-you-want-it)
 - [Choose one for each step](#choose-one-for-each-step)
 - [Choose the model by how difficult the task is](#choose-the-model-by-how-difficult-the-task-is)
 - [See whether it works](#see-whether-it-works)
 - [Choose the guide that a model reads](#choose-the-guide-that-a-model-reads)
-- [What can go wrong](#what-can-go-wrong)
-- [Next](#next)
+- [Situations that you will meet](#situations-that-you-will-meet)
+- [Questions](#questions)
 <!-- end of the contents -->
 
-## Before you start
+## When you want it
+
+You have more than one client or model, or one in your own computer, and you pay the best one for work that a smaller
+one does well.
+
+**Do not begin here.** Make ten changes with one model, so that you have something to compare with.
 
 - The clients that you want to use, installed and signed in. `wl doctor` says which ones work.
-- These settings are for work that `wl` starts by itself, with `wl run` and `wl factory`. In a session, the model is the one
+- These settings are for work that `wl` starts by itself, with `wl run` and `wl factory`. In a session, the model is the
+  one
   that you have open.
 
 ## Choose one for each step
 
-A plan needs judgement. A build follows an approved spec, and `wl` checks its result. So a large model can plan and a smaller
-one, for example on your own hardware, can build:
+A plan needs judgement. A build follows an approved spec, and `wl` checks its result. So a large model can plan and a
+smaller one, for example on your own hardware, can build:
 
 ```sh
 wl config set run-client opencode --user
@@ -42,8 +49,8 @@ wl config set review-model example/other --user
 3. `run-client` and `run-model`.
 4. The client that you are in, with its own default.
 
-A model is used only with the client that it was chosen for. A run keeps the choice that it started with, and `wl run <slug>
---model <id>` changes it for one that stopped.
+A model is used only with the client that it was chosen for. A run keeps the choice that it started with, and
+`wl run <slug> --model <id>` changes it for one that stopped.
 
 ## Choose the model by how difficult the task is
 
@@ -63,8 +70,8 @@ wl config set build-hard-model example/large --user
 The plan proposes the level and says why, and you see it before you approve. To change it, write another one at the top
 of the spec, as in `difficulty: hard`.
 
-A build that fails its checks twice goes on with the model of the next level, with the attempts that are left. `escalate off`
-keeps it where it started.
+A build that fails its checks twice goes on with the model of the next level, with the attempts that are left.
+`escalate off` keeps it where it started.
 
 ## See whether it works
 
@@ -93,8 +100,8 @@ every model  reads standard  the default
 Keep it to start with, also for a small model. We measured a shorter guide and a longer one against it, and neither did
 better: [the report](../../measure/guides/results.md) has every run.
 
-[Write one of your own](../extending/guide.md) when your team builds in a way that the repository does not say, and choose who
-reads it:
+[Write one of your own](../extending/guide.md) when your team builds in a way that the repository does not say, and
+choose who reads it:
 
 ```sh
 wl config set guides "local/*=payments" --user
@@ -102,9 +109,28 @@ wl config set guides "local/*=payments" --user
 
 A guide never changes what a run may do, nor its checks.
 
-## What can go wrong
+## Situations that you will meet
 
-| Message | What to do |
+**The small model fails too much.** Look at which level it fails. Often it does well with the easy tasks and badly with
+the normal ones: leave it only the first.
+
+**You want two different models to look at each change.** Set only `review-client`. The one who reviews then does not
+have the habits of the one who built.
+
+**Your account reaches its limit in the middle of the day.** `wl config set factory-fallback codex,opencode:<model>`
+says who goes on meanwhile.
+
+**You have a model in your own computer.** Connect it to your client first, and give it here the name that the client
+uses. Start with builds of easy tasks.
+
+## Questions
+
+**Which model should I use?** The one that you already have. `wl` is made so that its steps are short and clear, because
+then a smaller one can do them too. Your own numbers say the rest.
+
+**Does it change the model of my conversation?** No. There you choose, as always.
+
+| When it says | Do this |
 | --- | --- |
 | `The … needs …, which is not on your PATH.` | Install that client, or choose another one for that step |
 | `There is no guide named ….` | `wl guides` lists the ones that there are |
@@ -112,10 +138,8 @@ A guide never changes what a run may do, nor its checks.
 
 A model that the client does not know stops the run at its step, with the error of the client.
 
-## Next
-
-- [Know what a step costs](costs.md)
-- [The settings of the models](../reference/settings/models.md)
+**Related:** [The settings of the models](../reference/settings/models.md) · [Know what a step costs](costs.md) ·
+[Write a guide](../extending/guide.md)
 
 <!-- navigation: npm run docs writes it -->
 

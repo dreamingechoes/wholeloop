@@ -3,7 +3,23 @@
 
 # Write an angle
 
-Add a question of your own to the reviews.
+> **In short.** A Markdown file with one question gives your reviews another reader, who looks only at what your team
+> cares about.
+
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [When you want it](#when-you-want-it)
+- [The file](#the-file)
+- [Situations that you will meet](#situations-that-you-will-meet)
+- [Questions](#questions)
+<!-- end of the contents -->
+
+## When you want it
+
+In every pull request, somebody of the team writes the same comment. That comment is the question.
+
+**Do not write one** for what a program can check. A linter is faster, cheaper and never has a bad day.
 
 ## The file
 
@@ -88,6 +104,23 @@ Does the spec say what happens with each piece of personal data that it touches?
 ```
 
 `wl doctor` names a file that cannot be used and why. A review does not start while one of its angles is broken.
+
+## Situations that you will meet
+
+**It finds something in every line.** Say what is *not* a finding. Most of a good question is that.
+
+**It never finds anything.** Try it on an old change where you know that there was a problem:
+`wl review run <pull request> --angles <name>`.
+
+**It is only about some files.** Write them in `when`, and it does not spend a turn on the others.
+
+## Questions
+
+**Can it be about the plan?** Yes, in `.wholeloop/angles/plan/`.
+
+**In which language do I write it?** In the one of your team. The model reads it as it is.
+
+**Related:** [Review from several angles](../guides/angles.md) · [How a review is scored](../reference/reviews.md)
 
 <!-- navigation: npm run docs writes it -->
 

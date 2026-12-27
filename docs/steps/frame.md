@@ -169,7 +169,7 @@ Next: plan it now with /wl-plan --from unreadable-dates <idea>, in this turn, up
 
 **Do I need it before each plan?** No. A plan works without it. Use it when the question is *whether*, and not *how*.
 
-**Where do I see what I decided?** `wl status <name>`, and [the page with all your work](../guides/follow-the-work.md).
+**Where do I see what I decided?** `wl status <name>`, and [the page with all your work](../guides/view.md).
 
 | When it says | Do this |
 | --- | --- |

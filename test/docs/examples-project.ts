@@ -285,3 +285,164 @@ export const BY_HAND: Readonly<Record<string, string>> = {
   'wl policy grant --points spec,result --isolated':
     'It needs a container and a client that can sign in.',
 }
+
+/** The project of the first story: a module that writes the title of a note. */
+const TITLE_TESTS = `const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const title = require('./title.js')
+
+test('takes away the spaces around', () => assert.equal(title(' My note '), 'My note'))
+`
+export const TITLES: Readonly<Record<string, string>> = {
+  'title.js': `// Writes the title of a note.
+module.exports = (text) => text.trim()
+`,
+  'title.test.js': TITLE_TESTS,
+  'package.json': `{
+  "name": "titles",
+  "private": true,
+  "scripts": { "test": "node --test --test-reporter=spec" }
+}
+`,
+}
+export const TITLE_SPEC = `---
+slug: tidy-titles
+status: draft
+---
+# Remove the double spaces of a title
+
+## Goal
+A title never has two spaces together, wherever it was copied from.
+
+## Context
+title.js only takes away the spaces at the start and at the end.
+
+## Acceptance criteria
+- [ ] There is one space between two words — checked by test "leaves one space between words"
+- [ ] The spaces around are still taken away — checked by test "takes away the spaces around"
+
+## Out of scope
+- The titles that are already stored.
+
+## Checks
+npm test
+
+## Open questions
+`
+const TIDY_TESTS = `${TITLE_TESTS}test('leaves one space between words', () => assert.equal(title('My   first  note'), 'My first note'))
+`
+/** It looks right and only corrects the first pair of spaces, which is what the test finds. */
+export const TITLE_FIRST = {
+  'title.js': `// Writes the title of a note.
+module.exports = (text) => text.trim().replace('  ', ' ')
+`,
+  'title.test.js': TIDY_TESTS,
+}
+export const TITLE_DONE = {
+  'title.js': `// Writes the title of a note.
+module.exports = (text) => text.trim().replace(/ +/g, ' ')
+`,
+  'title.test.js': TIDY_TESTS,
+}
+
+const sliceSpec = (slug: string, title: string, goal: string, criterion: string) => `---
+slug: ${slug}
+status: draft
+---
+# ${title}
+
+## Goal
+${goal}
+
+## Context
+It is a part of readable-invoices.
+
+## Acceptance criteria
+- [ ] ${criterion}
+
+## Out of scope
+- Other languages.
+
+## Checks
+node --test
+
+## Open questions
+`
+/** The project of the second story, and its three parts. */
+export const INVOICES: Readonly<Record<string, string>> = {
+  ...FILES,
+  'invoice.js': `// Writes an invoice, one line for each part.
+const written = require('./dates.js')
+module.exports = ({ day, total }) => [written(day), total]
+`,
+  'help.md': '# Your invoice\n',
+}
+export const INVOICE_PROBLEM = `# People do not understand their invoice
+
+## Problem
+People write to us to ask what they have to pay and until when.
+
+## Owner
+The team of invoices.
+
+## Evidence
+- Support answered it nine times in November. Source: the inbox of support.
+
+## Unknowns
+- Whether the ones who do not write understand it.
+
+## Success measure
+At most three questions in a month.
+`
+export const SLICES = [
+  {
+    slug: 'month-names',
+    start:
+      'wl plan start month-names --type feat --in readable-invoices "The month of a date has its name."',
+    spec: sliceSpec(
+      'month-names',
+      'The month of a date has its name',
+      'Everybody reads the date of an invoice the same way.',
+      'The month has its name — checked by test "the month has its name"',
+    ),
+    files: BUILT,
+    message: 'feat(dates): name the month',
+  },
+  {
+    slug: 'total-first',
+    start:
+      'wl plan start total-first --type feat --in readable-invoices "The total is the first line of an invoice."',
+    spec: sliceSpec(
+      'total-first',
+      'The total is the first line of an invoice',
+      'What somebody has to pay is the first thing that they read.',
+      'The total is the first line — checked by test "the total is first"',
+    ),
+    files: {
+      'invoice.js': `// Writes an invoice, one line for each part.
+const written = require('./dates.js')
+module.exports = ({ day, total }) => [total, written(day)]
+`,
+      'invoice.test.js': `const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const invoice = require('./invoice.js')
+
+test('the total is first', () => assert.equal(invoice({ day: '2026-12-07', total: '12 €' })[0], '12 €'))
+`,
+    },
+    message: 'feat(invoice): write the total first',
+  },
+  {
+    slug: 'plain-words',
+    start:
+      'wl plan start plain-words --type docs --in readable-invoices "The help explains each word of an invoice."',
+    spec: sliceSpec(
+      'plain-words',
+      'The help explains each word of an invoice',
+      'Whoever does not know a word finds it in the help.',
+      'The help says what the total is — checked by command "grep -q Total help.md"',
+    ),
+    files: { 'help.md': '# Your invoice\n\n**Total** is what you have to pay, with taxes.\n' },
+    message: 'docs(help): explain the words of an invoice',
+  },
+] as const

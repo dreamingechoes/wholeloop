@@ -61,7 +61,7 @@ Nothing. It only shows. The page is a file in your computer, and sends nothing.
 - It does not read the page aloud: you have it in front.
 - It does not start any work.
 
-**Related:** [Follow the work](../../guides/follow-the-work.md) · [`wl view`](../commands/view.md)
+**Related:** [See all your work in a page](../../guides/view.md) · [`wl view`](../commands/view.md)
 
 <!-- navigation: npm run docs writes it -->
 

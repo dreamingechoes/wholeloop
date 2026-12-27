@@ -29,4 +29,4 @@ their declarations and compares them with committed versions.
 
 ---
 
-[← Files](files.md) · [All the pages](../pages.md) · [Write a recipe →](../extending/recipe.md)
+[← Files](files.md) · [All the pages](../pages.md) · [Interface reference →](interfaces.md)

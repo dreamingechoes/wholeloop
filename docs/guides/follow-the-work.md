@@ -3,21 +3,25 @@
 
 # Follow the work
 
-You will know at any moment what needs you, what happened and what comes next.
+> **In short.** Three commands answer the three questions that you ask when you come back: what needs you, what comes
+> next and what happened. A fourth one shows it all in a page.
 
 <!-- contents: npm run docs writes them -->
 ## Table of contents
 
-- [Before you start](#before-you-start)
+- [When you want it](#when-you-want-it)
 - [See what needs you](#see-what-needs-you)
 - [See what comes next](#see-what-comes-next)
 - [See what happened](#see-what-happened)
 - [See all of it in a page](#see-all-of-it-in-a-page)
-- [What can go wrong](#what-can-go-wrong)
-- [Next](#next)
+- [Situations that you will meet](#situations-that-you-will-meet)
+- [Questions](#questions)
 <!-- end of the contents -->
 
-## Before you start
+## When you want it
+
+You left something half done yesterday, you have three changes at the same time, or you only want to know whether you
+can close the computer.
 
 Nothing. These commands only read what `wl` recorded, and none of them changes your work.
 
@@ -39,7 +43,8 @@ unreadable-dates  done       ended with its decision to go ahead: The team of in
 date-formats      answered   1 finding, 1 unknown, budget 30.0k, spend not readable (for 1h 59m)
 ```
 
-What waits for your answer goes first. Each line has the command that goes on. `wl status --all` shows every project.
+What waits for your answer goes first. Each line has the command that goes on. `wl status --all` shows every project,
+and `wl status <slug>` only one change.
 
 A change goes through these states:
 
@@ -72,8 +77,8 @@ clear-dates is approved and ready to build.
 Follow it now.
 ```
 
-Work in progress goes before new work, and the oldest first. `Follow it now.` means that nothing needs you until the next
-decision, so the model goes on by itself. Work that another session started is shown apart.
+Work in progress goes before new work, and the oldest first. `Follow it now.` means that nothing needs you until the
+next decision, so the model goes on by itself. Work that another session started is shown apart.
 
 ## See what happened
 
@@ -93,43 +98,45 @@ clear-dates
   11:27  Pull request opened: https://github.com/example/dates/pull/1 · Seen on the code host
 ```
 
-Without a slug, `wl log` tells what changed in all your work here since you last looked. `--since <date>` chooses another
-start.
+Without a slug, `wl log` tells what changed in all your work here since you last looked. `--since <date>` chooses
+another start.
 
 ## See all of it in a page
 
-```text
-$ wl view --no-open
-Nothing needs you. Read at 12:30.
-Page: file://~/.local/share/wholeloop/view/index.html
-```
+`wl view` opens your browser with the work of all your projects. [See all your work in a page](view.md) goes through
+each part of it.
 
-`wl view` opens that page in your browser. It is a file on your machine that sends nothing:
+## Situations that you will meet
 
-![A recording of wl view with invented projects: what needs the person, a question of one change, the results of the released ones and what the factory did](../images/view.svg)
+**You do not remember the name of a change.** `wl status` has the open ones, and `wl status --all` those of every
+project. In the page you can search.
 
-- **Work** has every piece of work, what needs you first, with its criteria, its evidence, its story and its cost.
-- **Results** has the number of each change before and after its release, and how far each [goal](goals.md) is.
-- **Factory** has what it did in the last day, what stopped and how much of its limits is used.
+**It says that nothing needs you, and you expected something.** Look at `wl log`. It may have ended, or it may be
+waiting for the pipeline of your code host.
 
-![The results with invented changes: two helped, one did not and one is not known yet, each with its number before and after. Below them, a goal with three attempts](../images/view-results.png)
+**Two sessions work at the same time.** Each one goes on with its own change. `wl next` shows apart the work that
+another session started, so that nobody takes it by accident.
 
-![The factory with invented work: how much of its limits is used, its turns during the night and the task that stopped](../images/view-factory.png)
+**You come back after a holiday.** `wl log --since 2026-12-01` tells what changed since that day, in order.
 
-## What can go wrong
+## Questions
 
-| Message | What to do |
+**Do these commands cost anything?** No. No model takes part. They read files in your computer.
+
+**Can my team see it?** Your records are only in your computer. The team sees the pull request, which has the evidence.
+For somebody outside, [send a proof](proof.md).
+
+| When it says | Do this |
 | --- | --- |
 | `No work is named ….` | Look for the name with `wl status --all` |
 | `Not inside a git repository.` | `wl view` and `wl status --all` work anywhere. The rest need a project |
 
-## Next
-
-- [Know what a step costs](costs.md)
-- [Know what happened while you were away](away.md)
+**Related:** [See all your work in a page](view.md) · [Know what happened while you were away](away.md) ·
+[`wl status`](../reference/commands/status.md) · [`wl next`](../reference/commands/next.md) ·
+[`wl log`](../reference/commands/log.md)
 
 <!-- navigation: npm run docs writes it -->
 
 ---
 
-[← Learn from a change](../steps/learn.md) · [All the pages](../pages.md) · [Work towards a goal →](goals.md)
+[← Learn from a change](../steps/learn.md) · [All the pages](../pages.md) · [See all your work in a page →](view.md)

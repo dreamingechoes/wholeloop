@@ -47,7 +47,7 @@ leaves room for the work.
 | Who runs it | What for |
 | --- | --- |
 | `/wl-build` in Claude Code, `$wl-build` in Codex, `@wl-build` in OpenCode | After each attempt, as `wl check --for <slug>` |
-| `wl run` and the factory | The same, with nobody there |
+| `wl run` and the factory | The same, without a conversation |
 | You | Whenever you want to know |
 
 ## In a terminal

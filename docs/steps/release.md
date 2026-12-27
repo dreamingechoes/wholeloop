@@ -140,7 +140,7 @@ number is right, with `--decision adopt`, or go back to the recorded one, with `
 **The deployment is still running.** `wl` looks at it on your code host. Wait, or say that it does not have to.
 
 **You want the steps to go on alone.** A policy can take them, one at a time and with the numbers in sight:
-[Release without anybody watching](../guides/release-alone.md). It still sends no message.
+[Let a policy release](../guides/release-alone.md). It still sends no message.
 
 ## From a terminal
 

@@ -17,6 +17,7 @@ How these pages are written, so that a new one reads like the rest.
 - [The README and its images](#the-readme-and-its-images)
 - [A step](#a-step)
 - [A guide](#a-guide)
+- [A story](#a-story)
 - [A reference](#a-reference)
 <!-- end of the contents -->
 
@@ -230,28 +231,54 @@ lines.
 
 ## A guide
 
+The pages about extending `wl` have the same form.
+
 ```markdown
 # <The task, as an order>
 
-<One line that starts with “You will”.>
+> **In short.** <What you will have at the end, and what it needs from you.>
 
-## Before you start
+## When you want it
 
-<What has to be ready, with its link.>
+<Who needs it and when, and who does not.>
 
-## <Each part of the task>
+## <Each part of the task, as an order>
 
-<The command, what it prints and what it means.>
+<What you write, what it prints and what it means.>
 
-## What can go wrong
+## Situations that you will meet
 
-| Message | What to do |
+**<Something that happens.>** <What it means, and what to do.>
+
+## Questions
+
+| When it says, or you ask | What to do |
 | --- | --- |
 
-## Next
-
-<One or two links, for what usually follows.>
+**Related:** <Two or three links.>
 ```
+
+## A story
+
+A story follows one person from the start to the end of something, in the invented project. It explains why at each
+moment, and links to the pages that have the rest.
+
+```markdown
+# <What the person gets>
+
+> **In short.** <Where the story starts and where it ends.>
+
+## <Each moment, in its order>
+
+<What happens, what the person writes and what `wl` prints.>
+
+> **You decide.** <What it asks, and what each answer does.>
+
+**To go on:** <Two or three links.>
+```
+
+Each story is also a case of `test/docs/stories.test.ts`, which runs its commands in that order. What `wl` prints in the
+page comes from there, so a story cannot promise something that does not happen.
 
 ## A reference
 
