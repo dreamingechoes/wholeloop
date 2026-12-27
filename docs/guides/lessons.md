@@ -24,7 +24,7 @@ Some builds in this repository. A pattern needs at least two.
 ```text
 $ wl lessons
 No pattern recurs in at least 2 of the 1 builds in this repository yet.
-Looked for, in 1 builds and 0 decisions after release: checks failing first, criteria failing first,
+Looked for, in 1 builds and 1 decision after release: checks failing first, criteria failing first,
 builds fixing their own check, criteria wl could not verify, builds out of attempts or followed up,
 a failing base, changes sent back after release.
 ```

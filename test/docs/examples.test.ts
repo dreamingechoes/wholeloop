@@ -132,6 +132,9 @@ function invented(files: Readonly<Record<string, string>> = project.FILES) {
       .replace(/\b\d+\.\d+s\b/g, '0.3s')
       .replace(/(?<![.\d])[1-9]\d?s\b/g, '40s')
       .replace(/^\d+(?:\.\d+)? seconds/gm, '2.1 seconds')
+      .replace(/\(\d+(?:\.\d+)?ms\)/g, '(0.4ms)')
+      // Each version of Node.js explains a test that fails in its own words.
+      .replace(/(✖ failing tests:\n)[\s\S]*?(?=^FAIL )/gm, '$1    …\n')
 
   return {
     ...own,
@@ -229,10 +232,22 @@ describe('the examples of the reference', () => {
     await f.wl('wl view --no-open')
     await f.wl('wl view clear-dates --to clear-dates.html')
     await f.wl('wl view --verify clear-dates.html')
+    await f.wl('wl open clear-dates --to clear-dates.md')
+    // Each step to more people, as somebody does it: decide, change the flag and have it read.
+    for (const percent of ['25', '100']) {
+      await f.wl('wl rollout clear-dates --decision widen --note "Nobody wrote to support"')
+      writeFileSync(join(f.bin, 'exposure'), percent)
+      await f.wl('wl rollout clear-dates --applied')
+    }
+    await f.wl('wl learn clear-dates --decision keep --note "It did what we wanted"')
     await f.wl('wl clean clear-dates')
     await f.wl('wl lessons')
     await f.wl('wl plan start other-languages "Show dates in other languages"')
     await f.wl('wl drop other-languages "The new calendar solves it"')
+    await f.wl('wl plan start short-names "Write short dates in a list"')
+    // Nobody could say when this is done, so wl does not take it.
+    f.doc('short-names', 'spec.md', project.SPEC.replace(/ — checked by the person/, ''))
+    await f.wl('wl plan check short-names', 1)
   })
 
   it('a project that is prepared', async () => {
@@ -246,6 +261,13 @@ describe('the examples of the reference', () => {
     await f.wl('wl setup')
     await f.wl('wl setup --try')
     await f.wl('wl check')
+    await f.wl('wl check --list')
+    // The change of the example with a month that is not right, so that a check fails.
+    for (const [name, text] of Object.entries(project.BUILT))
+      writeFileSync(join(f.root, name), text.replace('month - 1', 'month - 2'))
+    await f.wl('wl check --bail', 1)
+    for (const name of Object.keys(project.BUILT))
+      writeFileSync(join(f.root, name), project.FILES[name] ?? '')
     await f.wl('wl config set approvals spec')
     await f.wl('wl config bind metric.questions-about-dates person "the inbox of support"')
     await f.wl('wl config add-check syntax "node --check dates.js"')

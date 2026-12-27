@@ -3,21 +3,38 @@
 
 # wl install
 
-Install the skills into a coding agent.
+> **In short.** Puts the skills of `wl` in your coding client, and lets the client write in the folder where plans and
+> builds are.
 
-Copy the skills of wl to a client, and print the rule that lets it run wl without asking.
+<!-- generated: usage -->
 
 ```text
 wl install <client> [--scope user|project] [--json]
 ```
 
-| Option | What it does |
-| --- | --- |
-| `<client>` | One of claude, codex, opencode. |
-| `--scope user\|project` | user, for all your repositories, or project, for this one. Without it, user. |
-| `--json` | Print one object for a script. |
+<!-- end: usage -->
 
-`--json` prints `wholeloop/install@1`.
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [When you use it](#when-you-use-it)
+- [In your client](#in-your-client)
+- [In a terminal](#in-a-terminal)
+- [Options](#options)
+- [How it ends](#how-it-ends)
+<!-- end of the contents -->
+
+## When you use it
+
+- Once for each client that you use.
+- After a new version of `wl`, so that the skills are the ones of that version.
+
+## In your client
+
+You need it before any skill works, so run it in a terminal. Then open a new session, because a client reads its skills
+when it starts.
+
+## In a terminal
 
 ```text
 $ wl install claude
@@ -31,14 +48,44 @@ to ~/.claude/settings.json:
 Restart Claude Code, then try: /wl-plan <idea>
 ```
 
+It changes one line in the settings of the client, says which one, and keeps the rest as it was. Your own version of a
+skill is not replaced: if you edited one, `wl` leaves it and says so.
+
+**Only for one project.** The skills go inside the repository, so everybody who opens it has them:
+
+```sh
+wl install codex --scope project
+```
+
+## Options
+
+<!-- generated: options -->
+
+| Option | What it does | When you want it |
+| --- | --- | --- |
+| `<client>` | One of claude, codex, opencode. | Always: it is the client that you use |
+| `--scope user\|project` | user, for all your repositories, or project, for this one. Without it, user. | Your team shares the skills through the repository |
+| `--json` | Print one object for a script. | A script reads it |
+
+`--json` prints `wholeloop/install@1`.
+
+<!-- end: options -->
+
 ## How it ends
 
-| Code | What it means |
-| --- | --- |
-| 0 | It was done. |
-| 2 | It was not called as it should. The message has the form that fits. |
-| 3 | It could not start: something has to come first, and the message says what. |
-| 4 | A fault of `wl`. |
+<!-- generated: codes -->
+
+| Code | What it means | What to do |
+| --- | --- | --- |
+| 0 | It was done. | Go on |
+| 2 | It was not called as it should. The message has the form that fits. | Look at the form that the message shows |
+| 3 | It could not start: something has to come first, and the message says what. | Do what the message says first, then run it again |
+| 4 | A fault of `wl`. | [Tell us](../../../CONTRIBUTING.md), with what `wl doctor` prints |
+
+<!-- end: codes -->
+
+**Related:** [The skills](../skills.md) · [`wl uninstall`](uninstall.md) ·
+[What a client can reach](../files.md#what-a-client-can-reach)
 
 <!-- navigation: npm run docs writes it -->
 

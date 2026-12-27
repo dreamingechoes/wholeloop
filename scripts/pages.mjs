@@ -7,6 +7,7 @@ export const INDEX = 'docs/README.md'
 /** Every page in the order of reading. The index only leads to the ones that people look for first. */
 export const LIST = 'docs/pages.md'
 const COMMANDS = 'docs/reference/commands.md'
+const SKILLS = 'docs/reference/skills.md'
 const LINES = 300
 const WORDS = 80
 const COMMAND = 'run npm run docs.'
@@ -18,6 +19,7 @@ const PLACES = [
   ['docs/steps/', [['The steps', `${INDEX}#the-steps`]]],
   ['docs/guides/', [['Guides', `${LIST}#guides`]]],
   ['docs/reference/commands/', [REFERENCE, ['Commands', COMMANDS]]],
+  ['docs/reference/skills/', [REFERENCE, ['Skills', SKILLS]]],
   ['docs/reference/settings/', [REFERENCE, ['Settings', 'docs/reference/settings.md']]],
   ['docs/reference/', [REFERENCE]],
   ['docs/extending/', [['Extending', `${LIST}#extending`]]],
@@ -49,12 +51,14 @@ export function anchorOf(title) {
     .replace(/\s+/g, '-')
 }
 
-/** The page of each command, which the list of commands has and the index does not repeat. */
-function commandPages(root) {
-  if (!existsSync(join(root, COMMANDS))) return []
-  return [...read(root, COMMANDS).matchAll(/\[`(wl [a-z-]+)`\]\((commands\/[a-z-]+\.md)\)/g)].map(
-    ([, title, path]) => ({ title, path: posix.join('docs/reference', path) }),
-  )
+/** The page of each command and of each skill, which their own list has and the one of all does not repeat. */
+function pagesIn(root, list) {
+  if (!existsSync(join(root, list))) return []
+  const named = /^\| \[`?(wl[ -][a-z-]+)`?\]\(((?:commands|skills)\/[a-z-]+\.md)\)/gm
+  return [...read(root, list).matchAll(named)].map(([, title, path]) => ({
+    title,
+    path: posix.join('docs/reference', path),
+  }))
 }
 
 /** The pages in the order in which the list has them, which is also the order of reading. */
@@ -62,7 +66,10 @@ export function pagesOf(root) {
   return [...read(root, LIST).matchAll(/^- \[([^\]]+)\]\(([^)#\s]+)\)/gm)].flatMap(
     ([, title, path]) => {
       const page = posix.join('docs', path)
-      return [{ title, path: page }, ...(page === COMMANDS ? commandPages(root) : [])]
+      return [
+        { title, path: page },
+        ...(page === COMMANDS || page === SKILLS ? pagesIn(root, page) : []),
+      ]
     },
   )
 }

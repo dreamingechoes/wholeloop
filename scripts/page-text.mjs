@@ -1,6 +1,6 @@
 // What a page promises: that a step has its parts, that an example is what wl prints, that a message is one
 // of wl and that a diagram can be read. Each of them was true on the day that somebody wrote it (#716).
-import { readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, posix } from 'node:path'
 
 const STEP = [
@@ -25,7 +25,12 @@ const pagesIn = (root, folder) =>
     .filter((file) => file.endsWith('.md'))
     .sort()
     .map((file) => posix.join(folder, file))
-const withExamples = (root) => [...pagesIn(root, 'docs/steps'), ...pagesIn(root, 'docs/guides')]
+const withMessages = (root) => [...pagesIn(root, 'docs/steps'), ...pagesIn(root, 'docs/guides')]
+const COMMANDS = 'docs/reference/commands'
+const withExamples = (root) => [
+  ...withMessages(root),
+  ...(existsSync(join(root, COMMANDS)) ? pagesIn(root, COMMANDS) : []),
+]
 /** The text of one part. What a command prints can have headings too, and they end nothing. */
 const partOf = (text, title) => {
   const kept = text.replace(/^```[\s\S]*?^```$/gm, (block) => block.replaceAll('\n#', '\n #'))
@@ -102,7 +107,7 @@ export function exampleProblems(root, recorded, byHand = {}) {
 /** The messages of “Questions” or “What can go wrong” that wl does not have. A part that changes is written as “…”. */
 export function messageProblems(root, code) {
   const known = oneSpace(code).replaceAll("\\'", "'")
-  return withExamples(root).flatMap((path) => {
+  return withMessages(root).flatMap((path) => {
     const text = read(root, path)
     const part = partOf(text, 'Questions') || partOf(text, 'What can go wrong')
     const messages = [...part.matchAll(/^\| `([^`]+)` \|/gm)].map(([, message]) => message)

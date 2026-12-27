@@ -3,21 +3,40 @@
 
 # wl log
 
-Tell what happened since you last looked, or the story of one item.
+> **In short.** Tells what happened, in order: who decided what, when, and with which result.
 
-Tell what happened since you last looked, or everything about one piece of work.
+<!-- generated: usage -->
 
 ```text
 wl log [<slug>] [--since <date>] [--json]
 ```
 
-| Option | What it does |
-| --- | --- |
-| `<slug>` | Only this piece of work, from its start. |
-| `--since <date>` | From this day, as in 2027-01-31. Without it, from your last look. |
-| `--json` | Print one object for a script. |
+<!-- end: usage -->
 
-`--json` prints `wholeloop/log@1`.
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [When you use it](#when-you-use-it)
+- [In your client](#in-your-client)
+- [In a terminal](#in-a-terminal)
+- [Options](#options)
+- [How it ends](#how-it-ends)
+<!-- end of the contents -->
+
+## When you use it
+
+- You want to know why something is as it is, weeks later.
+- Something went on while you were away, and you want to read it from your last look.
+
+## In your client
+
+```text
+Run wl log clear-dates and explain why we chose the long name of the month.
+```
+
+## In a terminal
+
+**The whole life of one change:**
 
 ```text
 $ wl log clear-dates
@@ -39,14 +58,40 @@ clear-dates
   11:48  flag.new-dates read at 0%
 ```
 
+**What happened since you last looked**, in this repository:
+
+```sh
+wl log
+```
+
+## Options
+
+<!-- generated: options -->
+
+| Option | What it does | When you want it |
+| --- | --- | --- |
+| `<slug>` | Only this piece of work, from its start. | You ask about one change |
+| `--since <date>` | From this day, as in 2027-01-31. Without it, from your last look. | You were away, and want to choose the day |
+| `--json` | Print one object for a script. | A script reads it |
+
+`--json` prints `wholeloop/log@1`.
+
+<!-- end: options -->
+
 ## How it ends
 
-| Code | What it means |
-| --- | --- |
-| 0 | It was done. |
-| 2 | It was not called as it should. The message has the form that fits. |
-| 3 | It could not start: something has to come first, and the message says what. |
-| 4 | A fault of `wl`. |
+<!-- generated: codes -->
+
+| Code | What it means | What to do |
+| --- | --- | --- |
+| 0 | It was done. | Go on |
+| 2 | It was not called as it should. The message has the form that fits. | Look at the form that the message shows |
+| 3 | It could not start: something has to come first, and the message says what. | Do what the message says first, then run it again |
+| 4 | A fault of `wl`. | [Tell us](../../../CONTRIBUTING.md), with what `wl doctor` prints |
+
+<!-- end: codes -->
+
+**Related:** [`wl status`](status.md), for how it is now · [Follow the work](../../guides/follow-the-work.md)
 
 <!-- navigation: npm run docs writes it -->
 

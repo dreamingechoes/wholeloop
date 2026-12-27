@@ -13,7 +13,7 @@ all of yours, with `--user`. *Only you* is about you, and no repository can deci
 
 - [Where the work lives](#where-the-work-lives)
 - [How things are called and look](#how-things-are-called-and-look)
-- [An example](#an-example)
+- [Examples](#examples)
 <!-- end of the contents -->
 
 ## Where the work lives
@@ -33,14 +33,32 @@ all of yours, with `--user`. *Only you* is about you, and no repository can deci
 | `attribution` | Whether a commit names the co-authors that the model adds | `drop` or `keep` | `drop` | Anyone |
 | `terminal` | Colour, progress and lines of the width of your terminal, or the text that a pipe gets | `rich` or `plain` | `rich` | Only you |
 
-## An example
+## Examples
 
-Branches with the name of the change first, and plain text in every terminal of yours:
+### Your checks run in a container that only sees the repository
+
+```sh
+wl config set workspace repository
+```
+
+Plans and builds are in `.wholeloop/`, inside the project, and Git ignores them. They were in `~/.wholeloop/projects/`.
+What had started stays where it was.
+
+### Your branches have their own form
 
 ```sh
 wl config set branch {slug}-{issue}
+```
+
+The next build is on `clear-dates-31`. It was on `fix/31-clear-dates`.
+
+### Your terminal shows strange signs
+
+```sh
 wl config set terminal plain
 ```
+
+You get the text that a file would get: no colour, no progress and no lines that move.
 
 <!-- navigation: npm run docs writes it -->
 

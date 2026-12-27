@@ -42,6 +42,7 @@ it('reports stale commands and interfaces and missing relative anchors', () => {
     join(root, LIST),
     '# Pages\n\n## Reference\n\n## Extending\n\n- [Concepts](concepts.md)\n- [Commands](reference/commands.md)\n- [Skills](reference/skills.md)\n- [Contracts](reference/contracts.md)\n- [Interfaces](extending/interfaces.md)\n',
   )
+  writeFileSync(join(root, 'CONTRIBUTING.md'), '# Contributing\n')
   // The list of commands also has the order of their pages, so it is there before any link is written.
   writeFileSync(join(root, 'docs/reference/commands.md'), commandDocument(commands, moments))
   const page = (path: string, text: string) =>
@@ -51,7 +52,10 @@ it('reports stale commands and interfaces and missing relative anchors', () => {
   page('docs/reference/commands.md', commandDocument(commands, moments))
   page('docs/reference/skills.md', '# Skills\n')
   page('docs/reference/contracts.md', '# Contracts\n')
-  page('docs/reference/commands/sample.md', commandPage('sample', commands.sample, {}))
+  page(
+    'docs/reference/commands/sample.md',
+    commandPage('sample', commands.sample).replaceAll('…', 'Its text.'),
+  )
   page('docs/extending/interfaces.md', extensionDocument(template, adapter, recipe))
   page('docs/concepts.md', '# Glossary\n\n## Run\n\n## Run\n')
   const readme =
@@ -128,8 +132,20 @@ it('has every skill, with what a person types in each client', () => {
   const another = typedSkills(['wl-invented'])
   const typed = another['wl-invented'] ?? []
   expect(typed.length).toBeGreaterThan(2)
-  expect(skillProblems(process.cwd(), another)).toEqual([
-    'docs/reference/skills.md has no section for wl-invented.',
-    ...typed.map((one) => `docs/reference/skills.md does not say that wl-invented is ${one}.`),
+  const path = 'docs/reference/skills/wl-invented.md'
+  expect(skillProblems(process.cwd(), another)).toEqual([`wl-invented has no page: write ${path}.`])
+  const root = tempDir()
+  mkdirSync(join(root, 'docs/reference/skills'), { recursive: true })
+  writeFileSync(join(root, 'docs/reference/skills.md'), '# Skills\n')
+  writeFileSync(
+    join(root, path),
+    '# wl-invented\n\n## Three ways to ask\n\n## What it leaves\n\n## What it never does\n',
+  )
+  expect(skillProblems(root, another)).toEqual([
+    `docs/reference/skills.md does not lead to ${path}.`,
+    `${path} has no part “What it asks you”.`,
+    ...typed.map(
+      (one) => `${path} or docs/reference/skills.md does not say that wl-invented is ${one}.`,
+    ),
   ])
 })

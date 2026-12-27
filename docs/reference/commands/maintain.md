@@ -3,32 +3,48 @@
 
 # wl maintain
 
-See the maintenance that routines propose, and start or dismiss it.
+> **In short.** Looks for the routine work that a project needs, such as old dependencies, and starts a plan for what
+> you choose.
+
+<!-- generated: usage -->
+
+```text
+wl maintain
+wl maintain show
+wl maintain start
+wl maintain dismiss
+```
+
+<!-- end: usage -->
 
 <!-- contents: npm run docs writes them -->
 ## Table of contents
 
-- [wl maintain](#wl-maintain)
-- [wl maintain show](#wl-maintain-show)
-- [wl maintain start](#wl-maintain-start)
-- [wl maintain dismiss](#wl-maintain-dismiss)
+- [When you use it](#when-you-use-it)
+- [In your client](#in-your-client)
+- [In a terminal](#in-a-terminal)
+- [Options](#options)
 - [How it ends](#how-it-ends)
 <!-- end of the contents -->
 
-## wl maintain
+## When you use it
 
-Run the routines that you connected, and list what they propose.
+| You want | Run |
+| --- | --- |
+| To see what needs care | `wl maintain` |
+| To read one of them | `wl maintain show` |
+| To do it | `wl maintain start` |
+| To stop hearing about one | `wl maintain dismiss` |
+
+## In your client
 
 ```text
-wl maintain [<routine>] [--json]
+Run wl maintain. Which of these can break something, and which is safe?
 ```
 
-| Option | What it does |
-| --- | --- |
-| `<routine>` | Only that routine. Without it, all of them. |
-| `--json` | Print one object for a script. |
+## In a terminal
 
-`--json` prints `wholeloop/maintenance@1`.
+**What there is:**
 
 ```text
 $ wl maintain
@@ -38,20 +54,7 @@ dependencies: 1 open
 Next: wl maintain show dependencies left-pad, or start or dismiss it.
 ```
 
-## wl maintain show
-
-Show one proposal with its details.
-
-```text
-wl maintain show <routine> <id> [--json]
-```
-
-| Option | What it does |
-| --- | --- |
-| `<routine>` | Only that routine. Without it, all of them. |
-| `--json` | Print one object for a script. |
-
-`--json` prints `wholeloop/maintenance-item@1`.
+**One of them:**
 
 ```text
 $ wl maintain show dependencies left-pad
@@ -68,7 +71,48 @@ Next: wl maintain start dependencies left-pad, or wl maintain dismiss dependenci
 "<why>"
 ```
 
-## wl maintain start
+**Leave it out**, with a reason:
+
+```text
+$ wl maintain dismiss dependencies left-pad --reason "We remove it this month"
+Dismissed left-pad. The routine dependencies will not propose it again.
+```
+
+## Options
+
+<!-- generated: options -->
+
+### wl maintain
+
+Run the routines that you connected, and list what they propose.
+
+```text
+wl maintain [<routine>] [--json]
+```
+
+| Option | What it does | When you want it |
+| --- | --- | --- |
+| `<routine>` | Only that routine. Without it, all of them. | You only want one kind of work |
+| `--json` | Print one object for a script. | A script reads it |
+
+`--json` prints `wholeloop/maintenance@1`.
+
+### wl maintain show
+
+Show one proposal with its details.
+
+```text
+wl maintain show <routine> <id> [--json]
+```
+
+| Option | What it does | When you want it |
+| --- | --- | --- |
+| `<routine>` | Only that routine. Without it, all of them. | Always: it says where the item comes from |
+| `--json` | Print one object for a script. | A script reads it |
+
+`--json` prints `wholeloop/maintenance-item@1`.
+
+### wl maintain start
 
 Start the plan of one proposal.
 
@@ -76,14 +120,14 @@ Start the plan of one proposal.
 wl maintain start <routine> <id> [--json]
 ```
 
-| Option | What it does |
-| --- | --- |
-| `<routine>` | Only that routine. Without it, all of them. |
-| `--json` | Print one object for a script. |
+| Option | What it does | When you want it |
+| --- | --- | --- |
+| `<routine>` | Only that routine. Without it, all of them. | Always |
+| `--json` | Print one object for a script. | A script reads it |
 
 `--json` prints `wholeloop/plan-start@1`.
 
-## wl maintain dismiss
+### wl maintain dismiss
 
 Leave one out, so that nobody starts it.
 
@@ -91,28 +135,32 @@ Leave one out, so that nobody starts it.
 wl maintain dismiss <routine> <id> --reason "<why>" [--json]
 ```
 
-| Option | What it does |
-| --- | --- |
-| `<routine>` | Only that routine. Without it, all of them. |
-| `--reason "<why>"` | Why you leave it out. |
-| `--json` | Print one object for a script. |
+| Option | What it does | When you want it |
+| --- | --- | --- |
+| `<routine>` | Only that routine. Without it, all of them. | Always |
+| `--reason "<why>"` | Why you leave it out. | Always: it is asked again when the item changes |
+| `--json` | Print one object for a script. | A script reads it |
 
 `--json` prints `wholeloop/maintenance-item@1`.
 
-```text
-$ wl maintain dismiss dependencies left-pad --reason "We remove it this month"
-Dismissed left-pad. The routine dependencies will not propose it again.
-```
+<!-- end: options -->
 
 ## How it ends
 
-| Code | What it means |
-| --- | --- |
-| 0 | It was done. |
-| 1 | A routine did not answer as it should. |
-| 2 | It was not called as it should. The message has the form that fits. |
-| 3 | It could not start: something has to come first, and the message says what. |
-| 4 | A fault of `wl`. |
+<!-- generated: codes -->
+
+| Code | What it means | What to do |
+| --- | --- | --- |
+| 0 | It was done. | Go on |
+| 1 | A routine did not answer as it should. | The message names the routine. Run its command by hand to see what it says |
+| 2 | It was not called as it should. The message has the form that fits. | Look at the form that the message shows |
+| 3 | It could not start: something has to come first, and the message says what. | Do what the message says first, then run it again |
+| 4 | A fault of `wl`. | [Tell us](../../../CONTRIBUTING.md), with what `wl doctor` prints |
+
+<!-- end: codes -->
+
+**Related:** [Keep a project up to date](../../guides/maintenance.md) ·
+[Settings of the factory](../settings/factory.md)
 
 <!-- navigation: npm run docs writes it -->
 

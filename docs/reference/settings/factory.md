@@ -16,7 +16,7 @@ all of yours, with `--user`. *Only you* is about you, and no repository can deci
 - [Merge and release](#merge-and-release)
 - [Signals](#signals)
 - [What you hear](#what-you-hear)
-- [An example](#an-example)
+- [Examples](#examples)
 <!-- end of the contents -->
 
 ## The queue
@@ -78,15 +78,46 @@ Each source has its own rules, and `<source>` is its name:
 | `notify-quiet` | The hours in which nothing is sent, in the time of this machine | As in `22:00-08:00`, or `none` | `none` | Anyone |
 | `notify-summary` | How often the summary comes | `day` or `week` | `day` | Anyone |
 
-## An example
+## Examples
 
-The factory looks every ten minutes, takes two tasks at the same time and is quiet at night:
+### You want more done each night
 
 ```sh
-wl config set factory-interval 10 --user
 wl config set factory-parallel 2 --user
-wl config set notify-quiet 22:00-08:00 --user
+wl config set factory-interval 10 --user
 ```
+
+Two tasks go on at the same time, each one in its folder, and it looks for new ones every ten minutes. The limits of
+your policy are the same, so they are reached sooner.
+
+### You want silence at night, and a summary in the morning
+
+```sh
+wl config set notify-quiet 22:00-08:00 --user
+wl config set notify-about parked,paused,summary --user
+```
+
+At eight you get one message with what is finished and what waits for you. Nothing is sent before, also when something
+stops.
+
+### Your tracker has its own names for what is urgent
+
+```sh
+wl config set queue-priorities P0,P1,P2
+wl config set queue-order priority,oldest
+```
+
+`wl factory next` shows the P0 first, and the oldest first inside each one. Before, it took them in the order of the
+tracker.
+
+### Your tasks rarely say how to check them
+
+```sh
+wl config set queue-incomplete propose
+```
+
+A task without criteria is no longer left for you. The model proposes them, and your [policy](../../guides/questions.md)
+says whether that is enough to go on.
 
 <!-- navigation: npm run docs writes it -->
 

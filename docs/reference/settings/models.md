@@ -19,7 +19,7 @@ client of the session.
 - [Read and review](#read-and-review)
 - [What they read](#what-they-read)
 - [More precise ones](#more-precise-ones)
-- [An example](#an-example)
+- [Examples](#examples)
 <!-- end of the contents -->
 
 ## Build
@@ -68,14 +68,35 @@ client of the session.
 
 The ones of a single question of a review are in [the settings of the reviews](reviews.md#one-question-at-a-time).
 
-## An example
+## Examples
 
-Easy tasks go to a small model, and another one reviews all of them:
+### Not every task needs your best model
 
 ```sh
 wl config set build-easy-model provider/small --user
-wl config set review-model provider/large --user
+wl config set build-hard-model provider/large --user
 ```
+
+`wl` says how difficult each task is before it starts, and why. A small correction goes to the small model. If a build
+fails twice, it goes on with the model of the next level, unless `escalate` is off.
+
+### The one who reviews should not be the one who writes
+
+```sh
+wl config set review-client codex --user
+```
+
+Your builds are the same, and their reviews are made by another client. Two models rarely miss the same thing.
+
+### You have a plan with two clients
+
+```sh
+wl config set run-client opencode --user
+wl config set plan-client claude --user
+```
+
+What goes on without you is planned by one and built by the other. In a conversation nothing changes: there it is always
+the client where you are.
 
 `wl config show` says which client and model each step would use, and which file decides it.
 
