@@ -24,6 +24,9 @@ const PUSH_TIMEOUT = 15 * 60_000
 const SUBJECT = 72
 export const revertBranch = (slug: string) => `wl/revert-${slug}`
 
+/** The person took the grant away, or stopped the factory, while this was being prepared. */
+export class Held extends Error {}
+
 const cannot = (message: string): never => {
   throw new CliError(message, EXIT.refused, 'take the merge back by hand.')
 }
@@ -72,7 +75,13 @@ export async function openRevert(
   io: Io,
   { slug }: Pick<RunState, 'slug'>,
   merge: Merge,
+  /** Why it cannot leave this computer now. */
+  look: () => string | null,
 ): Promise<{ url: string; number: number; head: string }> {
+  const goesOn = () => {
+    const held = look()
+    if (held) throw new Held(held)
+  }
   const { branch: main, commit = '', checks = [], url } = merge
   const host = hostFor(root, io.env, url)
   const branch = revertBranch(slug)
@@ -112,6 +121,7 @@ export async function openRevert(
         io.env,
       )
       const made = commitTree(checkout, tree, hooked.message)
+      goesOn()
       execFileSync(program('git'), ['push', '--quiet', 'origin', `${made}:refs/heads/${branch}`], {
         cwd: checkout,
         env: { ...io.env, GIT_TERMINAL_PROMPT: '0' },
@@ -141,6 +151,7 @@ export async function openRevert(
         '',
       ].join('\n'),
     )
+    goesOn()
     const created = host.create({ branch, base: main, title: subject, bodyFile, draft: true })
     return { ...created, head }
   } finally {

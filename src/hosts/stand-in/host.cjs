@@ -98,7 +98,9 @@ function api(endpoint) {
   if (endpoint === 'graphql') return graphql()
   if (endpoint.endsWith('/merge')) return merge()
   if (/\/branches\/[^/]+$/.test(endpoint) && !endpoint.includes('/rules/'))
-    return say({ protection: { required_status_checks: { contexts: ['test'] } } })
+    return say({
+      protection: { required_status_checks: { contexts: pipeline.requires ?? ['test'] } },
+    })
   // What the pipeline of the main branch says after a merge.
   if (pipeline.main && endpoint.endsWith('/check-runs'))
     return say([
@@ -122,8 +124,16 @@ function create() {
 function checks() {
   if (!pipeline.checks) return say([])
   const state = { state: pipeline.checks.toUpperCase(), bucket: pipeline.checks }
-  say([{ name: 'test', workflow: 'Checks', ...state, link: `${URL}/actions/runs/1/job/1` }])
-  process.exitCode = { pass: 0, fail: 1, pending: 8 }[pipeline.checks]
+  const link = `${URL}/actions/runs/1/job/1`
+  const { late } = pipeline
+  say([
+    { name: 'test', workflow: 'Checks', ...state, link },
+    // Another one that the host lists when the first had ended.
+    ...(late
+      ? [{ name: 'deploy', workflow: 'Deploy', state: late.toUpperCase(), bucket: late, link }]
+      : []),
+  ])
+  process.exitCode = { pass: 0, fail: 1, pending: 8 }[late ?? pipeline.checks]
 }
 
 if (what === 'repo') say({ url: URL })

@@ -119,6 +119,7 @@ export const STEP: { [T in Type]: StepKind | 'around' | 'reading' | 'apart' } = 
   'policy.merge-checked': 'release',
   'policy.reverting': 'release',
   'policy.not-reverted': 'release',
+  'policy.revert-merging': 'release',
   'policy.reverted': 'release',
   'policy.merge-over': 'release',
   'policy.released': 'release',

@@ -10,6 +10,7 @@ type Setting =
   | 'factory-fallback'
   | 'merge-method'
   | 'merge-wait'
+  | 'merge-watch'
   | 'expose-wait'
   | 'expose-interval'
   | 'notify-about'

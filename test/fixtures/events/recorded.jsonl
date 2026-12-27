@@ -149,6 +149,7 @@
 {"schema":"wholeloop/event@2","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"policy.merged","commit":"9d2c001","base":"41c09d2","mergedAt":"2026-12-01T10:00:00.000Z"}
 {"schema":"wholeloop/event@2","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"policy.merge-checked","commit":"9d2c001","pipeline":"failed","checks":["tests"],"broke":true}
 {"schema":"wholeloop/event@2","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"policy.not-reverted","reason":"Later commits of main change the same lines."}
+{"schema":"wholeloop/event@2","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"policy.revert-merging","url":"https://github.com/example/fixture/pull/32","head":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
 {"schema":"wholeloop/event@2","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"policy.reverting","url":"https://github.com/example/fixture/pull/8","number":8,"head":"b7710ff"}
 {"schema":"wholeloop/event@2","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"policy.reverted","commit":"c40e11a"}
 {"schema":"wholeloop/event@2","at":"2026-12-01T10:00:00.000Z","run":"trim-titles-fixture","repo":"/fixture","type":"policy.merge-over","by":"pipeline"}

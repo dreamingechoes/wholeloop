@@ -18,15 +18,24 @@ import { listRuns } from '../state/runs.js'
 import { appendEvent, readUserConfig, takeRepositoryTask } from '../state/store.js'
 import { isFor, onTracker } from './claims.js'
 import { dayResumes, letThrough, standing } from './escalation.js'
+import { lastLook } from './last-look.js'
 import { type CardState, parseStates } from './order.js'
 
 export type CardMove = Value<typeof cardMove>
-type Board = { source: string; names: Partial<Record<CardState, string>>; since: number }
+type Board = {
+  source: string
+  names: Partial<Record<CardState, string>>
+  since: number
+  /** The policy that lets the cards move. */
+  policy: string
+}
 interface Where {
   root: string
   store: string
   io: Io
   notes: string[]
+  /** A person runs the step by hand, without a factory. */
+  byHand?: true
 }
 
 /** The command says with this code that the card is no longer where wl left it. */
@@ -91,6 +100,7 @@ function boardOf({ root, store, io, notes }: Where): Board | null {
     source: binding.source,
     names: cardNames(root, store),
     since: Date.parse(policy.grantedAt),
+    policy: policy.id,
   }
 }
 
@@ -160,6 +170,8 @@ async function moveOne(where: Where, board: Board, id: string) {
         return
       }
     }
+    // It goes on when the factory does, so nobody has to hear of it.
+    if (lastLook(where, { id: board.policy }, 'card')) return
     // The command can have moved it when wl dies here, and it finds the card in its new place then.
     record('attempted')
     const result = await runCommand(board.source, {

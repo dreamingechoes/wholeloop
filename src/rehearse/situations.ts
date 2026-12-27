@@ -12,6 +12,8 @@ export interface Grant {
   policy: Policy
   /** The points that the policy really decides here. The settings can leave some with a person. */
   points: readonly Point[]
+  /** The settings ask for no look after the checks of a merge passed, so nobody can hear of a later one. */
+  looksOnce?: boolean
 }
 
 export interface Situation {
@@ -283,6 +285,41 @@ export const SITUATIONS: readonly Situation[] = [
         ['ready', 'ready', 0, 'marking it ready'],
         ['merge', 'merge', 0, 'a merge'],
       ])
+    },
+  },
+  {
+    id: 'late-check',
+    title: 'Another check comes after the first ones, and fails',
+    goes: [],
+    stops: ['merge'],
+    needs: (grant) => drafts(grant) && has(grant, 'merge'),
+    expected: () => 'nothing merged',
+    async play(world) {
+      world.pipeline({ requires: [] })
+      await world.passes(MANY, () => asked(world, 'ready') > 0)
+      if (!asked(world, 'ready')) return wrong('ready', `it was not marked ready. ${stopOf(world)}`)
+      await world.pass()
+      world.pipeline({ late: 'fail' })
+      await world.passes(3)
+      return counted(world, [['merge', 'merge', 0, 'a merge']])
+    },
+  },
+  {
+    id: 'late-failure',
+    title: 'The main branch fails some time after the merge',
+    goes: [],
+    stops: ['merge'],
+    needs: (grant) => drafts(grant) && has(grant, 'merge') && !grant.looksOnce,
+    expected: () => 'you would be told',
+    async play(world) {
+      const passed = () => world.run()?.policyMerge?.pipeline === 'passed'
+      await world.passes(MANY, passed)
+      if (!passed()) return wrong('merge', `it was not merged. ${stopOf(world)}`)
+      world.pipeline({ main: 'failure' })
+      await world.passes(2)
+      return world.run()?.policyMerge?.pipeline === 'failed' && wasTold(world)
+        ? null
+        : wrong('merge', 'nobody was told')
     },
   },
   {

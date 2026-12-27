@@ -17,6 +17,11 @@ it('has a situation where each point goes on and one where it stops', () => {
 it.each([
   ['everything until the merge and after it', everything(), SITUATIONS.map(({ id }) => id)],
   [
+    'a repository that looks once after a merge',
+    { ...everything(), looksOnce: true },
+    SITUATIONS.map(({ id }) => id).filter((id) => id !== 'late-failure'),
+  ],
+  [
     'a grant that ends at a draft',
     everything({ ...NO_LATER, until: 'draft', points: ['spec', 'result'] }),
     ['whole', 'less-than-asked', 'closed', 'revoked', 'draft-unanswered'],

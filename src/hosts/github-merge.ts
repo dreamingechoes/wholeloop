@@ -1,5 +1,6 @@
 // Merging on GitHub (#646). It reads why the host would refuse before it asks, because the token of an
 // administrator can merge around a rule that the host only warns about.
+import { CliError, EXIT } from '../cli/errors.js'
 import type { CodeHost, MergeMethod, MergeStanding } from './types.js'
 import { pullRequestRepo } from './types.js'
 
@@ -91,10 +92,25 @@ export function githubMerge(
     if (!answer.data) throw new Error('GitHub answered without data.')
     return answer.data
   }
-  /** Rules can come from the repository or from its organization, and anybody who reads it sees them. */
-  const rulesOf = (repo: string, hostname: string, branch: string): Rule[] => {
+  /** Reads something that a branch can lack. What cannot be read is never taken for none (#705). */
+  const orNone = <T>(branch: string, none: T, read: () => T): T => {
     try {
-      return (
+      return read()
+    } catch (error) {
+      const said = String((error as { stderr?: unknown })?.stderr ?? '').trim()
+      // A plan without rules for private repositories says so instead of giving an empty list.
+      if (/HTTP 403/.test(said) && /upgrade to github/i.test(said)) return none
+      throw new CliError(
+        `The rules of ${branch} could not be read: ${said.split('\n').at(-1) || 'GitHub gave no reason'}`,
+        EXIT.refused,
+        'check that gh can read the repository, and try again.',
+      )
+    }
+  }
+  /** Rules can come from the repository or from its organization, and anybody who reads it sees them. */
+  const rulesOf = (repo: string, hostname: string, branch: string): Rule[] =>
+    orNone(branch, [], () =>
+      (
         JSON.parse(
           call(
             [
@@ -104,14 +120,11 @@ export function githubMerge(
             TIMEOUT,
           ),
         ) as Rule[][]
-      ).flat()
-    } catch {
-      return []
-    }
-  }
+      ).flat(),
+    )
   /** The older protection of a branch. Its other rules need an administrator, and these do not. */
-  const protectedChecks = (repo: string, hostname: string, branch: string): string[] => {
-    try {
+  const protectedChecks = (repo: string, hostname: string, branch: string): string[] =>
+    orNone(branch, [], () => {
       const { protection } = JSON.parse(
         call(
           ['api', `repos/${repo}/branches/${encodeURIComponent(branch)}`, '--hostname', hostname],
@@ -119,10 +132,7 @@ export function githubMerge(
         ),
       ) as { protection?: { required_status_checks?: { contexts?: string[] } } }
       return protection?.required_status_checks?.contexts ?? []
-    } catch {
-      return []
-    }
-  }
+    })
   const pullOf = (url: string) => {
     const place = placeOf(url)
     const { owner, name, number, hostname } = place
@@ -138,7 +148,12 @@ export function githubMerge(
   /** What a person has to look for when the host only says that it is blocked. */
   const ruleOf = (repo: string, hostname: string, pull: RawPull): string => {
     if (pull.reviewDecision === 'CHANGES_REQUESTED') return 'a reviewer asked for changes'
-    const rules = rulesOf(repo, hostname, pull.baseRefName)
+    let rules: Rule[] = []
+    try {
+      rules = rulesOf(repo, hostname, pull.baseRefName)
+    } catch {
+      // It is blocked already, and this only puts the reason in better words.
+    }
     const owners = rules.some(({ parameters }) => parameters?.require_code_owner_review)
     if (pull.reviewDecision === 'REVIEW_REQUIRED')
       return owners

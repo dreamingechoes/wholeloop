@@ -86,6 +86,10 @@ if (args[0] === 'api' && args[1].includes('/commits/')) {
   console.log(JSON.stringify([{ [key]: deployment[key] || [] }]))
   process.exit(0)
 }
+if (args[0] === 'api' && args[1].includes('/actions/runs?')) {
+  console.log(JSON.stringify([{ workflow_runs: [] }]))
+  process.exit(0)
+}
 if (args[0] === 'pr' && args[1] === 'list') { console.log(process.env.FAKE_GH_EXISTING || '[]'); process.exit(0) }
 if (args[0] === 'pr' && args[1] === 'create') {
   const failOnce = process.env.FAKE_GH_CREATE_FAIL_ONCE

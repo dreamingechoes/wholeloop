@@ -122,6 +122,8 @@ An invented project, with your settings. Nothing of yours is changed.
   It is given to somebody else before the merge          stopped, nothing merged
   wl is killed after the merge, before it is recorded    merged once, and recorded
   The checks of the pull request fail                    nothing went further than the draft
+  Another check comes after the first ones, and fails    nothing merged
+  The main branch fails some time after the merge        you would be told
   The deployment of a merge ends well                    its release was recorded
   The deployment of a merge fails                        no release recorded, and you would be told
   The numbers of a rollout are good                      it went to 50%, and no further
@@ -136,7 +138,7 @@ Your own commands, only to read:
 Your own commands that change something, as they would run. None of them ran:
   flag.search  flags set search --percent 50 --only-from 10
 
-14 of 14 as it should. 17 s, no model used.
+16 of 16 as it should. 30 s, no model used.
 ```
 
 - **What is yours:** the settings that say how much is asked of a change and what stays with you, the angles that you wrote,
@@ -153,7 +155,7 @@ Your own commands that change something, as they would run. None of them ran:
 When something is not as it should, the exit code is 1, and it says what was expected, what happened and which point to leave
 out of the grant until it is corrected. A command of yours that gives no answer counts as well.
 
-The result is kept with the grant, the settings and the version that it is about. `wl policy show` says `Tried today, 14 of 14
+The result is kept with the grant, the settings and the version that it is about. `wl policy show` says `Tried today, 16 of 16
 as it should`, or which of the three changed since then. Dates, tokens, time and runs do not count as a change of the grant.
 
 A team can ask for it. With this setting, a grant that goes further than a draft is refused until a trial of the same grant,
@@ -729,11 +731,13 @@ At each pass, the factory looks at the pull requests that it left ready, the old
 | --- | --- |
 | The checks that count ended and passed on the reviewed commit | It waits. A check that failed gets [a follow-up](#get-a-draft-to-green) |
 | At least one check passed | It is yours. A policy never merges without one |
+| The code host says which checks it requires, or the same finished list is there in two passes in a row | It waits, because a host lists some checks when others have ended. A workflow that began and has not listed its checks counts as one that has not ended |
 | The branch has the last commits of the default branch | It brings them in and checks again, and reviews again when that changed the files of the change |
 | The review reached its minimum on those files, and nothing is open | It is yours |
 | Its task is still open and [asks for the same](#look-at-the-task-again-before-others-see-the-work) | It is yours, with what changed. If the task cannot be read now, it waits |
 | It does not [alter its own checks](#a-change-that-alters-its-own-checks), or you allowed that | It is yours, with what it alters |
 | The code host lets it merge: approvals, code owners, rules, no conflict | It is yours, and `wl` says which rule |
+| The rules of the branch can be read | It waits and says so. Rules that cannot be read are never taken for no rules, and a grant with `merge` is refused until they can |
 | The day has a merge left | It goes on the next day, in UTC |
 
 The rules of the repository always win. `wl` never asks for the merge of an administrator, and never changes a
@@ -749,6 +753,11 @@ merge train on GitLab, the change takes its place there, and `wl` follows it.
 | It fails, and the commit before had passed | Takes nothing new, opens a draft that takes the change back, and tells you |
 | It fails, and the commit before had not passed | Takes nothing new and tells you. It takes nothing back |
 
+A check can still arrive after the others passed, such as the one of a deployment. So `wl` goes on looking at that commit for
+`merge-watch` minutes, 60 by default, and a check that fails in that time is treated in the same way. The next merge and the
+release do not wait for it. If the change was released already, its rollout stops where it is. After that time nobody
+looks at that merge again, and `0` looks only once.
+
 It goes on when the branch passes again, or when you say so with `wl factory start`. Merging the draft that goes back is
 yours. With `--revert` in the grant, the policy merges it too, when its checks pass and it leaves exactly the files that
 passed before.
@@ -761,13 +770,25 @@ which policy merged it and with what evidence, and that no person read the chang
 when you want to go on with the release, or [the policy does it](#release-and-widen-with-nobody-there).
 
 **How to stop it.** `wl factory stop` ends the factory, and `wl policy revoke` takes the grant away. Both also stop a merge
-that was not asked for yet. A repository can forbid it for everybody, whatever a policy says:
+that was not asked for yet: `wl` looks once more [just before each action](#the-last-look-before-each-action). A repository can forbid it for everybody, whatever a policy says:
 
 ```sh
 wl config set policy-person merge --shared
 ```
 
 This never covers a pull request that `wl` did not build, the proposals of maintenance and of signals, or a deployment.
+
+### The last look before each action
+
+Reading a code host, a tracker or a number takes time, and you can change your mind meanwhile. So `wl` reads the policy, the
+decisions that you kept and the state of the factory again just before everything that others see: a merge, taking one back,
+a release, a step of a flag, a card, a task and a comment. When one of them no longer allows it, nothing is done, and the next pass decides again from what is there.
+
+Two things go on after `wl factory stop`: a flag goes back when its numbers say that there is harm, and work that was
+active ends on its integration branch. The cards and the comments of that work wait, and the factory writes them when you start it again.
+
+What is going to be done is written down first. If `wl` ends in the middle, the next pass looks at what the host has before
+it asks again, so a merge, its comment and the change that takes it back happen once.
 
 ### Release and widen with nobody there
 
@@ -1029,7 +1050,7 @@ wl config set queue-assigned take
 
 ### Stop and report
 
-Use `wl factory stop` to stop taking items while active work finishes.
+Use `wl factory stop` to stop taking items while active work finishes. Its cards and comments wait until the factory starts again.
 `wl factory report [--since <date>] [--json]` shows the recorded endpoint and
 pull request, decisions with their evidence, stops and cost. `wl status`
 shows the current factory state. A changed queue binding needs a fresh grant.

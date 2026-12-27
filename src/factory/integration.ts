@@ -9,7 +9,7 @@ import type { Io } from '../cli/io.js'
 import { hostFor } from '../hosts/index.js'
 import { trackerReference } from '../plan/issue.js'
 import { authorize, checkedDiff, proof, reviewedTree } from '../policy/decision.js'
-import { activePolicy, ask, type Policy } from '../policy/policy.js'
+import { ask, type Policy } from '../policy/policy.js'
 import { readPrStatus } from '../pr/status.js'
 import {
   contains,
@@ -22,6 +22,7 @@ import {
 import { program } from '../shared/program.js'
 import { listRuns } from '../state/runs.js'
 import { appendEvent } from '../state/store.js'
+import { type Looks, lastLook } from './last-look.js'
 
 const branchRef = (name: string) => `refs/heads/${name}`
 const originRef = (name: string) => `refs/remotes/origin/${name}`
@@ -50,8 +51,14 @@ function target(root: string, grant: Policy, env: NodeJS.ProcessEnv) {
   return { branch, main }
 }
 
+function requireLook(at: Looks, grant: Policy, before: 'integration' | 'publication') {
+  const refused = lastLook(at, grant, 'integration')
+  if (refused) ask(`${refused} before ${before}.`)
+}
+
 function publish(
   root: string,
+  store: string,
   io: Io,
   grant: Policy,
   branch: string,
@@ -60,6 +67,7 @@ function publish(
 ) {
   const { branch: checked } = target(root, grant, io.env)
   if (checked !== branch) return ask('The integration branch changed.')
+  requireLook({ root, store }, grant, 'integration')
   execFileSync(program('git'), ['push', '--quiet', 'origin', `${commit}:${branchRef(branch)}`], {
     cwd: root,
     env: { ...io.env, GIT_TERMINAL_PROMPT: '0' },
@@ -86,9 +94,8 @@ export function prepareIntegration(root: string, store: string, io: Io, grant: P
   if (remote && !contains(root, remote, defaultHead) && !contains(root, defaultHead, remote))
     return ask(`Reconcile ${branch} and ${main} before the factory can integrate more work.`)
   const commit = remote && contains(root, defaultHead, remote) ? remote : defaultHead
-  if (activePolicy(store, root).id !== grant.id)
-    return ask('The policy changed before integration.')
-  if (commit !== remote) publish(root, io, grant, branch, commit, local)
+  requireLook({ root, store }, grant, 'integration')
+  if (commit !== remote) publish(root, store, io, grant, branch, commit, local)
   else if (commit !== local)
     git(root, ['update-ref', branchRef(branch), commit, local ?? '0'.repeat(commit.length)])
   return { branch, main, commit }
@@ -132,12 +139,11 @@ export function integrateRun(io: Io, slug: string, expected: Policy) {
     return ask('The current required CI or review feedback needs attention before integration.')
   const review = reviewedTree(context, run.committedTree, grant, io.env)
   checkedDiff(context, io, grant, run.committedTree)
-  if (activePolicy(store, root).id !== grant.id)
-    return ask('The policy changed before integration.')
+  requireLook({ root, store }, grant, 'integration')
   if (!contains(root, head, base.commit)) {
     if (!contains(root, base.commit, head))
       return ask(`Update and recheck ${run.slug} against ${base.branch}.`)
-    publish(root, io, grant, base.branch, head, base.commit)
+    publish(root, store, io, grant, base.branch, head, base.commit)
   }
   appendEvent(store, run.id, root, {
     type: 'policy.integrated',
@@ -185,8 +191,7 @@ export function integrationPullRequest(root: string, store: string, io: Io, poli
         ...new Set(items.flatMap(({ tracker }) => trackerReference(root, io.env, tracker) ?? [])),
       ].join('\n'),
     )
-    if (activePolicy(store, root).id !== policy.id)
-      return ask('The policy changed before publication.')
+    requireLook({ root, store }, policy, 'publication')
     const open = existing[0]
     if (open) {
       host.editBody(open.number, file, 20_000)

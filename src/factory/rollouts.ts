@@ -11,7 +11,7 @@ import { readOutcome } from '../outcome/document.js'
 import { initiativeComplete } from '../plan/initiative.js'
 import { baselineProblem, readPrdFields } from '../plan/prd-fields.js'
 import { keptPoints, laterProof } from '../policy/later.js'
-import { activePolicy, type Policy } from '../policy/policy.js'
+import type { Policy } from '../policy/policy.js'
 import { releasePlan } from '../release/launch.js'
 import { writeReleaseSection } from '../release/sections.js'
 import { criteriaFor, derivedExit, preventsWidening } from '../rollout/criteria.js'
@@ -41,6 +41,7 @@ import {
   readRun,
   writeRepositoryState,
 } from '../state/store.js'
+import { lastLook } from './last-look.js'
 import { factoryPreference } from './settings.js'
 import type { Notice } from './tell.js'
 import { cause, type Factory } from './work.js'
@@ -181,7 +182,16 @@ class Follow {
    * this has just read the flag at `from`, and nothing goes between the two.
    */
   private async apply(pending: PendingRollout, from: number, tries = 2): Promise<string | null> {
-    const { root, io } = this.place
+    const { root, io, notes } = this.place
+    const refused = lastLook(
+      this.place,
+      this.grant,
+      pending.decision === 'rollback' ? 'flag back' : 'flag',
+    )
+    if (refused) {
+      notes.push(`${this.state.flag} was not taken to ${pending.percent}%. ${refused}.`)
+      return null
+    }
     // A new grant can have another command, and only the one that the person read last runs.
     const change = flagChange(this.state.flag, pending.percent, this.binding, from)
     const result = await runCommand(change, {
@@ -296,14 +306,12 @@ class Follow {
     const id = newRunId('rollout')
     const found = await this.read(id)
     const moved = this.moved(found)
-    // The person can also take the grant away in that time.
-    const current = activePolicy(store, root)
-    if (
-      current.id !== this.grant.id ||
-      !current.expose ||
-      keptPoints(root, store).includes('expose')
-    )
+    // The person can also take the grant away in that time, and then nothing is written down either.
+    const refused = lastLook(this.place, this.grant, decision === 'rollback' ? 'flag back' : 'flag')
+    if (refused) {
+      this.place.notes.push(`${this.state.flag} was not taken to ${percent}%. ${refused}.`)
       return null
+    }
     const bindings = resolveBindings(root, store)
     if (moved && decision === 'widen') return this.hold(moved)
     const from = above(found, { percent }) ? found.percent : recordedPercent(seen)

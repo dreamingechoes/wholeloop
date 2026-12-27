@@ -92,7 +92,13 @@ if (path === 'issues/42') {
       }),
     )
 } else if (path === '') {
-  console.log(JSON.stringify(merging.project ?? {}))
+  const { unread, ...project } = merging.project ?? {}
+  console.log(
+    JSON.stringify({
+      ...(unread ? {} : { only_allow_merge_if_pipeline_succeeds: false }),
+      ...project,
+    }),
+  )
 } else if (path === 'merge_requests/7/merge' && body) {
   if (body.sha !== mr.sha) {
     console.error('glab: SHA does not match HEAD of source branch (HTTP 409)')

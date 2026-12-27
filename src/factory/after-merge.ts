@@ -9,10 +9,12 @@ import { contains, fetchBranch, revision, treeOf } from '../shared/git.js'
 import { readIntake } from '../state/intake.js'
 import type { RunState } from '../state/project.js'
 import { appendEvent } from '../state/store.js'
+import { lastLook } from './last-look.js'
 import { hostWords, type Merge, type Merged, mergedRuns, mergePass, settleMerges } from './merge.js'
 import type { Pulls } from './pulls.js'
-import { openRevert } from './revert.js'
+import { Held, openRevert } from './revert.js'
 import { factoryPreference } from './settings.js'
+import { unsettledChecks } from './settled.js'
 import type { Notice } from './tell.js'
 import type { Factory } from './work.js'
 
@@ -31,6 +33,10 @@ const headOf = (root: string, branch: string) => revision(root, `refs/remotes/or
 export const broken = (merge: Merge | undefined): merge is Merge =>
   merge?.pipeline === 'failed' && !merge.over
 export const watching = ({ commit, pipeline }: Merge): boolean => Boolean(commit && !pipeline)
+/** A host can list another check some time after the others passed, such as a deployment. */
+const watchedStill = ({ pipeline, checkedAt, over }: Merge, now: number, watch: number): boolean =>
+  Boolean(pipeline && pipeline !== 'failed' && checkedAt && !over) &&
+  now - Date.parse(checkedAt ?? '') < watch
 
 /** Why nothing new starts after a merge that failed, in the words that the person reads. */
 export function brokenPause(runs: readonly RunState[]) {
@@ -63,6 +69,11 @@ function mergeRevert(
 ) {
   const { revert, branch, base } = merge
   if (!revert || !grant.merge?.revert || keptPoints(root, store).includes('merge')) return
+  const refused = () => {
+    const why = lastLook({ root, store }, grant, 'revert')
+    if (why) notes.push(`${revert.url} was not merged. ${why}.`)
+    return Boolean(why)
+  }
   const host = hostFor(root, io.env, revert.url)
   const left = (why: string) => notes.push(`${revert.url} waits for you: ${why}.`)
   const main = headOf(root, branch)
@@ -80,6 +91,7 @@ function mergeRevert(
   let standing = host.mergeStanding(revert.url)
   if (standing.queued) return
   if (standing.draft) {
+    if (refused()) return
     host.ready(revert.number)
     standing = host.mergeStanding(revert.url)
   }
@@ -87,24 +99,42 @@ function mergeRevert(
   if (standing.gate !== 'clear')
     return left(standing.rule ?? `the host says that it is ${standing.gate}`)
   const rules = host.mergeRules(branch)
-  host.mergeChange({
-    ...{ url: revert.url, head: revert.head, queue: rules.queue },
-    method: mergeMethodFor(root, store, rules),
+  const early = unsettledChecks({ root, store }, host, rules, {
+    ...{ url: revert.url, head: revert.head, checks: countingChecks(seen.checks) },
   })
+  if (early) return void notes.push(`${revert.url} waits: ${early}.`)
+  const method = mergeMethodFor(root, store, rules)
+  if (refused()) return
+  // The next pass looks at the host for what was asked here, whatever ends this one.
+  appendEvent(store, run.id, root, {
+    type: 'policy.revert-merging',
+    ...{ url: revert.url, head: revert.head },
+  })
+  host.mergeChange({ url: revert.url, head: revert.head, queue: rules.queue, method })
   const view = host.merge(revert)
   if (view.state === 'MERGED' && view.mergeCommit)
     appendEvent(store, run.id, root, { type: 'policy.reverted', commit: view.mergeCommit.oid })
 }
 
-async function goBack(place: Place, run: RunState, merge: Merge, grant: Policy | null) {
-  const { root, store, io } = place
+async function goBack(
+  place: Place,
+  run: RunState,
+  merge: Merge,
+  grant: Policy,
+  /** Its draft was looked at in this pass, so it can be merged in it. */
+  merges = false,
+) {
+  const { root, store, io, notes } = place
   const add = (event: Parameters<typeof appendEvent>[3]) => appendEvent(store, run.id, root, event)
   const { revert } = merge
   if (!revert) {
     if (!merge.broke || merge.notReverted) return
     try {
-      add({ type: 'policy.reverting', ...(await openRevert(root, io, run, merge)) })
+      const look = () => lastLook(place, grant, 'revert draft')
+      add({ type: 'policy.reverting', ...(await openRevert(root, io, run, merge, look)) })
     } catch (error) {
+      if (error instanceof Held)
+        return void notes.push(`The way back from ${run.slug} was not opened. ${error.message}.`)
       add({ type: 'policy.not-reverted', reason: hostWords(error) })
     }
     return
@@ -113,7 +143,7 @@ async function goBack(place: Place, run: RunState, merge: Merge, grant: Policy |
   const view = hostFor(root, io.env, revert.url).merge(revert)
   if (view.state === 'MERGED' && view.mergeCommit)
     return void add({ type: 'policy.reverted', commit: view.mergeCommit.oid })
-  if (view.state === 'OPEN' && grant) mergeRevert(place, run, merge, grant)
+  if (view.state === 'OPEN' && merges) mergeRevert(place, run, merge, grant)
 }
 
 export interface After {
@@ -122,20 +152,24 @@ export interface After {
   notices: Notice[]
 }
 
-/** Looks at every merge of the policy that has not ended. It needs no grant, because it only goes back. */
-export async function afterMerges(place: Place, grant: Policy | null, now: number): Promise<After> {
+/** Looks at every merge of the policy that has not ended, or that is still watched. */
+export async function afterMerges(place: Place, grant: Policy, now: number): Promise<After> {
   const { root, store, io, notes } = place
   const found: After = { held: false, notices: [] }
+  const watch = Number(factoryPreference(root, store, 'merge-watch')) * MINUTE
   for (const run of mergedRuns(store, root)) {
     const { policyMerge: merge } = run
-    if (!merge?.commit || !(watching(merge) || broken(merge))) continue
+    const late = Boolean(merge && watchedStill(merge, now, watch))
+    if (!merge?.commit || !(late || watching(merge) || broken(merge))) continue
     const { commit, branch, url } = merge
     const add = (event: Parameters<typeof appendEvent>[3]) =>
       appendEvent(store, run.id, root, event)
     try {
       const host = hostFor(root, io.env, url)
-      if (watching(merge)) {
+      if (late || watching(merge)) {
         const { state, contexts } = checksOf(host, commit, url)
+        // It passed before, so only a failure says something new.
+        if (late && state !== 'failed') continue
         const waited = now - Date.parse(merge.mergedAt ?? merge.at)
         if (state === 'completed')
           add({ type: 'policy.merge-checked', commit, pipeline: 'passed', checks: [] })
@@ -160,7 +194,7 @@ export async function afterMerges(place: Place, grant: Policy | null, now: numbe
             place,
             run,
             { ...merge, pipeline: 'failed', checks: contexts, ...(broke ? { broke: true } : {}) },
-            null,
+            grant,
           )
         } else {
           found.held = true
@@ -185,12 +219,12 @@ export async function afterMerges(place: Place, grant: Policy | null, now: numbe
       const head = headOf(root, branch)
       // Its own pipeline can pass too, when somebody runs it again.
       if (head && checksOf(host, head, url).state === 'completed') {
-        await goBack(place, run, merge, null)
+        await goBack(place, run, merge, grant)
         add({ type: 'policy.merge-over', by: 'pipeline' })
         found.held = false
         continue
       }
-      await goBack(place, run, merge, grant)
+      await goBack(place, run, merge, grant, true)
     } catch (error) {
       found.held = true
       notes.push(`${run.slug}: ${hostWords(error)} The next pass tries again.`)

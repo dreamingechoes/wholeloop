@@ -3,11 +3,15 @@
 import { createHash, randomBytes } from 'node:crypto'
 import {
   appendFileSync,
+  closeSync,
   existsSync,
+  fstatSync,
   linkSync,
   mkdirSync,
+  openSync,
   readdirSync,
   readFileSync,
+  readSync,
   renameSync,
   rmSync,
   writeFileSync,
@@ -31,6 +35,7 @@ export interface RepoEntry {
 const runsDir = (store: string) => join(store, 'runs')
 const runDir = (store: string, run: string) => join(runsDir(store), run)
 const eventsFile = (store: string, run: string) => join(runDir(store, run), 'events.jsonl')
+const NEWLINE = 0x0a
 const reposFile = (store: string) => join(store, 'repos.json')
 
 /** Run ids are the slug plus a short random suffix, so a slug can be reused after it is done. */
@@ -75,15 +80,40 @@ export function appendEvent(
 ): RunEvent {
   const full = fullEvent(run, repo, event, now)
   mkdirSync(runDir(store, run), { recursive: true })
-  // One whole line per append: a crash can at worst leave a partial last line, which readers skip.
-  appendFileSync(eventsFile(store, run), `${JSON.stringify(full)}\n`)
+  appendLine(eventsFile(store, run), JSON.stringify(full))
   return full
 }
 
-/** End a line that a crash cut short. The next event would otherwise join it and be lost too. */
+/** Whether a crash cut the last line of a file short. Only its last byte is read, at every append. */
+function endsOpen(file: string): boolean {
+  let open: number
+  try {
+    open = openSync(file, 'r')
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false
+    throw error
+  }
+  try {
+    const { size } = fstatSync(open)
+    const last = Buffer.alloc(1)
+    return size > 0 && readSync(open, last, 0, 1, size - 1) === 1 && last[0] !== NEWLINE
+  } finally {
+    closeSync(open)
+  }
+}
+
+/**
+ * One whole line in one write, so that a crash can at worst cut the last one. It is ended here before
+ * the next, which would otherwise join it and be lost too.
+ */
+function appendLine(file: string, line: string): void {
+  appendFileSync(file, `${endsOpen(file) ? '\n' : ''}${line}\n`)
+}
+
+/** Ends a line that a crash cut short, before somebody reads what comes after it. */
 export function closePartialEvent(store: string, run: string): void {
   const file = eventsFile(store, run)
-  if (!readFileSync(file, 'utf8').endsWith('\n')) appendFileSync(file, '\n')
+  if (endsOpen(file)) appendFileSync(file, '\n')
 }
 
 export interface InvalidEvent {
@@ -360,6 +390,7 @@ const REPOSITORY_STATES = [
   'setup',
   'rollouts',
   'learning',
+  'checks',
 ] as const
 type RepositoryState = (typeof REPOSITORY_STATES)[number]
 
@@ -419,8 +450,5 @@ export function appendWatchEvent(
 ): void {
   const directory = join(store, 'watch-logs')
   mkdirSync(directory, { recursive: true })
-  appendFileSync(
-    join(directory, `${watch}.jsonl`),
-    `${JSON.stringify(fullEvent(watch, repo, event, now))}\n`,
-  )
+  appendLine(join(directory, `${watch}.jsonl`), JSON.stringify(fullEvent(watch, repo, event, now)))
 }

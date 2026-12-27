@@ -4,7 +4,8 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { configureFactory, QUEUE } from '../../measure/smoke/factory.js'
-import { controller } from '../helpers/crash.js'
+import { listRuns } from '../../src/state/runs.js'
+import { controller, eventually } from '../helpers/crash.js'
 import { tempDir } from '../helpers/temp.js'
 import { isolatePath } from './fixture.js'
 import { watchFixture } from './watch-fixture.js'
@@ -106,4 +107,20 @@ it.concurrent('takes the mark only for this command, and asks for the grant agai
   const { output } = await t.f.command(NOW)
   expect(output).toContain('The task bindings changed')
   expect(t.asked()).toEqual([])
+})
+
+it.concurrent('writes the comment of work that ended after a stop when the factory starts again', async () => {
+  const t = await tracker(true)
+  // The factory is stopped while its only task is being worked on.
+  const child = controller(NOW, t.f.project, t.f.env)
+  const ended = once(child, 'exit')
+  await eventually(() => listRuns(t.f.store, { repo: t.f.project }).some((run) => run.headless))
+  await t.f.scripted('factory', 'stop')
+  await ended
+  expect(t.f.runFor('31').phase).toBe('approved')
+  expect(t.asked()).toEqual([])
+  await t.f.command(NOW)
+  await t.f.command(NOW)
+  expect(t.there()).toEqual([`${t.f.runFor('31').id}:comment`])
+  expect(t.states()).toEqual(['attempted', 'sent'])
 })

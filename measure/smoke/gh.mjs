@@ -260,6 +260,18 @@ async function reply({ args, env, cwd }, { print, complain, exit }) {
     })
   }
   if (command === 'api') {
+    // The code host has an answer for everything else, and not for the rules of the branch.
+    if (merging.unread && /\/branches\//.test(args[1])) {
+      complain(`gh: ${merging.unread}`)
+      exit(1)
+    }
+    // The workflows that began on a commit, before they list a check.
+    const started = /\/actions\/runs\?head_sha=([0-9a-f]+)$/.exec(args[1])?.[1]
+    if (started) {
+      const names = feedback?.started?.[started] ?? feedback?.started?.default ?? []
+      print(JSON.stringify([{ workflow_runs: names.map((name) => ({ name, status: 'queued' })) }]))
+      exit(0)
+    }
     if (/\/rules\/branches\//.test(args[1])) {
       print(JSON.stringify([merging.rules ?? []]))
       exit(0)
@@ -303,7 +315,12 @@ async function reply({ args, env, cwd }, { print, complain, exit }) {
       exit(0)
     }
     if (args[1].includes('/issues/') && args[1].endsWith('/comments')) {
-      print(JSON.stringify([feedback?.comments ?? []]))
+      const written = `${file}.comments`
+      const own =
+        merging.shows && existsSync(written)
+          ? [{ id: 9, body: readFileSync(written, 'utf8'), created_at: '2026-01-01T00:00:00Z' }]
+          : []
+      print(JSON.stringify([[...(feedback?.comments ?? []), ...own]]))
       exit(0)
     }
     if (args[1].includes('/pulls/') && args[1].endsWith('/comments')) {

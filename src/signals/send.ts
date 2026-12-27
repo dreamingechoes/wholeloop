@@ -119,6 +119,15 @@ export function destinationOf(
   }
 }
 
+/** Who sends a task that no person sends: its policy, and why it cannot be sent now. */
+export interface BySelf extends Pick<Policy, 'task'> {
+  look(): string | null
+}
+export const requireLook = (by: BySelf | undefined) => {
+  const refused = by?.look()
+  if (refused) throw refuse(`${refused}.`, 'see wl policy show.')
+}
+
 /** Put a task that exists in the queue, with the name that the team gave to that state. */
 export async function queueTask(
   { root, store }: Place,
@@ -128,11 +137,14 @@ export async function queueTask(
     unbound: 'It has a task already.',
     failed: 'The next reading tries again.',
   },
+  by?: BySelf,
 ): Promise<string | null> {
   const name = cardNames(root, store).queued
   const command = moveBinding(root, store)
   if (!name || !command)
     return `${texts.unbound} To put it in the queue, bind tasks.move and name the state with wl config set queue-states "queued=Ready".`
+  const refused = by?.look()
+  if (refused) return `Its task did not move to ${name}. ${refused}.`
   const { exitCode, timedOut } = await runCommand(command.source, {
     cwd: root,
     timeoutMs: 30_000,
@@ -199,7 +211,7 @@ async function make(
   destination: Destination,
   env: NodeJS.ProcessEnv,
   now: number,
-  grant?: Pick<Policy, 'task'>,
+  by?: BySelf,
 ): Promise<string> {
   const { shown, record, text } = textOf(place, source, id, env, now)
   const { name } = source
@@ -225,6 +237,7 @@ async function make(
   await keep(task)
   // The clock of the host can be behind this one.
   const found = before ? destination.find(task.mark, Date.parse(task.created) - HOUR) : null
+  if (!found) requireLook(by)
   const again = record.tasks.filter((old) => old.id === id && old.mark !== task.mark).length
   const url =
     found ??
@@ -234,7 +247,7 @@ async function make(
     }))
   const made: Task = { ...task, state: 'done', url }
   await keep(made)
-  const seen = await seeTask({ ...place, env, grant }, { url, title: task.title }, false)
+  const seen = await seeTask({ ...place, env, grant: by }, { url, title: task.title }, false)
   await keep({ ...made, seen })
   return url
 }
@@ -256,8 +269,7 @@ export async function sendDeserving(
   env: NodeJS.ProcessEnv,
   now: number,
   notes: string[],
-  /** The policy that sends them, when no person does. */
-  grant?: Pick<Policy, 'task'>,
+  by?: BySelf,
 ): Promise<Sent[]> {
   const { name, rules } = source
   const sent: Sent[] = []
@@ -294,13 +306,13 @@ export async function sendDeserving(
         const item = record?.items.find(({ id }) => id === shown.id)
         const own = item && ownTask(place.root, env, item)
         if (own) {
-          const problem = await queueTask(place, env, own)
+          const problem = await queueTask(place, env, own, undefined, by)
           if (problem) {
             say(`${shown.id}: ${problem}`)
             continue
           }
           const at = new Date(now).toISOString()
-          const reader = { ...place, env, grant }
+          const reader = { ...place, env, grant: by }
           const queued = cardNames(place.root, place.store).queued ?? ''
           // Without its address, no later pass can look again.
           const seen = await seeCard(reader, { id: own.id, url: own.url ?? '' }, queued, !own.url)
@@ -329,7 +341,7 @@ export async function sendDeserving(
           say(`${destination.none} Its signals stay in wl signals.`)
           break
         }
-        const url = await make(place, source, shown.id, destination, env, now, grant)
+        const url = await make(place, source, shown.id, destination, env, now, by)
         if (destination.public && !sent.some(({ queued }) => !queued)) say(PUBLIC)
         sent.push({ source: name, id: shown.id, url })
       }

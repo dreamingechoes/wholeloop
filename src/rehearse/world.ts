@@ -54,7 +54,8 @@ export interface World extends Invented {
   /** Somebody else takes the task. With settings that allow it, only a closed one is over. */
   giveAway(after: Change): void
   numbers(values: Record<string, string>): void
-  pipeline(says: { checks?: string; main?: string }): void
+  /** What the host says of the checks. `requires` are the names that the branch asks for, and `late` is one more. */
+  pipeline(says: { checks?: string; main?: string; requires?: string[]; late?: string }): void
   /** Happens once, the next time that somebody asks for that change. */
   fault(name: `ends-${Change}` | `loses-${Change}` | `lowers-${'number' | 'change'}`): void
   /** What the script that plays the model writes in the plan. */

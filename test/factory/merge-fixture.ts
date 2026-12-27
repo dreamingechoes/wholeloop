@@ -22,18 +22,22 @@ export async function merging(queue: (typeof QUEUE)[number][] = [QUEUE[0]], ...p
   const file = f.env.WL_SMOKE_FEEDBACK as string
   let answer: Record<string, unknown> = {}
   /** What the code host answers from now on. Each call changes only what it names. */
-  const host = (given: { checks?: string[] } & Record<string, unknown> = {}) => {
-    const { checks, ...rest } = given
+  const host = (
+    given: { checks?: string[]; merging?: Record<string, unknown> } & Record<string, unknown> = {},
+  ) => {
+    const { checks, merging, ...rest } = given
     answer = {
       ...answer,
       ...rest,
+      // Without a required check, a finished list is believed only in the second pass that reads it.
+      ...(merging ? { merging: { required: ['test-1'], ...merging } } : {}),
       ...(checks
         ? { nextChecks: checks.map((bucket, index) => check(bucket, `test-${index + 1}`)) }
         : {}),
     }
     writeFileSync(file, JSON.stringify(answer))
   }
-  host({ checks: ['pass'], commits: { default: 'success' } })
+  host({ checks: ['pass'], merging: {}, commits: { default: 'success' } })
   let now = Date.now()
   const lines = (path: string) => {
     try {

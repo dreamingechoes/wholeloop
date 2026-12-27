@@ -102,7 +102,24 @@ it('merges a change on GitLab with nobody there', async () => {
     ...['policy', 'grant', '--review', 'angles', '--runs', '4', '--hours', '1,2'],
     ...['--paths', 'titles.js,titles.test.js', ...MERGE],
   )
+  // Somebody who can only look gets the project without its settings.
+  const unread = (project: object) =>
+    lab.answer({
+      pipeline: { id: 19 },
+      jobs: [{ id: 1, name: 'tests', stage: 'test', status: 'success', allow_failure: false }],
+      merging: { status: 'mergeable', project: { squash_option: 'always', ...project } },
+    })
   await f.pass()
+  unread({ unread: true })
+  const { factory } = await f.pass()
+  expect(factory.notes.join('\n')).toContain('The rules of the project could not be read')
+  await expect(
+    f.scripted('policy', 'grant', '--review', 'angles', '--runs', '4', ...MERGE),
+  ).rejects.toThrow('The rules of the project could not be read')
+  unread({})
+  await f.pass()
+  // The project requires no pipeline, so the same list has to be there twice.
+  expect(f.run().policyMerge).toBeUndefined()
   await f.pass()
   await f.pass()
   const { policyMerge: merge, commit } = f.run()
