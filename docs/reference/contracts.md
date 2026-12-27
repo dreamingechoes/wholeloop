@@ -1,0 +1,29 @@
+# JSON contracts
+
+What a script can read from wl, and how it changes between versions.
+
+## Schemas and versions
+
+Commands with `--json` print one object, identified by its `schema` field, such as
+`wholeloop/status@2` or `wholeloop/error@1`. The package ships the matching JSON Schemas
+under [`schemas/`](../../schemas/), one file per versioned name. A schema describes every field
+that version can emit, including which ones may be absent.
+
+Adding an optional field keeps the version. Removing or renaming a field, or changing its
+type or meaning, requires the next version. A command may offer both versions for one
+release when a consumer needs time to switch. Readers can ignore optional fields introduced
+after the schema copy they use.
+
+New events use `wholeloop/event@2`, which adds the `kept` sensitivity result. Existing
+`wholeloop/event@1` lines remain readable against their original schema. If a line fails validation, it is skipped during
+projection. `wl status` and `wl doctor` report the run and line, also under `invalidEvents`
+in JSON. An incomplete final line from an interrupted append is tolerated.
+
+Run `npm run schemas` after changing a contract. The gate checks the published files against
+their declarations and compares them with committed versions.
+
+<!-- navigation: npm run docs writes it -->
+
+---
+
+[← Files](files.md) · [All the pages](../README.md) · [Write a recipe →](../extending/recipe.md)

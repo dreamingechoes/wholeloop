@@ -29,7 +29,7 @@ it('reads the errors of the period, and says when the tracker refuses', async ()
   await once(server, 'listening')
   const address = server.address()
   if (!address || typeof address === 'string') throw new Error('Expected a loopback port.')
-  const guide = readFileSync('docs/extending.md', 'utf8')
+  const guide = readFileSync('docs/extending/errors-and-signals.md', 'utf8')
   const script =
     /```js\n(#!\/usr\/bin\/env node\n\/\/ Prints the errors of a period[\s\S]+?)```/.exec(
       guide,

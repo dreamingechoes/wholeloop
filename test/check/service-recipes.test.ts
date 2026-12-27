@@ -422,7 +422,7 @@ const GIVEN = {
 }
 
 /** The one that the guide writes for an invented tracker has the same cases as the shipped ones. */
-const guide = readFileSync('docs/extending.md', 'utf8')
+const guide = readFileSync('docs/extending/recipe.md', 'utf8')
 const [, written = ''] = /<!-- example: recipe -->\s*```json\n(.*?)\n```/s.exec(guide) ?? []
 const EXAMPLE = 'the example of the guide'
 SERVICES[EXAMPLE] = {
@@ -481,10 +481,10 @@ const printed = (output: string) => {
   }
 }
 
-const extending = guide.slice(guide.indexOf('### Every part of the work'))
+const extending = guide.slice(guide.indexOf('## Every part of the work'))
 it('names every recipe in the table of the guide, and only once', () => {
   const table = extending.slice(0, extending.indexOf('\n## '))
-  const named = [...table.matchAll(/\]\(\.\.\/recipes\/([a-z-]+)\/recipe\.json\)/g)]
+  const named = [...table.matchAll(/\]\(\.\.\/\.\.\/recipes\/([a-z-]+)\/recipe\.json\)/g)]
   expect(named.map(([, name]) => name).sort()).toEqual(readdirSync('recipes').sort())
   for (const line of table.split('\n').filter((one) => one.includes('/recipe.json)')))
     expect(line.split('|').length, line).toBe(6)

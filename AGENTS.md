@@ -7,6 +7,8 @@ repository's own checks, commit exactly what passed, open a pull request. Read i
 
 - `src/` the `wl` core (TypeScript). `skills/` client-neutral skills. `adapters/<client>/` the only
   place that may know about a specific client. `measure/` live measurement, not shipped.
+- `docs/` the documentation. `docs/README.md` lists every page in its order, and
+  `docs/contributing/documentation.md` says how to write one. `npm run docs` writes the links between them.
 - Plans, tasks and decisions are GitHub issues, milestones and the wholeloop Project. Read an issue
   with `gh issue view <n>`. Decisions carry the `type: decision` label.
 

@@ -143,7 +143,8 @@ if (args[0] === 'inspect') console.log('exited:125:')
 })
 
 it('gives the token of a private registry to the setup alone, as the guide says', async () => {
-  const guide = readFileSync('docs/extending.md', 'utf8').split('### Container')[1] ?? ''
+  const guide =
+    readFileSync('docs/extending/environments.md', 'utf8').split('### Container')[1] ?? ''
   const wrapper = /```sh\n([\s\S]*?)\n```/.exec(guide)?.[1] ?? ''
   const f = fixture({ '.wholeloop/run-container.sh': wrapper })
   const log = join(f.bin, 'docker.log')
@@ -175,7 +176,8 @@ it('gives the token of a private registry to the setup alone, as the guide says'
 })
 
 it('runs the documented remote wrapper against a disposable fixture host', async () => {
-  const guide = readFileSync('docs/extending.md', 'utf8').split('### Remote host')[1] ?? ''
+  const guide =
+    readFileSync('docs/extending/environments.md', 'utf8').split('### Remote host')[1] ?? ''
   const recipe = /```json\n([\s\S]*?)\n```/.exec(guide)?.[1] ?? ''
   const wrapper = /```sh\n([\s\S]*?)\n```/.exec(guide)?.[1] ?? ''
   const f = fixture({

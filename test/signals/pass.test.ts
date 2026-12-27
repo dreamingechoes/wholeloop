@@ -110,7 +110,7 @@ it('leaves the task of a signal in the queue for the person', async () => {
 })
 
 it('runs the source of the extending guide that reads a log file', async () => {
-  const guide = readFileSync('docs/extending.md', 'utf8')
+  const guide = readFileSync('docs/extending/errors-and-signals.md', 'utf8')
   const script = /```js\n(import [\s\S]+?)```/.exec(
     guide.slice(guide.indexOf('## Write a source of signals')),
   )?.[1]

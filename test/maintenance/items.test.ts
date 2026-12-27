@@ -49,10 +49,8 @@ it('finds the type and the criteria that a policy needs', () => {
 })
 
 it('runs the routine of the extending guide, whose criterion a check can use', async () => {
-  const guide = readFileSync('docs/extending.md', 'utf8')
-  const script = /```js\n(import [\s\S]+?)```/.exec(
-    guide.slice(guide.indexOf('## Write a maintenance routine')),
-  )?.[1]
+  const guide = readFileSync('docs/extending/routine.md', 'utf8')
+  const script = /```js\n(import [\s\S]+?)```/.exec(guide)?.[1]
   const marked = (date: string) => `// Remove after ${date}: the old titles.\n`
   const f = maintained({
     'scripts/expired.mjs': script ?? '',

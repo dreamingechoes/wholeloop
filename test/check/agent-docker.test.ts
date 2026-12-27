@@ -163,7 +163,8 @@ it('lets only the named addresses through its proxy', async () => {
 })
 
 it('is a script that a shell without extensions reads, and so is the one of the guide', () => {
-  const guide = readFileSync('docs/extending.md', 'utf8').split('### Your own wrapper')[1] ?? ''
+  const guide =
+    readFileSync('docs/extending/environments.md', 'utf8').split('### Your own wrapper')[1] ?? ''
   const own = /```sh\n([\s\S]*?)\n```/.exec(guide)?.[1] ?? ''
   expect(own).toContain('WHOLELOOP_WRITE')
   for (const script of [source('none'), own])

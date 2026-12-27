@@ -30,7 +30,7 @@ it('creates the board and updates it, also when the first run was not recorded',
   await once(server, 'listening')
   const address = server.address()
   if (!address || typeof address === 'string') throw new Error('Expected a loopback port.')
-  const guide = readFileSync('docs/extending.md', 'utf8')
+  const guide = readFileSync('docs/extending/board.md', 'utf8')
   const script =
     /```js\n(#!\/usr\/bin\/env node\n\/\/ Creates or updates the board[\s\S]+?)```/.exec(guide)?.[1]
   const f = await fixture()

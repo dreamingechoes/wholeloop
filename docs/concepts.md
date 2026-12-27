@@ -1,9 +1,9 @@
-# Philosophy and concepts
+# Concepts
 
 wholeloop accompanies a change from the first question to what the team learns after it ships.
 A person's judgment remains central while deterministic commands record what actually happened.
-The [loop guide](loop.md) describes the phases, and [autonomy](autonomy.md) describes the decisions
-that a person can explicitly delegate.
+The [steps](README.md#the-steps) take a change there, and a [policy](guides/policy.md) says which
+decisions a person delegates.
 
 ## Principles
 
@@ -64,7 +64,7 @@ prints its location; `wl status --json` exposes the recorded state.
 
 The directory of one piece of work, with its working documents and related artifacts. It is in the
 person's own folder, or in the repository when they
-[choose that layout](loop.md#where-everything-lives). `wl open <slug>` prints it.
+[choose that layout](reference/files.md#where-everything-lives). `wl open <slug>` prints it.
 
 ### Worktree
 
@@ -287,3 +287,9 @@ A command or artifact written for the person to carry out, such as a flag change
 ### Budget
 
 The permitted output tokens or elapsed time of a research, plan, run or day, measured from the recorded costs.
+
+<!-- navigation: npm run docs writes it -->
+
+---
+
+[← Getting started](getting-started.md) · [All the pages](README.md) · [Research a question →](steps/research.md)
