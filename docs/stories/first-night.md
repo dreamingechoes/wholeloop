@@ -170,6 +170,9 @@ Factory stopped. Intake stopped at the person’s request.
   result decided by policy policy-4c21d7. Review by angles 10, 10, 10, 10, minimum 8. No person read
   the change. Passing attempt 1 for tree 9f2c41b07d6e58a3c1b4f0927ae6d85b3c7f1e02.
 …
+Escalations:
+- invoices-show-month-as-number (question): waited 14m, answered. Should the month have its whole
+  name?
 Not now:
   32  Show the time of a payment: of kind feature, which is not a kind of work, and the policy
       covers fix

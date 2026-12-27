@@ -3,6 +3,7 @@
 import { rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, it, vi } from 'vitest'
+import { readRun } from '../../src/state/store.js'
 import { eventually } from '../helpers/crash.js'
 import * as project from './examples-project.js'
 import {
@@ -80,18 +81,22 @@ describe('the stories', () => {
     const f = await alone('invoices-show-month-as-number')
     await f.wl('wl factory next')
     f.write('question', 'Should the month have its whole name?')
-    /** Waits until the watch ends the run for this. A watch sleeps, so the clock has to move. */
-    const stops = (reason: string) =>
+    /** Waits for the watch. It sleeps between two looks, so the clock has to move, and only a little. */
+    const until = (done: () => boolean) =>
       eventually(() => {
-        f.pass(100)
-        return f.work('invoices-show-month-as-number')?.headless?.stop?.reason === reason
-      }, 20 * MINUTE)
-    const watch = f.wl('wl factory --watch --interval 0.001')
-    await stops('person')
+        f.pass(10)
+        return done()
+      }, 3 * MINUTE)
+    const run = () => f.work('invoices-show-month-as-number')
+    const watch = f.wl('wl factory --watch --interval 0.0001')
+    // It tells the person at the look after the question, and the report says how long it waited.
+    await until(() =>
+      readRun(f.store, run()?.id ?? '').some(({ type }) => type === 'factory.escalated'),
+    )
     await f.wl('wl status invoices-show-month-as-number')
     rmSync(join(f.bin, 'question'))
     await f.wl('wl answer invoices-show-month-as-number "Yes, with its whole name"')
-    await stops('endpoint')
+    await until(() => run()?.headless?.stop?.reason === 'endpoint')
     await f.wl('wl factory stop')
     await watch
     await f.wl('wl factory report')

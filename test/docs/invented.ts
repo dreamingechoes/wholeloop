@@ -2,7 +2,7 @@
 // No model takes part: a script plays it.
 import { mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
 import { delimiter, dirname, join, resolve } from 'node:path'
-import { afterEach, beforeEach, expect, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, expect, vi } from 'vitest'
 import { writeExecutable } from '../../measure/smoke/executable.js'
 import { shownExamples } from '../../scripts/page-text.mjs'
 import { look } from '../../src/cli/look.js'
@@ -33,7 +33,8 @@ export function shownIn(which: 'stories' | 'reference'): string[] {
   return [...new Set(lines)].filter((line) => !Object.hasOwn(project.BY_HAND, line)).sort()
 }
 
-const printed: Record<string, string> = {}
+/** What each line printed first, in the test file that runs now. */
+let printed: Record<string, string> = {}
 /** Every line has its output, and it is the one that is kept in the file. */
 export function expectKept(file: string, lines: readonly string[]) {
   expect(lines.filter((line) => printed[line] === undefined)).toEqual([])
@@ -44,8 +45,14 @@ export function expectKept(file: string, lines: readonly string[]) {
   )
 }
 
-/** Every case starts at the same moment. */
+/**
+ * Every case starts at the same moment, and each file with nothing printed: two files of one worker
+ * share this module, and the same line says something else in each.
+ */
 export function atTheSameMoment() {
+  beforeAll(() => {
+    printed = {}
+  })
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date(NOW) })
   })
