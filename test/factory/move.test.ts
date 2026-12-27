@@ -2,7 +2,6 @@
 import { rmSync, writeFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 import { configureFactory, QUEUE } from '../../measure/smoke/factory.js'
-import { run } from '../../src/cli/run.js'
 import { cardLine } from '../../src/factory/move.js'
 import { cards, recorded, STATES } from './board-fixture.js'
 import { isolatePath } from './fixture.js'

@@ -21,7 +21,7 @@ import { movedLine } from '../run/escalation.js'
 import { replannedLines } from '../run/replan.js'
 import { unwrap } from '../shared/text.js'
 import type { RehearsalResult } from '../state/events.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import { parseSummary, TRY } from './summary.js'
 
 export interface PullRequest {

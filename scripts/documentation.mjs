@@ -116,6 +116,21 @@ function documents(root) {
 }
 
 const read = (root, path) => readFileSync(join(root, path), 'utf8')
+
+/** The settings that no page names as code. The generated reference has all of them, and explains none. */
+export function undocumentedSettings(root, keys) {
+  const named = new Set(
+    documents(root)
+      .filter((file) => file !== join('docs', 'commands.md'))
+      .flatMap((file) => proseLines(read(root, file)))
+      .flatMap((line) => line.match(/`[^`]+`/g) ?? [])
+      .flatMap((code) => code.split(/[^\w.-]+/)),
+  )
+  return keys
+    .filter((key) => !named.has(key))
+    .map((key) => `No page of docs/ says what the setting ${key} decides.`)
+}
+
 export function documentationProblems(root, commands, moments) {
   const problems = []
   const actual = read(root, 'docs/commands.md')

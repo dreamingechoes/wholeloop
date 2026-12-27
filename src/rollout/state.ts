@@ -2,7 +2,7 @@
 import type { rollout } from '../contracts/rollout.js'
 import type { Value } from '../contracts/schema.js'
 import type { Rollout } from '../plan/prd-fields.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import { unknownExposure } from './exposure.js'
 
 export type RolloutState = Value<typeof rollout>

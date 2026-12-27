@@ -1,10 +1,10 @@
 // The one comment that a run leaves on its tracker item. An interrupted call may have arrived, so it is
 // sent again only by a command that looks for its key before it writes (#689).
 import { agreedLines } from '../plan/proposal.js'
-import { endpoint } from '../run/drive.js'
+import { endpoint } from '../run/stage.js'
 import { lastSeen, lostAnswer, notLookedAt, record } from '../seen/record.js'
 import { runCommand } from '../shared/process.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import { findRun, listRuns } from '../state/runs.js'
 import { appendEvent, readRun, takeRepositoryTask } from '../state/store.js'
 import { onTracker } from './claims.js'

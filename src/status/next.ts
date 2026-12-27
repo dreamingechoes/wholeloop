@@ -20,7 +20,7 @@ import { conflictingRuns } from '../pr/conflicts.js'
 import { rolloutLine } from '../rollout/state.js'
 import type { ClientSession } from '../state/events.js'
 import type { GoalState } from '../state/goals.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import { listRuns } from '../state/runs.js'
 import { REHEARSAL_GAPS } from './runs.js'
 

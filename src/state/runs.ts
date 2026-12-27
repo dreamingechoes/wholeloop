@@ -3,8 +3,9 @@ import { CliError, EXIT } from '../shared/errors.js'
 import { didYouMean } from '../shared/suggest.js'
 import type { RunEvent } from './events.js'
 import { findGoal, type GoalState, readGoalState } from './goals.js'
-import { projectRun, type RunState } from './project.js'
+import { projectRun } from './project.js'
 import { movedPath, readMoves } from './repositories.js'
+import type { RunState } from './run-state.js'
 import { type InvalidEvent, listRunIds, readRun } from './store.js'
 
 /** The state of one run, with the path its repository has now. */

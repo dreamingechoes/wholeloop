@@ -2,7 +2,7 @@
 // changes nothing, so an approval that was interrupted is finished by approving once more.
 import { startingRollout } from '../rollout/state.js'
 import type { Scope, Slice } from '../state/events.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import { listRuns } from '../state/runs.js'
 import { appendEvent, newRunId, readRun, readRunFile, writeRunFile } from '../state/store.js'
 import { scopeRuns, sliceRuns } from './initiative.js'

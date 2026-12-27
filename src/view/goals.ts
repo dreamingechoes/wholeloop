@@ -2,7 +2,7 @@
 import { attemptsOf } from '../goal/attempts.js'
 import { standingText, summaryOf } from '../goal/standing.js'
 import type { GoalState } from '../state/goals.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import type { ViewGoal } from './report.js'
 import { lineOf } from './results.js'
 

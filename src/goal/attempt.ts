@@ -17,7 +17,7 @@ import {
   type GoalUnmeasured,
   listGoals,
 } from '../state/goals.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import { appendEvent } from '../state/store.js'
 import { attemptsOf } from './attempts.js'
 import { gainOf } from './gain.js'

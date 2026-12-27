@@ -7,8 +7,8 @@ import {
   type ConfigTarget,
   readProjectConfig,
   readSharedConfig,
-  SETTINGS,
 } from '../check/config.js'
+import { SETTINGS } from '../check/settings.js'
 import { dependencyPath, inside, repositoryFile } from '../rules/files.js'
 import { templates } from '../rules/inventory.js'
 import { CliError, EXIT } from '../shared/errors.js'

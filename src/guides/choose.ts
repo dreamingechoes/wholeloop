@@ -5,10 +5,10 @@ import {
   type Config,
   readProjectConfig,
   readSharedConfig,
-  settingIn,
   sharedConfigAt,
   unsharedConfig,
 } from '../check/config.js'
+import { settingIn } from '../check/settings.js'
 import { PERSONAL, REPOSITORY } from '../run/choice.js'
 import { readUserConfig } from '../state/store.js'
 import { STANDARD } from './files.js'

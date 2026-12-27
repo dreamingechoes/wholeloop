@@ -20,7 +20,7 @@ import {
   sending,
 } from '../signals/send.js'
 import { ownTask, type Place } from '../signals/sources.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import { findRun } from '../state/runs.js'
 import { appendEvent, readRunFile } from '../state/store.js'
 import { impactTable } from './impact.js'

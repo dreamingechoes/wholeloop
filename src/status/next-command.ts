@@ -1,7 +1,7 @@
 // wl next: what to do now in this repository, and the command for it.
 import { detectSession } from '../agent/session.js'
 import { setupPrompt, skillInvoker } from '../agent/skill.js'
-import { chainOn } from '../check/config.js'
+import { chainOn } from '../check/chosen.js'
 import { englishList } from '../install/client.js'
 import { blockers } from '../setup/look.js'
 import { parse } from '../shared/args.js'

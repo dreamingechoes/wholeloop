@@ -40,8 +40,8 @@ import { printJson } from '../shared/output.js'
 import { requireRoot } from '../shared/root.js'
 import type { RunEvent } from '../state/events.js'
 import { storeRoot } from '../state/location.js'
-import type { RunState } from '../state/project.js'
 import { type ReviewSession, readReviews } from '../state/reviews.js'
+import type { RunState } from '../state/run-state.js'
 import { findRun, listRuns, noRunNamed } from '../state/runs.js'
 import {
   appendEvent,

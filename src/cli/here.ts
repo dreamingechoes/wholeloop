@@ -2,7 +2,7 @@
 // wl status says it, and the next command, as wl next does.
 import { existsSync } from 'node:fs'
 import { skillInvoker } from '../agent/skill.js'
-import { chainOn } from '../check/config.js'
+import { chainOn } from '../check/chosen.js'
 import { hostFor } from '../hosts/index.js'
 import { addCheckpointProgress } from '../learn/checkpoints.js'
 import { successIn } from '../learn/decision-due.js'

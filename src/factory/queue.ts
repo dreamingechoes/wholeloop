@@ -7,7 +7,7 @@ import { runCommand } from '../shared/process.js'
 import { oneLine } from '../shared/text.js'
 import { webUrl } from '../shared/web-url.js'
 import { startsOwnWork } from '../signals/grant.js'
-import type { Queued, Task } from './order.js'
+import type { Queued } from './order.js'
 
 export type { Queued, Task } from './order.js'
 

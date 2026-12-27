@@ -3,7 +3,7 @@
 import type { maintenanceUse } from '../contracts/maintenance.js'
 import type { Value } from '../contracts/schema.js'
 import type { Policy } from '../policy/policy.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import { type Place, routinesOf, runsOf, unfinishedRuns } from './routines.js'
 
 const WEEK = 7 * 86_400_000

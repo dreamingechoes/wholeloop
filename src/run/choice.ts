@@ -5,7 +5,7 @@ import type { Kind } from '../angles/files.js'
 import type { modelStep, stepChoice } from '../contracts/headless.js'
 import type { Value } from '../contracts/schema.js'
 import { LEVELS, type Level } from '../plan/difficulty.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 
 /** The review belongs to the build step in the published records, but chooses its own model. */
 export type ModelStep = Value<typeof modelStep> | 'review'

@@ -2,8 +2,9 @@
 // project say (#641). A declared check always wins, and finding the others runs nothing.
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { type Check, configuredChecks, readConfig, settingValues } from './config.js'
+import { type Check, configuredChecks, readConfig } from './config.js'
 import { conventionsIn, type FoundCheck } from './conventions.js'
+import { settingValues } from './settings.js'
 
 export type { Check } from './config.js'
 

@@ -5,7 +5,7 @@ import { basename, sep } from 'node:path'
 import { canClean, cleanPrompt } from '../clean/repository.js'
 import { gitWorktrees, uncommittedPaths } from '../shared/git.js'
 import { worktreeDiscardNotice, worktreeRemoval } from '../shared/worktree-removal.js'
-import type { Phase, RunState } from '../state/project.js'
+import type { Phase, RunState } from '../state/run-state.js'
 import { shownPath, worktreeFolders } from '../workspace/paths.js'
 
 interface LeftoverWorktree {

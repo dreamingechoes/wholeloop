@@ -7,7 +7,7 @@ import type { Io } from '../shared/io.js'
 import { runCommand } from '../shared/process.js'
 import { withoutSecrets } from '../shared/secrets.js'
 import type { RunEvent } from '../state/events.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import { appendEvent, readRun } from '../state/store.js'
 import {
   answerNext,

@@ -7,7 +7,7 @@ import { exactLines } from '../../build/exact.js'
 import { agreedLine } from '../../plan/proposal.js'
 import type { Spec } from '../../plan/spec.js'
 import { decidedAlone } from '../../plan/tracker-questions.js'
-import type { RunState } from '../../state/project.js'
+import type { RunState } from '../../state/run-state.js'
 import type { ProofNote } from './report.js'
 
 const place = ({ file, line }: { file: string; line: number }) => `${file}:${line}`

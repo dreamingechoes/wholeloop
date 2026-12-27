@@ -2,7 +2,7 @@
 // before a policy can approve it. One rule decides it for the plan check and for the approval.
 import { markdownSection } from '../shared/markdown-headings.js'
 import type { RunEvent } from '../state/events.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import { checkedByPerson, criterionLines, parseCriterion } from './criteria.js'
 import { MEASUREMENT, type Measurement, readPrdFields, validName } from './prd-fields.js'
 import type { Spec } from './spec.js'

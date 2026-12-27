@@ -1,7 +1,7 @@
 // The checks earlier work kept next to its spec, offered to a new plan (#141). A script in a work
 // folder is never committed, so once its run is released nothing points to it, and a later change
 // to the same files checks less than the earlier build already could.
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import { WORK_DIR } from '../workspace/paths.js'
 import { criterionLines } from './criteria.js'
 import { parseSpec, SUCCESS } from './spec.js'

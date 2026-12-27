@@ -1,7 +1,7 @@
 // What a build will commit, and what else is on its branch. Both are computed from git on every
 // call, so a rebase or a moved default branch never leaves a stale answer (#31).
 import { defaultBranch, git } from '../shared/git.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import { packageDependenciesDiffer, worthALook } from './attention.js'
 
 export interface FileChange {

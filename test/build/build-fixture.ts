@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect } from 'vitest'
-import type { Approvals } from '../../src/check/config.js'
+import type { Approvals } from '../../src/check/settings/work.js'
 import { run } from '../../src/cli/run.js'
 import { findRun } from '../../src/state/runs.js'
 import { specPath } from '../../src/workspace/paths.js'

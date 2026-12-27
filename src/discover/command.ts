@@ -4,7 +4,9 @@
 
 import { existsSync } from 'node:fs'
 import { dirname } from 'node:path'
-import { readConfig, researchBudget, siteOrigin } from '../check/config.js'
+import { researchBudget } from '../check/chosen.js'
+import { readConfig } from '../check/config.js'
+import { siteOrigin } from '../check/settings/work.js'
 import { outlookLine } from '../cost/forecast.js'
 import { lookAheadHere } from '../cost/outlook.js'
 import { guideStart, handGuide, pickGuide } from '../guides/give.js'

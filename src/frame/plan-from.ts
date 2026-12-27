@@ -1,7 +1,7 @@
 // What a plan carries from the framed problem it starts from (#244): the problem, its evidence
 // and unknowns as context, and its success measure as the draft of the Success section.
 import { CliError, EXIT } from '../shared/errors.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import { findRun, listRuns, noRunNamed } from '../state/runs.js'
 import { readRunFile } from '../state/store.js'
 import { evidenceItems, parseProblem } from './problem.js'

@@ -17,7 +17,7 @@ import { interruptionLine } from '../run/interruption.js'
 import { count } from '../shared/count.js'
 import { type RunEvent, unattended } from '../state/events.js'
 import { unownedLock } from '../state/factory.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 
 /** In the order the person reads them. */
 export const GROUPS = {

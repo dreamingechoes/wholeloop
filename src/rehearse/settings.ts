@@ -1,12 +1,8 @@
 // What of the person goes into the invented project of a trial (#688): how much is asked of a change and
 // what stays with them. Nothing that names a command, a file or a model goes, because it would run.
 import { angleFolder } from '../angles/files.js'
-import {
-  type Config,
-  readProjectConfig,
-  readSharedConfig,
-  type SettingKey,
-} from '../check/config.js'
+import { type Config, readProjectConfig, readSharedConfig } from '../check/config.js'
+import type { SettingKey } from '../check/settings.js'
 import { angleFiles, angleText, type Reviewed } from '../review/angle-files.js'
 import type { Angle } from '../review/angles.js'
 import { readUserConfig } from '../state/store.js'

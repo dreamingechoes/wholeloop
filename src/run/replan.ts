@@ -5,7 +5,7 @@ import type { Value } from '../contracts/schema.js'
 import type { Spec } from '../plan/spec.js'
 import { decidedAlone } from '../plan/tracker-questions.js'
 import { heldGate } from '../review/held.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import { SPEC_CHANGE } from './reply.js'
 import { SETTLE } from './settle.js'
 

@@ -2,7 +2,7 @@
 import { expect, it } from 'vitest'
 import { parseSpec } from '../../src/plan/spec.js'
 import { changeApprovalProblems } from '../../src/plan/validation.js'
-import type { RunState } from '../../src/state/project.js'
+import type { RunState } from '../../src/state/run-state.js'
 import { findRun } from '../../src/state/runs.js'
 import { appendEvent } from '../../src/state/store.js'
 import { describe as describeRun } from '../../src/status/runs.js'

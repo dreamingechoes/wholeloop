@@ -2,7 +2,7 @@
 // which is pure: this reads git objects.
 import { CONFIG_PATH } from '../check/config.js'
 import { git } from '../shared/git.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 
 /**
  * Other builds in progress whose own settings commit holds the same configuration as `commit`

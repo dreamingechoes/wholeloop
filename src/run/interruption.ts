@@ -3,7 +3,8 @@
 import type { headlessInterruption, headlessStep } from '../contracts/headless.js'
 import type { Value } from '../contracts/schema.js'
 import type { RunEvent } from '../state/events.js'
-import { projectRun, type RunState } from '../state/project.js'
+import { projectRun } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import { readRun, repositoryLock } from '../state/store.js'
 
 type Interruption = Value<typeof headlessInterruption>

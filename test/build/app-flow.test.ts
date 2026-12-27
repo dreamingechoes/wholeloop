@@ -3,7 +3,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { delimiter, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { withSetting } from '../../src/check/config.js'
+import { withSetting } from '../../src/check/settings.js'
 import { run } from '../../src/cli/run.js'
 import { parseCriterion } from '../../src/plan/criteria.js'
 import { findRun } from '../../src/state/runs.js'

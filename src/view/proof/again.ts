@@ -2,7 +2,8 @@
 // declares at that commit is run: a command of the page would let whoever wrote it run anything here.
 import { inCommit } from '../../build/commit-checkout.js'
 import { verifyOne } from '../../build/criteria.js'
-import { readConfig, setupCommand } from '../../check/config.js'
+import { setupCommand } from '../../check/chosen.js'
+import { readConfig } from '../../check/config.js'
 import { checkTimeoutMs, detectOrRefuse } from '../../check/report.js'
 import { type CheckReport, checkPassed, runChecks, testsOf } from '../../check/run.js'
 import { projectRunner, runProjectCommand } from '../../integrations/project-runner.js'

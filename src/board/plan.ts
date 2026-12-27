@@ -14,7 +14,7 @@ import { derivedExit } from '../rollout/criteria.js'
 import { stepNumbers } from '../rollout/state.js'
 import { unwrap } from '../shared/text.js'
 import type { MetricBaseline } from '../state/events.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 
 export type Board = Value<typeof board>
 export type BoardContent = Value<typeof boardContent>

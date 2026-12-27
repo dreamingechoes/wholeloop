@@ -13,7 +13,7 @@ import { parse } from '../shared/args.js'
 import type { Command } from '../shared/command.js'
 import { CliError, EXIT, usageError } from '../shared/errors.js'
 import { printJson } from '../shared/output.js'
-import { checkedTree } from '../state/project.js'
+import { checkedTree } from '../state/run-state.js'
 import { appendEvent, readRun, readRunFile } from '../state/store.js'
 
 const USAGE =

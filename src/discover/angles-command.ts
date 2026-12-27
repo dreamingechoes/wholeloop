@@ -10,7 +10,6 @@ import type { Io } from '../shared/io.js'
 import { printJson } from '../shared/output.js'
 import { requireCheckout } from '../shared/root.js'
 import { didYouMean } from '../shared/suggest.js'
-import type { RunState } from '../state/project.js'
 import {
   asked,
   MAX_RESEARCH_ANGLES,
@@ -20,6 +19,7 @@ import {
   type ResearchAngle,
   unlooked,
 } from '../state/research-angles.js'
+import type { RunState } from '../state/run-state.js'
 import { findRun, listRuns } from '../state/runs.js'
 import { appendEvent, takeRepositoryTask } from '../state/store.js'
 import { type StandingAngles, standingAngles } from './angle-files.js'

@@ -16,7 +16,7 @@ import {
   treeOf,
 } from '../shared/git.js'
 import { program } from '../shared/program.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import { workingTree } from './tree.js'
 
 export interface Update {

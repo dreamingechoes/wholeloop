@@ -3,7 +3,7 @@
 import { criterionLines, parseCriterion } from '../plan/criteria.js'
 import type { Spec } from '../plan/spec.js'
 import { UNREPRODUCED } from '../run/reply.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 
 type Signalled = Pick<RunState, 'signal' | 'slug'>
 

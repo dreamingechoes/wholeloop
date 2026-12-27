@@ -4,7 +4,7 @@
 import { criterionLines, parseSuccessCriterion } from '../plan/criteria.js'
 import { parseSpec, SUCCESS } from '../plan/spec.js'
 import { CliError, EXIT } from '../shared/errors.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 
 export function pendingSuccessChecks(spec: string, run: RunState) {
   const confirmed = new Set((run.confirmations ?? []).map(({ criterion }) => criterion))

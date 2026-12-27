@@ -1,10 +1,8 @@
-// Reads the numbers of a goal (#604). For a commit it runs the measure on the files of that commit, in
-// a checkout of its own, several times. After a release it asks the channel once, as learn does.
-import { existsSync } from 'node:fs'
-import { join } from 'node:path'
 import { inCommit } from '../build/commit-checkout.js'
 import { prepareWorktreeLinks } from '../build/worktree.js'
-import { readConfig, settingValues, setupCommand } from '../check/config.js'
+import { setupCommand } from '../check/chosen.js'
+import { readConfig } from '../check/config.js'
+import { settingValues } from '../check/settings.js'
 import {
   type ProjectRunner,
   projectRunner,

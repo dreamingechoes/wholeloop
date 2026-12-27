@@ -1,6 +1,9 @@
 // Resolve explicit settings in the same order used to display the sources. Prose that the
 // core cannot enforce stays guidance for the step; it cannot change an approval or a check.
-import { APPROVALS, type Config, configSource, SETTINGS } from '../check/config.js'
+
+import { type Config, configSource } from '../check/config.js'
+import { APPROVALS } from '../check/settings/work.js'
+import { SETTINGS } from '../check/settings.js'
 import type { ruleConflict } from '../contracts/rules.js'
 import type { Value } from '../contracts/schema.js'
 import { storeRoot } from '../state/location.js'

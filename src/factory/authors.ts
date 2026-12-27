@@ -2,7 +2,8 @@
 // of it can be a command, so being in the queue is not enough. A label is not either: on most hosts the
 // author can change the text after somebody added it.
 import { createHash } from 'node:crypto'
-import { readProjectConfig, readSharedConfig, settingIn } from '../check/config.js'
+import { readProjectConfig, readSharedConfig } from '../check/config.js'
+import { settingIn } from '../check/settings.js'
 import { hostFor } from '../hosts/index.js'
 import type { Policy } from '../policy/policy.js'
 import { CliError, EXIT } from '../shared/errors.js'

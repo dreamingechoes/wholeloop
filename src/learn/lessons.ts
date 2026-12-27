@@ -3,7 +3,7 @@
 // lesson is kept only if the person finds it helps (#88).
 import { readableEvidence } from '../release/review.js'
 import { failureSummary } from '../shared/evidence.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 
 export type Pattern =
   | 'first-attempt'

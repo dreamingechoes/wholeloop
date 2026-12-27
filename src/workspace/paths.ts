@@ -4,7 +4,8 @@
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { basename, isAbsolute, join, relative, resolve } from 'node:path'
-import { type Config, readConfig, workspaceSetting, worktreesOn } from '../check/config.js'
+import { worktreesOn } from '../check/chosen.js'
+import { type Config, readConfig, workspaceSetting } from '../check/config.js'
 import { locationEnv, projectsRoot, realPath, storeRoot } from '../state/location.js'
 import { readMoves, repositoryName } from '../state/repositories.js'
 

@@ -4,7 +4,7 @@ import type { boardStanding } from '../contracts/board.js'
 import type { Value } from '../contracts/schema.js'
 import { type Binding, resolveBindings } from '../integrations/bindings.js'
 import type { MetricScope } from '../metrics/plan.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import { listRuns } from '../state/runs.js'
 import { type BoardContent, boardFor } from './plan.js'
 

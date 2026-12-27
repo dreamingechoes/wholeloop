@@ -2,7 +2,7 @@
 import { expect, it } from 'vitest'
 import { run } from '../../src/cli/run.js'
 import { startingRollout } from '../../src/rollout/state.js'
-import type { RunState } from '../../src/state/project.js'
+import type { RunState } from '../../src/state/run-state.js'
 import { appendEvent, writeRunFile } from '../../src/state/store.js'
 import { nextAction } from '../../src/status/next.js'
 import { formatRuns, statusRuns } from '../../src/status/runs.js'

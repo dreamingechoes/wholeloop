@@ -14,7 +14,7 @@ import {
   taskStop,
 } from '../../src/factory/task-now.js'
 import type { Policy } from '../../src/policy/policy.js'
-import type { RunState } from '../../src/state/project.js'
+import type { RunState } from '../../src/state/run-state.js'
 import { memoryIo } from '../helpers/io.js'
 import { tempDir, tempRepo } from '../helpers/temp.js'
 

@@ -12,7 +12,7 @@ import { type SliceOf, sliceLine } from '../plan/initiative.js'
 import type { Spec } from '../plan/spec.js'
 import { ROLLOUT_NOTES, rolloutNotes } from '../rollout/notes.js'
 import { unwrap } from '../shared/text.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import { launchLines, type ReleaseLaunch } from './launch.js'
 import { type Confirmation, readableEvidence, verifiedLines } from './review.js'
 

@@ -11,12 +11,7 @@ import { join } from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { keepOutput } from '../../src/build/check-output.js'
 import { HEADLESS } from '../../src/shared/headless.js'
-import {
-  appendEvent,
-  readRun,
-  writeRepositoryState,
-  writeUserConfig,
-} from '../../src/state/store.js'
+import { appendEvent, writeRepositoryState, writeUserConfig } from '../../src/state/store.js'
 import { parseProof } from '../../src/view/proof/file.js'
 import { keepProofs } from '../../src/view/proof/keep.js'
 import { tempDir } from '../helpers/temp.js'

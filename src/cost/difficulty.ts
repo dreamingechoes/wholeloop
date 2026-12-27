@@ -6,7 +6,7 @@ import { LEVELS, type Level } from '../plan/difficulty.js'
 import { buildChoice, type Choice, type Choices, choiceName } from '../run/choice.js'
 import { count } from '../shared/count.js'
 import type { RunEvent } from '../state/events.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 
 export type DifficultyRow = Value<typeof difficultyRow>
 

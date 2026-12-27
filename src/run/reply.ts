@@ -5,7 +5,7 @@ import type { headlessStop } from '../contracts/headless.js'
 import type { Value } from '../contracts/schema.js'
 import { CliError } from '../shared/errors.js'
 import { type RunEvent, unattended } from '../state/events.js'
-import { checkedTree, type RunState } from '../state/project.js'
+import { checkedTree, type RunState } from '../state/run-state.js'
 import type { Choice } from './choice.js'
 
 type Stop = Value<typeof headlessStop>

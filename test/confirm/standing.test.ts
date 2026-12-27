@@ -1,7 +1,7 @@
 // The word of the person counts for the files they saw, and says when a stopped run can go on.
 import { expect, it } from 'vitest'
 import { criteriaSettled, criteriaStop, personCriteria } from '../../src/confirm/standing.js'
-import type { RunState } from '../../src/state/project.js'
+import type { RunState } from '../../src/state/run-state.js'
 
 const ABOVE = 'The box is above the list — checked by the person'
 const PRICE = `It says "$5" and isn't cut — checked by the person, on a phone`

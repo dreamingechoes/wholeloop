@@ -9,9 +9,10 @@ import {
   type HostFeedback,
   strangersNote,
 } from '../../src/pr/status.js'
-import { endpoint, pullRequestNext } from '../../src/run/drive.js'
+import { pullRequestNext } from '../../src/run/facts.js'
 import { pullRequestStop } from '../../src/run/pull-request.js'
-import type { RunState } from '../../src/state/project.js'
+import { endpoint } from '../../src/run/stage.js'
+import type { RunState } from '../../src/state/run-state.js'
 import { appendEvent } from '../../src/state/store.js'
 import { tempDir } from '../helpers/temp.js'
 

@@ -1,6 +1,6 @@
 // What wl says about an attempt of a goal, the same after a check, in the log and in a pull request (#605).
 import type { GoalMeasured, GoalNumber, GoalUnmeasured } from '../state/goals.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import { amountOf, pairText, targetText } from './standing.js'
 
 /** What the numbers mean for the change, the broken guardrails first. */

@@ -3,7 +3,7 @@
 import type { agreedCriteria } from '../contracts/policy.js'
 import type { Value } from '../contracts/schema.js'
 import type { RunEvent } from '../state/events.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import { criterionLines, parseCriterion } from './criteria.js'
 import { isEmpty, type Spec } from './spec.js'
 

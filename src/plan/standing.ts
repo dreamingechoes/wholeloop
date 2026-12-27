@@ -2,7 +2,7 @@
 // the guard of a headless step reads it too.
 import { existsSync, readFileSync } from 'node:fs'
 import { CliError, EXIT } from '../shared/errors.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import { readRun } from '../state/store.js'
 import { initiativePath, specPath } from '../workspace/paths.js'
 import { approvalHash } from './approval.js'

@@ -6,7 +6,6 @@ import {
   duration,
   type Filter,
   factoryHeading,
-  type Goal,
   heading,
   heights,
   type Looking,

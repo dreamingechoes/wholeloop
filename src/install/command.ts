@@ -4,15 +4,15 @@ import { clientModules } from '../../adapters/registry.js'
 import { agentEnvironment, requireProjectEnvironment, secretProblem } from '../agent/environment.js'
 import { resolveSession, sandboxNote } from '../agent/session.js'
 import { skillInvoker } from '../agent/skill.js'
+import { appSettings } from '../check/chosen.js'
 import {
-  appSettings,
   CONFIG_PATH,
-  previewHeader,
   RepositoryClientDeclaration,
   readConfig,
   unsharedConfig,
 } from '../check/config.js'
 import { formatCommand } from '../check/detect.js'
+import { previewHeader } from '../check/settings/work.js'
 import { oldFolders } from '../clean/old-folders.js'
 import { guideProblems } from '../guides/command.js'
 import { hostChoice, hostFor } from '../hosts/index.js'

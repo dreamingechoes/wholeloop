@@ -1,7 +1,7 @@
 // One bound tool for a turn of wl: what each client says about it, what the turn starts with, and what
 // it never gets.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { delimiter, dirname, join, resolve } from 'node:path'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { delimiter, join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { ADAPTERS } from '../../adapters/index.js'
 import { writeExecutable } from '../../measure/smoke/executable.js'

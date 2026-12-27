@@ -1,12 +1,14 @@
 // The places that a research can ask (#511). The person names them once, as research.<name>, and each
 // question uses all of them or the ones chosen for it. A repository without any reads as before.
-import { type Config, researchSources } from '../check/config.js'
+
+import { researchSources } from '../check/chosen.js'
+import type { Config } from '../check/config.js'
 import type { researchPlace } from '../contracts/research.js'
 import type { Value } from '../contracts/schema.js'
 import { type Binding, resolveBindings } from '../integrations/bindings.js'
 import { CliError, EXIT } from '../shared/errors.js'
 import { didYouMean } from '../shared/suggest.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import { citedIssues, citedPlaces, sourceOf } from './sources.js'
 
 export type Place = Value<typeof researchPlace>

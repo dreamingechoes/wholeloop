@@ -1,7 +1,7 @@
 // Re-approval changes the plan ahead of the work. Started slices kept their order and the
 // dependencies they were built against, and a drop stays in the record even when removed (#178).
 import type { Scope, Slice } from '../state/events.js'
-import { type RunState, releaseStarted } from '../state/project.js'
+import { type RunState, releaseStarted } from '../state/run-state.js'
 import { needs, scopeRuns, sliceRuns } from './initiative.js'
 
 const slugs = (slices: readonly Slice[]) => slices.map((slice) => slice.slug)

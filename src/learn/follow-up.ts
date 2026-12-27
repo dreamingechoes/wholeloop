@@ -11,7 +11,7 @@ import { preparationLines, skillHandoffFor } from '../integrations/repository-sk
 import { filledArguments, selectedToolResult } from '../integrations/tool-value.js'
 import { CliError } from '../shared/errors.js'
 import { runCommand } from '../shared/process.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import { appendEvent, readRun } from '../state/store.js'
 import { workFolder } from '../workspace/paths.js'
 

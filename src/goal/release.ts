@@ -1,7 +1,8 @@
 // Reads the numbers of a goal that means something only once people use the change (#604). It asks each
 // channel once, over the same length of time that a checkpoint has.
 
-import { readConfig, settingValues } from '../check/config.js'
+import { readConfig } from '../check/config.js'
+import { settingValues } from '../check/settings.js'
 import { unconnectedMetrics } from '../integrations/connected.js'
 import { toolKey } from '../integrations/read-tool.js'
 import { DAY_MS } from '../learn/checkpoints.js'

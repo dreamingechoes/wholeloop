@@ -1,6 +1,7 @@
 // Apply is an explicit write. Detect and doctor only describe candidates and what revealed them.
+
+import { appSettings } from '../check/chosen.js'
 import {
-  appSettings,
   type ConfigTarget,
   configTarget,
   readConfig,

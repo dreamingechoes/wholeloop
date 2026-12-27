@@ -5,7 +5,7 @@ import { checkpointStanding } from '../learn/checkpoints.js'
 import { initiativeComplete, sliceRuns } from '../plan/initiative.js'
 import { rolloutLine } from '../rollout/state.js'
 import type { RunEvent } from '../state/events.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import type { Group } from '../status/attention.js'
 import type { ViewPhase } from './report.js'
 

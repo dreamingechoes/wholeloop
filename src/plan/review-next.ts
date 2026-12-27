@@ -1,5 +1,5 @@
 // What to do with a spec after its last review.
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import type { PlanReviews, PlanStanding } from './review-gate.js'
 
 /** What to do after a review, for who is in front of it. */

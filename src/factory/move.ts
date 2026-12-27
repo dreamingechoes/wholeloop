@@ -2,7 +2,8 @@
 // record each time and never from a list of pending moves, so a failure is retried with the latest
 // state alone. Nothing here can stop the work: a board is only a view of it.
 import { createHash } from 'node:crypto'
-import { readConfig, SETTINGS, settingIn } from '../check/config.js'
+import { readConfig } from '../check/config.js'
+import { SETTINGS, settingIn } from '../check/settings.js'
 import type { cardMove } from '../contracts/factory.js'
 import type { Value } from '../contracts/schema.js'
 import { resolveBindings } from '../integrations/bindings.js'
@@ -13,7 +14,7 @@ import type { Io } from '../shared/io.js'
 import { runCommand } from '../shared/process.js'
 import { oneLine } from '../shared/text.js'
 import type { RunEvent } from '../state/events.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import { listRuns } from '../state/runs.js'
 import { appendEvent, readUserConfig, takeRepositoryTask } from '../state/store.js'
 import { isFor, onTracker } from './claims.js'

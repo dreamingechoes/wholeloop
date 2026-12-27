@@ -1,6 +1,6 @@
 // A closed draft frees an item only when the host confirms that it never merged.
 import { hostFor } from '../hosts/index.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import { appendEvent } from '../state/store.js'
 import type { Task } from './queue.js'
 

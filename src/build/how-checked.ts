@@ -1,11 +1,13 @@
 // Reads both versions of the project, so that a build can say what it alters of its own checks (#664). The
 // names of the tests that ran on the base are kept by its tree, because a base is not checked twice.
 import { existsSync } from 'node:fs'
-import { type Check, CONFIG_PATH, readConfig, settingIn, testPaths } from '../check/config.js'
+import { testPaths } from '../check/chosen.js'
+import { type Check, CONFIG_PATH, readConfig } from '../check/config.js'
 import { conventionCatalog, conventionsIn } from '../check/conventions.js'
 import { type CheckOutcome, testsOf } from '../check/run.js'
+import { settingIn } from '../check/settings.js'
 import { contains, git, treeOf } from '../shared/git.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import {
   readRepositoryState,
   readRunFile,

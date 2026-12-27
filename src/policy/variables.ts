@@ -1,7 +1,8 @@
 // What the turns of a grant and their checks receive from the environment, as names that a person can read
 // (#608). The grant keeps the names of the setting, so no change can add one for itself.
 import { ADAPTERS } from '../../adapters/index.js'
-import { readConfig, SETTINGS, settingIn } from '../check/config.js'
+import { readConfig } from '../check/config.js'
+import { SETTINGS, settingIn } from '../check/settings.js'
 import type { policyVariables } from '../contracts/policy.js'
 import type { Value } from '../contracts/schema.js'
 import { turnVariables } from '../run/guard.js'

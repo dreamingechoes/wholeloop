@@ -1,7 +1,7 @@
 // How a decision asks for its case, and remembers it (#528).
 import { asksAgainst } from '../run/clients.js'
 import { caseInView, type Option } from '../state/opposing-case.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import { recordCommand } from './prompt.js'
 
 /**

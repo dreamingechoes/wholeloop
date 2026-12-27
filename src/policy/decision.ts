@@ -18,7 +18,7 @@ import { scoresText } from '../review/gate.js'
 import { CliError, EXIT } from '../shared/errors.js'
 import { defaultBranch, git } from '../shared/git.js'
 import type { Io } from '../shared/io.js'
-import { checkedTree } from '../state/project.js'
+import { checkedTree } from '../state/run-state.js'
 import { readRun, readRunFile } from '../state/store.js'
 import { angleReview } from './angle-review.js'
 import {

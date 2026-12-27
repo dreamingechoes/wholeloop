@@ -1,10 +1,11 @@
 // A trial reads git objects and runs the check in its own detached checkout. Neither working
 // directory nor index of the build or the person's checkout is used for applying the test patch.
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { type Check, readConfig, setupCommand } from '../check/config.js'
+import { setupCommand } from '../check/chosen.js'
+import { type Check, readConfig } from '../check/config.js'
 import { type CheckOutcome, type RunOptions, runChecks } from '../check/run.js'
 import {
   ProjectEnvironmentError,

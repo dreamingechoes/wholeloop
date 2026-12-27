@@ -19,7 +19,7 @@ import { CliError, EXIT } from '../shared/errors.js'
 import { HEADLESS } from '../shared/headless.js'
 import type { Io } from '../shared/io.js'
 import { storeRoot } from '../state/location.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import { listRuns } from '../state/runs.js'
 import { readGrant, readRepositoryState, readRun } from '../state/store.js'
 

@@ -2,7 +2,7 @@
 // waits for their answer. One rule decides it for the plan check and for the approval.
 import { markdownSection } from '../shared/markdown-headings.js'
 import type { RunEvent } from '../state/events.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import { isEmpty, type Spec } from './spec.js'
 
 const ITEM = /^\s*(?:[-*+]|\d+[.)])\s+(?:\[[ x]\]\s*)?/i

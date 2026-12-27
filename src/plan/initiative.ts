@@ -1,7 +1,7 @@
 // An initiative: work larger than one change, planned as ordered slices that are each built as a
 // change of their own (#138). Pure, so plan, status and release agree on what a slice is.
 import type { Slice } from '../state/events.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import { isLevel, reasonLine } from './difficulty.js'
 import { isWorkType, slugProblem, typeProblem } from './naming.js'
 import { parseCoverage } from './slice-coverage.js'
