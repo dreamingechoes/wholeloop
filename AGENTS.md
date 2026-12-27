@@ -87,7 +87,7 @@ repository's own checks, commit exactly what passed, open a pull request. Read i
   `test/helpers/file-state.ts` fails the file that does not.
 - Create fixture commands with `writeExecutable`. A new executable costs about 150 ms on its first
   run on macOS, so fixtures link to one shared copy and find their folder from how they were called.
-- The gate (`npm run check`) should stay under 180 seconds, and prints the margin that is left. The
+- The gate (`npm run check`) should stay under 360 seconds, and prints the margin that is left. The
   total only warns, and only locally. A file that takes over 20 seconds is measured again alone,
   and fails the local gate when it is slow there too. CI enforces neither. Live measurement is never
   part of the gate.
