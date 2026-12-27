@@ -336,4 +336,5 @@ It opens a page with the work of all your projects: what needs you first, how ea
 
 [The documentation](docs/README.md) begins there. Plans and decisions are in the
 [issues](https://github.com/dreamingechoes/wholeloop/issues), and [CONTRIBUTING.md](CONTRIBUTING.md) goes from a clone to a pull
-request. The license is [MIT](LICENSE).
+request. We treat each other as the [code of conduct](CODE_OF_CONDUCT.md) says. For a security problem, [write to us in
+private](SECURITY.md). The license is [MIT](LICENSE).
