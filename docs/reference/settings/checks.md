@@ -15,7 +15,7 @@ The checks themselves are not a setting. `wl` finds them, or you declare them wi
 | `setup` | What installs the tools of a new worktree. `detect` uses the file with your locked versions | `detect`, `none` or a command | `detect` | This repository |
 | `format` | What formats the files before the checks, so that a commit hook has nothing left to do | `detect`, `none` or a command | `detect` | This repository |
 | `worktree-links` | Files that Git ignores and a build needs. They are linked, and never copied | Paths with spaces, as in `.env`, or `none` | `none` | This repository |
-| `turn-env` | The variables that [a turn without you](../../guides/isolation.md#choose-what-a-turn-receives-from-your-environment) also gets | Names with commas, as in `DATABASE_URL,STORYBOOK_*`, or `none` | `none` | Anyone |
+| `turn-env` | The variables that [a turn without you](../../guides/isolation.md#give-a-variable-to-the-checks) also gets | Names with commas, as in `DATABASE_URL,STORYBOOK_*`, or `none` | `none` | Anyone |
 
 ## Read the tests
 

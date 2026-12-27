@@ -97,6 +97,7 @@ describe('the size of a page', () => {
     ['a paragraph of 81 words', words(81), 81],
     ['a paragraph in several lines', `${words(50)}\n${words(31)}`, 81],
     ['two paragraphs', `${words(50)}\n\n${words(31)}`, null],
+    ['two paragraphs of a quote', `> ${words(50)}\n>\n> ${words(31)}`, null],
     ['two items of a list', `- ${words(60)}\n- ${words(60)}`, null],
     ['an item of a list', `- ${words(80)}\n  more`, 82],
     ['a table', `| A |\n| --- |\n| ${words(90)} |`, null],

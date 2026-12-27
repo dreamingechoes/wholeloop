@@ -4,7 +4,7 @@ Let a research ask a place that is neither the repository nor the web.
 
 ## Bind it
 
-A [research](../steps/research.md#researching-a-question) reads the repository and the web. Bind any other place
+A [research](../steps/research.md#how-it-works) reads the repository and the web. Bind any other place
 where answers are, once, with what it is for:
 
 ```sh

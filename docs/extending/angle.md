@@ -4,7 +4,7 @@ Add a question of your own to the reviews.
 
 ## The file
 
-A [review from several angles](../steps/review.md#review-from-several-angles) asks one question to each reviewer. Six
+A [review from several angles](../guides/angles.md#review-a-change-once) asks one question to each reviewer. Six
 questions come with `wl`. A team has others, and adding one is writing a Markdown file. This one keeps the
 screens inside a design system, in `.wholeloop/angles/review/design-system.md`:
 
@@ -69,7 +69,7 @@ wl review angles
 - **An angle is only a question.** It cannot give its reviewer another permission, change the levels or approve
   anything.
 
-The [review of a spec](../steps/plan.md#review-a-spec-before-you-approve-it) has its own angles, in `.wholeloop/angles/plan/`. They
+The [review of a spec](../guides/angles.md#review-a-spec) has its own angles, in `.wholeloop/angles/plan/`. They
 have the same fields, except that `when` names difficulties, and `wl review angles --plan` lists them:
 
 ```markdown

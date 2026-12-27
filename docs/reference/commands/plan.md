@@ -75,6 +75,8 @@ Goal: Everybody reads the date of an invoice the same way.
 Criteria:
 1. The month has its name — checked by test "the month has its name"
 2. An invoice is easy to read — checked by the person
+Reserved checks: 1
+Review: criteria 8, scope 10, facts 10.
 Next: keep the plan short: read only what the spec needs, then write it.
 ```
 
@@ -133,7 +135,7 @@ wl plan approve <slug> [--by policy] [--accept "<why>"] [--json]
 ```text
 $ wl plan approve clear-dates
 Approved by the person: clear-dates. Next: build it now with /wl-build clear-dates.
-Usually: not enough to compare yet (no builds of normal difficulty with claude and its default
+Usually: not enough to compare yet (no builds of normal difficulty with local-model and its default
 model, and it takes 5)
 ```
 

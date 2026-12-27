@@ -8,7 +8,7 @@ The [CodeHost interface](../../src/hosts/types.ts) describes the exchanges the l
 repository and issue reads, change request creation and updates, merge state, commit checks, preview
 deployments, comments and hosted review. A host also says which accounts can write to the repository
 and which checks failed on a commit, because the factory needs both before it goes back to a
-[draft](../guides/factory.md#get-a-draft-to-green).
+[draft](../reference/factory.md#what-an-open-pull-request-gets).
 
 The [GitHub implementation](../../src/hosts/github.ts) and [GitLab
 implementation](../../src/hosts/gitlab.ts) translate the host-specific CLI and API responses into

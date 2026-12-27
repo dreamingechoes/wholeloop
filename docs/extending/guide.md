@@ -4,7 +4,7 @@ Say how your team plans or builds, for the models that work in it.
 
 ## The files
 
-A [guide](../guides/models.md#choose-the-guide-that-each-model-reads) is a folder with one Markdown file for each step: `plan.md`,
+A [guide](../guides/models.md#choose-the-guide-that-a-model-reads) is a folder with one Markdown file for each step: `plan.md`,
 `build.md`, `frame.md` or `discover.md`, and `reserve.md` for the model that writes
 [reserved checks](../guides/reserved-checks.md#write-them). A step without a file reads the standard guide. Put the folder in
 `.wholeloop/guides/` to share it with the repository, or in `~/.wholeloop/guides/` to have it in every repository of yours.

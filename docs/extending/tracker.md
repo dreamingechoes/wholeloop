@@ -14,13 +14,13 @@ Read tasks from the place where your team writes them, and answer there.
 ## Walk through the tracker recipe
 
 The [GitHub issues recipe](../../recipes/github-issues/recipe.json) detects `gh` on PATH. It declares
-`tasks.queue` as a command returning open labelled issues with the number, title, body and URL.
+`tasks.queue` as a command returning open labelled issues with the number, title, body, URL, author and who has them.
 The factory reads those fields as the source of the person's intent. The separate `tasks.comment`
 binding takes its arguments from `WHOLELOOP_TASK_ID` and `WHOLELOOP_TASK_COMMENT`, reads the
 comment text from stdin, and can send it only under an explicit comment grant.
 
 `wl config detect` proposes an unbound recipe. `wl config apply github-issues` records the bindings
-when the person chooses them. See the [factory guide](../guides/queue.md#take-work-from-a-tracker).
+when the person chooses them. See the [factory guide](../guides/queue.md#connect-the-place-where-the-tasks-are).
 Experiments with tracker recipes use a fixture CLI and a fixture queue.
 
 ## Read tasks from another place
@@ -37,7 +37,7 @@ the tracker cannot be read, because an empty list means that there is nothing to
 
 | Field | Needed | What it says |
 | --- | --- | --- |
-| `id` | Yes | A name that never changes, with letters, digits and `. _ / -` |
+| `id` | Yes | A name that never changes, with letters, digits and `. _ / -`. `number` is taken too, as `gh` prints it |
 | `title` | Yes | What the work is called |
 | `body` | Yes | Its text, with the acceptance criteria. It can be empty |
 | `url` | No | Its page. Commits and pull requests link it |
@@ -45,8 +45,8 @@ the tracker cannot be read, because an empty list means that there is nothing to
 | `position` | No | A number, its place in the column or the list |
 | `createdAt` | No | An ISO date |
 | `blockedBy` | No | The ids of what has to be finished before. Leave out what is finished already |
-| `assignees` | No | A list of names. The factory leaves an item that somebody has, unless `queue-assigned` is `take` |
-| `author` | No | The account that opened it. Without one, the factory only starts the task when [`queue-authors`](../guides/queue.md#say-whose-tasks-count) is `anyone` |
+| `assignees` | No | A list of names, or of objects with a `login`. The factory leaves an item that somebody has, unless `queue-assigned` is `take` |
+| `author` | No | The account that opened it, as a name or an object with a `login`. Without one, the factory only starts the task when [`queue-authors`](../guides/queue.md#say-whose-tasks-count) is `anyone` |
 | `type` | No | The kind of work, such as `fix`. A `Type:` line in the text goes first |
 
 For example, a tracker that prints `KEY`, `NAME`, `TEXT` and a level from 1 to 4 needs only another shape:
@@ -94,7 +94,7 @@ The id of a task comes from its title, so a changed title is a new task. Tick th
 ## Read one task again
 
 A task can change while `wl` works on it. Before it publishes and before it merges, `wl` reads the task once more, and
-[stops when nobody wants the change as it was](../guides/queue.md#look-at-the-task-again-before-others-see-the-work). A queue
+[stops when nobody wants the change as it was](../reference/factory.md#when-it-reads-a-task-again). A queue
 often lists only what is ready to start, so a task that is not in it can still be open. This command reads one task,
 wherever its card is:
 
@@ -137,7 +137,7 @@ when you granted it.
 ## Move the cards of another tracker
 
 The command of `tasks.move` puts a card where its work is, with the
-[names that you gave to the states](../guides/queue.md#show-the-work-on-your-board):
+[names that you gave to the states](../guides/queue.md#move-the-cards-of-your-board):
 
 ```text
 wl config bind tasks.move command "./scripts/move-card"
@@ -219,6 +219,9 @@ creates issues in the same repository can print their links, and then a slice cl
 
 With a client tool, a repository skill or a person as the channel, `wl` writes the files, prints where
 they are and records them as prepared, not as created.
+
+The task that follows a decision, after [learning from a change](../steps/learn.md), goes through the same point. There a
+tool can have `{task-key}`, `{task-file}` and `{task-body}` in its arguments.
 
 <!-- navigation: npm run docs writes it -->
 

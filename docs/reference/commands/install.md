@@ -2,7 +2,7 @@
 
 Install the skills into a coding agent.
 
-Copy the skills of wl to a client, and let it run wl without asking each time.
+Copy the skills of wl to a client, and print the rule that lets it run wl without asking.
 
 ```text
 wl install <client> [--scope user|project] [--json]

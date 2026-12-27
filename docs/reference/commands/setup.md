@@ -49,7 +49,7 @@ wl setup --apply <code> [<choice>=<value>|<choice>=none ...] [--shared] [--previ
 | Option | What it does |
 | --- | --- |
 | `--apply <code>` | The code that wl setup printed. When the repository changed since then, nothing is written. |
-| `<choice>` | The name of a question with its answer, as in work=spec. none leaves it as it is. |
+| `<choice>` | The name of a question or of a proposed choice with its value, as in work=spec or check="npm test". none leaves it as it is. |
 | `--shared` | Keep them in .wholeloop/config.json, for everyone who works here. |
 | `--preview` | Show what the answers would write, and write nothing. |
 | `--json` | Print one object for a script. |

@@ -5,7 +5,7 @@ Have a small piece of work proposed on its day.
 ## The file
 
 A routine is a command that prints what it found, as a JSON list or one JSON object per line. Bind it
-as `maintenance.<name>`, and [the autonomy guide](../guides/maintenance.md#turn-on-a-routine)
+as `maintenance.<name>`, and [the autonomy guide](../guides/maintenance.md#let-the-factory-start-them)
 explains what `wl maintain` and the factory do with it. Each item has:
 
 | Field | Value |
@@ -18,7 +18,7 @@ explains what `wl maintain` and the factory do with it. Each item has:
 No output means that there is nothing to propose. The command runs in the repository, has 60 seconds
 and must not change anything there. `wl` rejects the whole output when one item is invalid, and
 treats any exit status other than 0 as a failure. The text is data: `wl` never runs it as a command
-while it reads. A criterion [checked by command](../steps/plan.md#what-a-spec-has) does run once its spec is approved, so
+while it reads. A criterion [checked by command](../reference/documents.md#a-spec) does run once its spec is approved, so
 put only values you trust in one.
 
 This routine proposes the removal of code that was marked as temporary. It looks for comments such as

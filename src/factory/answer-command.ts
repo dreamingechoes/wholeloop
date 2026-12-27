@@ -82,7 +82,7 @@ export const answerCommand: Command = {
       example: 'wl answer invoices-show-month-as-number "Yes, with its whole name"',
     },
   ],
-  options: { '<answer>': 'Your answer. Only from your own terminal, because it is a decision.' },
+  options: { '<answer>': 'Your answer. It is a decision, so only you can give it.' },
   async run(args, io) {
     const {
       values,

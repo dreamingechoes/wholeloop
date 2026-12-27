@@ -117,7 +117,8 @@ export const runCommand: Command = {
     },
   ],
   options: {
-    reply: 'Your answer to the question that stopped it. Only from your own terminal.',
+    reply:
+      'Your answer to the question that stopped it. It is a decision, so only you can give it.',
     client: 'The client for this time. Without it, the one of your settings.',
     model: 'The model for this time. Without it, the one of your settings.',
     guide: 'The guide that the model reads for this step. Without it, the one of its settings.',

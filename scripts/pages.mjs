@@ -102,7 +102,9 @@ function paragraphs(text) {
   const isText = prose(lines)
   const found = []
   let current = null
-  lines.forEach((line, index) => {
+  lines.forEach((given, index) => {
+    // What a client says is quoted, and it has paragraphs too.
+    const line = given.replace(/^> ?/, '')
     const outside = !isText[index] || !line.trim() || /^\s*(\||#{1,6} |<!--)/.test(line)
     if (outside || /^\s*([-*]|\d+\.) /.test(line)) current = null
     if (outside) return

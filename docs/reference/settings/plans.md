@@ -9,19 +9,19 @@ all of yours, with `--user`. *Only you* is about you, and no repository can deci
 
 | Setting | What it decides | Takes | Default | Who |
 | --- | --- | --- | --- | --- |
-| `research-sources` | [Where a research looks](../../steps/research.md#choose-where-a-research-looks). Unset is everywhere | Names with commas, as in `repository,decisions` | Unset | This repository |
+| `research-sources` | [Where a research looks](../../steps/research.md#options-that-matter). Unset is everywhere | Names with commas, as in `repository,decisions` | Unset | This repository |
 | `research-required` | The sources without which a brief is not finished. Yours are added to the ones of the team | Names with commas, as in `usage,decisions` | Unset | Anyone |
-| `research-angles` | Whether [each source has its own reader](../../steps/research.md#ask-each-source-with-its-own-reader) | `on` or `off` | `off` | Anyone |
+| `research-angles` | Whether [each source has its own reader](../research.md#one-reader-for-each-source) | `on` or `off` | `off` | Anyone |
 | `research-parallel` | How many readers work at the same time | From `1` to `6` | `6` | Anyone |
-| `verify-research` | Whether another model [checks the sources of a brief](../../steps/research.md#check-a-brief-with-another-model) | `on` or `off` | `off` | Anyone |
+| `verify-research` | Whether another model [checks the sources of a brief](../research.md#a-second-model-that-reads-the-sources) | `on` or `off` | `off` | Anyone |
 
 ## Templates
 
 | Setting | What it decides | Takes | Default | Who |
 | --- | --- | --- | --- | --- |
-| `spec-template` | The [sections of a spec](../../guides/rules-and-templates.md#your-own-templates) | A Markdown file, as in `docs/spec.md`, or `built-in` | `built-in` | Anyone |
+| `spec-template` | The [sections of a spec](../../guides/rules-and-templates.md#use-your-own-templates) | A Markdown file, as in `docs/spec.md`, or `built-in` | `built-in` | Anyone |
 | `prd-template` | The sections of a PRD | A Markdown file, as in `docs/prd.md`, or `built-in` | `built-in` | Anyone |
-| `issue-template` | The sections of a [published issue](../../guides/initiatives.md#publishing-a-plan) | A Markdown file, as in `docs/issue.md`, or `built-in` | `built-in` | Anyone |
+| `issue-template` | The sections of a [published issue](../../guides/initiatives.md#publish-it-for-your-team) | A Markdown file, as in `docs/issue.md`, or `built-in` | `built-in` | Anyone |
 | `signal-template` | The sections of the task of a signal | A Markdown file, as in `docs/bug.md`, or `built-in` | `built-in` | Anyone |
 | `pr-template` | The description of a pull request. `detect` uses the file that your code host reads | `detect`, `built-in` or a Markdown file | `detect` | Anyone |
 
@@ -29,15 +29,15 @@ all of yours, with `--user`. *Only you* is about you, and no repository can deci
 
 | Setting | What it decides | Takes | Default | Who |
 | --- | --- | --- | --- | --- |
-| `goal-readings` | How many times a [goal](../../guides/goals.md#agree-a-goal) reads its number in the same commit. The middle one counts | A whole number, as in `5` | `3` | This repository |
-| `goal-patience` | How many [attempts in a row](../../guides/goals.md#attempts) without a gain end a goal | A whole number, as in `3` | `2` | This repository |
-| `goal-files` | The files that decide [how a goal is measured](../../guides/goals.md#attempts) and that its command does not name. An attempt that changes one stops for you | Paths with commas, as in `scripts/measure/**`, or `none` | `none` | This repository |
+| `goal-readings` | How many times a [goal](../../guides/goals.md#agree-the-goal) reads its number in the same commit. The middle one counts | A whole number, as in `5` | `3` | This repository |
+| `goal-patience` | How many [attempts in a row](../../guides/goals.md#make-an-attempt) without a gain end a goal | A whole number, as in `3` | `2` | This repository |
+| `goal-files` | The files that decide [how a goal is measured](../../guides/goals.md#make-an-attempt) and that its command does not name. An attempt that changes one stops for you | Paths with commas, as in `scripts/measure/**`, or `none` | `none` | This repository |
 
 ## After the release
 
 | Setting | What it decides | Takes | Default | Who |
 | --- | --- | --- | --- | --- |
-| `checkpoints` | The days when [a released change is looked at again](../../steps/learn.md#learning-at-checkpoints) | Days after the release, as in `D+7, D+30`, or `none` | `none` | This repository |
+| `checkpoints` | The days when [a released change is looked at again](../measures.md#the-dates) | Days after the release, as in `D+7, D+30`, or `none` | `none` | This repository |
 | `site` | The address of production, which a rehearsal changes for the one of the preview | An address, as in `https://example.com` | Unset | This repository |
 | `preview-header` | The header that opens a protected preview. Its value stays in the variable | A header and a variable, as in `x-preview-bypass:PREVIEW_SECRET`, or `none` | `none` | This repository |
 

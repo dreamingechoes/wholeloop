@@ -22,10 +22,12 @@ Every setting has a value from the start, so a repository changes only what it n
 ## Change a setting
 
 ```sh
-wl config set limit 5             # for you, in this repository
-wl config set limit 5 --shared    # for everyone, once you commit .wholeloop/config.json
-wl config set run-review on --user    # for you, in every repository
+wl config set limit 5
+wl config set limit 5 --shared
+wl config set run-review on --user
 ```
+
+The first one is for you in this repository, the second one for everyone, and the third one for you in every repository.
 
 A name with a mistake changes nothing, and `wl` says which one you meant. A value that does not fit says what the
 setting takes.

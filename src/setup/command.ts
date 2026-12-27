@@ -472,7 +472,8 @@ export const setupCommand: Command = {
     page: 'Print what it found and its questions, without asking them here.',
     apply:
       'The code that wl setup printed. When the repository changed since then, nothing is written.',
-    '<choice>': 'The name of a question with its answer, as in work=spec. none leaves it as it is.',
+    '<choice>':
+      'The name of a question or of a proposed choice with its value, as in work=spec or check="npm test". none leaves it as it is.',
     preview: 'Show what the answers would write, and write nothing.',
     try: 'Run the preparation and the checks once. The worktree is removed afterwards.',
     'test-report=<file>': 'The file where the checks write a report in the JUnit format.',

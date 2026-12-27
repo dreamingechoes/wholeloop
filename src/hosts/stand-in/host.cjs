@@ -73,6 +73,8 @@ function merge() {
 }
 
 function graphql() {
+  // The list of what a plan published comes in pages, and nothing was published here yet.
+  if (args.includes('--slurp')) return say([{ data: { repository: {} } }])
   if (!args.some((arg) => arg.includes('pullRequest(number')))
     return say({
       data: {

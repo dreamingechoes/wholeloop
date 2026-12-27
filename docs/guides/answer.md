@@ -1,29 +1,65 @@
 # Answer a run
 
-Give a run that stopped what it asks for, and let it go on.
+You will have a run that stopped going on with your answer.
 
-## Answer a parked run
+## Before you start
 
-A run that needs you is parked. It gives its place to the next item, and only your answer or your
-own `wl run <slug>` resumes it. `wl status` shows each parked run first, with its question and how
-long it has waited. Answer from your own terminal:
+Nothing. A run that needs you is parked: it keeps its work, gives its place to the next task and waits as long as you need.
 
-```sh
-wl answer shorten-titles "Mark a shortened title with an ellipsis."
+## See what it asks
+
+```text
+$ wl status invoices-show-month-as-number
+Waiting for your answer or decision
+  invoices-show-month-as-number  planning  Should the month have its whole name? Next:
+                                           wl answer invoices-show-month-as-number "<answer>" (for
+                                           7m, 40s and 640 output tokens in 1 turn)
+…
 ```
 
-The command records the answer and returns. The watch resumes the run with it at its next pass, in
-the client session that asked. A ready decision takes only `approve`, for the committed tree you
-reviewed. If the run moved on after you were asked, the answer is refused and you are asked again
-with the reason.
+`wl status` without a name puts every run that waits first. `wl log <slug>` tells how it got there.
 
-A stop that an answer cannot resolve, such as a limit, names its own next step. `wl run <slug>
---reply "<answer>"` still answers and waits for the turn.
+## Answer
 
-To hear about it without looking, bind [`notify.person`](away.md#hear-from-the-factory-without-looking) to a command. Each
-stop is sent once.
+```text
+$ wl answer invoices-show-month-as-number "Yes, with its whole name"
+Recorded your answer to: Should the month have its whole name?
+No watch is running. Start one with wl factory --watch to resume it.
+```
 
-`wl factory report` lists the escalations with how long each waited and how it ended.
+The factory goes on with it at its next pass, in the same conversation. Without a factory, this does the same and waits for
+the result:
+
+```sh
+wl run invoices-show-month-as-number --reply "Yes, with its whole name"
+```
+
+## Choose the right answer
+
+| It waits for | What to do |
+| --- | --- |
+| A question | Answer it in your words |
+| Your approval of a spec | Read the file that it names. Say yes, or what to change |
+| Your approval of a result | Look at the change, then answer `approve`, or say what to change |
+| Something that you have to look at | `wl confirm <slug> "<criterion>" --note "<what you saw>"`, with `--not-met` when it is not so |
+| A review that did not reach its minimum | [Give it more rounds, accept it or leave it](angles.md#hold-a-build-back-until-it-is-good-enough) |
+| A change in its task | `wl answer <slug> "go on"` keeps the work. `wl drop` leaves it, and it is taken again from its new text |
+| Its attempts are over | Read the failures with `wl log <slug>`. `wl build start <slug> --limit 5` gives it five in all, then `wl run <slug>`. When the limit is of the policy, [give it again](policy.md#see-what-it-did-and-end-it) with more `--attempts` |
+| A client without a sign-in | Open that client and sign in, or renew the variable that [its container](../extending/environments.md) receives. A factory goes on by itself, and without one, `wl run <slug>` |
+| Another limit, or a failed setup | Words do not help. Do what the message says, then `wl run <slug>` |
+
+## What can go wrong
+
+| Message | What to do |
+| --- | --- |
+| `The factory did not take …, so no watch will resume it.` | Use `wl run <slug> --reply` |
+| `… is not waiting for you.` | It went on already. Look with `wl status <slug>` |
+| `… stopped for a cause an answer does not resolve: …` | Do what comes after `Next:`, then run it again |
+
+## Next
+
+- [Know what happened while you were away](away.md)
+- [When nobody will answer](questions.md), to be asked less
 
 <!-- navigation: npm run docs writes it -->
 

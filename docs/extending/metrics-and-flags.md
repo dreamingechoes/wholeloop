@@ -94,7 +94,7 @@ and prepares the command for the person.
 
 The next observation reads exposure through the bound command, and the recorded response carries its
 [evidence label](../concepts.md#evidence-label). See [Releasing in
-steps](../steps/release.md#releasing-in-steps).
+steps](../steps/release.md#how-it-works).
 
 The [HTTP page weight recipe](../../recipes/http-page-weight/recipe.json) demonstrates a command
 reading a metric with a supplied origin. The [PostHog signup recipe](../../recipes/posthog-signups/recipe.json)

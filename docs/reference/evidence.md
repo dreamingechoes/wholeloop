@@ -40,7 +40,7 @@ Correct .gitignore, or put what the change needs where Git does not ignore it.
 
 When the copy cannot say, as in a project that needs something that only your machine has, the change goes on and the
 pull request says which files they are. A policy leaves such a change with you, unless it has
-[`--check-changes`](../guides/merge-alone.md#a-change-that-alters-its-own-checks).
+[`--check-changes`](../guides/merge-alone.md#changes-that-alter-their-own-checks).
 
 A criterion checked by app command runs against the change while it runs. The repository declares
 how its app starts once, with `wl config set app-start "<command>"`; `wl config detect` proposes a
@@ -164,15 +164,16 @@ the name of one that was deleted does not hide it.
 
 When a tool only says how many tests a file has, their number is compared. A file that ran several
 times has several totals, and each one of the base needs one of its own that is not lower, in any
-order. A name that has several results in a report failed if any of them failed.
+order.
 
-If not, one with a word that `wl` does not know leaves it unproven. After that it passed when any of
-them passed, and the ones that are skipped now are reported too.
+A name can have several results in a report. It failed if any of them failed. If none did, one with a word that `wl` does
+not know leaves it unproven. If there is none of those either, it passed when any of them passed, and the ones that are
+skipped now are reported too.
 
 Another part of the same file, such as a new dependency, is not reported. Many of these changes are right, so nothing is
 refused. But a test that runs in another way on the base cannot say that it fails without the change, so its criterion says
-that it was not tried and why. The fix of a [signal](../guides/signals.md#let-the-factory-correct-what-fails) always needs that proof. A policy leaves these changes to you, unless you
-[allow them](../guides/merge-alone.md#a-change-that-alters-its-own-checks).
+that it was not tried and why. The fix of a [signal](../guides/signals.md#let-the-factory-correct-them) always needs that proof. A policy leaves these changes to you, unless you
+[allow them](../guides/merge-alone.md#changes-that-alter-their-own-checks).
 
 **What `wl` cannot follow.** It reads commands and definitions, and never the code of a script. When `ci/verify.sh` calls
 another script, or a tool reads a file with a name of its own, only `check-files` can name that file. `wl setup` asks for
@@ -199,7 +200,7 @@ Run `wl check --for <slug>` again to check the new criteria before committing.
 Before the person approves, `wl build finish` also lists what is worth a closer look because it
 goes beyond the spec: deleted files, changed dependencies and lockfiles, CI or tooling
 configuration, and files the spec never mentions. The pull request repeats the list. `/wl-plan` follows
-[the guide of its model](../guides/models.md#choose-the-guide-that-each-model-reads).
+[the guide of its model](../guides/models.md#choose-the-guide-that-a-model-reads).
 
 When the work has an issue, `wl plan start --issue <n>` reads it with `gh` and the spec starts
 from it: the issue's criteria and wording stay, and any change is listed under
@@ -209,4 +210,4 @@ from it: the issue's criteria and wording stay, and any change is listed under
 
 ---
 
-[← Checks](checks.md) · [All the pages](../README.md) · [Files →](files.md)
+[← Checks](checks.md) · [All the pages](../README.md) · [Formats of the documents →](documents.md)

@@ -1,83 +1,120 @@
 # Release a change
 
-Record the merge, write its notes and give the change to more people step by step.
+You get release notes made of what was proven, and the change reaches people as fast as you decide.
 
-## Record the merge
+## At a glance
 
-After the person merges the pull request, `wl release <slug>` records the merge and writes release
-notes from what `wl` recorded. Criteria `wl` could not verify appear as confirmed when the reviewer
-ticked their box in the pull request, and as not confirmed, with a warning, when nobody did.
+| | |
+| --- | --- |
+| Command | [`wl release`](../reference/commands/release.md) and [`wl rollout`](../reference/commands/rollout.md) |
+| Skill | `/wl-rollout` in Claude Code, `$wl-rollout` in Codex, `@wl-rollout` in OpenCode |
+| Reads | The merge, the state of the deployment and, with a rollout, the flag and its numbers |
+| Leaves | Release notes, and a record of who could see the change and since when |
+| You decide | Each step to more people, and each message that is sent |
 
-Scripts kept with the spec are named by what they are, since the work folder is not committed, and
-criteria verified by one run of the same command are listed one per line under it.
+## When to use it, and when not to
 
-It also says what the repository needs before the next change, with the exact commands: leaving the
-merged branch, pulling the default branch, cleaning up the local build with `wl clean <slug>`, and
-removing the branch from origin. When the local branch has commits beyond the merge, release names
-them.
+Use `wl release` after every merge. It takes a moment, and what the change did can only be measured from there.
 
-Release records the merge and leaves the cleanup for you to request. When the pull request was
-closed without being merged, it records that instead and exits with 1, so `wl next` and `wl status`
-stop waiting for it; a later merge is still recorded. Release reports deployment from the merge
-commit's statuses and checks.
+Use a rollout when a mistake would reach many people and you have a feature flag. A correction that everybody needs
+today does not need one.
 
-## Releasing in steps
+## How it works
 
-An approved Rollout section names its flag and the ordered exposure steps. Entry and exit
-criteria and rollback rules can refer to a measurement with `checked by metric "<name>"
-<target>`. Use `always` for an unconditional criterion and `none` when there is no rollback
-trigger. Qualitative criteria are checked by the person. An entry such as `10% exit met`
-follows from the recorded 10% step. Widening names each blocking part and its next command.
-
-An approved Launch section names its audiences and channels. Add a `Message` column to supply
-the first drafts. `wl build finish` writes `launch.md` beside the spec. The pull request
-carries the drafts and a **Before release** checklist covering first exposure, messages and
-manual Success checks. The reviewer can edit them there. `wl release` reads the merged text
-and reports unchecked boxes.
-
-```sh
-wl config bind flag.checkout command "bin/read-exposure checkout" --change "Set {flag} to {percent}% in the flag dashboard"
-wl rollout <slug>
-wl rollout <slug> --decision widen --note "<why>"
-wl rollout <slug> --applied
+```mermaid
+flowchart TB
+  merge{{You merge it}} --> notes[wl records it and writes the notes]:::ship
+  notes -- without a rollout --> all[(Everybody has it)]
+  notes -- with a rollout --> read[wl reads the flag and the numbers]:::ship
+  read --> you{{You decide the step}}
+  you -- widen --> set{{You change the flag}}
+  set --> read
+  you -- hold --> read
+  you -- roll back --> set
+  you -- 100% reached --> all
+  classDef default fill:#f6f8fa,stroke:#57606a,color:#1f2328
+  classDef ship fill:#dcfce7,stroke:#15803d,color:#052e16
 ```
 
-A flag reader returns a percentage, with an optional percent sign. A client-tool reader uses the
-same options as a metric. The change template is printed for the person, who applies it and sends
-the drafts. Widening requires the planned entry and exit criteria and guardrails to be met.
+1. You merge the pull request. `wl release` reads that merge and writes the notes.
+2. Without a rollout, that is all. `wl clean` removes the local build.
+3. With one, the plan has a table of steps, and each step says what has to be true to enter and to leave it.
+4. `wl rollout` reads the flag and the numbers, and says whether the next step is allowed. You decide.
+5. You change the flag, and `wl rollout <slug> --applied` reads it back. A step counts only when the flag says it.
 
-`hold` records the person's reason, and `rollback` prepares exposure of 0%. A step advances when
-`--applied` reads the prepared exposure back. If the person reads the flag, add `--exposure
-<percent>` to give the value. If the read-back differs from the last recorded step, `wl rollout`
-reports the difference first.
+`wl` prepares the change of the flag and the messages, and does not send them. A
+[policy](../guides/release-alone.md) can take the steps, and never sends a message.
 
-With the person's decision, `--decision adopt --note` records an approved exposure that is already
-applied, or `--decision restore --note` prepares the change back to the recorded exposure.
+## Example
 
-One reply can give several checks, readings and a decision. Record the checks and readings first,
-then the decision in the same turn. The record identifies the reply that supplied an input. A read
-of the same exposure, criteria and next step keeps the person's decision. Changes due to inputs from
-that reply keep the decision valid.
+In Claude Code. The words of a model change from one time to another:
 
-When another value changes, `wl rollout` names the change and asks for a fresh answer. The event and
-`wl status --json` retain a fingerprint of the state used for the decision.
+> **You:** `/wl-rollout 980d878 The flag is flag.total-first, at 0% now. First 25% of the customers, then 100%, with no
+> guardrail.`
+>
+> **Claude:** […] that takes one thing only you know. **What was writing the total first meant to achieve?** […]
+>
+> **You:** Yes to the steps. Customers find what they have to pay without reading the lines; I check that myself.
+>
+> **Claude:** […] **Is this right?** A "yes" is enough, and then I'll read the current exposure.
+>
+> **You:** Yes.
+>
+> **Claude:** `flag.total-first` is at **0%**, which `wl` reports as observed. That matches what you told me. […] **Widen to
+> 25%, hold, or roll back? And why?** […] After you decide to widen, I'll give you the flag change to make; you apply it
+> yourself.
 
-When a merged initiative slice has a Success command reading an unbound flag, `wl rollout`
-prints a `wl config bind` command with that reader and a change template. If the person prefers
-to report exposure, record their decline with `--decline-binding --note "<why>"`.
+In a terminal:
 
-Record a delivered draft with `wl rollout <slug> --sent <audience> --note "<where and when>"`. A
-binding such as `wl config bind comms.readers repository-skill reader-notes` hands preparation to
-that repository skill. Read the indicated skill, write its draft to the printed path and run the
-printed `wl prepare` command.
+```text
+$ wl release clear-dates
+# feat(dates): name the month
 
-The recorded draft carries the skill name and the evidence label **prepared by repository skill**.
-Applying a flag change or delivering a message is the person's step. `wl status`, `wl next` and the
-release notes show the recorded rollout. Use the initiative slug for a rollout shared by its slices,
-after the slices merge.
+Everybody reads the date of an invoice the same way.
 
-Learn records the last slice as done and directs the session to rollout. The initiative's checkpoint
-is where the person decides whether to keep, iterate or remove.
+Merged as 9f2c41b on 2026-12-07: https://github.com/example/dates/pull/1
+…
+## Verified by wl
+- The month has its name — test "the month has its name" passed in test; test "the month has its
+  name" fails without the change, passes with it
+…
+$ wl rollout clear-dates
+Rollout: flag.new-dates at 0%, widen, hold or roll back (observed).
+- entry: always · met (declared by the person)
+```
+
+This is the table of that plan. [The formats of the documents](../reference/documents.md#a-rollout) explains each column:
+
+```markdown
+## Rollout
+Flag: flag.new-dates
+
+| Exposure | Entry | Exit | Rollback |
+| --- | --- | --- | --- |
+| 25% | always | always | none |
+| 100% | always | always | none |
+```
+
+## Options that matter
+
+| Option or setting | What it changes |
+| --- | --- |
+| `--decision widen --note "<why>"` | Records your step to more people. Also `hold` and `rollback` |
+| `--applied` | Reads the flag back after you changed it |
+| `--exposure <percent>` | You say the number, when no command can read the flag |
+| `wl config bind flag.<name>` | [The command that reads your flag](../extending/metrics-and-flags.md) |
+
+All of them: [`wl rollout`](../reference/commands/rollout.md) and [`wl release`](../reference/commands/release.md).
+
+## What can go wrong
+
+| Message | What to do |
+| --- | --- |
+| `… is still open.` | Merge the pull request first |
+| `The approved plan has no rollout.` | There is nothing to do step by step. Go on with [what it did](learn.md) |
+| `Cannot widen. …` | The message says which number or condition is missing. Wait, or hold and look |
+| `Exposure moved outside a recorded step: read …` | Somebody changed the flag. Accept it with `--decision adopt`, or undo it with `--decision restore` |
+| `The prepared step needs …, and the read-back was …` | The flag does not say the new number yet. Change it, then run `--applied` again |
 
 <!-- navigation: npm run docs writes it -->
 
