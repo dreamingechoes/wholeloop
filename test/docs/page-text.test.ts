@@ -18,15 +18,17 @@ import { BY_HAND } from './examples-project.js'
 const GUIDE = 'docs/contributing/documentation.md'
 const DIAGRAM = 'flowchart LR\n  a(One) --> b{{Two}}\n'
 const step = {
-  start: 'You get a thing.',
+  start: '> **In short.** You bring a thing, and get another.',
   parts: [
-    'At a glance',
-    'When to use it, and when not to',
-    'How it works',
-    'Example',
-    'Options that matter',
-    'What can go wrong',
+    'Why this step exists',
+    'Do it',
+    'What it leaves',
+    'Situations that you will meet',
+    'From a terminal',
+    'Make it yours',
+    'Questions',
   ],
+  clients: '| Claude Code | Codex | OpenCode |\n',
   diagram: DIAGRAM,
   example: '$ wl sample\nDone: 3 things\n',
   message: 'It did not work.',
@@ -39,11 +41,12 @@ function pages(change: Partial<typeof step> = {}) {
     mkdirSync(dirname(join(root, path)), { recursive: true })
     writeFileSync(join(root, path), text)
   }
-  const { start, parts, diagram, example, message } = { ...step, ...change }
+  const { start, parts, clients, diagram, example, message } = { ...step, ...change }
   const inside: Record<string, string> = {
-    'How it works': diagram && `\`\`\`mermaid\n${diagram}\`\`\`\n`,
-    Example: `\`\`\`text\n${example}\`\`\`\n`,
-    'What can go wrong': `| Message | What to do |\n| --- | --- |\n| \`${message}\` | Try again |\n`,
+    // What a command prints can have a heading, and the part goes on after it.
+    'Do it': `\`\`\`text\n## A title\n\`\`\`\n\n${clients}\n\`\`\`mermaid\n${diagram}\`\`\`\n`,
+    'From a terminal': `\`\`\`text\n${example}\`\`\`\n`,
+    Questions: `| When it says | Do this |\n| --- | --- |\n| \`${message}\` | Try again |\n`,
   }
   const text = parts.map((part) => `## ${part}\n\n${inside[part] ?? 'A line.\n'}`).join('\n')
   write('docs/steps/sample.md', `# Do it\n\n${start}\n\n${text}`)
@@ -85,16 +88,16 @@ describe('a page with a mistake', () => {
 
   const path = 'docs/steps/sample.md'
   it.each([
-    [{ parts: step.parts.slice(1) }, `${path} has no part “At a glance”.`],
+    [{ parts: step.parts.slice(1) }, `${path} has no part “Why this step exists”.`],
     [
       { parts: [...step.parts].reverse() },
       `${path} has its parts in another order: ${step.parts.join(', ')}.`,
     ],
     [
       { start: 'This page explains it.' },
-      `${path} does not begin with what the reader gets, as in “You get …”.`,
+      `${path} does not begin with what the reader gets, as in “> **In short.** …”.`,
     ],
-    [{ diagram: '' }, `${path} has no diagram in “How it works”.`],
+    [{ clients: '' }, `${path} does not say how to call it in each client.`],
   ])('is found by its parts: %j', (change, problem) => {
     expect(partProblems(pages(change))).toEqual([problem])
   })

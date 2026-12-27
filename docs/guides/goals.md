@@ -143,4 +143,4 @@ one starts from the one before without waiting for you.
 
 ---
 
-[← Split an initiative](initiatives.md) · [All the pages](../pages.md) · [Send the proof of a change →](proof.md)
+[← Follow the work](follow-the-work.md) · [All the pages](../pages.md) · [Send the proof of a change →](proof.md)

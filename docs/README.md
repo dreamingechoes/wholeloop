@@ -33,7 +33,7 @@ What you do with a change, from the idea to its result. Each one works by itself
 | **Define** | [Research a question](steps/research.md) | `wl-discover` | A brief where each finding names its source |
 | | [Frame a problem](steps/frame.md) | `wl-frame` | A problem, and whether it is worth solving |
 | | [Plan a change](steps/plan.md) | `wl-plan` | An approved spec, with criteria that can be checked |
-| | [Split a large idea](guides/initiatives.md) | `wl-plan` | Small changes with one result |
+| | [Split a large idea](steps/slice.md) | `wl-plan` | Small changes with one result |
 | **Build** | [Build a change](steps/build.md) | `wl-build` | A commit with exactly the files that passed |
 | | [Review a change](steps/review.md) | `wl-review` | Problems with their place, or none |
 | | [Open a pull request](steps/pull-request.md) | `wl-build` | A draft with the evidence of each criterion |
