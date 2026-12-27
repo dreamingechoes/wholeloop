@@ -112,7 +112,8 @@ describe('the help of every command', () => {
       const texts = formsHelp(one).map((form) => commandHelp(name, one, form.name.split(' ')))
       const long = [commandHelp(name, one), ...texts]
         .flatMap((text) => text.split('\n'))
-        .filter((line) => line.length > 80)
+        // An address that is folded does not open.
+        .filter((line) => line.length > 80 && !line.startsWith('More: https://'))
       expect(long).toEqual([])
     },
   )
@@ -153,7 +154,7 @@ describe('the help of one form', () => {
 Example:
   wl policy extend --expires 14
 
-More: docs/reference/commands/policy.md`)
+More: https://github.com/dreamingechoes/wholeloop/blob/main/docs/reference/commands/policy.md`)
     const grant = await help('policy', 'grant')
     expect(grant).toContain('--max-diff <n>')
     expect(grant).not.toContain('wl policy override')

@@ -3,33 +3,46 @@
 
 # wl run
 
-Advance a run under the repository’s policy.
+> **In short.** Starts a model that takes one piece of work as far as you allowed, with nobody in front. When it needs
+> you, it stops and says why.
+
+<!-- generated: usage -->
+
+```text
+wl run
+wl run --idea
+```
+
+<!-- end: usage -->
 
 <!-- contents: npm run docs writes them -->
 ## Table of contents
 
-- [wl run](#wl-run)
-- [wl run --idea](#wl-run---idea)
+- [When you use it](#when-you-use-it)
+- [In your client](#in-your-client)
+- [In a terminal](#in-a-terminal)
+- [Options](#options)
 - [How it ends](#how-it-ends)
 <!-- end of the contents -->
 
-## wl run
+## When you use it
 
-Take one piece of work as far as the policy allows, with nobody at the keyboard.
-
-```text
-wl run <slug> [--reply "<answer>"] [--client <id>] [--model <id>] [--guide <name>] [--json]
-```
-
-| Option | What it does |
+| You want | Run |
 | --- | --- |
-| `--reply "<answer>"` | Your answer to the question that stopped it. It is a decision, so only you can give it. |
-| `--client <id>` | The client for this time. Without it, the one of your settings. |
-| `--model <id>` | The model for this time. Without it, the one of your settings. |
-| `--guide <name>` | The guide that the model reads for this step. Without it, the one of its settings. |
-| `--json` | Print one object for a script. |
+| To go on with something that you started, while you do another thing | `wl run <name>` |
+| To start with an idea and leave | `wl run --idea "<text>"` |
+| To answer what it asked | `wl run <name> --reply "<answer>"` |
 
-`--json` prints `wholeloop/run@1`.
+For many tasks, one after another, use the [factory](factory.md).
+
+## In your client
+
+It is made for a terminal. From a client, the [skill of the step](../skills.md) does the same with you there. Nobody has
+to choose one for ever: what one starts, the other goes on with.
+
+## In a terminal
+
+Here there is no permission to approve plans, so it writes the plan and stops:
 
 ```text
 $ wl run clear-dates
@@ -45,7 +58,31 @@ clear-dates, plan. Usually: not enough to compare yet (no plans with local-model
 model, and it takes 5)
 ```
 
-## wl run --idea
+*Next* has the command to answer. With a [policy](policy.md), it goes on by itself up to where you said.
+
+## Options
+
+<!-- generated: options -->
+
+### wl run
+
+Take one piece of work as far as the policy allows, with nobody at the keyboard.
+
+```text
+wl run <slug> [--reply "<answer>"] [--client <id>] [--model <id>] [--guide <name>] [--json]
+```
+
+| Option | What it does | When you want it |
+| --- | --- | --- |
+| `--reply "<answer>"` | Your answer to the question that stopped it. It is a decision, so only you can give it. | It stopped with a question |
+| `--client <id>` | The client for this time. Without it, the one of your settings. | Another client does this kind of work better |
+| `--model <id>` | The model for this time. Without it, the one of your settings. | This piece of work needs a better model, or a cheaper one |
+| `--guide <name>` | The guide that the model reads for this step. Without it, the one of its settings. | This change needs more care, or less |
+| `--json` | Print one object for a script. | A script reads it |
+
+`--json` prints `wholeloop/run@1`.
+
+### wl run --idea
 
 Start from an idea that nobody planned yet.
 
@@ -53,25 +90,34 @@ Start from an idea that nobody planned yet.
 wl run --idea "<text>" --type <kind> [--client <id>] [--model <id>] [--guide <name>] [--json]
 ```
 
-| Option | What it does |
-| --- | --- |
-| `--idea "<text>"` | What should change. |
-| `--type <kind>` | The kind of change, such as fix or feat. The policy has to allow it. |
-| `--client <id>` | The client for this time. Without it, the one of your settings. |
-| `--model <id>` | The model for this time. Without it, the one of your settings. |
-| `--guide <name>` | The guide that the model reads for this step. Without it, the one of its settings. |
-| `--json` | Print one object for a script. |
+| Option | What it does | When you want it |
+| --- | --- | --- |
+| `--idea "<text>"` | What should change. | There is no plan yet |
+| `--type <kind>` | The kind of change, such as fix or feat. The policy has to allow it. | It is not a feature |
+| `--client <id>` | The client for this time. Without it, the one of your settings. | Another client does this kind of work better |
+| `--model <id>` | The model for this time. Without it, the one of your settings. | This piece of work needs a better model, or a cheaper one |
+| `--guide <name>` | The guide that the model reads for this step. Without it, the one of its settings. | This change needs more care, or less |
+| `--json` | Print one object for a script. | A script reads it |
 
 `--json` prints `wholeloop/run@1`.
 
+<!-- end: options -->
+
 ## How it ends
 
-| Code | What it means |
-| --- | --- |
-| 0 | It was done. |
-| 2 | It was not called as it should. The message has the form that fits. |
-| 3 | It could not start: something has to come first, and the message says what. |
-| 4 | A fault of `wl`. |
+<!-- generated: codes -->
+
+| Code | What it means | What to do |
+| --- | --- | --- |
+| 0 | It was done. | Go on |
+| 2 | It was not called as it should. The message has the form that fits. | Look at the form that the message shows |
+| 3 | It could not start: something has to come first, and the message says what. | Do what the message says first, then run it again |
+| 4 | A fault of `wl`. | [Tell us](../../../CONTRIBUTING.md), with what `wl doctor` prints |
+
+<!-- end: codes -->
+
+**Related:** [Run without anybody there](../../guides/run-alone.md) · [Answer a run](../../guides/answer.md) ·
+[What a turn may do](../turns.md)
 
 <!-- navigation: npm run docs writes it -->
 

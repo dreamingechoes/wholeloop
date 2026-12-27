@@ -15,7 +15,7 @@ all of yours, with `--user`. *Only you* is about you, and no repository can deci
 - [The review of a plan](#the-review-of-a-plan)
 - [The checks that a builder does not see](#the-checks-that-a-builder-does-not-see)
 - [One question at a time](#one-question-at-a-time)
-- [An example](#an-example)
+- [Examples](#examples)
 <!-- end of the contents -->
 
 ## The review of a build
@@ -55,14 +55,43 @@ A question can have its own client, model and score. `<angle>` is its name:
 | `plan.<angle>.client`, `plan.<angle>.model` | Who answers that question about a plan | As in `plan.facts.model` |
 | `plan.<angle>.minimum` | Its score, when it is not `plan-minimum` | A number, as in `9` |
 
-## An example
+## Examples
 
-Every build needs an 8 in each question, and a 9 in the one of security:
+### Nothing is committed until other readers agree
 
 ```sh
 wl config set review-minimum 8 --shared
 wl config set review.security.minimum 9 --shared
 ```
+
+When the checks pass, four readers look at the change. If one of them gives less than an 8, or less than a 9 in
+security, the builder gets what they found and corrects it. After three rounds it stops for you.
+
+### Your team always looks at the same thing
+
+```sh
+wl config set review-angles correctness,security,payments --shared
+```
+
+`payments` is [a question of yours](../../extending/angle.md), written in the repository. It gets its own reader and its
+own score.
+
+### You want to read better plans
+
+```sh
+wl config set plan-minimum 8 --user
+```
+
+Other readers look for criteria that can be understood in two ways, before the plan reaches you. You read it later, and
+it needs fewer corrections.
+
+### The reviews take too long
+
+```sh
+wl config set review-rounds 1 --user
+```
+
+There is one round. What is open after it waits for you, and is not corrected and read again.
 
 `wl review angles` lists the questions, with who answers each one.
 

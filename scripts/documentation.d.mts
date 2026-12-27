@@ -25,11 +25,8 @@ export function commandDocument(
   commands: Record<string, DescribedCommand>,
   moments: readonly Moment[],
 ): string
-export function commandPage(
-  name: string,
-  command: DescribedCommand,
-  examples: Record<string, string>,
-): string
+export function commandPage(name: string, command: DescribedCommand, page?: string): string
+export function commandPageProblems(path: string, text: string): string[]
 export function extensionDocument(text: string, adapter: string, recipe: string): string
 export function brokenLinks(root: string, file: string, text: string): string[]
 export function settingProblems(root: string, settings: Record<string, DescribedSetting>): string[]

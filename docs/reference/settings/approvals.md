@@ -13,7 +13,7 @@ all of yours, with `--user`. *Only you* is about you, and no repository can deci
 
 - [What stops for you](#what-stops-for-you)
 - [How much each step can do](#how-much-each-step-can-do)
-- [An example](#an-example)
+- [Examples](#examples)
 <!-- end of the contents -->
 
 ## What stops for you
@@ -46,14 +46,43 @@ take them.
 | `plan-budget` | The output tokens of a plan, with its questions | `10000` or `10k` | `10000` | This repository |
 | `prd-budget` | The output tokens of the PRD of an initiative | `25000` or `25k` | `25000` | This repository |
 
-## An example
+## Examples
 
-A change stops only for its spec, and a build can try five times:
+### You want to say yes only once
 
 ```sh
 wl config set approvals spec
+```
+
+You approve the plan and close the laptop. When you come back, the draft pull request is there: what passed the checks
+was committed without asking you again. Without this setting, the build waits for you before its commit.
+
+### Your changes need more than three attempts
+
+```sh
 wl config set limit 5
 ```
+
+A build that fails goes on two more times before it stops. Look first at why it fails: a plan that asks for something
+impossible fails five times too.
+
+### You like to stop after each step
+
+```sh
+wl config set chain off
+```
+
+After you decide to solve a problem, the model says how to plan it, and does not start by itself. After a merge, it does
+not begin the next part.
+
+### You are easily convinced
+
+```sh
+wl config set decision-against on --user
+```
+
+Before you decide to keep a change or to solve a problem, you read the best case against it. It takes a minute more in
+each decision.
 
 `wl config show` names the file that decides each one.
 

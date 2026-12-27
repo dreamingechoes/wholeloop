@@ -12,6 +12,7 @@ How these pages are written, so that a new one reads like the rest.
 - [How to write it](#how-to-write-it)
 - [Examples](#examples)
 - [The pages of the commands](#the-pages-of-the-commands)
+- [The pages of the skills](#the-pages-of-the-skills)
 - [A list, a table or a diagram](#a-list-a-table-or-a-diagram)
 - [The README and its images](#the-readme-and-its-images)
 - [A step](#a-step)
@@ -78,18 +79,33 @@ that goes in `BY_HAND`, with the reason.
 
 ## The pages of the commands
 
-`docs/reference/commands/` is written by `npm run docs`, so change the text beside the code. Each form of a
-command says there what it does, what every option decides and an example.
+Each page of `docs/reference/commands/` has two authors, and `npm run docs` keeps the work of both:
 
-Their examples run in the same project, with a script in place of the model. When an output changes and you meant it, write
-them again:
+| Part | Who writes it |
+| --- | --- |
+| Its usage, its options with what each one decides, and its codes | The code. Change the text beside the command |
+| What the command is for, when to use it, what to ask in a client and in a terminal, and when to use each option | You, in the page |
+
+A new command gets a page with `…` where your text goes, and the gate fails until none is left.
+
+The examples run in the same invented project as the rest, with a script in place of the model. When an output changes and
+you meant it, write them again:
 
 ```sh
 npm run docs:examples
 ```
 
-The gate fails for an option without an explanation, a setting without its row and an example that prints
+The gate also fails for an option without an explanation, a setting without its row and an example that prints
 something else.
+
+## The pages of the skills
+
+Each skill has a page in `docs/reference/skills/`, in this order:
+
+1. **In short:** what it does and what it leaves, and how to call it in each client.
+2. **Three ways to ask.** Each one is a request that somebody would write, and what it does with it.
+3. **What it asks you**, and why it needs to know.
+4. **What it leaves**, and **what it never does.**
 
 ## A list, a table or a diagram
 

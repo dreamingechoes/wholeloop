@@ -107,10 +107,13 @@ const separated = (forms: readonly FormHelp[]) =>
 const listed = (forms: readonly FormHelp[]) =>
   columns(forms.map(({ name, does }) => [name, does] as const))
 
+/** Where the documentation is read. A person who installed wl has no copy of the repository. */
+const PAGES = 'https://github.com/dreamingechoes/wholeloop/blob/main/docs/reference/commands'
+
 /** One form in full, all of them when they are few, or a line for each. */
 export function commandHelp(name: string, command: Command, typed: readonly string[] = []): string {
   const forms = formsHelp(command)
-  const more = `More: docs/reference/commands/${name}.md`
+  const more = `More: ${PAGES}/${name}.md`
   const meant = meantBy(forms, typed)
   if (meant.length) {
     const first = meant[0]?.name.split(' ')[0]

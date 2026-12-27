@@ -9,8 +9,6 @@ import { definitions } from './definitions.mjs'
 import { anchorOf, documentPages, missingPages, pageDocument, pageProblems } from './pages.mjs'
 
 const COMMANDS = 'docs/reference/commands.md'
-/** What each example of the reference printed in the invented project of its test. */
-const EXAMPLES = 'docs/reference/examples.json'
 const SKILLS = 'docs/reference/skills.md'
 const INTERFACES = 'docs/extending/interfaces.md'
 
@@ -23,6 +21,13 @@ const CODES = [
   ['3', 'It could not start: something has to come first, and the message says what.'],
   ['4', 'A fault of `wl`.'],
 ]
+/** What to do after each code. After 1, the page of the command says it. */
+const TO_DO = {
+  0: 'Go on',
+  2: 'Look at the form that the message shows',
+  3: 'Do what the message says first, then run it again',
+  4: '[Tell us](../../../CONTRIBUTING.md), with what `wl doctor` prints',
+}
 
 /** Every command with one line, under the moment when somebody needs it. */
 export function commandDocument(commands, moments) {
@@ -61,22 +66,59 @@ export function commandDocument(commands, moments) {
   ].join('\n')
 }
 
-/** One form: how it is written, what each option decides and what a real call prints. */
-function formLines(name, form, only, examples) {
-  const output = form.example && examples[form.example]
+/** What a person writes in the page of a command. The rest comes from the code. */
+const OWN = ['When you use it', 'In your client', 'In a terminal']
+/** What each option of every command is for, so that nobody writes it forty times. */
+const COMMON = { '--json': 'A script reads it' }
+/** Where a page still has nothing that somebody wrote. */
+const EMPTY = '…'
+
+const marks = (name) => [`<!-- generated: ${name} -->`, `<!-- end: ${name} -->`]
+
+/** What is between the marks of a part, or null when the page has no place for it. */
+function between(text, name) {
+  const [start, end] = marks(name)
+  const from = text.indexOf(start)
+  const to = text.indexOf(end, from)
+  return from < 0 || to < 0 ? null : text.slice(from + start.length, to)
+}
+
+function within(text, name, lines) {
+  const [start, end] = marks(name)
+  const from = text.indexOf(start)
+  const to = text.indexOf(end, from)
+  if (from < 0 || to < 0) return text
+  return `${text.slice(0, from)}${start}\n\n${lines.join('\n').trimEnd()}\n\n${text.slice(to)}`
+}
+
+/** The last column of each table, which a person writes, by the heading above it and the first cell. */
+function lastCells(text) {
+  const cells = new Map()
+  let heading = ''
+  for (const line of (text ?? '').split('\n')) {
+    if (line.startsWith('### ')) heading = line.slice(4)
+    const row = line.startsWith('| ') ? line.slice(2, -2).split(/ (?<!\\)\| /) : []
+    if (row.length > 2) cells.set(`${heading} ${row[0]}`, row.at(-1))
+  }
+  return cells
+}
+
+const usageLines = ({ lines }) => ['```text', ...lines, '```', '']
+
+/** One form: what it does, how it is written, and what each option decides. */
+function formLines(name, form, only, said) {
+  const title = only ? '' : `wl ${name} ${form.name}`.trim()
   return [
-    ...(only ? [] : [`## ${`wl ${name} ${form.name}`.trim()}`, '']),
-    form.does,
-    '',
-    '```text',
-    ...form.lines,
-    '```',
-    '',
+    ...(only ? [] : [`### ${title}`, '', form.does, '', ...usageLines(form)]),
     ...(form.explained.length
       ? [
-          '| Option | What it does |',
-          '| --- | --- |',
-          ...form.explained.map(({ option, text }) => `| \`${cell(option)}\` | ${cell(text)} |`),
+          '| Option | What it does | When you want it |',
+          '| --- | --- | --- |',
+          ...form.explained.map(({ option, text }) => {
+            const first = `\`${cell(option)}\``
+            const when = COMMON[option] ?? said.get(`${title} ${first}`) ?? EMPTY
+            return `| ${first} | ${cell(text)} | ${when} |`
+          }),
           '',
         ]
       : []),
@@ -86,41 +128,89 @@ function formLines(name, form, only, examples) {
           '',
         ]
       : []),
-    ...(output === undefined
-      ? []
-      : ['```text', `$ ${form.example}`, ...output.split('\n'), '```', '']),
   ]
 }
 
-/** The page of a command, from the text beside its code and from examples that were run. */
-export function commandPage(name, { summary, negative, forms }, examples) {
-  return [
+const newPage = (name) =>
+  [
     `# wl ${name}`,
+    `> **In short.** ${EMPTY}`,
+    marks('usage').join('\n'),
+    ...OWN.map((title) => `## ${title}\n\n${EMPTY}`),
+    `## Options\n\n${marks('options').join('\n')}`,
+    `## How it ends\n\n${marks('codes').join('\n')}`,
+    `**Related:** ${EMPTY}`,
     '',
-    `${summary}.`,
-    '',
-    ...forms.flatMap((form) => formLines(name, form, forms.length === 1, examples)),
-    '## How it ends',
-    '',
-    '| Code | What it means |',
-    '| --- | --- |',
-    ...[...CODES.slice(0, 1), ...(negative ? [['1', negative]] : []), ...CODES.slice(1)].map(
-      ([code, text]) => `| ${code} | ${text} |`,
+  ].join('\n\n')
+
+/**
+ * The page of a command: what `page` already says, with its forms, its options and its codes as the code
+ * has them. What a person has to write there is left as an ellipsis, and the gate asks for it.
+ */
+export function commandPage(name, { negative, forms }, page = newPage(name)) {
+  const only = forms.length === 1
+  const options = lastCells(between(page, 'options'))
+  const codes = lastCells(between(page, 'codes'))
+  const usage = only
+    ? usageLines(forms[0])
+    : ['```text', ...forms.map((form) => `wl ${name} ${form.name}`.trim()), '```']
+  return within(
+    within(
+      within(page, 'usage', usage),
+      'options',
+      forms.flatMap((form) => formLines(name, form, only, options)),
     ),
-    '',
-  ].join('\n')
+    'codes',
+    [
+      '| Code | What it means | What to do |',
+      '| --- | --- | --- |',
+      ...[...CODES.slice(0, 1), ...(negative ? [['1', negative]] : []), ...CODES.slice(1)].map(
+        ([code, text]) =>
+          `| ${code} | ${text} | ${TO_DO[code] ?? codes.get(` ${code}`) ?? EMPTY} |`,
+      ),
+    ],
+  )
 }
 
-/** What the generated pages should be, by their path. */
+/** What is missing in the page of a command, or does not come from the code as it should. */
+export function commandPageProblems(path, text) {
+  const own = text.split('\n')
+  const places = [
+    '> **In short.** ',
+    ...OWN.map((title) => `## ${title}`),
+    '## Options',
+    '## How it ends',
+    '**Related:** ',
+  ].map((start) => own.findIndex((line) => line.startsWith(start)))
+  return [
+    ...(places.every((place, index) => place > (places[index - 1] ?? -1))
+      ? []
+      : [
+          `${path} needs, in this order: In short, ${OWN.join(', ')}, Options, How it ends, Related.`,
+        ]),
+    ...['usage', 'options', 'codes']
+      .filter((name) => between(text, name) === null)
+      .map((name) => `${path} has no place for its ${name}.`),
+    // Inside of an example it says that lines were cut.
+    ...proseLines(text)
+      .filter(
+        (line) => line === EMPTY || line.endsWith(` ${EMPTY}`) || line.endsWith(`| ${EMPTY} |`),
+      )
+      .map((line) => `${path} still needs its text: ${line}`),
+  ]
+}
+
+/** What the generated pages should be, by their path. A page of a command keeps what a person wrote. */
 function commandPages(root, commands, moments) {
-  const file = join(root, EXAMPLES)
-  const examples = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {}
   return [
     [COMMANDS, commandDocument(commands, moments)],
-    ...Object.entries(commands).map(([name, command]) => [
-      pageOf(name),
-      commandPage(name, command, examples),
-    ]),
+    ...Object.entries(commands).map(([name, command]) => {
+      const path = pageOf(name)
+      return [
+        path,
+        commandPage(name, command, existsSync(join(root, path)) ? read(root, path) : undefined),
+      ]
+    }),
   ]
 }
 
@@ -252,15 +342,26 @@ export function settingProblems(root, settings) {
   return [...missing, ...wrong]
 }
 
-/** The skills that the page of skills does not have, with what a person types in each client. */
+const SKILL = ['Three ways to ask', 'What it asks you', 'What it leaves', 'What it never does']
+
+/** The skills without a page or without one of its parts, and those that no client can call from it. */
 export function skillProblems(root, skills) {
-  const text = read(root, SKILLS)
-  return Object.entries(skills).flatMap(([name, typed]) => [
-    ...(text.includes(`\n## ${name}\n`) ? [] : [`${SKILLS} has no section for ${name}.`]),
-    ...typed
-      .filter((command) => !text.includes(`\`${command}\``))
-      .map((command) => `${SKILLS} does not say that ${name} is ${command}.`),
-  ])
+  const list = read(root, SKILLS)
+  return Object.entries(skills).flatMap(([name, typed]) => {
+    const path = `docs/reference/skills/${name}.md`
+    if (!existsSync(join(root, path))) return [`${name} has no page: write ${path}.`]
+    const text = read(root, path)
+    const titles = [...text.matchAll(/^## (.+)$/gm)].map(([, title]) => title)
+    return [
+      ...(list.includes(`(skills/${name}.md)`) ? [] : [`${SKILLS} does not lead to ${path}.`]),
+      ...SKILL.filter((part) => !titles.includes(part)).map(
+        (part) => `${path} has no part “${part}”.`,
+      ),
+      ...typed
+        .filter((command) => ![list, text].every((page) => page.includes(`\`${command}`)))
+        .map((command) => `${path} or ${SKILLS} does not say that ${name} is ${command}.`),
+    ]
+  })
 }
 
 export function documentationProblems(root, commands, moments) {
@@ -270,6 +371,7 @@ export function documentationProblems(root, commands, moments) {
     const found = existsSync(join(root, path)) ? read(root, path) : null
     if (found !== pageDocument(root, path, text))
       problems.push(`${path} is stale; run npm run docs.`)
+    else if (path !== COMMANDS) problems.push(...commandPageProblems(path, text))
   }
   const extension = read(root, INTERFACES)
   if (

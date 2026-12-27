@@ -3,31 +3,48 @@
 
 # wl setup
 
-Get this repository ready for its first change.
+> **In short.** Gets a repository ready. It finds out what it can by itself, asks you the rest in a few questions, and
+> tries once that a change could be built here.
+
+<!-- generated: usage -->
+
+```text
+wl setup
+wl setup --apply
+wl setup --try
+```
+
+<!-- end: usage -->
 
 <!-- contents: npm run docs writes them -->
 ## Table of contents
 
-- [wl setup](#wl-setup)
-- [wl setup --apply](#wl-setup---apply)
-- [wl setup --try](#wl-setup---try)
+- [When you use it](#when-you-use-it)
+- [In your client](#in-your-client)
+- [In a terminal](#in-a-terminal)
+- [Options](#options)
 - [How it ends](#how-it-ends)
 <!-- end of the contents -->
 
-## wl setup
+## When you use it
 
-Read the repository and ask what it does not say. It writes nothing before you accept.
-
-```text
-wl setup [--page | --json]
-```
-
-| Option | What it does |
+| You want | Run |
 | --- | --- |
-| `--page` | Print what it found and its questions, without asking them here. |
-| `--json` | Print one object for a script. |
+| To use `wl` in a project for the first time | `wl setup` |
+| To know whether a build can work here, without starting one | `wl setup --try` |
+| To answer from a script or from a client | `wl setup --apply` |
 
-`--json` prints `wholeloop/setup@1`.
+## In your client
+
+It has a skill. It asks you the same questions in the conversation, and explains each one if you ask:
+
+| Claude Code | Codex | OpenCode |
+| --- | --- | --- |
+| `/wl-setup` | `$wl-setup` | `@wl-setup` |
+
+## In a terminal
+
+**Prepare a project.** In your terminal it asks as it goes. This is what it has found when the questions are over:
 
 ```text
 $ wl setup
@@ -47,44 +64,11 @@ In the way
 
 Every other setting has a default that works. wl config show lists them.
 Next: wl setup --try proves that a build works here. To change a choice:
-wl setup --apply 7d1f3a approvals=spec
+…
 ```
 
-## wl setup --apply
-
-Write the answers to the questions, as a client does after asking you.
-
-```text
-wl setup --apply <code> [<choice>=<value>|<choice>=none ...] [--shared] [--preview] [--json]
-```
-
-| Option | What it does |
-| --- | --- |
-| `--apply <code>` | The code that wl setup printed. When the repository changed since then, nothing is written. |
-| `<choice>` | The name of a question or of a proposed choice with its value, as in work=spec or check="npm test". none leaves it as it is. |
-| `--shared` | Keep them in .wholeloop/config.json, for everyone who works here. |
-| `--preview` | Show what the answers would write, and write nothing. |
-| `--json` | Print one object for a script. |
-
-`--json` prints `wholeloop/setup@1`.
-
-## wl setup --try
-
-Prove in a separate worktree that the checks run and that wl can read their tests.
-
-```text
-wl setup --try [test-report=<file>|test-format=<lines>] [--shared] [--json]
-```
-
-| Option | What it does |
-| --- | --- |
-| `--try` | Run the preparation and the checks once. The worktree is removed afterwards. |
-| `test-report=<file>` | The file where the checks write a report in the JUnit format. |
-| `test-format=<lines>` | How a line of the checks says that a test passed or failed. |
-| `--shared` | Keep the way to read the tests in .wholeloop/config.json, for everyone. |
-| `--json` | Print one object for a script. |
-
-`--json` prints `wholeloop/setup-try@1`.
+**Try it.** It makes a folder as the one of a build, prepares it, runs your checks once and removes it. If this passes,
+a build can start:
 
 ```text
 $ wl setup --try
@@ -97,15 +81,79 @@ Next: /wl-plan <idea>
 Checks: test
 ```
 
+## Options
+
+<!-- generated: options -->
+
+### wl setup
+
+Read the repository and ask what it does not say. It writes nothing before you accept.
+
+```text
+wl setup [--page | --json]
+```
+
+| Option | What it does | When you want it |
+| --- | --- | --- |
+| `--page` | Print what it found and its questions, without asking them here. | A script or a client shows the questions |
+| `--json` | Print one object for a script. | A script reads it |
+
+`--json` prints `wholeloop/setup@1`.
+
+### wl setup --apply
+
+Write the answers to the questions, as a client does after asking you.
+
+```text
+wl setup --apply <code> [<choice>=<value>|<choice>=none ...] [--shared] [--preview] [--json]
+```
+
+| Option | What it does | When you want it |
+| --- | --- | --- |
+| `--apply <code>` | The code that wl setup printed. When the repository changed since then, nothing is written. | You answer without a terminal |
+| `<choice>` | The name of a question or of a proposed choice with its value, as in work=spec or check="npm test". none leaves it as it is. | One for each question that you answer |
+| `--shared` | Keep them in .wholeloop/config.json, for everyone who works here. | Your team should have the same answers |
+| `--preview` | Show what the answers would write, and write nothing. | You want to see what would be written first |
+| `--json` | Print one object for a script. | A script reads it |
+
+`--json` prints `wholeloop/setup@1`.
+
+### wl setup --try
+
+Prove in a separate worktree that the checks run and that wl can read their tests.
+
+```text
+wl setup --try [test-report=<file>|test-format=<lines>] [--shared] [--json]
+```
+
+| Option | What it does | When you want it |
+| --- | --- | --- |
+| `--try` | Run the preparation and the checks once. The worktree is removed afterwards. | You changed your checks or how a folder is prepared |
+| `test-report=<file>` | The file where the checks write a report in the JUnit format. | `wl` does not understand what your tests print, and they can write a report |
+| `test-format=<lines>` | How a line of the checks says that a test passed or failed. | The same, and they cannot |
+| `--shared` | Keep the way to read the tests in .wholeloop/config.json, for everyone. | Everybody runs the same tests |
+| `--json` | Print one object for a script. | A script reads it |
+
+`--json` prints `wholeloop/setup-try@1`.
+
+<!-- end: options -->
+
 ## How it ends
 
-| Code | What it means |
-| --- | --- |
-| 0 | It was done. |
-| 1 | Something is missing before a change can start, or the trial did not pass. |
-| 2 | It was not called as it should. The message has the form that fits. |
-| 3 | It could not start: something has to come first, and the message says what. |
-| 4 | A fault of `wl`. |
+<!-- generated: codes -->
+
+| Code | What it means | What to do |
+| --- | --- | --- |
+| 0 | It was done. | Go on |
+| 1 | Something is missing before a change can start, or the trial did not pass. | The output says which part failed, and what to declare. Correct it and try again |
+| 2 | It was not called as it should. The message has the form that fits. | Look at the form that the message shows |
+| 3 | It could not start: something has to come first, and the message says what. | Do what the message says first, then run it again |
+| 4 | A fault of `wl`. | [Tell us](../../../CONTRIBUTING.md), with what `wl doctor` prints |
+
+<!-- end: codes -->
+
+**Related:** [Getting started](../../getting-started.md) · [Prepare any stack](../../extending/project-tools.md) ·
+[`wl doctor`](doctor.md)
 
 <!-- navigation: npm run docs writes it -->
 

@@ -3,21 +3,40 @@
 
 # wl tour
 
-See one invented change go from its idea to its result, in a minute.
+> **In short.** Shows a change from its start to its end, in an invented project that is removed afterwards. It uses no
+> model and no account, and takes half a minute.
 
-Take an invented change from its idea to its result, in a folder of its own.
+<!-- generated: usage -->
 
 ```text
 wl tour [--alone] [--keep] [--json]
 ```
 
-| Option | What it does |
-| --- | --- |
-| `--alone` | Go on without waiting for you at each step. Without a terminal it is always so. |
-| `--keep` | Leave the invented project in its folder. Without it, the folder is removed. |
-| `--json` | Print one object for a script. |
+<!-- end: usage -->
 
-`--json` prints `wholeloop/tour@1`.
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [When you use it](#when-you-use-it)
+- [In your client](#in-your-client)
+- [In a terminal](#in-a-terminal)
+- [Options](#options)
+- [How it ends](#how-it-ends)
+<!-- end of the contents -->
+
+## When you use it
+
+- You have just installed `wl` and want to see what it does before you use it in something of yours.
+- You want to show it to somebody.
+
+## In your client
+
+There is nothing to ask for: run it in a terminal. In a client, the model can run it with `--alone` and tell you what
+happened, but you see more in your own terminal.
+
+## In a terminal
+
+Without options, it stops at each step until you press Enter. With `--alone` it goes on by itself:
 
 ```text
 $ wl tour --alone
@@ -35,22 +54,38 @@ Everything else is the real wl.
             Nobody was asked. The policy of this tour approved it: policy-4c21d7.
 5  Draft    Its text is ready, with the evidence of its 2 criteria.
 6  Result   Merged and released. Seven days later, with an invented number: 3.1% of titles were
-            edited by hand. The target was 5% or less.
-            Only a person decides whether to keep it, so no policy did.
-
-2.1 seconds.
-In your own repository: wl setup
+…
 ```
+
+## Options
+
+<!-- generated: options -->
+
+| Option | What it does | When you want it |
+| --- | --- | --- |
+| `--alone` | Go on without waiting for you at each step. Without a terminal it is always so. | You want to read it in one go, or there is no terminal |
+| `--keep` | Leave the invented project in its folder. Without it, the folder is removed. | You want to look at the files, or go on using that project |
+| `--json` | Print one object for a script. | A script reads it |
+
+`--json` prints `wholeloop/tour@1`.
+
+<!-- end: options -->
 
 ## How it ends
 
-| Code | What it means |
-| --- | --- |
-| 0 | It was done. |
-| 1 | The tour stopped before its end. |
-| 2 | It was not called as it should. The message has the form that fits. |
-| 3 | It could not start: something has to come first, and the message says what. |
-| 4 | A fault of `wl`. |
+<!-- generated: codes -->
+
+| Code | What it means | What to do |
+| --- | --- | --- |
+| 0 | It was done. | Go on |
+| 1 | The tour stopped before its end. | Run it again. If it stops at the same place, [tell us](../../../CONTRIBUTING.md) |
+| 2 | It was not called as it should. The message has the form that fits. | Look at the form that the message shows |
+| 3 | It could not start: something has to come first, and the message says what. | Do what the message says first, then run it again |
+| 4 | A fault of `wl`. | [Tell us](../../../CONTRIBUTING.md), with what `wl doctor` prints |
+
+<!-- end: codes -->
+
+**Related:** [Getting started](../../getting-started.md) · [`wl setup`](setup.md)
 
 <!-- navigation: npm run docs writes it -->
 

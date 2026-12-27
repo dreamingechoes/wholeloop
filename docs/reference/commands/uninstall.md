@@ -3,21 +3,37 @@
 
 # wl uninstall
 
-Remove the skills that wl install wrote.
+> **In short.** Takes the skills of `wl` out of a client, with the permission that it added. Your work and your settings
+> stay.
 
-Take out of a client what wl install wrote. What you changed yourself stays.
+<!-- generated: usage -->
 
 ```text
 wl uninstall <client> [--scope user|project] [--json]
 ```
 
-| Option | What it does |
-| --- | --- |
-| `<client>` | One of claude, codex, opencode. |
-| `--scope user\|project` | The scope that you installed: user or project. Without it, user. |
-| `--json` | Print one object for a script. |
+<!-- end: usage -->
 
-`--json` prints `wholeloop/uninstall@1`.
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [When you use it](#when-you-use-it)
+- [In your client](#in-your-client)
+- [In a terminal](#in-a-terminal)
+- [Options](#options)
+- [How it ends](#how-it-ends)
+<!-- end of the contents -->
+
+## When you use it
+
+- You no longer use that client, or `wl` in it.
+- You want to install the skills only in some projects.
+
+## In your client
+
+Run it in a terminal. The sessions that are open keep the skills until you close them.
+
+## In a terminal
 
 ```text
 $ wl uninstall claude
@@ -26,14 +42,36 @@ Kept ~/.claude/settings.json: the entry for ~/.wholeloop/projects was edited aft
 Remove it by hand if you do not want it.
 ```
 
+It removes only what `wl install` put there. A skill that you edited stays.
+
+## Options
+
+<!-- generated: options -->
+
+| Option | What it does | When you want it |
+| --- | --- | --- |
+| `<client>` | One of claude, codex, opencode. | Always |
+| `--scope user\|project` | The scope that you installed: user or project. Without it, user. | You installed it with that scope |
+| `--json` | Print one object for a script. | A script reads it |
+
+`--json` prints `wholeloop/uninstall@1`.
+
+<!-- end: options -->
+
 ## How it ends
 
-| Code | What it means |
-| --- | --- |
-| 0 | It was done. |
-| 2 | It was not called as it should. The message has the form that fits. |
-| 3 | It could not start: something has to come first, and the message says what. |
-| 4 | A fault of `wl`. |
+<!-- generated: codes -->
+
+| Code | What it means | What to do |
+| --- | --- | --- |
+| 0 | It was done. | Go on |
+| 2 | It was not called as it should. The message has the form that fits. | Look at the form that the message shows |
+| 3 | It could not start: something has to come first, and the message says what. | Do what the message says first, then run it again |
+| 4 | A fault of `wl`. | [Tell us](../../../CONTRIBUTING.md), with what `wl doctor` prints |
+
+<!-- end: codes -->
+
+**Related:** [`wl install`](install.md) · [Where files are](../files.md)
 
 <!-- navigation: npm run docs writes it -->
 

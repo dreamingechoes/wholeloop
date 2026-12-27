@@ -3,19 +3,37 @@
 
 # wl release
 
-Record a merge, and write the release notes of the change.
+> **In short.** Records that a change was merged, writes its notes from what was proven, and says what comes next.
 
-Read the merge from the code host, and write what changed for whoever uses it.
+<!-- generated: usage -->
 
 ```text
 wl release <slug or pull request> [--json]
 ```
 
-| Option | What it does |
-| --- | --- |
-| `--json` | Print one object for a script. |
+<!-- end: usage -->
 
-`--json` prints `wholeloop/release@1` or `wholeloop/outside-release@1`.
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [When you use it](#when-you-use-it)
+- [In your client](#in-your-client)
+- [In a terminal](#in-a-terminal)
+- [Options](#options)
+- [How it ends](#how-it-ends)
+<!-- end of the contents -->
+
+## When you use it
+
+- After every merge of something that you built with `wl`. What the change did can only be measured from here.
+
+## In your client
+
+```text
+I merged it. Record the release of clear-dates.
+```
+
+## In a terminal
 
 ```text
 $ wl release clear-dates
@@ -50,15 +68,36 @@ The merged branch is still on origin. To remove it:
 Next: inspect the rollout with /wl-rollout clear-dates.
 ```
 
+The notes are yours to use: copy them where your team announces a release. What was left without proof or without a look
+is there too.
+
+## Options
+
+<!-- generated: options -->
+
+| Option | What it does | When you want it |
+| --- | --- | --- |
+| `--json` | Print one object for a script. | A script reads it |
+
+`--json` prints `wholeloop/release@1` or `wholeloop/outside-release@1`.
+
+<!-- end: options -->
+
 ## How it ends
 
-| Code | What it means |
-| --- | --- |
-| 0 | It was done. |
-| 1 | It is not merged yet. |
-| 2 | It was not called as it should. The message has the form that fits. |
-| 3 | It could not start: something has to come first, and the message says what. |
-| 4 | A fault of `wl`. |
+<!-- generated: codes -->
+
+| Code | What it means | What to do |
+| --- | --- | --- |
+| 0 | It was done. | Go on |
+| 1 | It is not merged yet. | Merge the pull request first. This command only reads it |
+| 2 | It was not called as it should. The message has the form that fits. | Look at the form that the message shows |
+| 3 | It could not start: something has to come first, and the message says what. | Do what the message says first, then run it again |
+| 4 | A fault of `wl`. | [Tell us](../../../CONTRIBUTING.md), with what `wl doctor` prints |
+
+<!-- end: codes -->
+
+**Related:** [Release a change](../../steps/release.md) · [`wl rollout`](rollout.md) · [`wl learn`](learn.md)
 
 <!-- navigation: npm run docs writes it -->
 

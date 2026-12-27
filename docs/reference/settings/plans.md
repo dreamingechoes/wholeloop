@@ -15,7 +15,7 @@ all of yours, with `--user`. *Only you* is about you, and no repository can deci
 - [Templates](#templates)
 - [Goals](#goals)
 - [After the release](#after-the-release)
-- [An example](#an-example)
+- [Examples](#examples)
 <!-- end of the contents -->
 
 ## Research
@@ -54,17 +54,43 @@ all of yours, with `--user`. *Only you* is about you, and no repository can deci
 | `site` | The address of production, which a rehearsal changes for the one of the preview | An address, as in `https://example.com` | Unset | This repository |
 | `preview-header` | The header that opens a protected preview. Its value stays in the variable | A header and a variable, as in `x-preview-bypass:PREVIEW_SECRET`, or `none` | `none` | This repository |
 
-## An example
+## Examples
 
-Every brief needs the numbers of use, and a goal that gains nothing in three attempts ends:
+### Your plans always need a section of yours
+
+```sh
+wl config set spec-template docs/spec.md --shared
+```
+
+Each new plan has your sections, for example one about accessibility, and is not complete while they are empty.
+
+### No decision without the numbers of use
 
 ```sh
 wl config set research-required usage --shared
+```
+
+A research does not end until the source `usage` answers. If it cannot today, somebody has to say why.
+
+### Every change is looked at after a week and after a month
+
+```sh
+wl config set checkpoints D+7,D+30
+```
+
+`wl next` tells you on those days that the change waits for your decision. Without it, you have to remember, unless its
+plan has dates.
+
+### An attempt after another gives nothing
+
+```sh
 wl config set goal-patience 3 --shared
 ```
 
-When `site` is set, `wl discover start`, `wl frame start` and `wl plan start` print it, so that a research can look
-at what the project serves today.
+A goal stops after three attempts in a row without a gain, and not after two.
+
+When `site` is set, `wl discover start`, `wl frame start` and `wl plan start` print it, so that a research can look at
+what the project serves today.
 
 <!-- navigation: npm run docs writes it -->
 

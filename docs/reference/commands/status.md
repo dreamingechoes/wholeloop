@@ -3,30 +3,46 @@
 
 # wl status
 
-Show where each piece of work is.
+> **In short.** Lists the work of this repository and where each piece is, or tells everything about one.
+
+<!-- generated: usage -->
+
+```text
+wl status
+wl status <slug>
+```
+
+<!-- end: usage -->
 
 <!-- contents: npm run docs writes them -->
 ## Table of contents
 
-- [wl status](#wl-status)
-- [wl status <slug>](#wl-status-)
+- [When you use it](#when-you-use-it)
+- [In your client](#in-your-client)
+- [In a terminal](#in-a-terminal)
+- [Options](#options)
 - [How it ends](#how-it-ends)
 <!-- end of the contents -->
 
-## wl status
+## When you use it
 
-List the open work of this repository, what needs you first.
+| You want | Run |
+| --- | --- |
+| To see what is open here | `wl status` |
+| The same, for all your repositories | `wl status --all` |
+| To know why one piece of work is where it is | `wl status <name>` |
+
+## In your client
 
 ```text
-wl status [--all] [--json]
+Run wl status and tell me what waits for me, and since when.
 ```
 
-| Option | What it does |
-| --- | --- |
-| `--all` | The work of every repository, and not only of this one. |
-| `--json` | Print one object for a script. |
+To see it with your eyes instead of reading it, open [the page](view.md).
 
-`--json` prints `wholeloop/status@2`.
+## In a terminal
+
+**Everything that is open:**
 
 ```text
 $ wl status
@@ -37,19 +53,9 @@ unreadable-dates  done       ended with its decision to go ahead: The team of in
 date-formats      answered   1 finding, 1 unknown, budget 30.0k, spend not readable (for 1h 59m)
 ```
 
-## wl status <slug>
+Each line has the name, the state and what comes next.
 
-Show one piece of work: its attempts, its checks, its reviews and what is next.
-
-```text
-wl status <slug> [--json]
-```
-
-| Option | What it does |
-| --- | --- |
-| `--json` | Print one object for a script. |
-
-`--json` prints `wholeloop/status@2`.
+**One piece of work:**
 
 ```text
 $ wl status clear-dates
@@ -58,14 +64,66 @@ clear-dates  committed  commit 9f2c41b, ready for a pull request: wl pr clear-da
 Checked by the person: An invoice is easy to read — checked by the person (met). I read three
 ```
 
+**A run that stopped.** It says what it asks, and how to answer:
+
+```text
+$ wl status invoices-show-month-as-number
+Waiting for your answer or decision
+  invoices-show-month-as-number  planning  Should the month have its whole name? Next:
+                                           wl answer invoices-show-month-as-number "<answer>" (for
+                                           7m, 40s and 640 output tokens in 1 turn)
+Item 31 went before the rest for this: place 1 in the queue.
+```
+
+## Options
+
+<!-- generated: options -->
+
+### wl status
+
+List the open work of this repository, what needs you first.
+
+```text
+wl status [--all] [--json]
+```
+
+| Option | What it does | When you want it |
+| --- | --- | --- |
+| `--all` | The work of every repository, and not only of this one. | You work in several projects at the same time |
+| `--json` | Print one object for a script. | A script reads it |
+
+`--json` prints `wholeloop/status@2`.
+
+### wl status <slug>
+
+Show one piece of work: its attempts, its checks, its reviews and what is next.
+
+```text
+wl status <slug> [--json]
+```
+
+| Option | What it does | When you want it |
+| --- | --- | --- |
+| `--json` | Print one object for a script. | A script reads it |
+
+`--json` prints `wholeloop/status@2`.
+
+<!-- end: options -->
+
 ## How it ends
 
-| Code | What it means |
-| --- | --- |
-| 0 | It was done. |
-| 2 | It was not called as it should. The message has the form that fits. |
-| 3 | It could not start: something has to come first, and the message says what. |
-| 4 | A fault of `wl`. |
+<!-- generated: codes -->
+
+| Code | What it means | What to do |
+| --- | --- | --- |
+| 0 | It was done. | Go on |
+| 2 | It was not called as it should. The message has the form that fits. | Look at the form that the message shows |
+| 3 | It could not start: something has to come first, and the message says what. | Do what the message says first, then run it again |
+| 4 | A fault of `wl`. | [Tell us](../../../CONTRIBUTING.md), with what `wl doctor` prints |
+
+<!-- end: codes -->
+
+**Related:** [`wl next`](next.md) · [`wl log`](log.md), for what happened · [`wl view`](view.md)
 
 <!-- navigation: npm run docs writes it -->
 

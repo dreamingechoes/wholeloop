@@ -73,4 +73,4 @@ These are always so, and no file changes them:
 
 ---
 
-[← Skills](skills.md) · [All the pages](../pages.md) · [Settings of approvals and budgets →](settings/approvals.md)
+[← wl-view](skills/wl-view.md) · [All the pages](../pages.md) · [Settings of approvals and budgets →](settings/approvals.md)

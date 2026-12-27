@@ -17,7 +17,7 @@ The checks themselves are not a setting. `wl` finds them, or you declare them wi
 - [Prepare a build](#prepare-a-build)
 - [Read the tests](#read-the-tests)
 - [Start the app](#start-the-app)
-- [An example](#an-example)
+- [Examples](#examples)
 <!-- end of the contents -->
 
 ## Prepare a build
@@ -56,17 +56,46 @@ Without `test-paths`, a file is a test when it is in one of the usual folders or
 | `app-ready` | What answers once the app is ready | Paths, or addresses of this machine, with spaces, as in `/health` | `/` | This repository |
 | `app-timeout` | How many seconds to wait for it | From `1` to `600` | `60` | This repository |
 
-## An example
+## Examples
 
-A project whose tests print their own format, and whose app takes a while to start:
+### A new folder needs something before the tests can run
+
+```sh
+wl config set setup "make install"
+wl config set worktree-links .env
+```
+
+Each build prepares its folder with that command, and finds there the `.env` that Git ignores. Without it, the first
+check fails because something is not installed.
+
+### `wl` does not understand what your tests print
 
 ```sh
 wl config set test-format "passed=DONE {name} in {any};failed=BROKEN {name}"
+```
+
+A criterion *checked by test* is now proven by the name of the test. Before, `wl` only knew that the command ended well,
+and said `?`. If your tests can write a report in the JUnit format, `test-report` is better.
+
+### A criterion needs the app running
+
+```sh
 wl config set app-start ./serve
 wl config set app-timeout 120
 ```
 
-`wl setup --try` proves both in a separate worktree.
+`wl check` starts the app, waits for it up to two minutes, asks it what the criterion says and stops it.
+
+### Your tests cannot run on the old code
+
+```sh
+wl config set test-sensitivity reported
+```
+
+A new test that also passes without the change no longer stops the build. The evidence still says it, so whoever reviews
+can see it.
+
+`wl setup --try` proves the first three in a folder that is removed afterwards.
 
 <!-- navigation: npm run docs writes it -->
 
