@@ -19,6 +19,10 @@ import { type Criterion, criterionLines, parseCriterion } from './criteria.js'
 /** What the last approval saw, to say later what is different. */
 const APPROVED = 'reserved-approved.json'
 
+/**
+ * The file that a person fills in. Its example shows the only two ways in which a rule can be
+ * proved.
+ */
 export const RESERVED_TEMPLATE = (slug: string) => `# Reserved checks of ${slug}
 
 Whoever builds this change is never told what is here. It only learns the rule that failed.
@@ -42,6 +46,10 @@ export interface Reserved {
   hash: string | null
 }
 
+/**
+ * The reserved checks as they are on disk now, with their problems and the hash that an approval
+ * keeps. The hash is null when there are none.
+ */
 export function readReserved(store: string, run: string): Reserved {
   const text = readReservedRules(store, run)
   if (text === null) return { rules: [], files: [], problems: [], hash: null }
@@ -80,10 +88,11 @@ type Known = Pick<Reserved, 'rules' | 'files'>
 const approvedOf = (store: string, run: string): Known =>
   JSON.parse(readRunFile(store, run, APPROVED) ?? '{"rules":[],"files":[]}')
 
+/** Keep what the approval saw, to say later what changed. */
 export const keepApproved = (store: string, run: string, { rules, files }: Reserved): void =>
   writeRunFile(store, run, APPROVED, `${JSON.stringify({ rules, files }, null, 2)}\n`)
 
-export interface ReservedChanges {
+interface ReservedChanges {
   added: string[]
   changed: string[]
   removed: string[]
@@ -93,7 +102,7 @@ const commandsOf = ({ checks }: Criterion) =>
   checks.flatMap((check) => ('command' in check ? [check.command] : []))
 
 /** Pure. A file that no command names can be used by any of them, so all of them changed with it. */
-export function reservedChanges(before: Known, now: Known): ReservedChanges {
+function reservedChanges(before: Known, now: Known): ReservedChanges {
   const names = (list: Known) => list.rules.map(({ text }) => text)
   const old = new Map(before.files.map(({ path, hash }) => [path, hash]))
   const own = new Map(now.files.map(({ path, hash }) => [path, hash]))
@@ -116,6 +125,10 @@ export function reservedChanges(before: Known, now: Known): ReservedChanges {
   }
 }
 
+/**
+ * What is different from that, with the text of the rules. It is for the person, and never for
+ * whoever builds.
+ */
 export const changesSinceApproval = (store: string, run: string, now: Reserved) =>
   reservedChanges(approvedOf(store, run), now)
 
@@ -141,6 +154,7 @@ export function telling(store: string, run: string, { rules, files }: Reserved):
 
 type Approved = Pick<RunState, 'id' | 'slug' | 'reserved'>
 
+/** Whether the checks are still the approved ones. Without that, a build cannot count them. */
 export const reservedStands = (store: string, run: Approved): boolean =>
   readReserved(store, run.id).hash === (run.reserved?.hash ?? null)
 
@@ -193,6 +207,7 @@ export const reservedStop = (slug: string, rules: readonly string[], rounds: num
   next: `Look at why with wl plan reserve ${slug} --last. Then choose one: correct the rule, and approve it with wl plan check ${slug} and wl plan approve ${slug}; let the builder go on with wl plan reserve ${slug} --more; or take the change as it is with wl plan reserve ${slug} --accept "<why>".`,
 })
 
+/** The stop for when they are not. Only the person can approve the new ones. */
 export const reservedMoved = (slug: string) => ({
   message: `The reserved checks of ${slug} are not the ones that its approval saw.`,
   next: `the person looks at them with wl plan check ${slug} and approves them with wl plan approve ${slug}, from their own terminal.`,
@@ -217,6 +232,10 @@ export function reservedResults(store: string, run: Pick<RunState, 'id' | 'lastC
   })
 }
 
+/**
+ * How they went, for the person. Do not show it to the builder, because it has the text of the
+ * rules.
+ */
 export const reservedLines = ({
   count,
   failed,

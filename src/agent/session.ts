@@ -4,6 +4,10 @@ import { ADAPTERS } from '../../adapters/index.js'
 import { ancestorNames } from '../shared/ancestry.js'
 import type { ClientSession } from '../state/events.js'
 
+/**
+ * Which client this command runs in and how that is known, or null outside of all of them. With
+ * several and no way to tell, its client is null.
+ */
 export function resolveSession(env: NodeJS.ProcessEnv) {
   const candidates: ClientSession[] = []
   for (const adapter of Object.values(ADAPTERS)) {
@@ -25,6 +29,7 @@ export function resolveSession(env: NodeJS.ProcessEnv) {
   return { client: null, id: null, reason: 'no matching client process', ignored: candidates }
 }
 
+/** The session of this command, or null when there is none or when it is not sure. */
 export function detectSession(env: NodeJS.ProcessEnv): ClientSession | null {
   const found = resolveSession(env)
   return found?.client && found.id ? { client: found.client, id: found.id } : null
@@ -36,6 +41,7 @@ export function sandboxNote(env: NodeJS.ProcessEnv): string | undefined {
   return id && Object.hasOwn(ADAPTERS, id) ? ADAPTERS[id]?.sandboxNote : undefined
 }
 
+/** Why a recorded session cannot be read here, or null. */
 export function missingSessionAdapter(session: ClientSession | null): string | null {
   return session && !Object.hasOwn(ADAPTERS, session.client)
     ? `the session was recorded by ${session.client}, which this wl has no adapter for`

@@ -14,6 +14,7 @@ export interface PlanContext {
   run: RunState
 }
 
+/** The path of the written plan in its repository, for the two kinds that are reviewed. */
 export const planFile = (root: string, { kind, slug }: Pick<RunState, 'kind' | 'slug'>) =>
   kind === 'initiative' ? initiativePath(root, slug) : specPath(root, slug)
 
@@ -59,7 +60,10 @@ export function checkedText(context: PlanContext): { text: string; hash: string 
   return { text, hash }
 }
 
-/** The same for a plan that nobody approved yet. Null without a minimum, or before its check. */
+/**
+ * How the review of a plan that nobody approved yet stands. Null without a minimum, or before the
+ * check of the plan.
+ */
 export function standingOf(context: PlanContext): PlanStanding | null {
   const { run } = context
   if (!run.planReviews?.gate || run.specHash) return null

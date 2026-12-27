@@ -147,6 +147,10 @@ function inBranch(
   return other ? compare(other.commit, `${other.commit}^1`) : { state: 'not there', branch }
 }
 
+/**
+ * Whether the commit and the files of a page are here and the same, and whether they were merged.
+ * It reads Git and brings nothing from the network.
+ */
 export function locate(root: string, proof: Proof): Located {
   const { commit, tree, checked, files } = proof
   // Git takes any whole id as known, unless it has to be a commit.

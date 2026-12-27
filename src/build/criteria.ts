@@ -40,6 +40,10 @@ export function appFor(options: VerifyOptions): AppSettings | null {
   }
 }
 
+/**
+ * The variables of a command that proves a criterion. They are the ones of a check, so it sees no
+ * token that the person did not allow by its name.
+ */
 export const commandEnv = (env: NodeJS.ProcessEnv): NodeJS.ProcessEnv => ({
   ...checkVariables(env),
   CI: '1',

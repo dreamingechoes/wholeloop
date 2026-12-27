@@ -3,6 +3,7 @@ import { scopeRuns } from '../plan/initiative.js'
 import type { RunState } from '../state/run-state.js'
 import { listRuns } from '../state/runs.js'
 
+/** Which scopes of the initiative still wait for a decision. Empty for a change that is in none. */
 export function openScopesLine(store: string, root: string, run: RunState): string[] {
   if (!run.scopeOf) return []
   const runs = listRuns(store, { repo: root })

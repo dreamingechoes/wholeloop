@@ -9,7 +9,7 @@ const COMMON: Explained = { json: 'Print one object for a script.' }
 /** With more forms than these, the help of the command lists them, and each one has its own. */
 const WHOLE = 3
 
-export interface FormHelp extends Form {
+interface FormHelp extends Form {
   name: string
   /** Each option as it is typed, such as `--expires <days>`, with its text. */
   explained: { option: string; key: string; text: string }[]

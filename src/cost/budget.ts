@@ -12,6 +12,7 @@ export const PLAN_WRITE_AT = 0.5
 
 export type Standing = 'under' | 'near' | 'over' | 'unknown'
 
+/** How much of a budget is gone. Without a known cost it is `unknown`, and never under it. */
 export function standing(spent: number | null, budget: number, writeAt = WRITE_UP_AT): Standing {
   if (spent === null) return 'unknown'
   if (spent >= budget) return 'over'

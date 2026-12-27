@@ -13,11 +13,12 @@ export const PROBLEM_SECTIONS = [
 /** An evidence item names its source after "Source:", so a reader can check it (#242). */
 const SOURCE = /\bsource:\s*\S/i
 
-export interface Problem {
+interface Problem {
   title: string
   sections: Map<string, string>
 }
 
+/** The title and the sections of a frame. It does not say whether it can be decided. */
 export function parseProblem(text: string): Problem {
   const { title, sections } = parseSpec(text)
   return { title, sections }

@@ -25,7 +25,7 @@ import { ownProcess, type ProcessRecord, processState } from '../shared/processe
 import type { ClientSession, NewEvent, RunEvent } from './events.js'
 import { repositoryKey } from './repositories.js'
 
-export interface RepoEntry {
+interface RepoEntry {
   path: string
   remote: string | null
   lastUsed: string
@@ -49,6 +49,10 @@ export function newRunId(slug: string): string {
  */
 let currentSession: ClientSession | null = null
 
+/**
+ * From here on, each event of this process carries this session. Set it once, at the start of a
+ * command.
+ */
 export function setEventSession(session: ClientSession | null): void {
   currentSession = session
 }
@@ -70,6 +74,10 @@ export function fullEvent(
   }
 }
 
+/**
+ * Add what happened to the end of the log of a run. This is the only way to change a run, and
+ * nothing written before is ever touched. The event is complete when this returns.
+ */
 export function appendEvent(
   store: string,
   run: string,
@@ -120,10 +128,16 @@ export interface InvalidEvent {
   line: number
 }
 
+/** How a line that could not be read is told to the person. */
 export function invalidEventLine({ run, line }: InvalidEvent): string {
   return `Run ${run}, line ${line} of events.jsonl: invalid event skipped.`
 }
 
+/**
+ * The events of a run in their order. A line that is not a valid event is left out and named in
+ * `invalid`. A last line that was cut halfway is left out in silence, because its command never
+ * ended.
+ */
 export function readRun(store: string, run: string, invalid?: InvalidEvent[]): RunEvent[] {
   const file = eventsFile(store, run)
   if (!existsSync(file)) return []
@@ -245,21 +259,28 @@ export function takeRepositoryTask(store: string, root: string, task: string): (
   }
 }
 
+/** The run that each folder of the store holds, in no useful order. */
 export function listRunIds(store: string): string[] {
   const dir = runsDir(store)
   return existsSync(dir) ? readdirSync(dir).filter((name) => !name.startsWith('.')) : []
 }
 
+/** Write a file beside the events of a run, all of it or nothing. */
 export function writeRunFile(store: string, run: string, name: string, content: string): void {
   mkdirSync(runDir(store, run), { recursive: true })
   writeAtomic(join(runDir(store, run), name), content)
 }
 
+/** A file beside the events of a run, or null when the run does not have it. */
 export function readRunFile(store: string, run: string, name: string): string | null {
   const file = join(runDir(store, run), name)
   return existsSync(file) ? readFileSync(file, 'utf8') : null
 }
 
+/**
+ * The repositories where `wl` was used. Empty when the list cannot be read, because each command
+ * adds its own again.
+ */
 export function readRepos(store: string): RepoEntry[] {
   const file = reposFile(store)
   if (!existsSync(file)) return []
@@ -271,6 +292,7 @@ export function readRepos(store: string): RepoEntry[] {
   }
 }
 
+/** Remember that `wl` was used here now. One path is there only once. */
 export function registerRepo(
   store: string,
   path: string,
@@ -302,7 +324,11 @@ export function moveRepo(store: string, from: string, to: string): void {
   )
 }
 
-// User overrides belong beside the store, so they never enter a repository commit.
+/**
+ * The settings of the person for every repository, or null. They live beside the store, so they
+ * never enter a commit. It throws when the file is broken, because going on without them would
+ * change what `wl` may do.
+ */
 export function readUserConfig(store: string): Record<string, unknown> | null {
   const file = join(store, 'config.json')
   if (!existsSync(file)) return null
@@ -312,6 +338,7 @@ export function readUserConfig(store: string): Record<string, unknown> | null {
   return parsed as Record<string, unknown>
 }
 
+/** Replace all of them. Read them before, or the others are lost. */
 export function writeUserConfig(store: string, config: Record<string, unknown>): void {
   mkdirSync(store, { recursive: true })
   writeAtomic(join(store, 'config.json'), `${JSON.stringify(config, null, 2)}\n`)
@@ -325,6 +352,10 @@ const ANSWERS = ['work', 'client', 'models', 'plan', 'easy', 'build', 'hard', 'r
 export type SetupAnswers = Partial<Record<(typeof ANSWERS)[number], string>>
 const answersFile = (store: string) => join(store, 'setup.json')
 
+/**
+ * What the person answered in their last repository, to propose it here. They are asked anyway, so
+ * whatever cannot be read is left out.
+ */
 export function readSetupAnswers(store: string): SetupAnswers {
   try {
     const parsed: unknown = JSON.parse(readFileSync(answersFile(store), 'utf8'))
@@ -340,6 +371,7 @@ export function readSetupAnswers(store: string): SetupAnswers {
   }
 }
 
+/** Remember the answers for the next repository. */
 export function writeSetupAnswers(store: string, answers: SetupAnswers): void {
   mkdirSync(store, { recursive: true })
   writeAtomic(answersFile(store), `${JSON.stringify(answers, null, 2)}\n`)
@@ -351,11 +383,16 @@ export function writeSetupAnswers(store: string, answers: SetupAnswers): void {
  */
 const viewFile = (store: string, name: string) => join(store, 'view', name)
 
+/** A file of the page or of the costs, or null. */
 export function readViewFile(store: string, name: string): string | null {
   const file = viewFile(store, name)
   return existsSync(file) ? readFileSync(file, 'utf8') : null
 }
 
+/**
+ * Write one and give its path. Only this person can read it, because the page has the work of all
+ * their projects.
+ */
 export function writeViewFile(store: string, name: string, content: string): string {
   const file = viewFile(store, name)
   mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
@@ -399,14 +436,23 @@ export function repositoryStatePath(store: string, kind: RepositoryState, root: 
   return join(store, kind, `${repositoryKey(store, root)}.json`)
 }
 
+/** Whether the store knows anything of this repository besides its runs. */
 export const hasRepositoryState = (store: string, root: string): boolean =>
   REPOSITORY_STATES.some((kind) => existsSync(repositoryStatePath(store, kind, root)))
 
+/**
+ * A record of the repository as it was written, or null. It is not validated here: compare it with
+ * its contract before using it.
+ */
 export function readRepositoryState(store: string, kind: RepositoryState, root: string): unknown {
   const path = repositoryStatePath(store, kind, root)
   return existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : null
 }
 
+/**
+ * Replace one record of the repository, all of it or nothing. Two commands that write the same one
+ * at a time need a lock, because the last one wins.
+ */
 export function writeRepositoryState(
   store: string,
   kind: RepositoryState,
@@ -423,11 +469,16 @@ export function writeRepositoryState(
  */
 const grantFile = (store: string, id: string) => join(store, 'grants', `${id}.json`)
 
+/**
+ * Keep a grant as it was given, with its own name, for whoever asks later under which one something
+ * was done.
+ */
 export function keepGrant(store: string, id: string, value: unknown): void {
   mkdirSync(join(store, 'grants'), { recursive: true })
   writeAtomic(grantFile(store, id), `${JSON.stringify(value, null, 2)}\n`)
 }
 
+/** A grant of before, or null when it is not there, cannot be read or its name could be a path. */
 export function readGrant(store: string, id: string): unknown {
   if (!/^[\w-]+$/.test(id) || !existsSync(grantFile(store, id))) return null
   try {

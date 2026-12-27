@@ -6,6 +6,7 @@ import type { RunState } from '../state/run-state.js'
 import type { ViewGoal } from './report.js'
 import { lineOf } from './results.js'
 
+/** A goal with its readings, or null when nothing was agreed yet. */
 export function goalOf(
   goal: GoalState,
   {

@@ -26,6 +26,10 @@ import type { TurnRequest } from './turn-request.js'
 const CHECKOUT =
   'The repository is checked out in the current directory: read its source files there, by relative path. Read the work files by their relative paths below.'
 
+/**
+ * What the turn that plans is asked. The text of a task that comes from a tracker is never in it,
+ * only the file that has it, because others can write there.
+ */
 export function planPrompt(
   adapter: ClientAdapter,
   slug: string,
@@ -179,6 +183,10 @@ function buildInstruction({ adapter, policy, context }: TurnRequest, brief: Turn
   ].join('\n')
 }
 
+/**
+ * The words that a turn starts with: the answer of the person when there is one, or the
+ * instructions of its step.
+ */
 export function promptOf(request: TurnRequest, brief: TurnBrief, io: Io) {
   const { context, review, reply, step, correction } = request
   const { work, run } = context

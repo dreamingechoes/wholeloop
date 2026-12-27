@@ -19,6 +19,11 @@ export function readRunState(
   return state && at && moves.length ? { ...state, repo: movedPath(moves, state.repo, at) } : state
 }
 
+/**
+ * Every run of the store, or of one repository, also from the paths it had before. It reads each
+ * log, so ask once and keep the answer. A record that cannot be read stops it, unless the caller
+ * asks to be told.
+ */
 export function listRuns(
   store: string,
   filter: {

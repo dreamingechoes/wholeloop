@@ -40,6 +40,7 @@ const markText = ({ exposure, decision }: Board['marks'][number]) =>
 const nextText = ({ exposure, when }: NonNullable<Board['next']>) =>
   `${exposure}%${when ? `, when ${when}` : ''}`
 
+/** The board as a person reads it before it exists. */
 export function boardPreview(board: Board): string[] {
   return [
     board.title,
@@ -72,6 +73,7 @@ export function boardPreview(board: Board): string[] {
   ]
 }
 
+/** The board as a document, with everything that somebody needs to build it by hand. */
 export function boardMarkdown(board: Board): string {
   const place = ({ reader, reading }: Metric) =>
     reader

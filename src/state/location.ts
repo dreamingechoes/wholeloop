@@ -9,6 +9,10 @@ const homeOf = (env: NodeJS.ProcessEnv, variable: string) => {
   return home
 }
 
+/**
+ * The folder of the records of this person. `WHOLELOOP_HOME` wins over the usual place of each
+ * system. It creates nothing.
+ */
 export function storeRoot(
   env: NodeJS.ProcessEnv,
   platform: NodeJS.Platform = process.platform,
@@ -56,4 +60,9 @@ const current = new AsyncLocalStorage<NodeJS.ProcessEnv>()
  * passing it through each helper that names a file would touch most of the code.
  */
 export const withLocationEnv = <T>(env: NodeJS.ProcessEnv, run: () => T): T => current.run(env, run)
+
+/**
+ * The variables that decide where things live. They are the ones of the process, unless a trial or
+ * a test runs inside a home of its own.
+ */
 export const locationEnv = (): NodeJS.ProcessEnv => current.getStore() ?? process.env

@@ -14,8 +14,8 @@ const FAR = 3 * 1.4826
 const APART = Math.log(3)
 
 export type Forecast = Value<typeof keptForecast>
-export type Range = Value<typeof forecastRange>
-export type ForecastStep = Forecast['step']
+type Range = Value<typeof forecastRange>
+type ForecastStep = Forecast['step']
 
 /** A step that ended, with everything that it spent. */
 export interface Sample extends Choice {
@@ -46,7 +46,7 @@ const middle = (sorted: readonly number[]) => {
   return sorted.length % 2 ? upper : (upper + (sorted[at - 1] ?? 0)) / 2
 }
 const ascending = (values: readonly number[]) => [...values].sort((a, b) => a - b)
-export const median = (values: readonly number[]) => middle(ascending(values))
+const median = (values: readonly number[]) => middle(ascending(values))
 
 /**
  * A range that holds most of the values. What a step costs has a long tail, so the distance is
@@ -72,6 +72,10 @@ export function alike<T extends { repo: string; at: string }>(all: readonly T[],
     : { items: latest(all), scope: 'person' as const }
 }
 
+/**
+ * What the steps like this one took, or how many are missing before that can be said. Another
+ * client, model or level is not like this one.
+ */
 export function outlook(samples: readonly Sample[], asked: Asked): Outlook {
   const same = samples.filter(
     ({ step, client, model, level }) =>
@@ -125,9 +129,11 @@ function tokenRange({ from, to }: Range): string {
   return low ? between(`${low}k`, `${high}k`, unit) : `up to ${high}k ${unit}`
 }
 
+/** The range of a forecast in words. */
 export const rangeText = ({ seconds, tokens }: Pick<Forecast, 'seconds' | 'tokens'>) =>
   `${timeRange(seconds)} and ${tokenRange(tokens)}`
 
+/** The forecast as one line. When there is none it says why. */
 export function outlookLine(seen: Outlook): string {
   if (seen.forecast) {
     const { forecast } = seen
@@ -138,7 +144,7 @@ export function outlookLine(seen: Outlook): string {
 }
 
 /** What is left for a run, and whether the run or the day sets it. */
-export interface Left {
+interface Left {
   tokens: { run: number; day: number }
   seconds: { run: number; day: number }
 }
@@ -196,6 +202,7 @@ export function enoughFor(all: readonly Item[], repo: string, policy: Allowance)
   }
 }
 
+/** How many items a day a budget is for, as a person reads it before they grant it. */
 export function enoughLine({ items, like, scope }: ReturnType<typeof enoughFor>): string {
   const last = `the last ${like}${scope === 'person' ? ' in all your repositories' : ''}`
   if (items === null)

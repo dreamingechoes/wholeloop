@@ -14,6 +14,10 @@ import { widest } from './angle-lines.js'
 
 export const ANGLES = 'wl review angles [<name> [--default]] [--plan] [--json]'
 
+/**
+ * `wl review angles`. With a name it shows the whole question, and with `--default` the one of `wl`
+ * even when a file replaces it.
+ */
 export function listAngles(args: string[], io: Io): number {
   const { values, positionals } = parse(
     args,

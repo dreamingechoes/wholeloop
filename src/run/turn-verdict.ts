@@ -11,14 +11,20 @@ import { type Correction, correctable, harmless, MAX_LOOKS, strayRead } from './
 import type { ProjectCommands } from './project-commands.js'
 import type { TurnRequest } from './turn-request.js'
 
-// A file tool can share its name with a shell command, and names what it was asked to read.
+/**
+ * The correction for a refused call that needs nobody, or undefined. A file tool can have the name
+ * of a shell command, so a call that names what it reads is not judged here.
+ */
 export const tolerated = (
   { command, read }: { command: string; read?: string },
   project: ProjectCommands,
   alone: boolean,
 ) => (read === undefined ? harmless(command, project, alone) : undefined)
 
-// A question comes last, so a long message keeps its end.
+/**
+ * A text without its beginning when it is too long. A question comes last, so the end is what
+ * counts.
+ */
 export const shortened = (text: string, limit = 1500) => {
   const trimmed = text.trim()
   return trimmed.length > limit ? `…${trimmed.slice(1 - limit)}` : trimmed
@@ -69,6 +75,10 @@ interface Ended {
   resultByPolicy: boolean
 }
 
+/**
+ * What to do after the calls that the client refused: go on, say a rule once more or ask the
+ * person. One serious call decides for all that came with it.
+ */
 export function turnVerdict(
   { step, review, correction, movesUp, context }: TurnRequest,
   ended: Ended,

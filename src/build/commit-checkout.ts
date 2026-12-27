@@ -7,6 +7,10 @@ import { git } from '../shared/git.js'
 import { untilCleaned } from '../shared/interrupt.js'
 import { realPath } from '../state/location.js'
 
+/**
+ * Do something with the files of a commit. The folder is removed when it ends, also when it fails
+ * or `wl` is interrupted.
+ */
 export const inCommit = <T>(
   root: string,
   commit: string,

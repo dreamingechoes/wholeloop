@@ -47,6 +47,7 @@ function trusted(folder: string, own: Config | null): string {
   return agent?.channel === 'command' ? main : folder
 }
 
+/** Where the commands of the project run: here, or in the environment that somebody bound. */
 export const projectRunner = (root: string, env: NodeJS.ProcessEnv): ProjectRunner =>
   boundCommand('run.project', root, env)
 
@@ -80,10 +81,16 @@ export function boundCommand(
   }
 }
 
-// A command can exit with any status, including 125 or 255. An out-of-band error file lets a
-// wrapper report an unavailable environment without stealing any of the command's exit codes.
+/**
+ * The environment could not start, so nothing is known about the command. A command can end with
+ * any code, and that is why the wrapper says this in a file and not with its code.
+ */
 export class ProjectEnvironmentError extends CliError {}
 
+/**
+ * Run a command of the project where it belongs. Everything that runs the code of a change passes
+ * here, so this is where the variables that it receives are limited.
+ */
 export async function runProjectCommand(
   command: string,
   given: CommandOptions,

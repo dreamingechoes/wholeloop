@@ -36,7 +36,7 @@ function commitsOf(root: string, commit: string): string[] {
   }
 }
 
-export function outsideNotes(run: RunState, change: MergedChange, commits: string[]): string {
+function outsideNotes(run: RunState, change: MergedChange, commits: string[]): string {
   const steps = rolloutNotes(run.rollout)
   const checkpoints = checkpointNotes(run.checkpoints?.history ?? [])
   return [

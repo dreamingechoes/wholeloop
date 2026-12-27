@@ -59,6 +59,7 @@ export function skillReadDirs(adapter: ClientAdapter, context: AdapterContext): 
   ]
 }
 
+/** Every file of every skill, by the path where it is written. */
 export const skillFiles = () =>
   Object.fromEntries(
     Object.entries(SKILLS).flatMap(([name, files]) =>

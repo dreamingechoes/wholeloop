@@ -58,6 +58,10 @@ export function reservedFrom(
   return { for: covered }
 }
 
+/**
+ * What the person reads about the reserved checks before they give the policy. Empty when it has
+ * none.
+ */
 export function reservedLines(policy: Policy, place: Place): string[] {
   const own = reservingOf(place, policy)
   if (!own) return []

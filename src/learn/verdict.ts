@@ -12,7 +12,7 @@ export type Verdict =
   | { person: string }
 
 /** A number after the change, with the one before it. */
-export function numberLine({ metric, value, unit, baseline, target }: Row): string {
+function numberLine({ metric, value, unit, baseline, target }: Row): string {
   const before = baseline?.value == null ? '' : `, from ${amountText(baseline)}`
   return `${metric} is ${amountText({ value, unit })}${before}, with target ${target}`
 }
@@ -26,6 +26,10 @@ function unknown(row: Row): string | null {
   return baseline?.value == null ? `${metric} has no baseline` : `${metric} could not be compared`
 }
 
+/**
+ * Keep, iterate or remove, or the reason why a person has to say it. A guardrail that is crossed
+ * weighs more than anything that was reached.
+ */
 export function verdictOf({ impact, success }: Reading): Verdict {
   const measures = impact.filter(({ target }) => target?.trim())
   // Every line counts, also one that repeats a number. Its words cannot say that it only does that:

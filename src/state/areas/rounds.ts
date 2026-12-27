@@ -18,6 +18,7 @@ export function settleSpecAnswers(state: RunState, by: 'spec' | 'person') {
   if (by === 'spec') state.gate.used = 1
 }
 
+/** The last review has nothing pending. An earlier one stays as it was. */
 export function closeFollowUp(state: RunState) {
   const review = state.modelReviews?.at(-1)
   if (review?.followUp === 'open') review.followUp = 'done'

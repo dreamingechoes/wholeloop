@@ -5,7 +5,7 @@ import type { Signal } from './parse.js'
 const NUMBERS = ['count', 'people'] as const
 const DATES = ['firstSeen', 'lastSeen'] as const
 const TEXTS = ['id', 'title', 'location', 'url'] as const
-export const RULE_FIELDS = [...NUMBERS, ...DATES, ...TEXTS, 'labels'] as const
+const RULE_FIELDS = [...NUMBERS, ...DATES, ...TEXTS, 'labels'] as const
 type RuleField = (typeof RULE_FIELDS)[number]
 /** What a rule can look at. The text of `details` is long and written by anybody, so it cannot. */
 type Subject = Partial<Pick<Signal, RuleField>>

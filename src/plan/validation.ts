@@ -28,7 +28,7 @@ function hasChecks(root: string): boolean {
 }
 
 /** An app criterion needs an app to start, so its spec waits until the repository declares one. */
-export function appProblems(root: string, spec: Spec): string[] {
+function appProblems(root: string, spec: Spec): string[] {
   const lines = criterionLines(spec.sections.get('Acceptance criteria') ?? '')
   const numbers = lines.flatMap((line, index) =>
     parseCriterion(line)?.checks.some((check) => check.kind === 'app') ? [index + 1] : [],
@@ -59,6 +59,10 @@ function repairProblems({ repairs }: RunState, spec: Spec): string[] {
     : []
 }
 
+/**
+ * Every reason why the spec of a change cannot be approved, for the check and for the approval, so
+ * that both say the same.
+ */
 export function changeApprovalProblems(root: string, store: string, run: RunState, spec: Spec) {
   const problems = [
     ...approvalProblems(spec, hasChecks(root)),
@@ -82,6 +86,10 @@ export function changeApprovalProblems(root: string, store: string, run: RunStat
   return problems
 }
 
+/**
+ * Every reason why an initiative cannot be approved, also one that was approved before and has
+ * slices on their way.
+ */
 export function initiativeApprovalProblems(root: string, store: string, run: RunState, spec: Spec) {
   const runs = listRuns(store, { repo: root })
   // Its own slices may already exist when an approved initiative is changed and approved again.
@@ -118,5 +126,6 @@ export function initiativeApprovalProblems(root: string, store: string, run: Run
   return { runs, slices, scopes, problems }
 }
 
+/** All the reasons in one message, because correcting them one at a time costs a turn each. */
 export const approvalProblemMessage = (file: 'spec' | 'initiative', problems: string[]) =>
   `The ${file} cannot be approved yet:\n${problems.map((problem) => `- ${problem}`).join('\n')}`

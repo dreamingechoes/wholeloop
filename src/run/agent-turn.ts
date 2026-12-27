@@ -5,6 +5,10 @@ import { type EnvironmentTurn, runInEnvironment, type TurnResult } from '../agen
 import { runTurn } from '../shared/headless.js'
 import { turnVariables, withoutSessions } from './guard.js'
 
+/**
+ * Run one turn of a client. Where it runs changes nothing for the caller: a turn that fails comes
+ * back in the same way from both places.
+ */
 export function agentTurn(
   environment: AgentEnvironment | null,
   turn: Omit<EnvironmentTurn, 'environment' | 'stopOnLine' | 'started'>,

@@ -13,6 +13,8 @@ const steps = [
   ['typecheck', [tool('tsc'), '--noEmit']],
   ['layers', ['node', join('scripts', 'layers.mjs')]],
   ['size', ['node', join('scripts', 'size.mjs')]],
+  ['explained', ['node', join('scripts', 'explained.mjs')]],
+  ['map', ['node', join('scripts', 'code-map.mjs')]],
 ]
 const GATE_LIMIT_MS = 180_000
 const started = Date.now()

@@ -9,6 +9,10 @@ type Reading = Extract<RunEvent, { type: 'metric.read' | 'metric.tool-read' }>
 const isReading = (event: RunEvent): event is Reading =>
   event.type === 'metric.read' || event.type === 'metric.tool-read'
 
+/**
+ * The values as they were before the message that brought them. Without this, recording the number
+ * that the person gave would look like a change since they decided.
+ */
 export function priorInputs(
   history: readonly RunEvent[],
   anchor: RunEvent | undefined,
@@ -64,6 +68,10 @@ export function priorInputs(
   return { metrics: readings, confirmations: remaining, adjusted }
 }
 
+/**
+ * What to keep of that in the record of a decision, or nothing when it took no value from the
+ * message.
+ */
 export function inputState(
   reply: Reply | undefined,
   prior: Observation | undefined,

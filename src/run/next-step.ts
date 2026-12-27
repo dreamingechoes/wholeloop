@@ -75,6 +75,10 @@ const resultText = (review: ReturnType<typeof angleReview>) =>
     ? `${RESULT_DECISION} ${review.problem}`
     : RESULT_DECISION
 
+/**
+ * The next step, or the stop with its reason. The order of the questions is part of the answer:
+ * what needs the person comes before what costs a turn.
+ */
 export function nextStep(facts: Facts): RunStep | Stop {
   const { run, grant, reply, person } = facts
   if (run.phase === 'dropped' && run.goalOf)

@@ -35,7 +35,7 @@ export const reviewBase = (run: RunState) => run.gate?.base ?? run.setupCommits.
  * The files of the change that are different since a round. A file that only the base changed is not
  * one of them, so bringing it in does not ask for another review.
  */
-export function changedSince(
+function changedSince(
   root: string,
   before: Pick<GateReview, 'tree' | 'base'>,
   now: { tree: string; base: string },
@@ -66,6 +66,7 @@ export function standingNow(root: string, run: RunState, tree: string) {
   return standingOf(gate, tree, same)
 }
 
+/** Whether two looks were asked the same thing, so that the earlier answer counts for both. */
 export const sameQuestion = (a: AngleReview, b: AngleReview) => {
   const asked = ({ angle, question, client, model, look, findings }: AngleReview) =>
     JSON.stringify([

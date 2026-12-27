@@ -7,7 +7,7 @@ import type { TestSource } from '../check/test-source.js'
 import { CliError, EXIT } from '../shared/errors.js'
 import type { Trial } from './trial.js'
 
-export type TestSetting = { key: 'test-report' | 'test-format'; value: string }
+type TestSetting = { key: 'test-report' | 'test-format'; value: string }
 export type Tried = { trial: Trial; output: string }
 
 /** The way of reading the tests that a person gives to a trial, as in test-report=<file>. */
@@ -16,7 +16,7 @@ export function testSetting(arg: string): TestSetting | null {
   return key ? { key: key as TestSetting['key'], value: value.trim() } : null
 }
 
-/** The same rule as wl config set, before anything runs. */
+/** A way of reading the tests, refused as `wl config set` refuses it, before anything runs. */
 export function sourceFrom({ key, value }: TestSetting): TestSource {
   const checked = withSetting(null, key, value)
   if ('problem' in checked)
@@ -26,6 +26,7 @@ export function sourceFrom({ key, value }: TestSetting): TestSource {
     : { report: [], format: value }
 }
 
+/** Write one setting that was proved. It does not ask, so ask before. */
 export function keep(root: string, { key, value }: TestSetting, shared: boolean): string {
   const target = configTarget(root, shared)
   const result = withSetting(readTarget(root, target), key, value)

@@ -44,6 +44,10 @@ const readLine = (question: string, output: NodeJS.WriteStream = process.stdout)
     stdin.on('data', read).on('end', none).resume()
   })
 
+/**
+ * The real terminal, folder and variables. `line` and `confirm` are only there when somebody can
+ * answer, and that is how a command knows whether it can ask.
+ */
 export function processIo(): Io {
   return {
     cwd: process.cwd(),

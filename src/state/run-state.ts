@@ -345,6 +345,7 @@ export function releaseStarted(run: RunState): boolean {
   )
 }
 
+/** Whether the build has work in its worktree that no commit holds yet. */
 export function isUncommittedBuild(run: RunState): boolean {
   return (run.phase === 'building' || run.phase === 'blocked') && run.commit === null
 }

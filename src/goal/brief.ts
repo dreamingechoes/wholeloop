@@ -20,7 +20,7 @@ import { editedGoal } from './written.js'
 
 export const ATTEMPT_FILE = 'attempt.md'
 /** The section of a spec that says what the attempt should move, and why. */
-export const EXPECTED = 'Expected gain'
+const EXPECTED = 'Expected gain'
 
 /** Older attempts are counted, and only these are told. */
 const TOLD = 5
@@ -55,7 +55,7 @@ function told({
   ]
 }
 
-export function briefOf({ goal, attempts, runs }: History, store: string, root: string): string[] {
+function briefOf({ goal, attempts, runs }: History, store: string, root: string): string[] {
   const { agreed, readings, idea } = goal
   if (!agreed) return []
   const { terms } = agreed

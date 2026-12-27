@@ -22,6 +22,9 @@ export const TOOL_UNAVAILABLE =
 /** A call that was asked for and is no use: it was not made, it had other arguments or it failed. */
 export class ToolCallProblem extends CliError {}
 
+/**
+ * What identifies a request for a reading. Another tool or another purpose needs a call of its own.
+ */
 export const toolKey = (binding: ClientToolBinding, purpose: string) =>
   createHash('sha256')
     .update(JSON.stringify([binding.point, binding.source, binding.tool, purpose]))
@@ -41,6 +44,11 @@ function differences(expected: Record<string, unknown>, actual: unknown): string
   return labels.length ? labels.join(', ') : 'the argument object differs'
 }
 
+/**
+ * The answer of a tool that this session called after `wl` asked for it. The first time it writes
+ * down the request and refuses, with the call to make. Null when the client keeps no calls that can
+ * be read.
+ */
 export function observedToolCall(
   { root, store, run }: ToolScope,
   binding: ClientToolBinding,
@@ -106,6 +114,10 @@ export function observedToolCall(
   return { result: latest.result, call: { session, id: latest.id } }
 }
 
+/**
+ * The number of such a call. Null when there is no record that can prove it, and never the word of
+ * the model.
+ */
 export function readTool(
   scope: ToolScope,
   binding: ClientToolBinding,

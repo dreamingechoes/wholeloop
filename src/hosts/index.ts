@@ -7,6 +7,9 @@ import { gitlab } from './gitlab.js'
 import { repositoryAddress } from './remote.js'
 import type { HostId } from './types.js'
 
+/**
+ * Which host a repository uses and what says so. GitHub is only the default when nothing else does.
+ */
 export function hostChoice(root: string) {
   const address = repositoryAddress(configuredOrigin(root))
   const configured = readConfig(root)?.host
@@ -28,6 +31,10 @@ export function hostChoice(root: string) {
   return { id, source, address }
 }
 
+/**
+ * The code host of a repository. With the address of a recorded change it refuses another host, so
+ * that nothing is read or written in the wrong place.
+ */
 export function hostFor(root: string, env: NodeJS.ProcessEnv, recordedUrl?: string) {
   const choice = hostChoice(root)
   if (recordedUrl) {

@@ -40,7 +40,7 @@ export interface Place {
 export type SourceRecord = Value<typeof signalSource>
 export type SourceReport = Value<typeof sourceReport>
 export type SignalStanding = Value<typeof signalStanding>
-export type Fix = Value<typeof signalFix>
+type Fix = Value<typeof signalFix>
 export interface Source {
   name: string
   channel: Exclude<Binding['channel'], 'none'>
@@ -74,6 +74,7 @@ const layersOf = ({ root, store }: Place): (Config | null)[] => [
   readUserConfig(store),
 ]
 
+/** A setting of the signals, or its default. */
 export function signalPreference(
   place: Place,
   key: 'signals-action' | 'signals-details' | 'signals-interval' | 'queue-signals',
@@ -84,6 +85,8 @@ export function signalPreference(
       .find((found) => found !== undefined) ?? SETTINGS[key].default
   )
 }
+
+/** What to do with a signal that deserves a task. */
 export const signalsAction = (place: Place) =>
   signalPreference(place, 'signals-action') as SignalsAction
 
@@ -108,6 +111,10 @@ function rulesOf(name: string, layers: readonly (Config | null)[]): Rules {
   return rules
 }
 
+/**
+ * The sources that are bound here. The fingerprint has the command and the rules, because a grant
+ * is about both.
+ */
 export function sourcesOf(place: Place): Source[] {
   const layers = layersOf(place)
   return resolveBindings(place.root, place.store).flatMap(({ point, channel, source }) => {
@@ -127,6 +134,7 @@ export function sourcesOf(place: Place): Source[] {
   })
 }
 
+/** One source by its name, or a refusal. */
 export function sourceNamed(place: Place, name: string): Source {
   const source = sourcesOf(place).find((entry) => entry.name === name)
   if (!source)
@@ -149,6 +157,8 @@ const EMPTY: Omit<SourceRecord, 'readAt' | 'command'> = {
   fixes: [],
   dismissed: [],
 }
+
+/** The last reading of a source, or undefined when it was never read. */
 export const recordOf = (place: Place, name: string): SourceRecord | undefined =>
   stateOf(place).sources[name]
 /** Every task that wl made or put in the queue, with the signal that it is of. */
@@ -225,6 +235,8 @@ interface Reading extends Place {
   env: NodeJS.ProcessEnv
   runs: RunState[]
 }
+
+/** What is needed to tell how a signal stands, read once for all of them. */
 export const readingOf = (place: Place, env: NodeJS.ProcessEnv): Reading => ({
   ...place,
   env,
@@ -258,7 +270,7 @@ function releasedAt(store: string, run: RunState): string | null {
  * What became of the corrected signals. A failure stopped when a whole day passed without it after its
  * release, because somebody can still have the old version for some hours.
  */
-export function followFixes(
+function followFixes(
   reading: Reading,
   name: string,
   record: SourceRecord,
@@ -378,7 +390,7 @@ export async function readSource(
 }
 
 /** The moment from which a signal is a new failure, because its fix had stopped it before. */
-export const lastReturn = (record: SourceRecord, id: string) =>
+const lastReturn = (record: SourceRecord, id: string) =>
   record.fixes
     .filter((fix) => fix.id === id && fix.returned)
     .sort((a, b) => (a.returned ?? '').localeCompare(b.returned ?? ''))
@@ -402,11 +414,15 @@ function currentRun(reading: Reading, name: string, record: SourceRecord, item: 
   return { run: runs.find((run) => !over(run)), over: runs.find(over) }
 }
 
-export interface Judged {
+interface Judged {
   deserves: boolean
   ignored: boolean
   why: string
 }
+
+/**
+ * Whether a signal deserves a task by the rules of its source, and why. Without a rule none does.
+ */
 export function judge({ when, chosen, ignored, ignore }: Rules, item: Signal): Judged {
   if (ignored && decide(ignored, item))
     return {
@@ -429,7 +445,7 @@ const reasonOf = (run: RunState) =>
     : 'its pull request was closed without a merge'
 
 /** Where a signal stands: its task, the work on it and the change that had corrected it. */
-export function standingOf(
+function standingOf(
   reading: Reading,
   name: string,
   record: SourceRecord,

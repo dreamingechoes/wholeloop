@@ -14,16 +14,25 @@ const STATUS = /\b(?:status|error|http)(?: code)?:? ?(4\d\d|5\d\d)\b/i
 /** A longer wait than any allowance has is a time that was misread. */
 const LONGEST = 40 * 24 * 60 * 60 * 1000
 
+/**
+ * When a limit ends, as a field. A date that has passed or that is too far is left out, because it
+ * would be a mistake of ours.
+ */
 export function untilOf(at: number, now = Date.now()): { until?: string } {
   return at > now && at - now < LONGEST ? { until: new Date(at).toISOString() } : {}
 }
 
+/** What an HTTP status says about the client, or undefined when it is about the request. */
 export function problemOfStatus(status: number | undefined): ClientProblem | undefined {
   if (status === 401 || status === 403) return { kind: 'sign-in' }
   if (status === 402 || status === 429) return { kind: 'limit' }
   return status !== undefined && status >= 500 ? { kind: 'service' } : undefined
 }
 
+/**
+ * What the words of an error say about the client, for one that gives no HTTP status. Only words
+ * that leave no doubt count.
+ */
 export function problemOfText(text: string): ClientProblem | undefined {
   if (LIMIT.test(text)) return { kind: 'limit' }
   if (SIGN_IN.test(text)) return { kind: 'sign-in' }

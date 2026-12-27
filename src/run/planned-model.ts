@@ -40,6 +40,7 @@ export function builderOf(
   return { choice: { client, model }, byLevel: Boolean(steps.levels) }
 }
 
+/** The level of a plan with the model that would build it. */
 export const plannedLine = ({ slug, client, model, ...difficulty }: PlannedDifficulty) =>
   `${slug ? `${slug}: ` : ''}${difficultyText(difficulty)}. wl run builds it with ${choiceName({ client, model })}.`
 

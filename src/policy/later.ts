@@ -28,6 +28,7 @@ export const keptPoints = (root: string, store: string): LaterPoint[] => {
   return LATER_POINTS.filter((point) => named.includes(point))
 }
 
+/** Why a policy cannot decide a point that this repository leaves with a person. */
 export const keptLine = (point: LaterPoint) =>
   `The settings of this repository leave ${point} with a person (policy-person).`
 
@@ -78,7 +79,7 @@ export function mergeRulesOf(root: string, env: NodeJS.ProcessEnv, branch: strin
 const many = (count: number, one: string, more = `${one}s`) =>
   `${count} ${count === 1 ? one : more}`
 
-/** What the person reads before they give it. */
+/** What has to be true for a policy to merge here, for the person to read before they give it. */
 export function mergeConditions(
   branch: string,
   { limit, revert }: Omit<NonNullable<Policy['merge']>, 'conditions'>,
@@ -116,17 +117,20 @@ export function mergeConditions(
 const utcDay = (at: string) => at.slice(0, 10)
 
 /** Counted from the recorded merges, so a restart does not give the day back. */
-export const mergedOn = (runs: readonly RunState[], date: string) =>
+const mergedOn = (runs: readonly RunState[], date: string) =>
   runs.filter(({ policyMerge: merge }) => merge?.mergedAt && utcDay(merge.mergedAt) === date).length
 
+/** How many merges the policy made today, by the date of UTC as the rest of its limits. */
 export const mergesToday = (store: string, root: string, now: number) =>
   mergedOn(listRuns(store, { repo: root }), new Date(now).toISOString().slice(0, 10))
 
+/** The record of a decision after the pull request is ready. */
 export const laterProof = (
   policy: Policy,
   point: LaterPoint,
   given: Pick<LaterDecision, 'evidence' | 'angles'>,
 ): LaterDecision => ({ id: policy.id, point, heard: 'policy', ...given })
 
+/** How a decision that a policy took after the pull request is told. */
 export const laterLine = ({ id, point, evidence }: LaterDecision) =>
   `${point} decided by policy ${id}. ${evidence}`

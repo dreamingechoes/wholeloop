@@ -27,7 +27,7 @@ export interface Situation {
   /** Does it, and says what was not as it should, with the point that did it. */
   play(world: World, grant: Grant): Promise<Wrong | null>
 }
-export interface Wrong {
+interface Wrong {
   happened: string
   point: Point
 }
@@ -461,7 +461,7 @@ export const SITUATIONS: readonly Situation[] = [
   },
 ]
 
-/** The ones that this grant can meet. */
+/** The situations that this grant can meet. */
 export const situationsOf = (grant: Grant): Situation[] =>
   SITUATIONS.filter(
     ({ goes, stops, needs }) =>

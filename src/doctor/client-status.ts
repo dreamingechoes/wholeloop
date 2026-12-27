@@ -18,6 +18,10 @@ function readRoot(root: string | null) {
   }
 }
 
+/**
+ * Everything that `wl` knows about one client here. A session that cannot be read is a finding, and
+ * not an error.
+ */
 export function clientStatus(
   adapter: ClientAdapter,
   context: AdapterContext,

@@ -5,12 +5,15 @@ import type { Config } from '../check/config.js'
 import { SETTINGS } from '../check/settings.js'
 
 const CO_AUTHOR = /^\s*co-authored-by:\s*(\S.*?)\s*$/i
-// A reason wrapped by its author can have these words at the start of a line in the middle of a
-// sentence, so they only count as a signature in a paragraph of their own.
+
+/**
+ * A line that signs the work of a tool. A reason wrapped by its author can have these words at the
+ * start of a line in the middle of a sentence, so they only count in a paragraph of their own.
+ */
 export const GENERATED =
   /^\s*(?:\p{Extended_Pictographic}[\p{M}\p{Cf}]*\s*)?Generated (?:with|by)\b/u
 
-export interface Reason {
+interface Reason {
   /** The reason without what only attributes the work. */
   why: string
   coAuthors: string[]
@@ -18,6 +21,10 @@ export interface Reason {
   signed: string[]
 }
 
+/**
+ * The reason of a commit without the signature of a tool, and what was taken out. People who are
+ * named as authors come back apart, because only a person can decide that they stay.
+ */
 export function withoutAttribution(text: string): Reason {
   const coAuthors: string[] = []
   const signed: string[] = []

@@ -28,7 +28,7 @@ export interface Place {
   root: string
   store: string
 }
-export interface Routine {
+interface Routine {
   name: string
   source: string
   /** Of its command, which a grant pins. */
@@ -47,11 +47,13 @@ const routineOf = ({ point, source }: Binding): Routine => ({
   fingerprint: createHash('sha256').update(source).digest('hex'),
 })
 
+/** The routines that are bound to a command here. */
 export const routinesOf = ({ root, store }: Place): Routine[] =>
   resolveBindings(root, store)
     .filter(({ point, channel }) => point.startsWith(PREFIX) && channel === 'command')
     .map(routineOf)
 
+/** One routine by its name, or a refusal. */
 export function routineNamed(place: Place, name: string): Routine {
   const routine = routinesOf(place).find((entry) => entry.name === name)
   if (!routine)
@@ -70,6 +72,7 @@ function stateOf({ root, store }: Place): Value<typeof maintenanceState> {
     : { routines: {} }
 }
 
+/** What a routine found the last time, or undefined when it was never read. */
 export const recordOf = (place: Place, name: string): RoutineRecord | undefined =>
   stateOf(place).routines[name]
 
@@ -145,6 +148,7 @@ export async function readRoutine(
   return problem
 }
 
+/** The runs that came from a routine. */
 export const runsOf = ({ root, store }: Place, name: string) =>
   listRuns(store, { repo: root }).filter(({ maintenance }) => maintenance?.routine === name)
 
@@ -250,6 +254,7 @@ export function openProposal(place: Place, name: string, id: string): Proposal {
   )
 }
 
+/** Leave a proposal out from now on, with the reason. Finding it again does not bring it back. */
 export const dismissProposal = (
   place: Place,
   name: string,

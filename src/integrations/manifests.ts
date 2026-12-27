@@ -2,6 +2,10 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+/**
+ * Where a project declares what it uses. One that is not here only means that no recipe is proposed
+ * because of it.
+ */
 export const MANIFESTS = ['package.json', 'Gemfile', 'pyproject.toml', 'go.mod'] as const
 export type Manifest = (typeof MANIFESTS)[number]
 const normalizedPython = (name: string) => name.toLowerCase().replace(/[-_.]+/g, '-')
@@ -45,6 +49,7 @@ function pythonNames(text: string): string[] {
   return names.map(normalizedPython)
 }
 
+/** The names that a manifest declares, or none when it cannot be read. */
 export function dependencyNames(root: string, manifest: Manifest): Set<string> {
   let source: string
   try {
@@ -69,6 +74,7 @@ export function dependencyNames(root: string, manifest: Manifest): Set<string> {
   )
 }
 
+/** Whether a dependency is there, by the rules for names of its language. */
 export function dependencyFound(manifest: Manifest, names: Set<string>, name: string) {
   return names.has(manifest === 'pyproject.toml' ? normalizedPython(name) : name)
 }

@@ -48,6 +48,7 @@ function placeProblem(place: Place, at: string, checkout: string): string | unde
     : 'Name a file and its lines, such as src/export.ts:40-75.'
 }
 
+/** `wl discover finding`. It refuses one without the place where it was read. */
 export function recordFinding(args: string[], io: Io): number {
   const { values, positionals } = parse(
     args,
@@ -85,6 +86,7 @@ export function recordFinding(args: string[], io: Io): number {
   return EXIT.ok
 }
 
+/** `wl discover read`. The reader says that it finished, also when it found nothing. */
 export function endReading(args: string[], io: Io): number {
   const { values, positionals } = parse(
     args,

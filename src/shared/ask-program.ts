@@ -2,7 +2,7 @@
 // connections are while they run, and would go on to a turn that nobody wants to pay for (#525).
 import { spawn } from 'node:child_process'
 
-export interface Question<T> {
+interface Question<T> {
   args: string[]
   cwd: string
   env: NodeJS.ProcessEnv

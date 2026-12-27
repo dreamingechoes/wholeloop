@@ -25,6 +25,7 @@ const SEEN: readonly [Step, readonly Action[]][] = [
 ]
 const UNHEARD = 'Nothing could check that they said it.'
 
+/** The decisions of a change in their order: a person, a policy or nobody known. */
 export function decisionsOf(
   {
     root,

@@ -36,6 +36,10 @@ function named(checks: readonly CheckOutcome[], output: string): NonNullable<Tri
 }
 const seconds = (ms: number) => Math.round(ms / 100) / 10
 
+/**
+ * Try the setup and the checks on a commit. It answers with what failed instead of throwing, and
+ * the checkout of the person is not touched.
+ */
 export async function trySetup(
   root: string,
   io: Io,

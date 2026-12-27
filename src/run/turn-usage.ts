@@ -7,6 +7,7 @@ import { patience } from '../shared/clock.js'
 const LATE_MS = 2000
 const EVERY_MS = 200
 
+/** Whether the client wrote what the turn used. Without it the cost is unknown, and not zero. */
 export const usedTokens = (entries: readonly SessionEntry[]) => entries.some(({ usage }) => usage)
 
 /**

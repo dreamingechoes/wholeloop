@@ -10,9 +10,14 @@ export type Level = Difficulty['level']
 
 /** From the least to the most difficult, which is also the order in which a build moves up. */
 export const LEVELS = ['easy', 'normal', 'hard'] as const satisfies readonly Level[]
+
+/**
+ * Whether a text is one of the three levels, as it is written in the settings and in the records.
+ */
 export const isLevel = (value: string): value is Level =>
   (LEVELS as readonly string[]).includes(value)
 
+/** Why a level cannot be used, or null. */
 export const difficultyProblem = (value: string) =>
   isLevel(value.trim())
     ? null
@@ -20,6 +25,8 @@ export const difficultyProblem = (value: string) =>
 
 /** The reason is a line of the text, so the approval of the text covers it. */
 const WHY = /^\s*(?:[-*]\s+)?Why (easy|normal|hard):\s*(\S.*)$/i
+
+/** The level and its reason from a line of a spec, or null when it names no level. */
 export function reasonLine(line: string): { level: Level; why: string } | null {
   const [, level = '', why = ''] = WHY.exec(line) ?? []
   const named = level.toLowerCase()

@@ -1,4 +1,6 @@
 // Some clients keep an MCP content envelope and others keep the text block alone.
+
+/** What a tool answered, without the envelope that some clients put around the answer. */
 export function toolResult(result: unknown): unknown {
   if (!result || typeof result !== 'object') return result
   const wrapper = result as Record<string, unknown>

@@ -19,6 +19,10 @@ import { startInWorktree } from './start-worktree.js'
 import { USAGE } from './usage.js'
 import type { Prepared } from './worktree.js'
 
+/**
+ * `wl build start`. A new build gets its branch, its folder and a base that was checked. One that
+ * exists goes on, also after its commit when a review asks for something.
+ */
 export async function start(args: string[], io: Io): Promise<number> {
   const { values, positionals } = startArgs(args)
   const context = loadRun(io, positionals[0], USAGE)

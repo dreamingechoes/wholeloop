@@ -52,6 +52,10 @@ const USAGE = `${START_USAGE} | ${CHECK_USAGE} | wl plan approve <slug> [--by po
 
 export const APPROVE_USAGE = 'wl plan approve <slug> [--by policy] [--accept "<why>"] [--json]'
 
+/**
+ * Record the approval of a plan. Refuses a text that is not complete and one that changed since the
+ * person saw it. When a policy approves, nobody has to see it again, so the check runs here.
+ */
 export async function approvePlan(args: string[], io: Io): Promise<number> {
   const { values, positionals } = parse(
     args,

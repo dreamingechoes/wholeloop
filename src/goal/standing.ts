@@ -22,6 +22,7 @@ export type Attempt = Pick<GoalAttempt, 'slug' | 'at' | 'result'>
 /** Two attempts without a gain are enough to doubt the idea behind them. */
 export const PATIENCE = 2
 
+/** A number without how it was read. */
 export const amountOf = ({ value, unit }: GoalNumber): GoalAmount => ({
   value,
   ...(unit ? { unit } : {}),
@@ -29,6 +30,11 @@ export const amountOf = ({ value, unit }: GoalNumber): GoalAmount => ({
 /** The first number that could not be read, with why. */
 export const unread = ({ measure, guardrails }: GoalReading) =>
   [measure, ...guardrails].find(({ state, met }) => state !== 'value' || met === null)
+
+/**
+ * Whether the goal is reached and no guardrail is crossed. A number that is not known does not
+ * hold.
+ */
 export const holds = ({ measure, guardrails }: GoalReading) =>
   measure.met === true && guardrails.every(({ met }) => met === true)
 
@@ -57,6 +63,7 @@ export function endOf(
 /** The target as a sentence takes it: at most 200, or down 20%. */
 export const targetText = (target: string) => target.trim().replace(/[.;]$/, '')
 
+/** How far a goal is. It can be over before anything recorded its end. */
 export function summaryOf(
   goal: GoalState,
   attempts: readonly Attempt[] = [],

@@ -5,7 +5,7 @@ import { VARIABLE } from '../../shared/variables.js'
 import { testLines } from '../test-format.js'
 import type { Parsed, Setting } from './setting.js'
 
-export const TEST_SENSITIVITY = ['required', 'reported', 'off'] as const
+const TEST_SENSITIVITY = ['required', 'reported', 'off'] as const
 
 export type TestSensitivity = (typeof TEST_SENSITIVITY)[number]
 

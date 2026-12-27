@@ -24,6 +24,7 @@ const GRANT = [
 const thousands = (value: number) => `${value / 1000}k`
 const hours = (seconds: number) => `${seconds / 3600} ${seconds === 3600 ? 'hour' : 'hours'}`
 
+/** What the person reads before they let `wl` work alone. */
 export function aloneLines(
   minimum: number,
   /** Whose tasks count, when there is a queue. */

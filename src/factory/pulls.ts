@@ -39,6 +39,10 @@ export interface Pulls {
   silent?: true
 }
 
+/**
+ * Read each open pull request once, and say which ones need work and which ones wait. When the host
+ * does not answer it stops asking, and says `silent`.
+ */
 export function lookAtPulls(
   { root, store, io, usage, notes }: Pick<Factory, 'root' | 'store' | 'io' | 'usage' | 'notes'>,
   grant: Policy,

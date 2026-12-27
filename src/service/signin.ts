@@ -17,6 +17,7 @@ export interface ClientSignIn {
   state: SignIn | 'not found'
 }
 
+/** Whether one client is signed in. A client that does not say it is `unknown`. */
 export async function signInOf(
   client: string,
   cwd: string,
@@ -42,6 +43,7 @@ export async function signInOf(
   return { client, state: timedOut ? 'unknown' : signIn.read(output) }
 }
 
+/** Whether a client is signed in, in words. */
 export function signInLine({ client, state }: ClientSignIn): string {
   if (state === 'signed in') return `${client} is signed in.`
   if (state === 'signed out') return `${client} has no sign-in there, so its turns would not work.`

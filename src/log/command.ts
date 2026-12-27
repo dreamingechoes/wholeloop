@@ -36,7 +36,7 @@ function lastLook(store: string, root: string): string | null {
 }
 
 /** Entries under their day. The story of one run needs no slug and shows everything recorded. */
-export function entryLines(entries: readonly Entry[], story: boolean): string[] {
+function entryLines(entries: readonly Entry[], story: boolean): string[] {
   const width = Math.max(0, ...entries.map(({ slug }) => slug.length))
   let shown = ''
   return entries.flatMap((entry) => {

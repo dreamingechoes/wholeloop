@@ -17,7 +17,7 @@ import { type Located, locate } from './located.js'
 import type { ProofCheck } from './report.js'
 
 export const VERIFY_USAGE = 'wl view --verify <file> [--again [--yes]] [--json]'
-export const VERIFIED = 'wholeloop/proof-check@1'
+const VERIFIED = 'wholeloop/proof-check@1'
 type Line = ProofCheck['lines'][number]
 type Again = NonNullable<ProofCheck['again']>
 
@@ -159,6 +159,7 @@ function afterAgain(speaks: boolean | null, { checks, criteria }: Again): boolea
   return checks.some(({ now }) => now === 'could not run') ? null : speaks
 }
 
+/** `wl view --verify`. With `--again` it also runs the checks, after showing them. */
 export async function verifyCommand(
   io: Io,
   name: string,

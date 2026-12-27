@@ -19,5 +19,6 @@ export function changedChecks(before: readonly Check[] | undefined, now: readonl
   ]
 }
 
+/** How that is told. It is no reason to stop, because the person can have changed them. */
 export const checksChangedLine = (changes: readonly string[]) =>
   `The checks changed after the build started: ${changes.join(', ')}.`

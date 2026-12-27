@@ -99,6 +99,7 @@ export interface Plan {
   answers: SetupAnswers | null
 }
 
+/** The choices of a command line. Refuses one that is not known and two that say the same. */
 export function picksFrom(args: string[], usage: string): Picks {
   const choices = new Map<Name, string>()
   const values = new Map<string, string[]>()
@@ -398,6 +399,7 @@ export function planSetup(look: Look, picks: Picks, shared: boolean, again = fal
   }
 }
 
+/** Whether everything that was chosen is already there. */
 export const changesNothing = ({ clients, configs, policy }: Plan) =>
   !clients.length && !configs.shared && !configs.project && !policy
 
@@ -426,6 +428,7 @@ export function applySetup(look: Look, plan: Plan) {
 const fileOf = (root: string, layer: Layer) =>
   layer === 'shared' ? configFile(root) : PROJECT_CONFIG
 
+/** What was written, for a script. */
 export const appliedReport = (
   { root }: Look,
   plan: Plan,

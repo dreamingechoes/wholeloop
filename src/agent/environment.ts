@@ -22,6 +22,10 @@ export class AgentEnvironmentError extends CliError {}
 const FIX = 'ask the person to fix the run.agent environment, then run the command again.'
 const END_MS = 60_000
 
+/**
+ * The environment of the turns, or null when they run here. The wrapper is the one of the
+ * repository, and never one that a build changed.
+ */
 export function agentEnvironment(root: string, env: NodeJS.ProcessEnv): AgentEnvironment | null {
   const { location, source } = boundCommand('run.agent', root, env)
   return source ? { location, source, directory: root } : null

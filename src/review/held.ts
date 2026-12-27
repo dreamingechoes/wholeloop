@@ -29,7 +29,7 @@ export const heldGate = (run: RunState | null | undefined): ReviewGate | undefin
   run?.phase === 'building' || run?.phase === 'blocked' ? run.gate : undefined
 
 /** The angles that the build started with, for exactly its change. */
-export function heldPlan(
+function heldPlan(
   { root, store }: Pick<RunContext, 'root' | 'store'>,
   gate: ReviewGate,
   env: NodeJS.ProcessEnv,
@@ -41,14 +41,14 @@ export function heldPlan(
   })
 }
 
-export type RoundRun = Pick<AngleRun, 'io' | 'plan'> &
+type RoundRun = Pick<AngleRun, 'io' | 'plan'> &
   Partial<Pick<AngleRun, 'mayStart' | 'ended'>> & {
     /** Told once it is known who works, before the first turn. */
     starting?(record: ReviewSession, missing: string[]): void
   }
 
 /** Runs what one round still needs. It is recorded in the run once every angle answered. */
-export async function reviewRound(
+async function reviewRound(
   { root, store, run }: RunContext,
   gate: ReviewGate,
   change: Changed,

@@ -1,3 +1,5 @@
+// What wl pr answers. It is apart from what changes the host, so that a sentence never decides what
+// is published.
 import { formatCriteria } from '../build/criteria.js'
 import { chainOn } from '../check/chosen.js'
 import type { hostFor } from '../hosts/index.js'
@@ -43,6 +45,7 @@ type Open = ReturnType<ReturnType<typeof hostFor>['listOpen']>[number]
 const reviewerLines = ({ reviewers, ownersFile }: Publication) =>
   reviewers.length ? [`Suggested reviewers: ${reviewers.join(', ')} (${ownersFile}).`] : []
 
+/** Tell what happened to a pull request that was already open. */
 export function reportOpen(
   publication: Publication,
   open: Open,
@@ -90,6 +93,7 @@ export function reportOpen(
     )
 }
 
+/** Tell which pull request was opened and what to do next. */
 export function reportCreated(
   publication: Publication,
   { url, number, seen }: { url: string; number: number; seen: ActionSeen },

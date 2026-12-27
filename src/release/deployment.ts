@@ -10,6 +10,9 @@ export type { Deployment } from '../hosts/types.js'
 
 import type { Deployment } from '../hosts/types.js'
 
+/**
+ * How the deployment of a commit is, asked once. Without a pull request there is no host to ask.
+ */
 export function readDeployment(
   root: string,
   env: NodeJS.ProcessEnv,
@@ -22,6 +25,7 @@ export function readDeployment(
     : { commit, state: 'absent', contexts: [] }
 }
 
+/** Ask again until it ends, for at most ten minutes. Null when it did not. */
 export async function pollDeployment<T>(
   read: (deadline: number) => T,
   finished: (result: T) => boolean,
@@ -63,6 +67,9 @@ export async function lastRead<T>(
 /** A merge this recent may not have its production deployment recorded yet. */
 const JUST_MERGED_MS = 10 * 60 * 1000
 
+/**
+ * How it is, in one sentence. That there is none and that it could not be read are not the same.
+ */
 export function deploymentLine({ commit, state, contexts }: Deployment): string {
   const lead = `Deployment of ${commit.slice(0, 7)}`
   switch (state) {
@@ -79,6 +86,10 @@ export function deploymentLine({ commit, state, contexts }: Deployment): string 
   }
 }
 
+/**
+ * The deployment of a merge, waiting for one that runs. It also looks twice just after a merge,
+ * because the host can be late in creating it.
+ */
 export async function awaitDeployment(
   io: Io,
   root: string,

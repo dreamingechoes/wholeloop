@@ -3,7 +3,7 @@
 import type { AngleFinding, AngleReview } from './score.js'
 import { challenged, unanswered } from './score.js'
 
-export interface PromptFiles {
+interface PromptFiles {
   id: string
   /** The prepared files, as the checkout of the reviewer reaches them. */
   description: string
@@ -21,6 +21,11 @@ const LIMITS =
 /** Without it a reviewer reports what it saw first, and each round then finds one thing more (#566). */
 export const WHOLE =
   'Nobody reads all of it for this question again: a later round looks only at what a correction changes. So go through every part of the question before you finish, and record every problem at once, each one apart, also the small ones.'
+
+/**
+ * The small findings of an earlier look, which the reviewer has to name again if they are still
+ * true.
+ */
 export const smallLines = (
   small: NonNullable<AngleReview['small']>,
   place: (finding: { file: string; line: number }) => string,
@@ -36,6 +41,10 @@ export const smallLines = (
 const AGAIN =
   'An earlier reviewer ended without recording its answer. Record yours with the commands below: a message is not read.'
 
+/**
+ * What a reviewer is asked. In a later round it is told what to look at again, and nothing of the
+ * other reviewers.
+ */
 export const readerPrompt = (
   { id, description, diff, since, rules }: PromptFiles,
   { name, question }: { name: string; question: string },
@@ -111,6 +120,10 @@ export const causeText = (because: string, since: string | undefined) =>
     ? ` The line is not in the change, and the finding says that the change causes it: ${because}`
     : ` The line is not in the last correction, which is ${since}, and the finding says that the correction causes it: ${because}. When the correction does not cause it, it is refuted.`
 
+/**
+ * What the second reviewer is asked: to find out whether each problem is real, and not to look for
+ * more.
+ */
 export const refuterPrompt = (
   { id, description, diff, since, rules }: PromptFiles,
   review: AngleReview,

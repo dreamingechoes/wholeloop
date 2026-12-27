@@ -30,7 +30,7 @@ import { SKILLS, skillFiles } from './skills.js'
 export const englishList = (items: string[]) =>
   items.length > 1 ? `${items.slice(0, -1).join(', ')} and ${items.at(-1)}` : (items[0] ?? '')
 
-export interface SkillsState {
+interface SkillsState {
   dir: string
   record: InstallRecord
   edited: string[]
@@ -41,6 +41,7 @@ export interface SkillsState {
   changed: boolean
 }
 
+/** What is installed in a client and what somebody changed there, or null when nothing is. */
 export function skillsState(
   adapter: ClientAdapter,
   scope: Scope,
@@ -127,6 +128,10 @@ function openAccess(dir: string, adapter: ClientAdapter, ctx: AdapterContext): A
   return access
 }
 
+/**
+ * Write the skills and what the client needs to use them. Files that `wl` did not write are never
+ * replaced: then it writes nothing.
+ */
 export function installClient(
   adapter: ClientAdapter,
   scope: Scope,
@@ -146,6 +151,7 @@ export function installClient(
   }
 }
 
+/** Which files were in the way. */
 export const refusedText = ({ dir, result }: Installed) =>
   `Not installed: these files exist and were not written by wholeloop:\n${result.foreign
     .map((path) => `  ${join(dir, path)}`)

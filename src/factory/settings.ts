@@ -20,10 +20,12 @@ type Setting =
   | 'notify-summary'
   | 'turn-env'
 
+/** A setting of the factory. The repository wins over the person here. */
 export const factoryPreference = (root: string, store: string, key: Setting) =>
   [readConfig(root), readUserConfig(store)]
     .map((layer) => settingIn(layer, key))
     .find((found) => found !== undefined) ?? SETTINGS[key].default
 
+/** A setting of the factory that is a number. The repository wins over the person here. */
 export const factorySetting = (root: string, store: string, key: Numeric): number =>
   Number(factoryPreference(root, store, key))

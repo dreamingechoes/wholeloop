@@ -45,6 +45,7 @@ const RECENT = `query($owner: String!, $name: String!, $since: DateTime!, $endCu
 const item = (raw: RawItem): HostItem =>
   hostItem({ ...raw, body: raw.body ?? raw.description, url: raw.html_url })
 
+/** The milestones and issues of the repository of this checkout. */
 export function githubPlan(root: string, env: NodeJS.ProcessEnv): PlanHost {
   const gh = (args: string[], input?: object) =>
     execFileSync(program('gh', env), args, {

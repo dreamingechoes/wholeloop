@@ -1,6 +1,10 @@
 // Ownership matches paths on the branch and only suggests reviewers. Later matching rules win.
 const OWNER = /^(?:@[\w.-]+(?:\/[\w.-]+)?|[^@\s]+@[^@\s]+\.[^@\s]+)$/
 
+/**
+ * A pattern of an owners file as an expression, or null when it uses something that `wl` does not
+ * read.
+ */
 export function pathPattern(pattern: string): RegExp | null {
   if (!pattern || /^[!#]/.test(pattern) || /[[\]\\]/.test(pattern)) return null
   const rooted = pattern.startsWith('/')
@@ -19,6 +23,10 @@ export function pathPattern(pattern: string): RegExp | null {
   return new RegExp(`${prefix}${regex}${suffix}`)
 }
 
+/**
+ * The owners of the given paths, without repeating any. The last rule that matches counts, as the
+ * code hosts do.
+ */
 export function suggestedReviewers(text: string, paths: readonly string[]): string[] {
   const rules = text
     .split('\n')

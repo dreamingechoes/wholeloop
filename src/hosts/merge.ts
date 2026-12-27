@@ -3,6 +3,10 @@
 import { CliError, EXIT } from '../shared/errors.js'
 import type { CodeHost } from './types.js'
 
+/**
+ * The merge of a change, or null when it is not merged. A host that cannot answer refuses, because
+ * that is not a no.
+ */
 export function readMerge(host: CodeHost, pull: { number: number; url: string }, next: string) {
   host.requireAuth()
   try {

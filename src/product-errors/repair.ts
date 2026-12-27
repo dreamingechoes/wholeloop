@@ -12,8 +12,12 @@ import { filesAt } from './parse.js'
 import { reached } from './reach.js'
 import { shownError, unknownError } from './shown.js'
 
-export type RepairOrigin = Value<typeof repairOrigin> & { files: string[] }
+type RepairOrigin = Value<typeof repairOrigin> & { files: string[] }
 
+/**
+ * Where a fix comes from. Refuses an error that the person was not shown, and any turn with nobody
+ * there.
+ */
 export function repairFrom(scope: MetricScope, id: string, io: Asked): RepairOrigin {
   const { root, store, run } = scope
   if (io.env[HEADLESS]) return personStartsFix()
@@ -29,6 +33,7 @@ export function repairFrom(scope: MetricScope, id: string, io: Asked): RepairOri
   }
 }
 
+/** Where a fix comes from, for whoever writes its plan. */
 export function repairLines({ slug, error, files }: RepairOrigin): string[] {
   const { id, title, count, people, firstSeen, location, url } = error
   return [

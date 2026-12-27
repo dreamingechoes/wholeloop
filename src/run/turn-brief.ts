@@ -27,6 +27,10 @@ import type { TurnRequest } from './turn-request.js'
 
 export type TurnBrief = ReturnType<typeof turnBrief>
 
+/**
+ * Prepare the files of a turn and read what is recorded before it. The result is compared with this
+ * later, to know what the turn did.
+ */
 export function turnBrief(
   { step, policy, context, review, earlier, guide, reply }: TurnRequest,
   alone: boolean,

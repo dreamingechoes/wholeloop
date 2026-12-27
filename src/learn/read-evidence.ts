@@ -1,3 +1,5 @@
+// What a decision about a released change is taken with, read in one place so that the answer, the
+// record and the comparison with the last time all speak of the same numbers.
 import type { loadRun } from '../build/context.js'
 import { readMetrics } from '../metrics/read.js'
 import { learnObservation, observationChange } from '../person/decision-state.js'
@@ -12,6 +14,10 @@ import { checkSuccess, type SuccessCommandResults } from './success.js'
 
 const TIMEOUT_MS = 10 * 60 * 1000
 
+/**
+ * Read the numbers and run the checks of the outcome, and tell what changed since the person last
+ * saw them. A value that they just gave does not count as a change.
+ */
 export async function readEvidence(
   context: ReturnType<typeof loadRun>,
   spec: string,

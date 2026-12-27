@@ -19,6 +19,10 @@ function isRead(command: string): boolean {
   )
 }
 
+/**
+ * The command that would bind a flag to a check that already reads it, or null. The person decides
+ * whether to run it.
+ */
 export function proposeFlagBinding({ root, store, run }: RunContext, point: string) {
   if (run.kind !== 'initiative') return null
   const name = point.slice('flag.'.length)

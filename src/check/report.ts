@@ -20,6 +20,10 @@ const FAILURE_LINE_BUDGET = 30
 
 const DEFAULT_TIMEOUT_SECONDS = 600
 
+/**
+ * Tell the person that the worktree has fewer checks than the main checkout. It only warns, because
+ * a change can remove a check on purpose.
+ */
 export function warnMissingChecks(io: Io, root: string, work: string, slug?: string): void {
   if (root === work) return
   let names: string[]
@@ -35,6 +39,10 @@ export function warnMissingChecks(io: Io, root: string, work: string, slug?: str
     )
 }
 
+/**
+ * The checks of the project, or a refusal when there are none or its settings cannot be read. A
+ * step that needs a proof never goes on with an empty list.
+ */
 export function detectOrRefuse(root: string): Detection {
   let detection: Detection
   try {
@@ -61,6 +69,10 @@ export const unableChecks = (report: CheckReport) =>
 export const UNABLE_NEXT =
   'install what is missing, or correct the command with wl config add-check <name> "<command>" --replace.'
 
+/**
+ * How a run of the checks reads in a terminal. All the failures share a few lines, so that a model
+ * that reads it is not flooded.
+ */
 export function formatReport(report: CheckReport): string {
   const width = Math.max(...report.checks.map((check) => check.name.length))
   const lines: string[] = []
@@ -94,6 +106,7 @@ export function formatReport(report: CheckReport): string {
   return lines.join('\n')
 }
 
+/** A run of the checks for a script, with the fields of the contract and nothing of how it ran. */
 export function reportJson(report: CheckReport) {
   return {
     passed: report.passed,
@@ -131,6 +144,7 @@ export function checkTimeoutMs(detection: Detection, flags: CheckFlags): number 
   return timeoutSeconds * 1000
 }
 
+/** Run every check that the project has, for `wl check`. Refuses when it has none. */
 export async function runRepositoryChecks(
   root: string,
   flags: CheckFlags,

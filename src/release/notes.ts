@@ -16,7 +16,7 @@ import type { RunState } from '../state/run-state.js'
 import { launchLines, type ReleaseLaunch } from './launch.js'
 import { type Confirmation, readableEvidence, verifiedLines } from './review.js'
 
-export interface ReleaseInput {
+interface ReleaseInput {
   title: string
   spec: Spec
   run: RunState
@@ -35,6 +35,7 @@ export interface ReleaseInput {
   board?: RunState['board']
 }
 
+/** The whole document. A part about which nothing was recorded is left out. */
 export function releaseNotes({
   title,
   spec,

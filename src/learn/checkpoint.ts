@@ -50,6 +50,10 @@ type Context = ReturnType<typeof loadRun>
 type Options = { json?: boolean; note?: string; 'no-wait'?: boolean }
 const TIMEOUT_MS = 10 * 60 * 1000
 
+/**
+ * Read or decide the next day of measuring, or null when this change has none, so that the caller
+ * learns from it in one go.
+ */
 export function learnCheckpoint(
   context: Context,
   io: Io,

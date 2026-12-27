@@ -15,6 +15,10 @@ import { sending, textOf } from './send.js'
 import { evidenceOf, ownTask, type Place, type Source, signalPreference } from './sources.js'
 import { signalText } from './text.js'
 
+/**
+ * Plan the correction and return the name of its run. Refuses a signal that has work already. With
+ * a policy, it counts again how many that one allows.
+ */
 export async function startSignal(
   place: Place,
   source: Source,

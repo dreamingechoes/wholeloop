@@ -25,6 +25,10 @@ import {
 } from './rehearsal-comment.js'
 import { checkSuccess } from './success.js'
 
+/**
+ * Run the checks of the outcome against a preview, before the release. It decides nothing about the
+ * change, and what stops it is recorded before it is shown.
+ */
 export async function rehearseSuccess(
   io: Io,
   root: string,

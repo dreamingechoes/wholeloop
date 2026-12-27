@@ -13,7 +13,7 @@ import { readRepositoryState, readUserConfig, writeRepositoryState } from '../st
 import { VERSION } from '../version.js'
 import { carriedSettings } from './settings.js'
 
-export type Standing = Value<typeof rehearsalStanding>
+type Standing = Value<typeof rehearsalStanding>
 export interface Place {
   root: string
   store: string
@@ -46,10 +46,11 @@ export function grantPrint(policy: Policy): string {
   return printOf(plain)
 }
 
+/** What identifies the settings of a trial. */
 export const settingsPrint = ({ root, store, env }: Place) =>
   printOf(carriedSettings(root, store, env))
 
-export function lastRehearsal({ root, store }: Pick<Place, 'root' | 'store'>): Rehearsal | null {
+function lastRehearsal({ root, store }: Pick<Place, 'root' | 'store'>): Rehearsal | null {
   try {
     const value = readRepositoryState(store, 'rehearsal', root)
     return matches(rehearsal, value) ? (value as Rehearsal) : null
@@ -59,6 +60,7 @@ export function lastRehearsal({ root, store }: Pick<Place, 'root' | 'store'>): R
   }
 }
 
+/** Keep the result, in the place of the earlier one. */
 export const keepRehearsal = ({ root, store }: Place, value: Rehearsal) =>
   writeRepositoryState(store, 'rehearsal', root, value)
 
@@ -100,7 +102,7 @@ export function standingLine(standing: Standing | null, now: number): string {
 }
 
 /** Every layer counts, because a setting of one person must not take away what their team asks for. */
-export const requiresRehearsal = ({ root, store }: Pick<Place, 'root' | 'store'>) =>
+const requiresRehearsal = ({ root, store }: Pick<Place, 'root' | 'store'>) =>
   [readSharedConfig(root), readProjectConfig(root), readUserConfig(store)].some(
     (layer) => settingIn(layer, 'policy-rehearsal') === 'require',
   )
@@ -117,6 +119,7 @@ function missing(place: Place, policy: Policy): string | null {
   return standing.passed ? null : 'its last trial found something that is not as it should'
 }
 
+/** Refuse a grant that needs a good trial and has none, when the settings ask for it. */
 export function requireRehearsal(place: Place, policy: Policy, options: readonly string[]): void {
   const why = missing(place, policy)
   if (!why) return

@@ -29,8 +29,10 @@ export interface MergeRequest {
   head_pipeline?: { id: number; sha: string } | null
 }
 
+/** The titles that make a draft in GitLab, where it is only a word before the title. */
 export const DRAFT = /^(?:Draft:|WIP:|\[Draft\]|\[WIP\]|\(Draft\)|\(WIP\))\s*/i
 
+/** A merge request in the shape that the rest of `wl` reads. */
 export function asView(mr: MergeRequest): ChangeView {
   const merge = mr.merged_commit_sha ?? mr.merge_commit_sha ?? mr.squash_commit_sha
   return {
@@ -52,6 +54,10 @@ export function asView(mr: MergeRequest): ChangeView {
 
 export type GitlabApi = ReturnType<typeof gitlabApi>
 
+/**
+ * The calls to one project. An origin that is not a project refuses at the first call and not
+ * before.
+ */
 export function gitlabApi(root: string, env: NodeJS.ProcessEnv, address: RepositoryAddress | null) {
   const host = address?.hostname ?? 'gitlab.com'
   const repositoryLink = address ? `${address.origin}/${address.project}` : null

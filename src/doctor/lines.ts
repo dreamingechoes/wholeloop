@@ -32,6 +32,7 @@ export interface Ready {
   decisions?: string
 }
 
+/** The findings with only the fields that the contract has. */
 export const published = (findings: readonly Checked[]): Finding[] =>
   findings.map(({ name, ok, detail }) => ({ name, ok, detail }))
 
@@ -97,6 +98,7 @@ function readyRows(findings: readonly Checked[], ready: Ready): [string, string]
   ]
 }
 
+/** The summary. What is ready is one line, so that a problem is not lost among it. */
 export function shortLines(
   findings: readonly Checked[],
   /** What is worth a look without being in the way, each with its area. */

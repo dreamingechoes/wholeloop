@@ -347,6 +347,10 @@ function builders(config: Config | null, env: NodeJS.ProcessEnv): Row[] {
 const declaresSetup = (config: Config | null) =>
   config?.setup !== undefined && config.setup !== 'detect'
 
+/**
+ * Everything that was found and what to ask. What cannot be read becomes something to correct and
+ * does not stop the rest.
+ */
 export function lookAt(root: string, io: Io): Look {
   const context = { ...adapterContext(io), root }
   const config = attempt(() => readConfig(root), null)

@@ -49,7 +49,7 @@ const ELSEWHERE = 'example.com'
 const FIX = 'ask the person to correct the environment, and to grant the policy again.'
 
 /** The environment that a policy requires. */
-export function requiredEnvironment(root: string, env: NodeJS.ProcessEnv): AgentEnvironment {
+function requiredEnvironment(root: string, env: NodeJS.ProcessEnv): AgentEnvironment {
   const environment = agentEnvironment(root, env)
   if (!environment)
     throw new AgentEnvironmentError(
@@ -314,6 +314,7 @@ const together = (all: readonly Line[][]): Line[] =>
     return same.find(({ passed }) => !passed) ?? same.find(({ warning }) => warning) ?? first
   })
 
+/** What a turn and a check could do in there. It starts no model. */
 export async function tryEnvironment(place: TrialPlace, now: number): Promise<Trial> {
   const { root, store, env, clients } = place
   const environment = requiredEnvironment(root, env)

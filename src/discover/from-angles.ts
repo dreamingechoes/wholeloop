@@ -29,7 +29,7 @@ function names(source: string, where: string): boolean {
   return !/[\p{L}\p{N}-]/u.test(after)
 }
 
-export interface Returned extends FoundFinding {
+interface Returned extends FoundFinding {
   angle: string
 }
 
@@ -170,6 +170,7 @@ export function withUnknowns(text: string, unknowns: readonly { mark: string; li
   })
 }
 
+/** An unanswered question as a line of the brief, with a mark by which it is found again. */
 export const unknownOf = ({ angle, source, question }: ResearchAngle, why: string) => {
   const mark = `(${angle}, from ${source})`
   return { mark, line: `${oneLine(question)} ${mark}: ${why}` }

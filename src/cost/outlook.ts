@@ -30,7 +30,10 @@ export function lookAhead(store: string, run: Pick<RunState, 'id' | 'repo'>, ask
   return seen
 }
 
-/** The same for a step that the person's own session is about to take. */
+/**
+ * What a step usually costs, for one that the person's own session is about to take. The forecast
+ * is kept, so wl cost can show it next to the result.
+ */
 export function lookAheadHere(
   env: NodeJS.ProcessEnv,
   store: string,
@@ -61,6 +64,9 @@ export function forecastResults(events: readonly RunEvent[]) {
 type Result = ReturnType<typeof forecastResults>[number]
 const NAME = { discover: 'research', plan: 'plan', build: 'build' } as const
 
+/**
+ * Each forecast next to what the step really took, so that a person can see whether to trust them.
+ */
 export function forecastLines(
   results: readonly Result[],
   time: (seconds: number) => string,

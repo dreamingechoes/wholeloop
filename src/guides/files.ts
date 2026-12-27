@@ -12,9 +12,14 @@ declare const __WL_GUIDES__: Record<string, Partial<Record<GuideStep, string>>>
 const STEPS = ['plan', 'build', 'frame', 'discover'] as const
 /** With the turn that writes reserved checks (#684), which the published steps do not have. */
 export const GUIDE_STEPS = [...STEPS, 'reserve'] as const
+
+/**
+ * Whether a person can write a guide for this step. The one about reserved checks is not theirs to
+ * change.
+ */
 export const isStep = (step: GuideStep): step is (typeof STEPS)[number] => step !== 'reserve'
 export type GuideStep = (typeof GUIDE_STEPS)[number]
-export type GuideSource = 'built-in' | 'repository' | 'user'
+type GuideSource = 'built-in' | 'repository' | 'user'
 export const STANDARD = 'standard'
 export const GUIDES_FOLDER = '.wholeloop/guides'
 
@@ -181,6 +186,7 @@ export const readGuides = (root: string | null, env: NodeJS.ProcessEnv, base?: s
 export const guideNamed = ({ repository, user }: Guides, name: string): OwnGuide | undefined =>
   repository.get(name) ?? user.get(name)
 
+/** Why a file with a guide cannot be used. */
 export const brokenGuide = ({ file, problem }: Broken) =>
   `The guide in ${file} cannot be used: ${problem}.`
 

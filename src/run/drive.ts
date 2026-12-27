@@ -209,6 +209,11 @@ function holdRun(store: string, root: string, run: string): () => void {
   )
 }
 
+/**
+ * Take a run as far as its policy allows. When the process that led it is gone, it first settles
+ * what that one left. Two processes never lead the same run, and a step that was done is not
+ * repeated.
+ */
 export async function drive(slug: string, io: Io, given: Options): Promise<HeadlessReport> {
   const { root, store, run } = loadRun(io, slug, USAGE)
   if (openAttempt(readRun(store, run.id)) < 0) {

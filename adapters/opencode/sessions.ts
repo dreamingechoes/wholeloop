@@ -365,6 +365,7 @@ export function readElsewhere(dbPath: string, id: string): SessionEntry[] | null
   }
 }
 
+/** The entries of a session with those of its subagents, or null when they cannot be read. */
 export function readSession(dbPath: string, id: string): SessionEntry[] | null {
   const db = openDb(dbPath)
   if (!db) return null
@@ -543,6 +544,10 @@ function candidates(
   return found
 }
 
+/**
+ * The sessions that worked in a folder during a time, the nearest first. For steps that recorded
+ * none.
+ */
 export function findSessions(dbPath: string, root: string, from: Date, to: Date): string[] {
   const db = openDb(dbPath)
   if (!db) return []

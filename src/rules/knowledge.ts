@@ -44,6 +44,10 @@ function precedence(text: string, files: string[]) {
   return [...new Set(names)]
 }
 
+/**
+ * The documents in the folders that the guidance names. The order of a README counts only when it
+ * writes one.
+ */
 export function knowledgeRules(root: string, guidance: RepositoryRule[]): RepositoryRule[] {
   const folders = new Set(
     guidance.flatMap(({ file }) => referencedFolders(repositoryFile(root, file) ?? '')),
@@ -79,11 +83,13 @@ export function knowledgeRules(root: string, guidance: RepositoryRule[]): Reposi
   return [...rules.values()]
 }
 
+/** Whether a text is about how something looks. */
 export const visualWork = (text: string) =>
   /\b(?:ui|frontend|front-end|layouts?|styling|visual|components?|pages?|styles?|css|scss)\b|\.(?:tsx|jsx|vue|svelte)\b/i.test(
     text,
   )
 
+/** Whether a text is about words that people will read. */
 export const writingWork = (text: string) =>
   /\b(?:writing|copy|editorial|wording|copywriting|articles?|blog|posts?|content|tone|fact.check|proofread|claims? in (?:a |the )?draft|draft (?:copy|before publishing))\b/i.test(
     text,

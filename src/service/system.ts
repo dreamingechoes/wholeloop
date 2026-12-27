@@ -10,7 +10,7 @@ import type { System } from './definition.js'
 
 const LIMIT_MS = 30_000
 
-export interface Loaded {
+interface Loaded {
   loaded: boolean
   pid?: number
   /** How its last process ended, when the system remembers one. */
@@ -27,6 +27,10 @@ export interface Services {
   missing(): Promise<{ why: string; command: string }[]>
 }
 
+/**
+ * What can be done with a service here. Refuses when the program of the system is missing or when
+ * it fails.
+ */
 export function servicesOf(system: System, env: NodeJS.ProcessEnv, cwd: string): Services {
   const ask = (...words: string[]): Promise<CommandResult> =>
     runCommand(words.map(shellWord).join(' '), { cwd, env, timeoutMs: LIMIT_MS })

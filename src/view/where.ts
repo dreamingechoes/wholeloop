@@ -3,7 +3,7 @@
 import { git } from '../shared/git.js'
 import type { ViewWork } from './report.js'
 
-export type Where = NonNullable<NonNullable<ViewWork['ask']>['where']>
+type Where = NonNullable<NonNullable<ViewWork['ask']>['where']>
 type Line = Where['lines'][number]
 export interface Place {
   file: string
@@ -11,12 +11,13 @@ export interface Place {
 }
 
 /** Enough to see one mistake, and little enough to be read on the page. */
-export const MOST = 40
+const MOST = 40
 /** One line can be a whole file that a tool wrote. */
 const WIDE = 300
 /** Around a line that the change did not touch. */
 const AROUND = 6
 
+/** The files between two commits. A file that moved counts as two. */
 export const changedPaths = (root: string, from: string, to: string): string[] =>
   git(root, ['diff', '--name-only', '--no-renames', '-z', from, to]).split('\0').filter(Boolean)
 
@@ -55,6 +56,10 @@ function diffLines(patch: string): Line[] {
   return lines
 }
 
+/**
+ * The lines around a place, or null when they cannot be shown. A line that the change did not touch
+ * is shown all the same.
+ */
 export function linesAt(root: string, from: string, to: string, place: Place): Where | null {
   const { file, line } = place
   const patch = git(root, [

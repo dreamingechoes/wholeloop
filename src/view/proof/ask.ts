@@ -5,6 +5,10 @@ import { isOwnTerminal } from '../../person/place.js'
 import { CliError, EXIT } from '../../shared/errors.js'
 import type { Io } from '../../shared/io.js'
 
+/**
+ * Show it, ask, and come back only with a yes. Without a person there it refuses, unless somebody
+ * passed `--yes`.
+ */
 export async function readFirst(
   io: Io,
   given: { yes?: boolean | undefined; json?: boolean | undefined },

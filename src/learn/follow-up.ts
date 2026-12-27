@@ -15,15 +15,20 @@ import type { RunState } from '../state/run-state.js'
 import { appendEvent, readRun } from '../state/store.js'
 import { workFolder } from '../workspace/paths.js'
 
-export type FlagRemoval = Value<typeof flagRemoval>
+type FlagRemoval = Value<typeof flagRemoval>
 
 type Scope = { root: string; store: string; run: RunState }
 
+/** The way to start the change that follows this decision, as this client writes it. */
 export function planAfter(run: RunState, decision: 'iterate' | 'remove', invoke: SkillInvoker) {
   const idea = decision === 'iterate' ? `Iterate on ${run.slug}` : `Remove ${run.slug}`
   return invoke('wl-plan', `--after ${run.slug} ${idea}`)
 }
 
+/**
+ * Whether everybody has the change now. A step that is prepared, or a flag that somebody moved,
+ * says no.
+ */
 export function rolloutReachedFull(run: RunState): boolean {
   return Boolean(
     run.rollout &&
@@ -34,6 +39,10 @@ export function rolloutReachedFull(run: RunState): boolean {
   )
 }
 
+/**
+ * Prepare the task that removes the flag, once everybody has the change. A tracker that fails
+ * leaves the file ready and can be tried again. One that was created is not created twice.
+ */
 export async function prepareFlagRemoval(
   scope: Scope,
   env: NodeJS.ProcessEnv,

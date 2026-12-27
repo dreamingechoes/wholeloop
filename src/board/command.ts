@@ -68,6 +68,10 @@ function boardScope(io: Io, slug: string | undefined) {
   return { scope: { root, store, run }, ...found }
 }
 
+/**
+ * `wl learn <slug> --board`. It creates only the text that the person saw. When the plan changed
+ * since then, it shows it again and creates nothing.
+ */
 export async function boardCommand(
   slug: string | undefined,
   { create, at, json }: Options,

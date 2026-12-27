@@ -5,6 +5,10 @@ import { mergesAlone } from '../policy/later.js'
 import { storedPolicy } from '../policy/policy.js'
 import { commitsBehind, contains, fetchBranch } from '../shared/git.js'
 
+/**
+ * The name of the commit where new work starts. It is the local branch, except when a policy merges
+ * alone and `origin` is ahead of it.
+ */
 export function startPoint(root: string, store: string, name: string, fetch = true): string {
   if (!mergesAlone(storedPolicy(store, root), root, store)) return name
   if (fetch) fetchBranch(root, name)

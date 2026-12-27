@@ -6,7 +6,7 @@ import type { AdapterContext, ClientAdapter } from '../install/adapter.js'
 import { readRecord } from '../install/files.js'
 import { detectSession } from './session.js'
 
-export interface SkillPrompt {
+interface SkillPrompt {
   skill: string
   args: string
   command: string
@@ -24,6 +24,10 @@ export const defaultSkillInvoker = forClient(DEFAULT_ADAPTER)
 export const setupPrompt = (env: NodeJS.ProcessEnv, root: string | null) =>
   detectSession(env) ? skillInvoker(env, root)('wl-setup', '').command.trim() : 'wl setup'
 
+/**
+ * How to write a skill for whoever reads it, because each client has its own way. When it is not
+ * known which client that is, it is the usual one.
+ */
 export function skillInvoker(
   env: NodeJS.ProcessEnv,
   root: string | null,

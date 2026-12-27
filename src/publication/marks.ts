@@ -16,12 +16,14 @@ const normalized = (text: string) =>
     .replace(/^(\s*- )\[[xX]\]/gm, '$1[ ]')
     .trim()
 
+/** What identifies a text. Spaces that a tracker changes by itself do not count. */
 export const fingerprint = (title: string, text: string) =>
   createHash('sha256')
     .update(JSON.stringify([title.trim(), normalized(text)]))
     .digest('hex')
     .slice(0, 16)
 
+/** The text between its marks. */
 export const marked = (run: string, slice: string, title: string, text: string) =>
   `${start(run, slice)}\n${text}\n<!-- /wholeloop ${fingerprint(title, text)} -->`
 
@@ -48,10 +50,14 @@ export function ownPart(body: string, run: string, slice: string): Own | null {
   }
 }
 
+/** Whether somebody changed our part, which is then theirs and is not written over. */
 export const isEdited = (title: string, own: Own) =>
   fingerprint(title, own.text) !== own.fingerprint
 
-/** A new text for the part that wl wrote. What the team wrote around it and its ticks stay. */
+/**
+ * A text with a new version of the part that wl wrote. What the team wrote outside of it and the
+ * boxes that they ticked stay.
+ */
 export function replaced(own: Own, run: string, slice: string, title: string, text: string) {
   const ticked = new Set(
     own.text.split(/\r?\n/).flatMap((line) => /^\s*- \[[xX]\] (.*)$/.exec(line)?.[1]?.trim() ?? []),

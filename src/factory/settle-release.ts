@@ -33,6 +33,10 @@ function mergeOf({ root, io }: Place, run: RunState) {
     : null
 }
 
+/**
+ * Record the release of each change that the policy merged and whose deployment ended well. A
+ * pipeline that failed leaves it to the person.
+ */
 export async function releasePass(place: Place, grant: Policy, now: number) {
   const { root, store, io, notes } = place
   const found = { released: [] as string[], notices: [] as Notice[] }

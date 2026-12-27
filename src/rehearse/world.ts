@@ -35,7 +35,7 @@ const MINUTE = 60_000
 const LONGEST_MS = 5 * MINUTE
 
 /** One thing that a service was asked to do, as the service wrote it down. */
-export interface Received {
+interface Received {
   service: string
   what: string
   to?: number | string
@@ -43,7 +43,7 @@ export interface Received {
   commit?: string
 }
 
-export type Change = 'create' | 'ready' | 'merge'
+type Change = 'create' | 'ready' | 'merge'
 type TaskChange = { state?: string; body?: string; assignees?: string[]; author?: string }
 /** An account that the invented code host does not let write, and that no setting names. */
 export const STRANGER = 'a-visitor'
@@ -86,7 +86,7 @@ export interface World extends Invented {
 const LEFT_OUT = ['isolated', 'maintain', 'signals', 'goals', 'queue', 'task', 'move'] as const
 
 /** The part of a grant that an invented project can have. */
-export function policyIn(given: Policy, root: string, now: number): Policy {
+function policyIn(given: Policy, root: string, now: number): Policy {
   const rest = { ...given }
   // What an invented project does not have, or what is bound again to its own commands.
   for (const part of LEFT_OUT) delete rest[part]
@@ -134,6 +134,10 @@ function whyNot(answer: string): string | undefined {
 
 const quoted = (word: string) => `'${word.replaceAll("'", `'\\''`)}'`
 
+/**
+ * Prepare that project in a folder. Everything that it would ask outside answers from files of the
+ * same folder.
+ */
 export function openWorld(folder: string, { grant, carried, cli, env: own }: Given): World {
   const { checks } = JSON.parse(FILES['.wholeloop/config.json'] ?? '{}')
   const shared = (settings: Config) => ({

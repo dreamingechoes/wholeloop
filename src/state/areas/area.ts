@@ -14,6 +14,7 @@ export type Reducers = {
 /** Which option the person had read a case against when they decided. */
 export const seenCase = ({ against }: { against?: Option }) => (against ? { against } : {})
 
+/** The builder was told these comments of the pull request, so nothing waits for them any more. */
 export function tellComments(state: RunState, ids: string[] | undefined) {
   if (!ids?.length) return
   state.toldComments = [...new Set([...(state.toldComments ?? []), ...ids])]

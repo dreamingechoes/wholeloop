@@ -17,6 +17,7 @@ interface LeftoverWorktree {
 
 const FINISHED: ReadonlySet<Phase> = new Set(['released', 'learned', 'closed', 'dropped'])
 
+/** The worktrees that no open work uses. It removes none. */
 export function leftoverWorktrees(
   root: string,
   runs: readonly RunState[],
@@ -58,9 +59,14 @@ export function leftoverWorktrees(
   })
 }
 
+/** A worktree that no open work uses, with how to remove it and what would be lost. */
 export const leftoverLine = ({ path, command, uncommitted }: LeftoverWorktree) =>
   [...worktreeDiscardNotice(uncommitted ?? []), `Leftover worktree ${path}: ${command}`].join('\n')
 
+/**
+ * A worktree that no open work uses, for `wl status`. It offers a command only when the work is
+ * known to be over.
+ */
 export function statusLeftoverLine({ path, clean, uncommitted }: LeftoverWorktree, from?: string) {
   const instruction = clean
     ? `${clean}${from ? ` (run from ${from})` : ''}`

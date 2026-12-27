@@ -51,6 +51,7 @@ rm -rf "$box/$id.answer"
 exit "$code"
 `
 
+/** Prepare the folder of the calls of one turn, with a `wl` that only leaves them there. */
 export function openCalls(calls: string, session: string) {
   mkdirSync(join(calls, 'bin'), { recursive: true, mode: 0o700 })
   const file = join(calls, 'bin', 'wl')

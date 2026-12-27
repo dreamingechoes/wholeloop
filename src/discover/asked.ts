@@ -45,7 +45,7 @@ export function askedInTurn(
   return channel === 'tool' && used.hidden.map(key).includes(serverOf(source)) ? 'unknown' : 'never'
 }
 
-export interface Records {
+interface Records {
   asked: Map<string, Asked>
   /** Tools that were used and that no source of the question names. */
   outside: string[]
@@ -53,6 +53,10 @@ export interface Records {
   checked: boolean
 }
 
+/**
+ * What the sessions of a research asked, place by place. `unknown` is not `never`: the first says
+ * that there is no record to look at.
+ */
 export function readRecords(
   places: readonly Place[],
   events: readonly RunEvent[],

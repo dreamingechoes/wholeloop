@@ -11,6 +11,10 @@ interface Exact {
 }
 
 const SHOWN = 5
+
+/**
+ * The names of a few files and how many more there are. `count` is for a list that was already cut.
+ */
 export const namedFiles = (files: readonly string[], count = files.length) =>
   count > SHOWN
     ? `${files.slice(0, SHOWN).join(', ')} and ${count - Math.min(files.length, SHOWN)} more`
@@ -18,18 +22,28 @@ export const namedFiles = (files: readonly string[], count = files.length) =>
 
 const they = (count: number, one: string, many: string) => (count === 1 ? one : many)
 
+/** What is said the first time that files change during the checks. */
 export const againLine = (files: readonly string[]) =>
   `${namedFiles(files)} changed while the checks ran, so they run again.`
 
-export const rewritesLine = (files: readonly string[]) =>
+const rewritesLine = (files: readonly string[]) =>
   `The checks write ${namedFiles(files)} again each time, and rewritten-files says that it does not count.`
 
+/**
+ * What is said when files change also the second time that the checks run. The attempt then proves
+ * nothing.
+ */
 export const unsettledText = (files: readonly string[]) =>
   `${namedFiles(files)} changed again while the checks ran, so nothing says that these files passed.`
 
+/** How to get out of it, also when it is a check that writes those files. */
 export const unsettledNext = (files: readonly string[]) =>
   `wait until nothing writes in this checkout, and check again. When a check writes ${they(files.length, 'it', 'them')} differently each time, the person can say that it does not count with wl config set rewritten-files "${files.slice(0, SHOWN).join(',')}".`
 
+/**
+ * What to say of files that Git leaves out. It only says that the change needs them when the checks
+ * failed without them.
+ */
 export function ignoredLine({ files, count, needed, reason }: IgnoredFiles): string {
   const named = namedFiles(files, count)
   return needed

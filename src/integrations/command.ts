@@ -31,6 +31,10 @@ import {
   recipeSourceLine,
 } from './recipes.js'
 
+/**
+ * `wl config apply`. It keeps every binding that is already there, so applying twice changes
+ * nothing.
+ */
 export function applyRecipe(args: string[], io: Io): number {
   const {
     values,
@@ -91,6 +95,7 @@ export function applyRecipe(args: string[], io: Io): number {
   return EXIT.ok
 }
 
+/** `wl config detect`. It only looks at files, and writes or runs nothing. */
 export function detectRecipeCommand(args: string[], io: Io): number {
   const { values } = parse(args, { json: { type: 'boolean' } }, DETECT)
   const root = requireCheckout(io.cwd)

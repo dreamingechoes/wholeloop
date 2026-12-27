@@ -10,7 +10,7 @@ const MOST_COMMITS = 50
 /** Takes the place that a template has for its checks, because the results change with each commit. */
 const POINTER = 'Listed at the end of this description, with the commit that they ran on.'
 
-export interface BranchFacts {
+interface BranchFacts {
   commit: string
   commits: readonly string[]
   checks: readonly { name: string; passed: boolean }[]
@@ -20,6 +20,7 @@ export interface BranchFacts {
 
 const short = (commit: string) => commit.slice(0, 7)
 
+/** The part of the description that `wl` owns in the pull request of such a branch. */
 export function branchBlock({ commit, commits, checks, review, closes }: BranchFacts): string {
   const shown = commits.slice(0, MOST_COMMITS)
   return [
@@ -62,8 +63,12 @@ function around(body: string): [before: string, after: string] {
   return [text.slice(0, start).trim(), after === undefined ? '' : text.slice(after).trim()]
 }
 
+/**
+ * The description of a pull request without the part that `wl` owns, which is what people wrote.
+ */
 export const outsideBlock = (body: string) => around(body).join('\n')
 
+/** The description with that part changed and the rest as it was. */
 export const withBlock = (body: string, block: string) => {
   const [before, after] = around(body)
   return `${[before, block, after].filter(Boolean).join('\n\n')}\n`

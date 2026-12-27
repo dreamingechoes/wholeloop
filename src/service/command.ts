@@ -229,6 +229,10 @@ const OPTIONS = {
   json: { type: 'boolean' },
 } as const
 
+/**
+ * `wl factory service`. It writes nothing in the system without `--apply`. It ends with an error
+ * when the service was installed and did not answer.
+ */
 export async function factoryService(
   args: string[],
   io: Io,

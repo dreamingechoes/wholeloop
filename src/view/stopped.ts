@@ -25,7 +25,7 @@ import type { ViewWork } from './report.js'
 import { changedPaths, linesAt, type Place, placeIn } from './where.js'
 
 type Ask = NonNullable<ViewWork['ask']>
-export type Parts = Pick<
+type Parts = Pick<
   Ask,
   'reason' | 'before' | 'where' | 'files' | 'left' | 'can' | 'others' | 'unknown'
 >
@@ -39,7 +39,7 @@ export interface Allowed {
   /** Null when it cannot be read. */
   usage(run: RunState): ReturnType<typeof usageFor> | null
 }
-export interface StoppedInput {
+interface StoppedInput {
   store: string
   env: NodeJS.ProcessEnv
   state: RunState
@@ -399,6 +399,7 @@ export function tidy<T>(value: T, env: NodeJS.ProcessEnv, folders: readonly stri
   return walk(value) as T
 }
 
+/** The parts of that decision. For work that does not wait there are only the commands. */
 export function stoppedParts(input: StoppedInput): Parts {
   const { state, env, events, asked, attention } = input
   const moment = momentOf(state.id, events)

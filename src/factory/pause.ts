@@ -44,6 +44,8 @@ const OVER = ['dropped', 'closed']
 const LAST_WORDS = ['headless.started', 'headless.stopped', 'factory.stopped']
 
 const iso = (at: number) => new Date(at).toISOString()
+
+/** Whether two causes are the same problem, so that its time and its notice go on. */
 export const samePause = (a: Found | undefined, b: Found | undefined) =>
   a?.kind === b?.kind && a?.client === b?.client && a?.environment === b?.environment
 
@@ -343,7 +345,10 @@ export function openIntake(factory: Factory) {
   return { look, base }
 }
 
-/** The same pause keeps the moment it began, and whether the person heard of it. */
+/**
+ * The pause to record. One that goes on keeps the moment it began, and whether the person heard of
+ * it.
+ */
 export const pausedNow = (found: Found, before: Pause | undefined, now: number): Pause => ({
   ...found,
   since: before && samePause(before, found) ? before.since : iso(now),

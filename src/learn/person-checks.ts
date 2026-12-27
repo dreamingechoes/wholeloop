@@ -6,6 +6,9 @@ import { parseSpec, SUCCESS } from '../plan/spec.js'
 import { CliError, EXIT } from '../shared/errors.js'
 import type { RunState } from '../state/run-state.js'
 
+/**
+ * What only a person can look at and nobody confirmed yet, each with the command that records it.
+ */
 export function pendingSuccessChecks(spec: string, run: RunState) {
   const confirmed = new Set((run.confirmations ?? []).map(({ criterion }) => criterion))
   return criterionLines(parseSpec(spec).sections.get(SUCCESS) ?? '').flatMap((line) =>
@@ -21,9 +24,11 @@ export function pendingSuccessChecks(spec: string, run: RunState) {
   )
 }
 
+/** What only a person can look at and nobody confirmed yet, as a list of things to run. */
 export const successCheckLines = (checks: ReturnType<typeof pendingSuccessChecks>) =>
   checks.map(({ command }) => `Run ${command}.`)
 
+/** Refuses a decision while those are open, unless its note says why they were not checked. */
 export function requireSuccessChecks(
   checks: ReturnType<typeof pendingSuccessChecks>,
   note?: string,

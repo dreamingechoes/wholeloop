@@ -9,6 +9,9 @@ interface Rule {
   effect?: unknown
 }
 
+/**
+ * The settings of the client as data, without their comments. It throws when they are not valid.
+ */
 export function parseSettings(text: string) {
   return JSON.parse(
     text
@@ -38,6 +41,7 @@ function shellRules(settingsText: string): { resource: string; effect: unknown }
   }
 }
 
+/** Whether every `wl` command is allowed. A later rule that asks or refuses takes it away. */
 export function hasRule(settingsText: string): boolean {
   // A broad default may come first. A later restriction for wl or a subcommand still applies.
   let allowed = false

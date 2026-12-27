@@ -23,7 +23,7 @@ import type { Merge } from './merge.js'
 const SETUP_TIMEOUT = 15 * 60_000
 const PUSH_TIMEOUT = 15 * 60_000
 const SUBJECT = 72
-export const revertBranch = (slug: string) => `wl/revert-${slug}`
+const revertBranch = (slug: string) => `wl/revert-${slug}`
 
 /** The person took the grant away, or stopped the factory, while this was being prepared. */
 export class Held extends Error {}

@@ -23,7 +23,7 @@ import type { Board } from './plan.js'
 import { boardCommandFor } from './standing.js'
 import { boardMarkdown } from './text.js'
 
-export type Destination = Value<typeof boardDestination>
+type Destination = Value<typeof boardDestination>
 export interface Target {
   destination: Destination
   /** The same place has the same name in every run of the command. */
@@ -36,6 +36,7 @@ export interface Target {
 const TIMEOUT_MS = 120_000
 const failed = (message: string, next: string) => new CliError(message, EXIT.refused, next)
 
+/** Where the board goes. Without a binding it is the person who puts it somewhere. */
 export function boardTarget({ root, store }: MetricScope): Target {
   const binding = resolveBindings(root, store).find(({ point }) => point === 'board.publish')
   if (!binding || binding.channel === 'none')
@@ -49,17 +50,20 @@ export function boardTarget({ root, store }: MetricScope): Target {
   }
 }
 
+/** Where the text of a board is written, for a person or a command to create it. */
 export const boardFile = ({ root, run }: MetricScope) =>
   join(workFolder(root, run.slug), 'board.md')
 
-export type Placed =
-  | { evidence: 'observed'; url: string }
-  | { evidence: 'prepared'; lines: string[] }
+type Placed = { evidence: 'observed'; url: string } | { evidence: 'prepared'; lines: string[] }
 
 /** The address that this destination gave the board, so a second run changes the same one. */
 export const knownAddress = ({ run }: MetricScope, { name }: Target) =>
   run.board?.destination === name ? run.board.url : undefined
 
+/**
+ * Write the files of the board and send them where it goes. The key is always the same, so sending
+ * it twice changes the same board. A command that fails refuses, and records nothing.
+ */
 export async function placeBoard(
   scope: MetricScope,
   target: Target,
@@ -120,6 +124,7 @@ export async function placeBoard(
   }
 }
 
+/** A link from an answer, or undefined when it is not one. */
 export const addressIn = (text: unknown) =>
   typeof text === 'string' ? webUrl(text.trim())?.href : undefined
 

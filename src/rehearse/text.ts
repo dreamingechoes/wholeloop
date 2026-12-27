@@ -71,6 +71,7 @@ ${rows.join('\n')}
 `
 }
 
+/** The plan, with only the parts that a situation needs. */
 export function specOf(
   grant: Pick<Policy, 'expose'>,
   has: { rollout?: boolean; measures?: boolean; criteria?: number } = {},

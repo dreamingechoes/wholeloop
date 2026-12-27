@@ -40,6 +40,10 @@ const ENDINGS: Partial<Record<RunEvent['type'], Ended>> = {
   'run.dropped': 'dropped',
 }
 
+/**
+ * Where a run is for the person: running, stopped, told or answered. It comes from its events
+ * alone, so every process gives the same answer.
+ */
 export function standing(run: Pick<RunState, 'id' | 'slug'>, events: RunEvent[]): Standing {
   const state: Standing = { told: false, running: false, reviewed: false, escalations: [] }
   let stoppedAt = events[0]?.at ?? ''
@@ -124,6 +128,7 @@ export function standing(run: Pick<RunState, 'id' | 'slug'>, events: RunEvent[])
   return state
 }
 
+/** What kind of help a stop needs, which decides whether the person is told at once. */
 export function escalationKindOf(stop: Stop): Kind {
   if (stop.reason === 'limit' || stop.reason === 'timeout') return 'limit'
   if (stop.reason !== 'person') return 'refusal'
@@ -135,9 +140,14 @@ export function stopText(run: RunState, stop: Stop): string {
   return askedWords(stop, run.headless?.turns.at(-1)) || stop.message
 }
 
+/** Why nothing new starts, with since when and what to do. */
 export const pauseLine = ({ since, message, next }: Value<typeof intakePause>) =>
   `Nothing new since ${since}: ${message} ${next}`
 
+/**
+ * What to do about a stop, with `wl answer`. It leaves the words for the watch and does not run
+ * anything here.
+ */
 export const answerNext = (slug: string, next: string) =>
   next.replaceAll(`wl run ${slug} --reply`, `wl answer ${slug}`)
 
@@ -197,6 +207,7 @@ export function escalationsOf(store: string, runs: readonly RunState[], now: num
     .sort((a, b) => a.since.localeCompare(b.since))
 }
 
+/** A time as people say it. It loses the seconds of anything longer than a minute. */
 export function duration(seconds: number) {
   if (seconds < 60) return `${seconds}s`
   const minutes = Math.floor(seconds / 60)
@@ -223,6 +234,7 @@ export function watchLines(factory: FactoryState | null, active = true): string[
   ]
 }
 
+/** Each time that a run waited for the person, with how it ended. */
 export const escalationLines = (entries: readonly Escalation[]) =>
   entries.map(
     (entry) =>

@@ -19,7 +19,7 @@ import { writePage } from './write.js'
 const USAGE = 'wl view [<slug>] [--no-open]'
 const JSON_USAGE = 'wl view --json'
 
-export function needsLine({ needs, projects, readAt }: ViewReport): string {
+function needsLine({ needs, projects, readAt }: ViewReport): string {
   const where = projects.filter(({ needs }) => needs).length
   return `${needs ? `${amount(needs, 'thing needs', 'things need')} you in ${amount(where, 'project')}` : 'Nothing needs you'}. Read at ${clock(readAt)}.`
 }

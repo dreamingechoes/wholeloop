@@ -10,7 +10,7 @@ type Recorded<T extends RunEvent['type']> = Extract<RunEvent, { type: T }>
 
 const CHANGED = 'It changed after the last check.'
 
-/** The same check over new words: what did not change keeps its result. */
+/** The check of a brief over its new words: what did not change keeps its result. */
 export function carried(
   check: BriefCheck,
   { answer, findings }: { answer: string; findings: readonly string[] },
@@ -35,6 +35,10 @@ const open = <T extends { result?: SourceResult; note?: string }>(entry: T, note
   return { ...rest, ...(note ? { note } : {}) } as T
 }
 
+/**
+ * A check of a brief begins. A result of the check before stays when its words are the same, so
+ * what did not change is not paid twice.
+ */
 export function started(
   previous: BriefCheck | undefined,
   { check, client, model, answer, findings, at }: Recorded<'discover.verifying'>,
@@ -56,6 +60,7 @@ export function started(
   }
 }
 
+/** A check with what it found about one finding, or about the answer when it names none. */
 export function withResult(
   check: BriefCheck,
   { finding, result, note }: Recorded<'discover.result'>,
@@ -70,6 +75,10 @@ export function withResult(
   }
 }
 
+/**
+ * A check that finished, or that was cut by a problem. What it did not reach says so, and does not
+ * look like a yes.
+ */
 export const ended = (
   check: BriefCheck,
   { problem, at }: Recorded<'discover.verified'>,

@@ -21,6 +21,10 @@ export function withoutPrograms(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   }
 }
 
+/**
+ * The variables for a command that reads the files of an environment: Git starts none of the
+ * programs that those files name, and the command knows where they came from.
+ */
 export const forIsolatedTurn = (env: NodeJS.ProcessEnv, location: string): NodeJS.ProcessEnv => ({
   ...env,
   ...withoutPrograms(env),

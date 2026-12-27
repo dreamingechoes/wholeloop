@@ -22,6 +22,10 @@ export interface Factory {
   authorized(): { current: Policy; comment?: Binding }
 }
 
+/**
+ * The reason of an error for a note. Only the refusals of `wl` say theirs, because the text of
+ * another program could have anything.
+ */
 export function cause(error: unknown) {
   return error instanceof CliError ? error.message : 'A repository command failed.'
 }

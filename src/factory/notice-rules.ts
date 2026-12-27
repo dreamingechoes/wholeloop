@@ -1,5 +1,10 @@
 // What a person can choose to hear, and the hours in which they hear nothing (#550). The settings read it
 // too, so it depends on nothing else.
+
+/**
+ * What a notice can be about. A person names these in a setting, so a name that changes would
+ * silence what they asked for.
+ */
 export const NOTICE_KINDS = [
   'parked',
   'policy',
@@ -18,6 +23,10 @@ const minuteOf = (text: string) => {
   return hours === undefined ? undefined : Number(hours) * 60 + Number(minutes)
 }
 
+/**
+ * The hours without notices, in minutes of the day, or undefined when the text is not two different
+ * hours. They can pass midnight.
+ */
 export function quietHours(value: string): { from: number; to: number } | undefined {
   const parts = value.split('-').map((part) => minuteOf(part.trim()))
   const [from, to] = parts

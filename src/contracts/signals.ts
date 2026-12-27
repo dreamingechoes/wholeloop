@@ -27,7 +27,10 @@ const origin = {
 }
 /** The signal that a run started from. */
 export const signalOrigin = object(origin)
-/** The same in the state of a run, with the moment it started. */
+
+/**
+ * The signal that a run started from, as the state of the run keeps it, with the moment it started.
+ */
 export const signalRun = object({ ...origin, at: string })
 
 const fields = {

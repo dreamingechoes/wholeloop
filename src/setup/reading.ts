@@ -9,7 +9,7 @@ import { storeRoot } from '../state/location.js'
 const WEEK_MS = 7 * 86_400_000
 const LIMIT_MS = 30_000
 
-export interface Reading {
+interface Reading {
   recipe: string
   what: 'tasks' | 'errors'
   /** Null when it could not be read. */
@@ -56,6 +56,7 @@ export async function readOnce(
   return readings
 }
 
+/** What that read found. Zero tasks is an answer, and it is not an error. */
 export const readingLine = ({ recipe, what, found }: Reading) =>
   found === null
     ? `${recipe} could not read its ${what}. Check its values and its key, then run ${what === 'tasks' ? 'wl factory next' : 'wl doctor --all'}.`

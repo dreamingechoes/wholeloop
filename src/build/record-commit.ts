@@ -19,6 +19,10 @@ import type { HookName } from './hooks.js'
 /** A headless build ends at its commit. Naming the next command there would lead it to a refusal. */
 const STEP_DONE = 'The step is done: end the turn here, and the run goes on by itself.'
 
+/**
+ * The commit exists already, so this cannot refuse. `recovered` says that Git had made it before
+ * `wl` could write it down.
+ */
 export function recordCommit(
   io: Io,
   { root, store, run }: RunContext,

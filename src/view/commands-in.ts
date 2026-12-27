@@ -11,6 +11,7 @@ const PROSE = new Set(
 )
 const END = /[.,;:)]+$/
 
+/** The `wl` commands of a sentence, in order. It only reads them. */
 export function commandsIn(text: string): string[] {
   const found: string[] = []
   const start = /(?:^|[\s(])wl(?= [a-z])/g

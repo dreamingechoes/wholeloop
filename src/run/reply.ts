@@ -16,7 +16,8 @@ export class AnswerRefused extends CliError {}
 export class RunBusy extends CliError {}
 
 export const SPEC_DECISION = 'The checked spec needs the person’s approval.'
-/** The same decision, when the person answered before there was a spec to approve (#623). */
+
+/** What is asked when the person answered before there was a spec to approve (#623). */
 export const SPEC_READY =
   'The spec was not ready when you answered. It is now: read it, and approve it if it is right.'
 export const RESULT_DECISION = 'The result needs a person’s review or approval.'
@@ -88,6 +89,10 @@ export const askedWords = (
 const sinceStop = (events: readonly RunEvent[]) =>
   events.slice(events.map(({ type }) => type).lastIndexOf('headless.stopped') + 1)
 
+/**
+ * Whether somebody did something in the run after it stopped, so that an answer could be about
+ * something else.
+ */
 export const workSinceStop = (events: readonly RunEvent[]) =>
   sinceStop(events).some(
     (event) =>
@@ -113,6 +118,10 @@ export const askingTurn = (headless: RunState['headless']) =>
     ? headless.turns.filter(({ review }) => !review).at(-1)
     : headless?.turns.at(-1)
 
+/**
+ * Why these words cannot make the run go on, or null. A review that holds the work back is not
+ * solved with words.
+ */
 export function replyProblem(
   run: RunState,
   events: readonly RunEvent[],

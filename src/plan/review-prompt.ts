@@ -3,7 +3,7 @@
 import { causeText, smallLines, WHOLE } from '../review/angle-prompt.js'
 import { type AngleReview, unanswered } from '../review/score.js'
 
-export interface PlanFiles {
+interface PlanFiles {
   id: string
   /** The prepared files, as the checkout of the reviewer reaches them. */
   asked: string
@@ -29,6 +29,11 @@ const BEFORE =
 const DECIDED =
   'The person can have answered questions in a conversation that you do not see. What the document gives as their decision is decided. A line that begins with "Decided without the person:" settles its question, because nobody was there to ask: it is a problem only when the choice contradicts what was asked or the code.'
 
+/**
+ * What one reader of a plan is asked. When its question was answered for an earlier version, it
+ * only looks at what is different, because a round that reads everything again always finds one
+ * more thing.
+ */
 export const planReaderPrompt = (
   files: PlanFiles,
   { name, question }: { name: string; question: string },
@@ -88,6 +93,10 @@ export const planReaderPrompt = (
     `Then always finish, also with no findings: wl review finish ${files.id}`,
   ].join('\n')
 
+/**
+ * What the second reader is asked: whether each finding is true. It adds none, and has to name the
+ * place that refutes one.
+ */
 export function planRefuterPrompt(
   files: PlanFiles,
   review: AngleReview,

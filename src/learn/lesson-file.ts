@@ -57,6 +57,10 @@ function newGuidance(root: string): string | undefined {
   return lstatSync(join(root, 'AGENTS.md'), { throwIfNoEntry: false }) ? undefined : 'AGENTS.md'
 }
 
+/**
+ * Each lesson with the document of the repository where its advice belongs, when there is one. It
+ * writes nothing.
+ */
 export function withLessonFiles(root: string, env: NodeJS.ProcessEnv, lessons: Lesson[]): Lesson[] {
   return lessons.map((lesson) => {
     const file = lessonFile(root, env, lesson)

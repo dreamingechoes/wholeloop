@@ -8,6 +8,7 @@ import type { ProductError } from './parse.js'
 import { type ErrorOptions, type ErrorView, errorReadings, readErrors } from './read.js'
 import { errorsCommand } from './text.js'
 
+/** The error of a command about product errors that cannot go on. The caller throws it. */
 export const refuse = (message: string, next: string) => new CliError(message, EXIT.refused, next)
 
 /** The first reading that had an error, and what the latest one says about it. */
@@ -22,6 +23,7 @@ export function shownError(history: readonly RunEvent[], id: string) {
     : null
 }
 
+/** The refusal for an error that no reading has. */
 export const unknownError = (slug: string, id: string) =>
   refuse(
     `No reading of the new errors of ${slug} has ${quotedLine(id)}.`,

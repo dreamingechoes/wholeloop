@@ -19,7 +19,7 @@ export const WL_FILES = new Set([
 ])
 
 /** At most this many earlier runs are listed, so the plan start stays short. */
-export const MAX_KEPT = 5
+const MAX_KEPT = 5
 const MAX_FILES = 4
 
 export interface KeptCheck {
@@ -103,6 +103,7 @@ export function keptCandidates(
   return { candidates: candidates.slice(0, MAX_KEPT), replaced }
 }
 
+/** The checks that a plan can use again, and the ones that a later work replaced. */
 export function keptLines(
   kept: readonly KeptCheck[],
   replaced: readonly Replacement[] = [],

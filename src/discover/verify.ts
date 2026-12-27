@@ -42,11 +42,7 @@ const ISSUES_LIMIT = 60_000
 const ISSUE_LIMIT = 15_000
 
 /** The issues the sources name, as text, because the checker has no way to reach the code host. */
-export function issueTexts(
-  root: string,
-  env: NodeJS.ProcessEnv,
-  findings: readonly string[],
-): string[] {
+function issueTexts(root: string, env: NodeJS.ProcessEnv, findings: readonly string[]): string[] {
   const cited = findings.flatMap((finding) => citedIssues(sourceOf(finding)))
   if (!cited.length) return []
   const host = hostFor(root, env)
@@ -70,7 +66,7 @@ export function issueTexts(
 const listed = (numbers: readonly number[]) =>
   numbers.length < 2 ? numbers.join() : `${numbers.slice(0, -1).join(', ')} and ${numbers.at(-1)}`
 
-export function checkPrompt(
+function checkPrompt(
   slug: string,
   brief: BriefParts,
   issues: readonly string[],
@@ -185,7 +181,7 @@ function checkerFor(root: string, store: string, io: Io): Choice {
   return { client, model }
 }
 
-export interface Checked {
+interface Checked {
   check: BriefCheck
   seconds: number
   tokens: number | null
@@ -245,6 +241,10 @@ async function whatToAsk(
   return { asks, apart, tool }
 }
 
+/**
+ * Check the findings of a finished brief. A result about a place that was not visited is recorded
+ * as unchecked.
+ */
 export async function verifyBrief(
   { root, store, run }: { root: string; store: string; run: RunState },
   io: Io,

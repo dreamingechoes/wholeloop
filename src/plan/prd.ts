@@ -41,6 +41,11 @@ const REQUIRED = new Set<string>(['Problem', 'Goal', 'Acceptance', 'Slices'])
 
 /** Old initiatives can still be revised or start slices. The seed distinguishes new plans. */
 export const PRD_DRAFT_HASH = 'prd-draft-hash'
+
+/**
+ * Whether an initiative has more than its goal and its slices, so that it is checked as a PRD. The
+ * first ones that were approved do not.
+ */
 export const hasPrd = (spec: Spec) =>
   PRD_SECTIONS.some(
     (section) =>
@@ -117,6 +122,11 @@ function templateDrafts(
   )
 }
 
+/**
+ * The first text of a PRD, from the idea and from what an imported document, a framed problem or a
+ * brief already say. The words of an imported section win. One that a PRD does not have stays only
+ * when the project has a template.
+ */
 export function prdDraft(
   slug: string,
   idea: string,
@@ -181,6 +191,10 @@ export function prdDraft(
   }
 }
 
+/**
+ * The items of a list, with bullets, boxes or numbers. A slice names them by their position here,
+ * so the order counts.
+ */
 export function acceptanceItems(section: string) {
   return section.split('\n').flatMap((line) => {
     const item = /^\s*(?:[-*]\s+(?:\[[ xX]\]\s+)?|\d+\.\s+)(\S.*?)\s*$/.exec(line)?.[1]
@@ -188,6 +202,10 @@ export function acceptanceItems(section: string) {
   })
 }
 
+/**
+ * Why a PRD cannot be approved, without the problems of its goal and its slices, which the
+ * initiative finds itself.
+ */
 export function prdProblems(
   spec: Spec,
   slices: readonly Slice[],
@@ -245,6 +263,7 @@ export function prdProblems(
   return problems
 }
 
+/** The part of the PRD that a slice is responsible for, and nothing of the others. */
 export function slicePrd(spec: Spec, slice: Slice) {
   const { sections } = spec
   const plan = scopePlans(spec).find(({ scope }) => scope.slug === slice.scope)
@@ -265,6 +284,7 @@ export function slicePrd(spec: Spec, slice: Slice) {
   }
 }
 
+/** That part as the lines that whoever writes the spec of the slice reads. */
 export function slicePrdLines(prd: ReturnType<typeof slicePrd>) {
   return [
     `PRD Problem: ${prd.problem}`,

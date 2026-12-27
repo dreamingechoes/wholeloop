@@ -6,8 +6,8 @@ import { unknownExposure } from './exposure.js'
 
 export type RolloutState = Value<typeof rollout>
 export type PendingRollout = NonNullable<RolloutState['pending']>
-export type RolloutDecision = NonNullable<RolloutState['decision']>['decision']
 
+/** A rollout about which nothing is known yet. */
 export const startingRollout = (flag: string): RolloutState => ({
   flag,
   step: null,
@@ -37,6 +37,9 @@ export function unsent({ steps, sent }: Pick<RolloutState, 'steps' | 'sent'>) {
     : []
 }
 
+/**
+ * What it waits for. A prepared change goes first, because the person may have applied it already.
+ */
 export function rolloutDue(state: RolloutState, next: number | null): RolloutState['due'] {
   if (state.pending) return 'apply'
   if (state.exposure.percent === null) return 'observe'
@@ -44,6 +47,7 @@ export function rolloutDue(state: RolloutState, next: number | null): RolloutSta
   return 'decide'
 }
 
+/** Where the rollout of a run is, in one line, or null without one. */
 export function rolloutLine(run: Pick<RunState, 'rollout'>): string | null {
   const state = run.rollout
   if (!state) return null
@@ -63,5 +67,8 @@ export function rolloutLine(run: Pick<RunState, 'rollout'>): string | null {
   return `${state.flag} at ${percent}${state.step ? ` (step ${state.step})` : ''}, ${decision}`
 }
 
+/**
+ * What ties a number that the person gave to one step, so that it does not count for the next one.
+ */
 export const rolloutPersonPeriod = (run: Pick<RunState, 'rollout'>) =>
   `rollout-person:${run.rollout?.steps.at(-1)?.id ?? 'start'}`

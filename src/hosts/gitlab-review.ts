@@ -77,6 +77,7 @@ type Review = Pick<
   'reviewPull' | 'ownsPull' | 'pullRef' | 'reviewComments' | 'observe' | 'canWrite' | 'failedChecks'
 >
 
+/** The part of the code host that reads jobs, comments and who can write. */
 export function gitlabReview({
   host,
   call,

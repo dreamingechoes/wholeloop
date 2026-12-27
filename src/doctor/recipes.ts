@@ -31,6 +31,7 @@ export function readRecipes(ctx: AdapterContext, store: string, selected: Client
 
 export type Catalog = ReturnType<typeof recipeCatalog>['sources']
 
+/** The recipes that are broken, and those in use that lack something. */
 export function recipeFindings(
   catalog: Catalog,
   checkout: string | null,

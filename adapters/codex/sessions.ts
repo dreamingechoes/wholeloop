@@ -205,6 +205,10 @@ function family(home: string, id: string): Metadata[] | null {
   return [...found.values()]
 }
 
+/**
+ * The entries of a session with those of its subagents. Null when there are none with their use,
+ * because a sum without it would be a zero that nobody measured.
+ */
 export function readSession(home: string, id: string): SessionEntry[] | null {
   const sessions = family(home, id)
   if (!sessions) return null
@@ -212,6 +216,7 @@ export function readSession(home: string, id: string): SessionEntry[] | null {
   return entries.some((entry) => entry.usage) ? entries : null
 }
 
+/** The finished calls of a tool since a moment, with their arguments and what they answered. */
 export function readToolCalls(home: string, id: string, tool: string, since: number): ToolCall[] {
   const session = records(home).find((candidate) => candidate.id === id)
   if (!session) return []
@@ -263,6 +268,10 @@ export function toolsUsed(home: string, id: string, since: number): ToolsUsed | 
   return { calls, hidden: [] }
 }
 
+/**
+ * The sessions that worked in a folder during a time, the nearest first. For steps that recorded
+ * none.
+ */
 export function findSessions(home: string, root: string, from: Date, to: Date): string[] {
   const earliest = from.getTime() - 60_000
   const latest = to.getTime() + 60_000

@@ -15,17 +15,18 @@ import { ANGLE_NAMES, type Angle, angleNamed, MAX_MINIMUM } from './angles.js'
 
 export { brokenLine }
 export const ANGLE_FOLDER = angleFolder('review')
-export const PLAN_ANGLE_FOLDER = angleFolder('plan')
 /** What a review with a score looks at: a change, or a plan before its approval (#527). */
 export type Reviewed = 'review' | 'plan'
 const OWN = {
   review: { names: ANGLE_NAMES, named: angleNamed },
   plan: { names: PLAN_ANGLE_NAMES, named: planAngleNamed },
 }
+
+/** The questions that come with `wl`, for a change or for a plan. */
 export const builtIn = (kind: Reviewed) => OWN[kind]
 const FIELDS = ['name', 'about', 'when', 'client', 'model', 'minimum'] as const
 
-export interface AngleFiles {
+interface AngleFiles {
   /** By name, with the repository before the person and the person before the built-in ones. */
   angles: Map<string, Angle>
   broken: Broken[]
@@ -52,7 +53,10 @@ export function parseAngle(text: string): Omit<Angle, 'source' | 'file'> | { pro
   }
 }
 
-/** The same for a plan, which has no files yet, so its when names a difficulty. Pure. */
+/**
+ * An angle for plans as its file has it, or why it cannot be used. A plan has no files yet, so its
+ * `when` names a difficulty. Pure.
+ */
 export function parsePlanAngle(text: string): ReturnType<typeof parseAngle> {
   const parsed = parseAngle(text)
   const wrong = 'problem' in parsed ? undefined : parsed.when?.find((level) => !isLevel(level))

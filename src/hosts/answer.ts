@@ -5,10 +5,14 @@ const SILENT =
 
 const wordsOf = (error: unknown) => String((error as { stderr?: unknown })?.stderr ?? '').trim()
 
+/**
+ * Whether an error means that there was no answer. The request can have arrived all the same, so
+ * look before repeating one that writes.
+ */
 export const hostSilent = (error: unknown): boolean =>
   (error as NodeJS.ErrnoException)?.code === 'ETIMEDOUT' || SILENT.test(wordsOf(error))
 
-export const HOST_SILENT = 'The code host does not answer'
+const HOST_SILENT = 'The code host does not answer'
 
 /** The first words are always the same, because the run is judged by them. */
 export const silentHost = (doing: string) => `${HOST_SILENT}, so ${doing}.`

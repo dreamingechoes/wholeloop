@@ -42,6 +42,9 @@ const RULES: Record<string, string> = {
   commits_status: 'its branch has no commits',
 }
 
+/**
+ * What GitLab asks for before a merge, how a merge request stands against it, and the merge itself.
+ */
 export function gitlabMerge({
   api,
   mrPath,

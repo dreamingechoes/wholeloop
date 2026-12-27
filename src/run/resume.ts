@@ -79,6 +79,10 @@ function hear(drive: Drive, talk: Talk, text: string, prior: Stop | undefined): 
   return { ...needsPerson(slug, 'plan', message, next), proposal }
 }
 
+/**
+ * Record that the run goes on and prepare what the first turn needs. It can still stop here, when
+ * the host or the environment does not answer.
+ */
 export async function begin({ drive, before, unread }: Admitted): Promise<Talk | Stop> {
   const { slug, root, store, io, run, options, grant } = drive
   started(drive)

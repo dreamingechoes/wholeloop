@@ -22,7 +22,7 @@ import { dayResumes, letThrough, standing } from './escalation.js'
 import { lastLook } from './last-look.js'
 import { type CardState, parseStates } from './order.js'
 
-export type CardMove = Value<typeof cardMove>
+type CardMove = Value<typeof cardMove>
 type Board = {
   source: string
   names: Partial<Record<CardState, string>>
@@ -43,6 +43,10 @@ interface Where {
 const ELSEWHERE = 3
 const ENDED: readonly CardState[] = ['done', 'returned']
 
+/**
+ * The command that moves a card and what identifies it, or null. A grant keeps that identity, so
+ * another command does not run until it is granted.
+ */
 export function moveBinding(root: string, store: string) {
   const found = resolveBindings(root, store).find(
     ({ point, channel }) => point === 'tasks.move' && channel === 'command',
@@ -75,7 +79,7 @@ export function moveProblem({ move }: Pick<Policy, 'move'>, root: string, store:
 }
 
 /** Where the work of a run is, for somebody who only sees the board. */
-export function cardState(run: RunState, events: RunEvent[], now: number): CardState {
+function cardState(run: RunState, events: RunEvent[], now: number): CardState {
   if (run.merge || run.policyMerge?.commit || run.prObservation?.state === 'MERGED') return 'done'
   if (run.phase === 'dropped' || run.phase === 'closed' || run.ended) return 'returned'
   if (run.pr) return 'review'

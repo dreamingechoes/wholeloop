@@ -10,6 +10,7 @@ import { printJson } from '../shared/output.js'
 import type { proposeFlagBinding } from './binding-proposal.js'
 import { type RolloutState, rolloutLine, unsent } from './state.js'
 
+/** The command that answers a criterion, or null when nobody has to. */
 export function criterionCommand(slug: string, criterion: RolloutState['criteria'][number]) {
   const { kind, confirm, reading } = criterion
   if (confirm)
@@ -18,6 +19,7 @@ export function criterionCommand(slug: string, criterion: RolloutState['criteria
   return null
 }
 
+/** Print where the rollout is. It records nothing. */
 export function response(
   io: Io,
   slug: string,

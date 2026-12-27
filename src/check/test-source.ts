@@ -27,6 +27,10 @@ export interface TestNames {
 const LARGEST = 20 * 1024 * 1024
 const NOWHERE = new Set(['.git', 'node_modules'])
 
+/**
+ * Where to look for the results of the tests, from the settings and from what the conventions
+ * found.
+ */
 export function testSource(
   config: Config | null,
   found?: Pick<Conventions, 'lines' | 'report'>,
@@ -102,6 +106,11 @@ function reported(root: string, source: TestSource, before: Stamps): TestNames {
   }
 }
 
+/**
+ * The tests that a check ran, from the first place that has any: the report, the lines that the
+ * project describes, or the ones that are known. A report that was there before the check does not
+ * count. When nothing can be read, it says why.
+ */
 export function readTests(
   output: string,
   root: string,

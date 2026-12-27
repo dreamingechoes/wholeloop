@@ -5,6 +5,7 @@ import { draftFor, type releasePlan } from '../release/launch.js'
 import type { RunState } from '../state/run-state.js'
 import { listRuns } from '../state/runs.js'
 
+/** The message for each audience of this step, without those that nobody wants to hear. */
 export function messagesFor(
   scope: { root: string; store: string; run: RunState },
   plan: ReturnType<typeof releasePlan>,

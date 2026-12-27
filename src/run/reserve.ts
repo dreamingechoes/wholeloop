@@ -110,7 +110,7 @@ const put = (store: string, run: string, title: string, rules: Written[], all: W
     filesOf(rules, all),
   )
 
-export interface Writing {
+interface Writing {
   context: Pick<RunContext, 'root' | 'store' | 'run'>
   /** The approved spec, or the checked one while a person prepares its approval. */
   spec: string
@@ -133,7 +133,7 @@ const silent = ({ problem, project }: Read): Silent => ({
 })
 
 /** What a model wrote and what stayed of it. Nothing is in use yet, and nobody approved it. */
-export async function writeReserved({
+async function writeReserved({
   context,
   spec,
   choices: { writer, reader },
@@ -308,7 +308,7 @@ export async function writeReserved({
 const plain = ({ client, model }: Choice): Choice => ({ client, model })
 
 /** What the record keeps of them, which never has a word of a rule. */
-export function writtenEvent(
+function writtenEvent(
   { store, run }: Pick<RunContext, 'store' | 'run'>,
   { rules, left }: Done,
   { writer, reader }: ReserveChoices,

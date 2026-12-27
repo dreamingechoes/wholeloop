@@ -37,12 +37,17 @@ export const goalNote = ({ goalOf, lastCheck }: Pick<RunState, 'goalOf' | 'lastC
   return `goal ${goalOf.slug}${moved ? `, ${moved}` : ''}`
 }
 
+/**
+ * What to do when nobody knows whether an attempt helped. Only the person can let one through that
+ * changed the measure.
+ */
 export function unmeasuredNext({ slug }: RunState, { goal, kind }: GoalUnmeasured): string {
   return kind === 'measure changed'
     ? `take those changes back and check again. Or ask the person, who can let it with wl goal ${goal.slug} --allow ${slug}.`
     : `if this change broke it, correct the change and check again. Otherwise stop, and ask the person.`
 }
 
+/** Why nobody knows the number of a goal. */
 export const unmeasuredText = ({ goal, kind, detail }: GoalUnmeasured): string =>
   kind === 'measure changed'
     ? `The change edits how ${goal.slug} is measured: ${detail}.`
@@ -52,9 +57,12 @@ export const unmeasuredText = ({ goal, kind, detail }: GoalUnmeasured): string =
 export const hopelessLine = (slug: string): string =>
   `When no change can move the number without breaking a guardrail or changing how it is read, do not force one and do not ask. Run wl drop ${slug} "<why nothing can>" and end the turn.`
 
-export const FOR_GOAL = 'Measured for its goal'
+const FOR_GOAL = 'Measured for its goal'
 
-/** Both numbers of an attempt, for whoever reviews it or reads what was released. */
+/**
+ * The numbers of a goal before and after one of its attempts, for whoever reviews it or reads what
+ * was released.
+ */
 export function proposedLines(run: Pick<RunState, 'lastCheck'>): string[] {
   const measured = run.lastCheck?.goal
   if (!measured) return []

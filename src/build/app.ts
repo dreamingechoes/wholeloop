@@ -6,7 +6,7 @@ import type { AppSettings } from '../check/chosen.js'
 import { endWithWl, interrupted } from '../shared/interrupt.js'
 import { program } from '../shared/program.js'
 
-export interface RunningApp {
+interface RunningApp {
   url: string
   stop(): Promise<void>
 }

@@ -3,6 +3,7 @@ import type { RolloutState } from './state.js'
 
 export const ROLLOUT_NOTES = 'Rollout progress'
 
+/** What happened in the rollout, step by step. */
 export function rolloutNotes(state: RolloutState | undefined): string[] {
   if (!state) return []
   return [

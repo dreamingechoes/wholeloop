@@ -174,8 +174,7 @@ function hostComments(root: string, env: NodeJS.ProcessEnv, view: HostPull): Hos
     const conversation = read(`issues/${view.number}/comments`)
     return [
       ...conversation.flatMap((raw) => comment(raw, 'comment', view.headRefOid)),
-      // An empty requested-changes summary often accompanies inline findings. Those findings
-      // carry the actual request; do not turn the empty summary into an unplaced question.
+      // An empty summary that asks for changes comes with inline findings, which are the request.
       ...reviews
         .filter(
           (raw) =>
@@ -509,7 +508,6 @@ function readPreview(
   }
 }
 
-// A numeric tracker id alone cannot establish that GitHub should close an issue here.
 function repositoryIdentity(remote: string) {
   const scp = /^(?:[^@/]+@)?([^:/]+):([\w.-]+\/[\w.-]+)(?:\.git)?$/.exec(remote)
   if (scp) return `${scp[1]}/${scp[2]}`.replace(/\.git$/, '').toLowerCase()
@@ -523,6 +521,7 @@ function repositoryIdentity(remote: string) {
   }
 }
 
+/** The number of an issue here, or null. The id of a tracker alone does not prove that it is one. */
 export function githubIssueNumber(
   remote: string,
   item: { id: string; url: string },
@@ -536,6 +535,7 @@ export function githubIssueNumber(
   return issue && Number.isSafeInteger(issue) && (id === null || id === issue) ? issue : null
 }
 
+/** GitHub as a code host. Nothing is asked until one of its functions is called. */
 export function github(root: string, env: NodeJS.ProcessEnv): CodeHost {
   const call = (args: string[], timeout?: number) => gh(root, env, args, timeout)
   const repositoryLink = () => {

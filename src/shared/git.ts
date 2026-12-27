@@ -13,6 +13,10 @@ import {
 } from './checkout.js'
 import { program } from './program.js'
 
+/**
+ * Run Git and give what it printed, without the last line break. It throws when Git fails, so a
+ * caller that expects a failure has to catch it. The arguments never go through a shell.
+ */
 export function git(cwd: string, args: string[]): string {
   return execFileSync(program('git'), args, {
     cwd,
@@ -48,7 +52,10 @@ export function repoRoot(cwd: string): string | null {
   }
 }
 
-/** Both roots come from one Git process in the ordinary case. Work is recorded against main. */
+/**
+ * The root of a checkout and the one of its main worktree, where work is recorded. One Git process
+ * gives both in the ordinary case.
+ */
 export function repositoryRoots(cwd: string): { checkout: string; main: string } | null {
   const known = knownCheckout(cwd)
   if (known) return { checkout: known.checkout, main: known.main }
@@ -161,10 +168,18 @@ export function configuredOrigin(root: string): string {
   }
 }
 
+/**
+ * Whether the repository has a remote with the name `origin`. It does not say that it can be
+ * reached.
+ */
 export function hasOrigin(root: string): boolean {
   return Boolean(knownOrigin(root) || remoteUrl(root))
 }
 
+/**
+ * The address of `origin`, or null when there is none. It can hold a token, so it is not printed as
+ * it is.
+ */
 export function remoteUrl(root: string): string | null {
   if (knownOrigin(root) === null) return null
   try {
@@ -174,6 +189,10 @@ export function remoteUrl(root: string): string | null {
   }
 }
 
+/**
+ * The branch of a checkout, also one without commits. Null when a commit is checked out and not a
+ * branch.
+ */
 export function currentBranch(root: string): string | null {
   const known = knownBranch(root)
   if (known) return known
@@ -298,6 +317,9 @@ export function commitsBeyond(
   return log ? log.split('\n') : []
 }
 
+/**
+ * Whether there is a local branch with this name. One that is only on the remote does not count.
+ */
 export const branchExists = (root: string, branch: string): boolean =>
   revision(root, `refs/heads/${branch}`) !== null
 

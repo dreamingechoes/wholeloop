@@ -28,6 +28,10 @@ const decoded = (text: string) =>
     return code <= 0x10ffff ? String.fromCodePoint(code) : whole
   })
 
+/**
+ * The tests of a JUnit report with their result. One with a state that `wl` does not know does not
+ * count as passed.
+ */
 export function junitResults(xml: string): TestResults {
   const results = new TestResults()
   // What a test printed can have any text, also the one of another result.

@@ -13,7 +13,7 @@ import { parseProof, writeProof } from './file.js'
 import { readProof } from './read.js'
 
 /** Null while nobody chose one. */
-export function proofFolder(root: string, store: string, env: NodeJS.ProcessEnv): string | null {
+function proofFolder(root: string, store: string, env: NodeJS.ProcessEnv): string | null {
   const value = String(
     [readConfig(root), readUserConfig(store)]
       .map((layer) => settingIn(layer, 'proof-folder'))
@@ -24,7 +24,7 @@ export function proofFolder(root: string, store: string, env: NodeJS.ProcessEnv)
 }
 
 /** A policy took part, and the change got to where that policy ends or further. */
-export const finishedByPolicy = (run: RunState): boolean => {
+const finishedByPolicy = (run: RunState): boolean => {
   const { policyDecisions = [], laterDecisions = [], headless, integrated, commit } = run
   const decided = [...policyDecisions, ...laterDecisions].some(({ replaced }) => !replaced)
   return (
@@ -50,6 +50,10 @@ function written(file: string): string | undefined {
   }
 }
 
+/**
+ * Write the proof of each change that has none, or whose record changed after it was written. A
+ * problem becomes a note.
+ */
 export function keepProofs(
   place: { root: string; store: string; env: NodeJS.ProcessEnv; now: number },
   notes: string[],

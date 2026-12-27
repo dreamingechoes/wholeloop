@@ -162,12 +162,17 @@ export function requireChosenClients({ root, store, io, options, usage }: Client
   )
 }
 
+/** Refuses a repository where the factory cannot work, before it takes anything. */
 export function requireIntake(root: string, io: Io, grant: Policy) {
   if (grant.until === 'integrated' && !hostFor(root, io.env).integration)
     ask('Factory integration needs GitHub for now.')
   if (!worktreesOn(readConfig(root))) ask('The factory needs worktrees enabled in this repository.')
 }
 
+/**
+ * What a task becomes: its type, its name and the slice that it is. Refuses one whose type the
+ * policy does not cover.
+ */
 export function workFrom(
   item: Task,
   grant: Policy,
@@ -223,6 +228,10 @@ function keepsStop({ root, store, notes }: Factory, slug: string, answer: string
   return true
 }
 
+/**
+ * Take a run further and keep the reason when it stops. It does not throw: one task that fails must
+ * not end the watch.
+ */
 export async function advance(
   factory: Factory,
   slug: string,
@@ -270,6 +279,10 @@ export async function advance(
   await moveCards(factory, slug)
 }
 
+/**
+ * Start the plan of one task and take it further. What fails before the run exists is a note, and
+ * later it is the stop of that run.
+ */
 export async function take(
   factory: Factory,
   candidate: Candidate,

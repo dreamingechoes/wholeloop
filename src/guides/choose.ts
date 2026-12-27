@@ -19,7 +19,7 @@ export interface Reader {
   client?: string
   model?: string | null
 }
-export interface Chosen {
+interface Chosen {
   name: string
   /** What chose it, as a person would say it. Null when nothing did. */
   from: string | null
@@ -88,4 +88,5 @@ export function guideRules(root: string | null, store: string, base?: string): F
   ]
 }
 
+/** The clients that a rule can name. */
 export const knownClients = () => Object.keys(ADAPTERS)

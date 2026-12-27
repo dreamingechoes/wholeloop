@@ -10,6 +10,10 @@ import { changeAsked, startArgs } from './start-args.js'
 import { startInitiative } from './start-initiative.js'
 import { startPayload, startText } from './start-report.js'
 
+/**
+ * Start the plan of a change: its folder, its record and what it comes from. The factory passes
+ * `source` for what a person would say with options.
+ */
 export async function startPlan(args: string[], io: Io, source: Source = {}): Promise<number> {
   const { values, positionals } = startArgs(args)
   if (values.type === 'initiative') return startInitiative(values, positionals, io)

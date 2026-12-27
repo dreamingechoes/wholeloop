@@ -23,6 +23,10 @@ const CHECKLIST = 'Before release'
 type PlanScope = { root: string; store: string; run: RunState }
 const file = ({ root, run }: PlanScope) => join(workFolder(root, run.slug), 'launch.md')
 
+/**
+ * The rollout and the messages of a change. A slice takes those of its initiative, and then its own
+ * do not count.
+ */
 export function releasePlan({ root, store, run }: PlanScope) {
   const name = planFile(run)
   const spec = parseSpec(readRunFile(store, run.id, name) ?? '')
@@ -54,6 +58,10 @@ export function releasePlan({ root, store, run }: PlanScope) {
   }
 }
 
+/**
+ * The file with the notes for each audience, or null when the plan has none. One that is already
+ * there is left as the person has it.
+ */
 export function prepareLaunch(scope: PlanScope): string | null {
   const { launch, spec } = releasePlan(scope)
   if (!launch.length) return null
@@ -71,6 +79,7 @@ export function prepareLaunch(scope: PlanScope): string | null {
   return path
 }
 
+/** What the pull request says of the launch, or null. Refuses when the notes are missing. */
 export function launchForPr(scope: PlanScope): ReleaseLaunch | null {
   const { launch, rollout, spec } = releasePlan(scope)
   const board = boardCheck(scope)
@@ -104,6 +113,7 @@ export function launchForPr(scope: PlanScope): ReleaseLaunch | null {
   return { notes, checklist: items.map((text) => ({ text, checked: false })) }
 }
 
+/** The launch as it is in a description, where the person may have changed it, or null. */
 export function readLaunch(body: string | null): ReleaseLaunch | null {
   const notes = markdownSection(body ?? '', NOTES)
   const release = markdownSection(body ?? '', CHECKLIST)
@@ -115,6 +125,7 @@ export function readLaunch(body: string | null): ReleaseLaunch | null {
   return { notes: notes || null, checklist }
 }
 
+/** The launch as sections of a description. */
 export function launchLines(launch: ReleaseLaunch | null | undefined): string[] {
   return launch
     ? [
@@ -127,6 +138,7 @@ export function launchLines(launch: ReleaseLaunch | null | undefined): string[] 
     : []
 }
 
+/** The text for one audience, or null. */
 export function draftFor(notes: string | null | undefined, audience: string): string | null {
   const blocks = (notes ?? '').split(/^#{3,6}\s+(.+?)\s*$/m)
   const index = blocks.findIndex((heading, at) => at % 2 === 1 && heading === audience)

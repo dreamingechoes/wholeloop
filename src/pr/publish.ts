@@ -20,7 +20,7 @@ import {
 } from './description.js'
 import type { Observed, Publication } from './publication.js'
 
-export type Open = ReturnType<ReturnType<typeof hostFor>['listOpen']>[number]
+type Open = ReturnType<ReturnType<typeof hostFor>['listOpen']>[number]
 
 /** Ready is a decision of its own, taken with what the branch has now. */
 function markReady(publication: Publication, open: Open, beforeChange: Observed['beforeChange']) {
@@ -61,6 +61,10 @@ function markReady(publication: Publication, open: Open, beforeChange: Observed[
   return { marked, seen }
 }
 
+/**
+ * Bring an open pull request to what the build is now. Running it again after a failure only does
+ * what is missing.
+ */
 export function updatePull(
   publication: Publication,
   open: Open,
@@ -110,6 +114,10 @@ export function updatePull(
   return markReady(publication, open, beforeChange)
 }
 
+/**
+ * Open the pull request, after checking the grant once more. The branch is already there, so a
+ * failure here is solved by running the same command.
+ */
 export function createPull(publication: Publication, { beforeChange }: Observed) {
   const {
     context,

@@ -73,7 +73,7 @@ export async function readersOf(
   )
 }
 
-export interface ResearchRun {
+interface ResearchRun {
   root: string
   store: string
   /** The checkout that the readers of the repository see. */
@@ -90,7 +90,7 @@ export interface ResearchRun {
   spent: number | null
 }
 
-export interface Ran {
+interface Ran {
   angles: ResearchAngle[]
   /** Turns that did not start because the budget was already spent. */
   left: number
@@ -120,6 +120,11 @@ async function settle({ root, store, id }: Pick<ResearchRun, 'root' | 'store' | 
   }
 }
 
+/**
+ * Read every source that is still open, several at once, and have each finding looked at a second
+ * time. It starts no turn once the budget is spent, and one that did not ask its source counts for
+ * nothing.
+ */
 export async function runReaders(run: ResearchRun): Promise<Ran> {
   const { root, store, work, id, slug, whole, io, readers, budget } = run
   await settle(run)

@@ -4,6 +4,10 @@ import { SETTINGS, settingIn } from '../check/settings.js'
 import { readUserConfig } from '../state/store.js'
 import { INCOMPLETE, type Incomplete, parseOrder, type QueueRules } from './order.js'
 
+/**
+ * The rules of the queue. Here the repository wins over the person, and what cannot be read is the
+ * default.
+ */
 export function queueRules(
   root: string,
   store: string,

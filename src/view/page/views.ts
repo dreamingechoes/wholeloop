@@ -46,6 +46,7 @@ const row = (item: Work, chosen: string, readAt: string) =>
     ),
   )
 
+/** The list with the work that is open beside it. */
 export function workView(
   data: PageData,
   looking: Looking,
@@ -180,6 +181,7 @@ const DECISIONS: Record<string, string> = {
   remove: 'You took it out',
 }
 
+/** What each change moved, and below it how far each goal is. */
 export function resultsView({ work, results, goals = [] }: PageData, { project }: Looking) {
   const own = results.filter((result) => !project || result.project === project)
   const reached = goals.filter((goal) => !project || goal.project === project)
@@ -451,6 +453,7 @@ function oneFactory(factory: Factory, { work, readAt }: PageData, several: boole
   )
 }
 
+/** What each factory did, or how to have one. */
 export function factoryView(data: PageData, { project }: Looking) {
   const own = data.factory.filter((factory) => !project || factory.project === project)
   return h(

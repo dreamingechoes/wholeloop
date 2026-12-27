@@ -4,7 +4,7 @@ import type { RunState } from '../state/run-state.js'
 import { appendEvent } from '../state/store.js'
 import type { Task } from './queue.js'
 
-export type RequestState = 'merged' | 'closed' | 'open' | 'other' | 'unknown' | 'none'
+type RequestState = 'merged' | 'closed' | 'open' | 'other' | 'unknown' | 'none'
 export interface HostReading {
   root: string
   store: string
@@ -40,6 +40,7 @@ export function requestState(run: RunState, reading: HostReading): RequestState 
   return state
 }
 
+/** Whether a run is the work of this task, by its id or by its address. */
 export const isFor = (item: Pick<Task, 'id' | 'url'>, { tracker }: RunState) =>
   tracker?.id === item.id || Boolean(item.url && tracker?.url === item.url)
 

@@ -40,6 +40,10 @@ const isTracked = (work: string, path: string) => {
   }
 }
 
+/**
+ * `wl build remove`. It only touches files inside the checkout of the build, and only before its
+ * commit.
+ */
 export async function remove(args: string[], io: Io): Promise<number> {
   const { values, positionals } = parse(
     args,

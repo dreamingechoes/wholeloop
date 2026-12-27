@@ -13,8 +13,8 @@ import { type Binding, bindingsIn, resolveBindings } from './bindings.js'
 import { dependencyFound, dependencyNames, MANIFESTS, type Manifest } from './manifests.js'
 
 declare const __WL_RECIPES__: Record<string, unknown>
-export type Proposal = Value<typeof recipeProposal>
-export type RecipeSource = Value<typeof recipeSource>
+type Proposal = Value<typeof recipeProposal>
+type RecipeSource = Value<typeof recipeSource>
 const RECIPE = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
 const VARIABLE = /^[A-Z][A-Z0-9_]*$/
 const INDICATOR = /^\.?[a-z0-9_@][a-z0-9_@./+-]*$/i
@@ -130,6 +130,10 @@ function candidatesAt(directory: string, source: RecipeSource['source']): Candid
   }
 }
 
+/**
+ * Every recipe that is found, and which one counts for each name: the one of the repository, then
+ * the person's, then ours. One that is not valid is listed and not used.
+ */
 export function recipeCatalog(root: string | null, store: string) {
   const sources: RecipeSource[] = []
   const loaded = new Map<string, Recipe>()
@@ -170,6 +174,7 @@ export function recipeCatalog(root: string | null, store: string) {
   return { loaded, sources: sources.sort((a, b) => a.name.localeCompare(b.name)) }
 }
 
+/** One recipe by its name, or null. It throws when the only one with that name is broken. */
 export function recipeFor(root: string | null, store: string, name: string): Recipe | null {
   if (!RECIPE.test(name)) return null
   const { loaded, sources } = recipeCatalog(root, store)
@@ -204,6 +209,7 @@ export function recipesInUse(root: string, store: string): { recipe: string; bin
   })
 }
 
+/** Where a recipe comes from and whether it counts. */
 export const recipeSourceLine = ({
   name,
   source,
@@ -220,6 +226,10 @@ const missingNames = (recipe: Recipe | undefined, env: NodeJS.ProcessEnv) => {
   return names.length ? { missing: names } : {}
 }
 
+/**
+ * The recipes that fit what is found in the project and in the clients. A point that is already
+ * bound is not proposed again.
+ */
 export function detectRecipes(
   context: AdapterContext,
   configured: Binding[],
@@ -287,5 +297,6 @@ export function detectRecipes(
   }
 }
 
+/** One proposal, with the command that accepts it. */
 export const proposalLine = ({ command, evidence, unbound, note }: Proposal) =>
   `${command}  (${unbound.join(', ')} · ${evidence.join(', ')})${note ? `\n  ${note}` : ''}`

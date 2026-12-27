@@ -11,6 +11,9 @@ import { readRepositoryState, readUserConfig, writeRepositoryState } from '../st
 import { WORKSPACES } from './settings/places.js'
 import { SETTINGS } from './settings.js'
 
+/**
+ * The file that is committed with the project, so that everybody in the team has the same settings.
+ */
 export const CONFIG_PATH = '.wholeloop/config.json'
 
 /** How a command names the settings that only this person has, for this repository. */
@@ -25,10 +28,15 @@ export type Config = Record<string, unknown>
 
 const CHECK_NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/
 
+/** Where the settings of the team are, whether the file exists or not. */
 export function configFile(root: string): string {
   return join(root, CONFIG_PATH)
 }
 
+/**
+ * The settings of a repository name the program of a client. It is refused, because anybody who can
+ * write in the repository would choose what runs on this computer.
+ */
 export class RepositoryClientDeclaration extends Error {}
 
 /** The settings the repository itself carries, which everyone who clones it shares. */
@@ -57,6 +65,10 @@ export function readProjectConfig(root: string): Config | null {
 export const readConfig = (root: string): Config | null =>
   withProjectConfig(root, readSharedConfig(root))
 
+/**
+ * The settings that count here: the ones of the team win over the ones of the person, except for
+ * the bindings, where each point is chosen apart.
+ */
 export function withProjectConfig(root: string, shared: Config | null): Config | null {
   const project = readProjectConfig(root)
   if (!project || !shared) return shared ?? project
@@ -160,9 +172,17 @@ export const configTarget = (root: string, shared = false, key?: string): Config
     ? 'shared'
     : 'project'
 
+/**
+ * Only the settings of one file, without what the other one or the defaults add. Use it to change
+ * one and write it back.
+ */
 export const readTarget = (root: string, target: ConfigTarget): Config | null =>
   target === 'shared' ? readSharedConfig(root) : readProjectConfig(root)
 
+/**
+ * Replace the settings of that file with these. Read them with `readTarget` first, or the others
+ * are lost.
+ */
 export function writeTarget(root: string, target: ConfigTarget, config: Config): void {
   if (target === 'shared') writeConfig(root, config)
   else writeRepositoryState(storeRoot(locationEnv()), 'settings', mainRoot(root) ?? root, config)
@@ -179,6 +199,7 @@ export function unsharedConfig(root: string): boolean {
   }
 }
 
+/** How a file of settings is named to the person: the one of the team or their own. */
 export const targetName = (target: ConfigTarget): string =>
   target === 'shared' ? CONFIG_PATH : PROJECT_CONFIG
 

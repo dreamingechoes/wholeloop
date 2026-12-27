@@ -12,6 +12,8 @@ const ENTITIES: Record<string, string> = {
   '"': '&quot;',
   "'": '&#39;',
 }
+
+/** Text that a page can hold without reading it as part of itself. */
 export const escaped = (text: string) => text.replace(/[&<>"']/g, (one) => ENTITIES[one] ?? one)
 /** Words between backticks are code. Nothing else of what somebody wrote becomes HTML. */
 const inline = (text: string) => escaped(text).replace(/`([^`\n]+)`/g, '<code>$1</code>')
@@ -310,7 +312,7 @@ function commit(proof: Proof): string {
   ].join('\n')
 }
 
-/** What a terminal says of it too, so that both tell the same. */
+/** What the page of a proof says first. A terminal says it with the same words. */
 export function summaryOf({ slug, commit, criteria, review, decisions }: Proof): string {
   const proven = criteria.filter(({ state }) => state === 'proven').length
   const decided = (['result', 'spec'] as const)
@@ -336,6 +338,10 @@ export function summaryOf({ slug, commit, criteria, review, decisions }: Proof):
 const MARK =
   '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M6 17C6 39 11 50.5 20 50.5C33 50.5 42 13.5 32 13.5C22 13.5 31 50.5 44 50.5C53 50.5 58 39 58 17" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round"/></svg>'
 
+/**
+ * The body of the page. The same proof always gives the same text, which is what lets others
+ * compare it.
+ */
 export function bodyOf(proof: Proof): string {
   const { title, asked, criteria, written, left } = proof
   const wanted = criteria.map(({ text }) => `<li><span>${inline(text)}</span></li>`).join('')

@@ -28,7 +28,7 @@ can try it by hand, say so and name the command that proves it. -->
 <!-- One bullet for each: what it was, in bold, and why it lost. Remove this section without any. -->
 `
 
-export interface Summary {
+interface Summary {
   lead: string
   sections: { title: string; text: string }[]
 }
@@ -47,6 +47,7 @@ export function openSummary(file: string): void {
 const known = (title: string) =>
   SECTIONS.find((section) => section.toLowerCase() === title.trim().toLowerCase())
 
+/** The summary in its parts, without the lines that tools add to sign their work. */
 export function parseSummary(written: string): Summary {
   const text = written
     .replace(/<!--[\s\S]*?-->/g, '')
@@ -98,5 +99,6 @@ export function readSummary(file: string): { text: string } | { problems: string
   return problems.length ? { problems } : { text }
 }
 
+/** What the build is asked to write for the reviewer. */
 export const summaryPrompt = (file: string) =>
   `Before the commit, write ${file} for the person who reviews the pull request. Keep its headings. Begin with what was wrong in one to three short sentences, then use short lists, with code in backticks and the important words in bold. Under "${TRY}" give steps that a person can follow by hand, and only commands that the repository has. It is the only file to write at that point, and it needs no new check.`

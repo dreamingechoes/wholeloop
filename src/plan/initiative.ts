@@ -7,9 +7,9 @@ import { isWorkType, slugProblem, typeProblem } from './naming.js'
 import { parseCoverage } from './slice-coverage.js'
 import { placeholderLine, placeholderProblem, type Spec } from './spec.js'
 
-export const MIN_SLICES = 2
+const MIN_SLICES = 2
 const MEASURES = 'measures'
-export const MAX_SLICES = 7
+const MAX_SLICES = 7
 
 const SLICE_LINE = /^-\s*\[[ xX]\]\s+(\S+)\s+\(([^)]*)\):\s*(.*)$/
 

@@ -33,6 +33,7 @@ const LAST = 'reserved-last.json'
 /** Enough to see why it failed, and never a whole log. */
 const KEPT = 4000
 
+/** What the reserved checks printed the last time. Only a person can see it. */
 export const lastReserved = (store: string, run: string): ReservedOutput | null =>
   JSON.parse(readRunFile(store, run, LAST) ?? 'null')
 

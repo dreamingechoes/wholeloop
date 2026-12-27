@@ -38,6 +38,10 @@ const EVENTS: Reducers = {
 
 type Take = (state: RunState, event: RunEvent) => ReturnType<Reducers[RunEvent['type']]>
 
+/**
+ * The state that a list of events gives. Null when it does not begin as a run does. The same events
+ * always give the same state, and nothing is read from anywhere else.
+ */
 export function projectRun(events: readonly RunEvent[]): RunState | null {
   const state = startOf(events[0])
   if (!state) return null

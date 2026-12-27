@@ -24,12 +24,17 @@ const record = object({
   summary: optional(string),
 })
 export type StoredNotice = Value<typeof notice>
-export type Notices = Value<typeof record>
+type Notices = Value<typeof record>
 
+/**
+ * What the person was already told. Empty when it cannot be read, so a notice can come twice and
+ * never gets lost.
+ */
 export function readNotices(store: string, root: string): Notices {
   const kept = readRepositoryState(store, 'notices', root)
   return matches(record, kept) ? (kept as Notices) : { notices: [] }
 }
 
+/** Replace what is kept with this. The caller has read it before. */
 export const saveNotices = (store: string, root: string, notices: Notices) =>
   writeRepositoryState(store, 'notices', root, notices)

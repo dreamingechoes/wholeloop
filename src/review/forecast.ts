@@ -8,6 +8,7 @@ const kindOf = ({ angles }: ReviewSession) =>
     (angles ?? []).map(({ angle, client, model, refuter }) => [angle, client, model, refuter]),
   )
 
+/** What such a review usually takes, or how many are missing before it can say it. */
 export function reviewOutlook(records: readonly ReviewSession[], asked: ReviewSession): string {
   const kind = kindOf(asked)
   const samples = records.flatMap((record) => {

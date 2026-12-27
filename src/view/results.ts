@@ -9,6 +9,7 @@ import type { ViewResult } from './report.js'
 
 type Metric = ViewResult['metrics'][number]
 
+/** The target as a line to draw, or null when it is not a number. */
 export function lineOf(target: string, baseline: ImpactRow['baseline']): Metric['line'] {
   const line = targetLine(target, baseline)
   return line && line.value !== null ? { limit: line.limit, value: line.value } : null
@@ -70,6 +71,7 @@ function helped(metrics: readonly Metric[]): ViewResult['helped'] {
   return goals.length && goals.every(({ met }) => met) ? 'yes' : 'not known yet'
 }
 
+/** What a change was for and what it moved, or null while there is nothing to measure. */
 export function resultOf(
   run: RunState,
   { project, title, plan }: { project: string; title: string; plan: readonly Measurement[] },

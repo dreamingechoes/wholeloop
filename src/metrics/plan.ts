@@ -10,6 +10,8 @@ import { metricBindings } from './bindings.js'
 import { parseTarget } from './value.js'
 
 export type MetricScope = { root: string; store: string; run: RunState }
+
+/** The name of a metric without the point that it is bound to. */
 export const metricName = (name: string) => name.replace(/^metric\./, '')
 
 function successMetrics(spec: Spec): MetricCheck[] {
@@ -18,6 +20,10 @@ function successMetrics(spec: Spec): MetricCheck[] {
   )
 }
 
+/**
+ * Which numbers a change has to read, with their source and their target, and what is wrong with
+ * them. A slice also has those that it covers of its initiative.
+ */
 export function plannedMetrics({ root, store, run }: MetricScope, draft?: Spec) {
   const spec = draft ?? parseSpec(readRunFile(store, run.id, planFile(run)) ?? '')
   const parent = run.partOf ? readRunFile(store, run.partOf.run, 'initiative.md') : null

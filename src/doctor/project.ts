@@ -164,6 +164,7 @@ function templateFindings(checkout: string, env: NodeJS.ProcessEnv): Checked[] {
   return findings
 }
 
+/** What wl doctor finds about the project, in the order in which it is shown. */
 export const projectFindings = (
   checkout: string,
   store: string,

@@ -33,12 +33,13 @@ export interface Rollout {
   steps: { exposure: number; entry: string; exit: string; rollback: string }[]
 }
 
-export interface LaunchAudience {
+interface LaunchAudience {
   audience: string
   channel: string
   message?: string
 }
 
+/** Whether a section says `N/A` with its reason. Without the reason it is only an empty section. */
 export const notApplicable = (text: string) => /^N\/A\s+—\s+\S.*$/i.test(text.trim())
 const NAME = '[a-z][a-z0-9]*(?:-[a-z0-9]+)*'
 export const validName = new RegExp(`^${NAME}$`)
@@ -51,6 +52,7 @@ export const hasScopes = (sections: ReadonlyMap<string, string>) => {
 }
 const stripCode = (cell: string) => cell.replace(/^`([^`]+)`$/, '$1')
 
+/** A Markdown table. A bar or a line break inside a cell is changed so that it stays in it. */
 export function table(columns: readonly string[], rows: readonly (readonly string[])[]): string {
   return [columns, columns.map(() => '---'), ...rows]
     .map(
@@ -115,8 +117,10 @@ export function baselineProvenance(value: string) {
   return null
 }
 
-// Keep the evidence label separate from the quantity. A compound reading must name
-// its comparison quantity explicitly, since choosing the first number changes the metric.
+/**
+ * The number that a baseline is compared with, or null. A cell with several quantities has to mark
+ * the one that counts with `=`, because taking the first one would change the metric.
+ */
 export function baselineValue(cell: string) {
   const label = baselineProvenance(cell)
   if (label !== 'measured' && label !== 'declared' && label !== 'inherited') return null
@@ -134,13 +138,19 @@ export function baselineValue(cell: string) {
   return metricValue(quantity)
 }
 
+/** Why a baseline that says it is measured or declared has no number to compare with, or null. */
 export const baselineProblem = ({ metric, baseline }: Measurement) =>
   ['measured', 'declared'].includes(baselineProvenance(baseline) ?? '') && !baselineValue(baseline)
     ? `Metric ${metric}: name one baseline number with its unit, using = before the comparison value in a compound cell.`
     : null
 
+/** Whether a person reads this number, so nothing can be connected to it. */
 export const personSource = (source: string) => /^(?:the )?person(?:\b|$)/i.test(source)
 
+/**
+ * The metrics, the days and the rollout of a plan, with every problem in how they are written. It
+ * does not stop at the first one.
+ */
 export function readPrdFields(sections: ReadonlyMap<string, string>) {
   const problems: string[] = []
   const content = (name: string) => {

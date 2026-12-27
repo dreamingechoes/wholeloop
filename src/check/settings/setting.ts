@@ -16,6 +16,7 @@ export type Moment = (typeof MOMENTS)[number]
 
 export type Parsed = { value: string | number } | { problem: string }
 
+/** A setting with the name of a client. That it is installed is only known where it is used. */
 export const clientSetting = (use: string) => ({
   default: '',
   help: `the installed client to use for ${use}`,
@@ -23,6 +24,10 @@ export const clientSetting = (use: string) => ({
     /^[a-z][a-z0-9-]*$/.test(value) ? { value } : { problem: 'Name a client by its id.' },
 })
 
+/**
+ * A setting with the name of a model. Any text is good, because only its client knows which ones
+ * exist.
+ */
 export const modelSetting = (use: string) => ({
   default: '',
   help: `the model to use for ${use}`,

@@ -67,6 +67,7 @@ function placed(script: readonly string[], folder?: string): string[] {
   return found
 }
 
+/** The commands, in order. They are only proposed: whoever calls it runs none. */
 export function pipelineCommands(text: string): string[] {
   const lines = text.split(/\r?\n/)
   const hidden = outOfReach(lines)

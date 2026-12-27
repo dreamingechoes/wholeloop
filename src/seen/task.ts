@@ -7,7 +7,7 @@ import { trackerIssueNumber } from '../plan/issue.js'
 import type { Policy } from '../policy/policy.js'
 import type { ActionSeen } from './words.js'
 
-export interface Reader {
+interface Reader {
   root: string
   store: string
   env: NodeJS.ProcessEnv

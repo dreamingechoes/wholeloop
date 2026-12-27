@@ -41,18 +41,19 @@ type Place = Pick<Factory, 'root' | 'store' | 'io' | 'usage' | 'notes'>
 export type Merge = NonNullable<RunState['policyMerge']>
 
 /** What the host and the records say of one change, before anything is asked of the host. */
-export type Verdict =
+type Verdict =
   | { is: 'ready'; policy: LaterDecision; base: string }
   /** It can change by itself, and nobody has to know. */
   | { is: 'waits'; why?: string }
   | { is: 'behind' }
   | { is: 'person'; why: string; next: string; task?: string }
 
+/** The runs that the policy merged. The ones that a person merged are not there. */
 export const mergedRuns = (store: string, root: string) =>
   listRuns(store, { repo: root }).filter(({ policyMerge }) => policyMerge)
 
 /** Asked of the host, and not yet known to have ended one way or the other. */
-export const unsettled = (merge: Merge | undefined): merge is Merge =>
+const unsettled = (merge: Merge | undefined): merge is Merge =>
   Boolean(merge && !merge.commit && !merge.refused)
 
 const quiet = (io: Io): Io => ({ ...io, unattended: true, out() {}, err() {} })
@@ -67,7 +68,7 @@ export const hostWords = (error: unknown) =>
     .at(-1) || cause(error)
 
 /** What somebody reads who only looks at the pull request. */
-export const mergeComment = ({ id, evidence }: LaterDecision, branch: string) =>
+const mergeComment = ({ id, evidence }: LaterDecision, branch: string) =>
   [
     `Merged into ${branch} by the policy ${id}, with nobody there.`,
     '',
@@ -100,7 +101,7 @@ function tellMerge(place: Place, run: RunState, url: string, branch: string, aga
  * Records a merge that the host confirms. Returns false while it does not say the commit. `again` is one
  * that an earlier pass asked for.
  */
-export function recordMerge(place: Place, run: RunState, again = false): boolean {
+function recordMerge(place: Place, run: RunState, again = false): boolean {
   const { root, store, io, usage, notes } = place
   const { policyMerge: merge, pr } = run
   if (!merge || !pr) return false
@@ -142,7 +143,7 @@ export function recordMerge(place: Place, run: RunState, again = false): boolean
 }
 
 /** Whether one change can be merged now, with the reason when it cannot. */
-export function judge(
+function judge(
   context: RunContext,
   grant: Policy,
   io: Io,

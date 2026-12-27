@@ -16,9 +16,11 @@ export const MOST_POINTS = 4
 /** A model that may explain itself writes a paragraph, and nobody reads four of them. */
 export const LONGEST_POINT = 180
 
+/** The command that records the case, which is also the one that records the decision. */
 export const recordCommand = (option: Option, slug: string) =>
   ['go', 'hold', 'drop'].includes(option) ? `wl frame decide ${slug}` : `wl learn ${slug}`
 
+/** What the reader is told. */
 export function casePrompt(slug: string, option: Option, evidence: readonly Evidence[]): string {
   const record = recordCommand(option, slug)
   const framed = record.startsWith('wl frame')

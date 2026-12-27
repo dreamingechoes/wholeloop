@@ -17,7 +17,7 @@ import { fingerprint, ownPart } from './marks.js'
 
 export type Published = Value<typeof publishedItem>
 type Place = Pick<Published, 'number' | 'url' | 'file' | 'evidence'>
-export type Found =
+type Found =
   | { state: 'absent' }
   | { state: 'gone' }
   /** What is there cannot be read back, so only the record says which text it has. */
@@ -196,6 +196,7 @@ function fileTarget(scope: Scope, env: NodeJS.ProcessEnv, binding: Binding): Tar
   }
 }
 
+/** Where this plan goes: the issues of the code host, or files for any other tracker. */
 export function targetOf(scope: Scope, env: NodeJS.ProcessEnv): Target {
   const binding = resolveBindings(scope.root, scope.store).find(
     ({ point }) => point === 'tasks.track',

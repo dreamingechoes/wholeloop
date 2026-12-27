@@ -17,7 +17,7 @@ import {
 } from './model.js'
 
 type Phase = Work['phases'][number]
-export const CLASSES = {
+const CLASSES = {
   done: 'done',
   current: 'now',
   stopped: 'bad',
@@ -29,6 +29,7 @@ export const CLASSES = {
 const phaseClass = (item: Work, { state }: Phase) =>
   `${CLASSES[state]}${needsYou(item) ? '' : ' busy'}`
 
+/** The phases as small marks, with the same in words for whoever does not see them. */
 export const pips = (item: Work) =>
   h(
     'span',
@@ -323,6 +324,7 @@ function cost({ cost: { state, steps, tokens, seconds, reason } }: Work) {
   ]
 }
 
+/** The page of one piece of work, or nothing when it is not there any more. */
 export function detail(item: Work | undefined, data: PageData): Child {
   if (!item) return null
   const { work, results, projects, readAt } = data

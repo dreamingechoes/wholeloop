@@ -16,6 +16,7 @@ function fill(element: Element, attributes: Attributes, children: readonly Child
   add(children)
 }
 
+/** An element of the page. What it holds is always text. */
 export function h<K extends keyof HTMLElementTagNameMap>(
   tag: K,
   attributes: Attributes = {},
@@ -26,6 +27,7 @@ export function h<K extends keyof HTMLElementTagNameMap>(
   return element
 }
 
+/** An element of a drawing, which needs a namespace of its own. What it holds is always text. */
 export function svg(tag: string, attributes: Attributes = {}, ...children: Child[]): SVGElement {
   const element = document.createElementNS('http://www.w3.org/2000/svg', tag)
   fill(element, attributes, children)
@@ -38,6 +40,7 @@ export function wide(element: HTMLElement, percent: number): HTMLElement {
   return element
 }
 
+/** The first element that matches, or null. */
 export const one = <T extends Element>(selector: string) => document.querySelector<T>(selector)
 
 /** A sentence of a spec or a model, with what it wrote between backticks as code. */

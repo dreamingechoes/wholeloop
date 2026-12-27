@@ -41,7 +41,7 @@ const within = ({ id, from, to }: Turn, { at, session }: Moment) =>
 const joined = (turns: readonly Turn[]) =>
   turns.flatMap(({ entries }) => entries).sort((a, b) => time(a) - time(b))
 
-export interface OwnTurns {
+interface OwnTurns {
   entries: SessionEntry[]
   /** What the other turns hold, without those of another run: each step of it, in its session. */
   rest(others: readonly { session: string | null; first: number; last: number }[]): SessionEntry[]
@@ -49,7 +49,9 @@ export interface OwnTurns {
   holds(moment: Moment): boolean
 }
 
-/** The turns where one of these steps recorded something, or that started with the skill of one. */
+/**
+ * The turns where one of the given steps recorded something, or that started with the skill of one.
+ */
 export function ownTurns(steps: readonly Step[], sessions: readonly SessionRead[]): OwnTurns {
   const moments = steps.flatMap(({ events }) =>
     events.map((event) => ({ at: time(event), session: event.session?.id ?? null })),

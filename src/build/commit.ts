@@ -44,6 +44,10 @@ import { merging, refuseUnresolved } from './update.js'
 import { ANSWERS, USAGE } from './usage.js'
 import { workFile } from './work-file.js'
 
+/**
+ * `wl build commit`. Refuses when the files are not exactly the ones that passed, when nobody who
+ * can decide has accepted them, or when a review holds them back.
+ */
 export async function commit(args: string[], io: Io): Promise<number> {
   const { values, positionals } = parse(
     args,

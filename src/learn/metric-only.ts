@@ -11,7 +11,7 @@ import { listRuns } from '../state/runs.js'
 import { activeWindow, pastWindow } from './checkpoints.js'
 import { type LearnOptions, METRIC_USAGE } from './options.js'
 
-export type MetricRequest = ReturnType<typeof metricRequest>
+type MetricRequest = ReturnType<typeof metricRequest>
 
 /** What was asked about a metric, or a refusal when it is not complete. */
 export function metricRequest(values: LearnOptions) {
@@ -39,6 +39,7 @@ export function metricRequest(values: LearnOptions) {
   return { metricOnly, declaration, redefine }
 }
 
+/** Read or record the numbers alone. It decides nothing about the change, whatever they say. */
 export async function readOnlyMetrics(
   context: ReturnType<typeof loadRun>,
   values: LearnOptions,

@@ -31,6 +31,9 @@ interface Shown {
   note?: (() => string | undefined) | undefined
 }
 
+/**
+ * What runs and what ended, drawn again in the same place. `close` leaves the terminal as it was.
+ */
 export class LiveLines implements Live {
   private readonly running = new Set<Shown>()
   private readonly ended: { name: string; ok: boolean; time: string }[] = []

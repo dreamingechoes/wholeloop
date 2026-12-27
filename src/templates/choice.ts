@@ -28,10 +28,11 @@ export const TEMPLATE_SETTINGS = {
 } as const satisfies Record<Document, keyof typeof SETTINGS>
 const BUILT_IN = 'built-in'
 
+/** The document that a setting is about, or undefined for any other setting. */
 export const templateDocument = (key: string): Document | undefined =>
   DOCUMENTS.find((document) => TEMPLATE_SETTINGS[document] === key)
 
-export interface TemplateChoice {
+interface TemplateChoice {
   source: TemplateSource
   /** The file as its setting or the repository names it; absent for the built-in shape. */
   file?: string
@@ -94,6 +95,7 @@ export function templateFor(
 const change = (document: Document) =>
   `correct the file, or choose another with wl config set ${TEMPLATE_SETTINGS[document]} <path>. The value built-in goes back to the built-in one.`
 
+/** Why a template cannot be used. */
 export const templateProblemLine = (document: Document, { file, problem }: TemplateChoice) =>
   `The ${document === 'prd' ? 'PRD' : document.replace('-', ' ')} template ${file} cannot be used: ${problem}.`
 
@@ -149,6 +151,7 @@ export const chosenTemplates = (root: string, env: NodeJS.ProcessEnv) =>
     ({ choice }) => choice.source !== 'built-in' && choice.source !== 'repository',
   )
 
+/** Why a template cannot be used with how to solve it, or nothing when it is right. */
 export const templateAdvice = (document: Document, choice: TemplateChoice) =>
   choice.problem ? `${templateProblemLine(document, choice)} To fix it, ${change(document)}` : ''
 
@@ -174,6 +177,7 @@ export function detectTemplates(root: string, env: NodeJS.ProcessEnv) {
   })
 }
 
+/** A template that was found, with the command that chooses it. */
 export const detectedLine = ({
   document,
   file,

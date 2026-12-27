@@ -17,6 +17,10 @@ function namedOutput(name: string, schema: Schema): Schema {
   }
 }
 
+/**
+ * Every file of schemas/ by its name, made from the contracts that the code uses. The first version
+ * of the event stays as it was published, because old records are still read with it.
+ */
 export function publishedSchemas() {
   const entries = Object.entries(outputSchemas).map(
     ([name, schema]) => [name, namedOutput(name, schema)] as const,

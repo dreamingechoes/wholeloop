@@ -124,8 +124,8 @@ export const resolveReserve = (repository: Settings, user: Settings, review: Res
   orElse([level('reserve', repository, user)], review)
 
 /**
- * Whether two choices can be one model. A client can name the provider before it, and one without a
- * name is the default of its client, which nobody can tell from a named one.
+ * Whether two choices can be one model. A client can name the provider before the model, and one
+ * without a name is the default of its client, which nobody can tell from a named one.
  */
 export function sameModel(one: Choice, other: Choice): boolean {
   const bare = ({ model }: Choice) => model?.split('/').at(-1)?.toLowerCase()
@@ -215,7 +215,12 @@ export const resolveReaders = ({
   )
 
 /** How a build is reviewed, with the repository's word before the person's. */
-export type ReviewMode = 'off' | 'on' | 'angles'
+type ReviewMode = 'off' | 'on' | 'angles'
+
+/**
+ * How a build is reviewed. The setting of the repository wins, and anything that is not understood
+ * is the same as off.
+ */
 export function reviewMode(repository: Settings, user: Settings): ReviewMode {
   const value = text(repository?.['run-review']) ?? text(user?.['run-review'])
   return value === 'on' || value === 'angles' ? value : 'off'
@@ -294,5 +299,6 @@ export function choicesFor(
   }
 }
 
+/** A client with its model, as the person reads it. */
 export const choiceName = ({ client, model }: Choice) =>
   model ? `${client} ${model}` : `${client} with its default model`

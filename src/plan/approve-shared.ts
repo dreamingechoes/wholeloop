@@ -19,6 +19,7 @@ export function approver(root: string, env: NodeJS.ProcessEnv): 'person' | 'agen
   }
 }
 
+/** Says that the person approved it only when they did. */
 export const approvedLine = (by: 'person' | 'agent', slug: string) =>
   by === 'person' ? `Approved by the person: ${slug}` : `Approved ${slug}`
 

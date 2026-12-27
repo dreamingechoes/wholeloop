@@ -37,6 +37,10 @@ export interface Invented {
   pull(change?: Record<string, unknown>): Record<string, unknown>
 }
 
+/**
+ * Create that project with one commit. Its environment has no variable of the person that could
+ * lead out of it.
+ */
 export function inventProject(
   folder: string,
   own: NodeJS.ProcessEnv,
@@ -77,6 +81,7 @@ export function inventProject(
   }
 }
 
+/** Refuse when there is no Git, before anything is created. */
 export function requireGit(env: NodeJS.ProcessEnv, what: 'tour' | 'trial') {
   try {
     execFileSync(program('git', env), ['--version'], { env, stdio: 'pipe' })

@@ -15,6 +15,10 @@ import type { RunContext } from './context.js'
 
 type Preparation = NonNullable<RunState['preparing']>
 
+/**
+ * Remove what a start that was interrupted left. Refuses when that branch or that folder has any
+ * work, or is not the one of that start. Says whether there was something to remove.
+ */
 export function clearPreparation(
   { root, store, run }: RunContext,
   prep: Preparation,

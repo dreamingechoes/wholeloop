@@ -17,7 +17,7 @@ export interface Marks {
   elsewhere: string
   service?: string
 }
-export const SAYS = 'wl-trial'
+const SAYS = 'wl-trial'
 export const VARIABLE = 'WL_TRIAL_VARIABLE'
 
 /** Asks by the proxy that the environment names and also around it. */

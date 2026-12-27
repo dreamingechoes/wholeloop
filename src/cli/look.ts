@@ -119,6 +119,7 @@ export function commandsIn(line: string): Range[] {
 /** A path can have a space in a folder with a name of its own, such as Application Support. */
 const PATHS = /(?<=^|[\s("'])(?:~|\.\.?)?\/(?:[^\s/]+(?: [A-Z][^\s/;,]*)*\/)+[^\s/]*/g
 
+/** Where the paths of a line begin and end. */
 export const pathsIn = (line: string): Range[] =>
   [...line.matchAll(PATHS)].map((match) => [match.index, match.index + match[0].length])
 
@@ -211,7 +212,10 @@ function lookLine(line: string, next: string | undefined, columns: number): stri
   return lines.join(`\n${' '.repeat(hang)}`)
 }
 
-/** The same words with colour, in lines that fit. A path or a command that is longer stays whole. */
+/**
+ * A line of a terminal with colour, cut to the lines that fit. A path or a command that is longer
+ * stays whole.
+ */
 export function look(text: string, columns: number): string {
   const lines = text.split('\n')
   return lines.map((line, index) => lookLine(line, lines[index + 1], columns)).join('\n')

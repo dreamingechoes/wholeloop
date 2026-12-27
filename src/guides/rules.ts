@@ -26,6 +26,7 @@ export function parseRules(value: string): { rules: Rule[] } | { problem: string
   return { rules }
 }
 
+/** The rules of a setting. One that cannot be read gives none, and `wl doctor` tells it. */
 export function rulesOf(value: unknown): Rule[] {
   const parsed = typeof value === 'string' && value ? parseRules(value) : { rules: [] }
   return 'rules' in parsed ? parsed.rules : []

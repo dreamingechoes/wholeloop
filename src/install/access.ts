@@ -86,6 +86,10 @@ export function folderChange(
     : { folder, file }
 }
 
+/**
+ * Let a client edit the folder of `wl`. Null when the client needs no permission. When its settings
+ * cannot be changed safely, it gives the lines to add by hand and writes nothing.
+ */
 export function allowFolder(adapter: ClientAdapter, context: AdapterContext): AccessResult | null {
   const access = adapter.folderAccess
   if (!access) return null

@@ -13,6 +13,7 @@ import { START_USAGE, USAGE } from './usage.js'
 
 const DEFAULT_LIMIT = 3
 
+/** The options as they were typed. What they mean depends on the build, and `optionsOf` says it. */
 export function startArgs(args: string[]) {
   return parse(
     args,
@@ -34,6 +35,10 @@ type Values = ReturnType<typeof startArgs>['values']
 
 export type StartOptions = ReturnType<typeof optionsOf>
 
+/**
+ * What this start has to do. Refuses a spec that changed since its approval, before anything is
+ * touched.
+ */
 export function optionsOf(context: RunContext, values: Values, io: Io) {
   const { root, run } = context
   // A committed build opens again for a follow-up on its own branch, such as after a review of

@@ -39,6 +39,10 @@ function writeChange(root: string, work: string, slug: string, from: string, to:
   return file
 }
 
+/**
+ * `wl build finish`: what somebody needs to see before they approve a result. It decides nothing.
+ * Showing it is what a later approval refers to.
+ */
 export async function finish(args: string[], io: Io): Promise<number> {
   const { values, positionals } = parse(args, { json: { type: 'boolean' } }, USAGE, true)
   const { root, store, run, work } = loadRun(io, positionals[0], USAGE)

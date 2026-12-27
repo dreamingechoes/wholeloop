@@ -20,14 +20,14 @@ const kept = object({
   tree: string,
   checks: array(object({ name: string, output: string })),
 })
-export type KeptOutput = Value<typeof kept>
+type KeptOutput = Value<typeof kept>
 
 const failed = object({
   attempt: number,
   tree: string,
   checks: array(object({ name: string, lines: array(string) })),
 })
-export type KeptFailure = Value<typeof failed>
+type KeptFailure = Value<typeof failed>
 
 const endOf = (output: string) =>
   output.replace(ANSI, '').trimEnd().split('\n').slice(-LINES).join('\n').slice(-LENGTH)
@@ -49,6 +49,7 @@ export function keepOutput(
   writeRunFile(store, run, FILE, `${JSON.stringify(value, null, 2)}\n`)
 }
 
+/** What the checks printed when they passed, or null when it was not kept. */
 export function readOutput(store: string, run: string): KeptOutput | null {
   try {
     const value: unknown = JSON.parse(readRunFile(store, run, FILE) ?? 'null')
@@ -58,6 +59,10 @@ export function readOutput(store: string, run: string): KeptOutput | null {
   }
 }
 
+/**
+ * Keep the few lines that explain each check that failed, without the secrets that the environment
+ * has.
+ */
 export function keepFailure(
   store: string,
   run: string,

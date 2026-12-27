@@ -12,6 +12,10 @@ interface Move {
 
 const movesFile = (store: string) => join(store, 'moves.json')
 
+/**
+ * Where repositories were before, in the order of their moves. It throws when the file is broken,
+ * because a guess would mix the work of two projects.
+ */
 export function readMoves(store: string): Move[] {
   const file = movesFile(store)
   if (!existsSync(file)) return []
@@ -19,6 +23,7 @@ export function readMoves(store: string): Move[] {
   return Array.isArray(moves) ? moves : []
 }
 
+/** Add a move to the end. The events of the runs are not touched and keep the path of their day. */
 export function recordMove(store: string, move: Move): void {
   const file = movesFile(store)
   mkdirSync(store, { recursive: true })
@@ -47,6 +52,7 @@ export function repositoryName(moves: readonly Move[], path: string): string {
   return names.get(path) ?? path
 }
 
+/** The name of the files of a repository, which stays the same after it is moved. */
 export const repositoryKey = (store: string, root: string): string =>
   createHash('sha256')
     .update(repositoryName(readMoves(store), root))

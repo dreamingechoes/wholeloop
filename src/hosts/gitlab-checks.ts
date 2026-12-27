@@ -23,6 +23,10 @@ const timeLeft = (deadline: number) => {
   return Math.min(8000, remaining)
 }
 
+/**
+ * The part of the code host that reads pipelines and deployments. An error is `unknown`, and never
+ * that there was nothing.
+ */
 export function gitlabChecks({
   list,
   numberOf,

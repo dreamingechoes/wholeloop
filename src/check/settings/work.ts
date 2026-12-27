@@ -13,10 +13,10 @@ export const APPROVALS = ['spec-and-result', 'spec', 'none'] as const
 export type Approvals = (typeof APPROVALS)[number]
 
 /** Whether the loop goes on by itself between decision points (#140). */
-export const CHAIN = ['on', 'off'] as const
+const CHAIN = ['on', 'off'] as const
 
 /** How far the agent verifies beyond what wl records (#72). */
-export const VERIFY = ['criteria', 'standard', 'thorough'] as const
+const VERIFY = ['criteria', 'standard', 'thorough'] as const
 
 export type Verify = (typeof VERIFY)[number]
 
@@ -39,6 +39,10 @@ const tokensOf =
       : { problem: `${key} must be a whole number of output tokens, such as ${example}.` }
   }
 
+/**
+ * The address of a site when it is only that, or null. A path or a query would end up in the middle
+ * of every address that is made from it.
+ */
 export function siteOrigin(value: unknown): string | null {
   const url = typeof value === 'string' ? webUrl(value) : null
   return url && url.pathname === '/' && !url.search && !url.hash ? url.origin : null

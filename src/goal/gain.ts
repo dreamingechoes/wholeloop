@@ -2,7 +2,7 @@
 import type { GoalAmount, GoalMeasured, GoalReading, GoalTerms } from '../state/goals.js'
 import { lessIsBetter } from './document.js'
 
-export type GainResult = GoalMeasured['result']
+type GainResult = GoalMeasured['result']
 
 /**
  * The guardrails go first: a number that moved by breaking something else is no gain. Reaching the

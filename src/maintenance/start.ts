@@ -24,6 +24,10 @@ export function outsideGrant({ body }: Pick<Proposal, 'body'>, policy: Policy): 
   return hasCriteria(body) ? null : 'It needs written acceptance criteria.'
 }
 
+/**
+ * Plan the proposal and return the name of its run. With a policy, it counts again how many that
+ * one allows.
+ */
 export function startProposal(
   place: Place,
   { routine, id }: { routine: string; id: string },

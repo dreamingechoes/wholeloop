@@ -30,9 +30,9 @@ const checksOf = (host: CodeHost, commit: string, url: string) =>
 const headOf = (root: string, branch: string) => revision(root, `refs/remotes/origin/${branch}`)
 
 /** A merge that broke its branch, and that nobody has solved yet. */
-export const broken = (merge: Merge | undefined): merge is Merge =>
+const broken = (merge: Merge | undefined): merge is Merge =>
   merge?.pipeline === 'failed' && !merge.over
-export const watching = ({ commit, pipeline }: Merge): boolean => Boolean(commit && !pipeline)
+const watching = ({ commit, pipeline }: Merge): boolean => Boolean(commit && !pipeline)
 /** A host can list another check some time after the others passed, such as a deployment. */
 const watchedStill = ({ pipeline, checkedAt, over }: Merge, now: number, watch: number): boolean =>
   Boolean(pipeline && pipeline !== 'failed' && checkedAt && !over) &&
@@ -146,14 +146,14 @@ async function goBack(
   if (view.state === 'OPEN' && merges) mergeRevert(place, run, merge, grant)
 }
 
-export interface After {
+interface After {
   /** Something about a merge is still open, so no other one starts. */
   held: boolean
   notices: Notice[]
 }
 
 /** Looks at every merge of the policy that has not ended, or that is still watched. */
-export async function afterMerges(place: Place, grant: Policy, now: number): Promise<After> {
+async function afterMerges(place: Place, grant: Policy, now: number): Promise<After> {
   const { root, store, io, notes } = place
   const found: After = { held: false, notices: [] }
   const watch = Number(factoryPreference(root, store, 'merge-watch')) * MINUTE
@@ -252,5 +252,6 @@ export async function lookAtMerges(
   return { ...merged, parked: [...stopped, ...merged.parked], notices }
 }
 
+/** How a merge of the policy is told. In a queue of the host it has not happened yet. */
 export const mergedLine = ({ slug, url, queued }: NonNullable<Merged['merged']>) =>
   queued ? `${slug} entered the merge queue: ${url}.` : `Merged ${slug} by the policy: ${url}.`

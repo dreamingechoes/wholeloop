@@ -12,16 +12,19 @@ import { readRepositoryState, repositoryStatePath, writeRepositoryState } from '
 
 export type FactoryService = Value<typeof factoryService>
 
+/** What the service wrote when it last started, or null. Its process may be gone since then. */
 export function readService(store: string, root: string): FactoryService | null {
   const record = readRepositoryState(store, 'service', root)
   return matches(factoryService, record) ? (record as FactoryService) : null
 }
 
+/** Written by the service itself when it starts and at each pass. */
 export const saveService = (store: string, root: string, record: FactoryService) =>
   writeRepositoryState(store, 'service', root, record)
 
 const LARGEST_LOG = 1024 * 1024
 
+/** Where the system writes what the service prints. */
 export const serviceLog = (store: string, root: string) =>
   repositoryStatePath(store, 'service', root).replace(/\.json$/, '.log')
 
@@ -44,11 +47,16 @@ export function readHold(store: string, root: string): Hold | null {
   return typeof held === 'boolean' && typeof at === 'string' ? { held, at } : null
 }
 
+/** Whether the person stopped the service. A restart of the computer does not change it. */
 export const saveHold = (store: string, root: string, held: boolean, now = Date.now()) =>
   writeRepositoryState(store, 'hold', root, { held, at: new Date(now).toISOString() })
 
+/**
+ * When this computer started, to know whether something recorded before it can still be running.
+ */
 export const machineStarted = () => Date.now() - uptime() * 1000
 
+/** Whether the process of the service ended for sure. When nobody can tell, it is not gone. */
 export const serviceGone = (service: Pick<FactoryService, 'pid' | 'process'>) =>
   ['gone', 'reused'].includes(processState(service))
 

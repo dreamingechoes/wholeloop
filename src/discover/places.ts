@@ -14,9 +14,10 @@ import { citedIssues, citedPlaces, sourceOf } from './sources.js'
 export type Place = Value<typeof researchPlace>
 
 /** Every client has them, so they need no binding. */
-export const OWN_PLACES = ['repository', 'web'] as const
+const OWN_PLACES = ['repository', 'web'] as const
 const CHANNELS = { 'client-tool': 'tool', command: 'command', person: 'person' } as const
 
+/** Every place that can be asked: the ones that every repository has, and the bound ones. */
 export function placesOf(bindings: readonly Binding[]): Place[] {
   const bound = bindings.flatMap(({ point, channel, source, about }): Place[] => {
     const name = /^research\.(.+)$/.exec(point)?.[1]
@@ -80,7 +81,7 @@ export function placeOf(finding: string, names: Iterable<string>): string | unde
 /** Whether a place answered in this research, as the records say. */
 export type Asked = 'answered' | 'failed' | 'never' | 'unknown'
 
-export interface Known {
+interface Known {
   root: string
   chosen: readonly Place[]
   /** Every name that is a place here, also the ones that this question leaves out. */

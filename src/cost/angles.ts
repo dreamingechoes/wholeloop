@@ -9,7 +9,7 @@ import { count } from '../shared/count.js'
 import type { ReviewSession } from '../state/reviews.js'
 import { ENOUGH } from './forecast.js'
 
-export type AngleRow = Value<typeof angleRow>
+type AngleRow = Value<typeof angleRow>
 
 type Turn = Value<typeof headlessTurn>
 const turnKey = ({ review, angle, at }: Pick<Turn, 'review' | 'angle' | 'at'>) =>
@@ -33,6 +33,10 @@ export function reviewTurns(records: readonly ReviewSession[], counted: readonly
   )
 }
 
+/**
+ * One row for each question with each model. A turn without a known cost makes the tokens of its
+ * row unknown.
+ */
 export function angleRows(records: readonly ReviewSession[]): AngleRow[] {
   const rows = new Map<string, AngleRow>()
   for (const { angles } of records)
@@ -65,6 +69,9 @@ export function angleRows(records: readonly ReviewSession[]): AngleRow[] {
   return [...rows.values()].sort((a, b) => a.angle.localeCompare(b.angle) || b.reviews - a.reviews)
 }
 
+/**
+ * What each question cost with each model, as the terminal tells it, with what the rows cannot say.
+ */
 export function angleRowLines(
   rows: readonly AngleRow[],
   duration: (seconds: number) => string,

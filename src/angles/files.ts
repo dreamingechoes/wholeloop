@@ -8,7 +8,11 @@ import { didYouMean } from '../shared/suggest.js'
 import { anglesRoot } from '../state/location.js'
 
 export type Kind = 'review' | 'research' | 'plan'
+
+/** Where the questions of a kind are, in a repository and in the settings of a person. */
 export const angleFolder = (kind: Kind) => `.wholeloop/angles/${kind}`
+
+/** The name is also the name of a file and an argument of a command, so nothing else fits in it. */
 export const ANGLE_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 /** A question travels as one argument of a program, and Linux limits how long one can be. */
 export const MAX_CHARACTERS = 20_000
@@ -156,5 +160,6 @@ export function writtenAngles<T extends { name: string }>(
   return { angles, broken }
 }
 
+/** Why a file with a question cannot be used. */
 export const brokenLine = ({ file, problem }: Pick<Broken, 'file' | 'problem'>) =>
   `The angle in ${file} cannot be used: ${problem}.`

@@ -11,6 +11,11 @@ import type { Proof } from './report.js'
 
 /** The page as scripts/page.mjs builds it, with the places that are filled here. */
 declare const __WL_PROOF__: string
+
+/**
+ * What says that a page is one of ours. Pages that were already sent have it, so another form needs
+ * another number.
+ */
 export const PROOF = 'wholeloop/proof@1'
 const DIGEST = '__DIGEST__'
 

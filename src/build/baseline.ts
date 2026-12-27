@@ -19,12 +19,16 @@ import { workingTree } from './tree.js'
 /** The first words of the refusal, by which a run knows that its task is not the problem (#549). */
 export const BASE_FAILS = 'The base already fails its checks'
 
-export type Baseline = NonNullable<RunState['baseline']>
+type Baseline = NonNullable<RunState['baseline']>
 
 /** What passed with fewer variables also passes with these, and the other way round it may not (#608). */
 const enoughVariables = ({ variables }: Baseline, names: readonly string[] | undefined) =>
   variables ? !names || variables.every((name) => names.includes(name)) : !names
 
+/**
+ * Whether an earlier check of the base still says something of these checks: the same commands, in
+ * the same place and with the same variables.
+ */
 export const sameChecks = (
   baseline: Baseline,
   checks: Check[],
@@ -49,6 +53,7 @@ function checkedBefore(store: string, root: string, tree: string): Baseline | nu
   return { at, commit, tree, passed, checks, ...(variables ? { variables } : {}) }
 }
 
+/** How the base stands, with its hour when it was checked before. */
 export function describeBaseline(baseline: Baseline, reused: boolean): string {
   const when = `checked ${baseline.at.slice(0, 16).replace('T', ' ')} UTC`
   if (baseline.passed) return `Base: all checks pass${reused ? ` (${when})` : ''}.`

@@ -30,10 +30,11 @@ export function looksLine({
   return `${parts.join(', ').replace(/, (?=[^,]*$)/, ' and ')}, first ${first}.`
 }
 
+/** How many looks a client refused without stopping the run. */
 export const readsLine = ({ count, first }: Value<typeof refusedReads>) =>
   `The client refused ${count} ${count === 1 ? 'read or search' : 'reads or searches'}, first ${first}, and the run went on.`
 
-export const turnName = (
+const turnName = (
   turn: Pick<
     Value<typeof headlessTurn>,
     'step' | 'review' | 'reserves' | 'angle' | 'refutes' | 'corrected' | 'interrupted'

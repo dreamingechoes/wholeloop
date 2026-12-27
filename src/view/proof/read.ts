@@ -124,7 +124,7 @@ function afterOf(store: string, run: RunState, title: string): Proof['after'] {
   }
 }
 
-export interface ProofGiven {
+interface ProofGiven {
   store: string
   env: NodeJS.ProcessEnv
   now: number
@@ -132,6 +132,7 @@ export interface ProofGiven {
   output?: boolean
 }
 
+/** The proof of one change. Refuses work that has no commit. */
 export function readProof(id: string, { store, env, now, output = false }: ProofGiven): Proof {
   const events = new Map<string, RunEvent[]>()
   const invalidEvents: InvalidEvent[] = []

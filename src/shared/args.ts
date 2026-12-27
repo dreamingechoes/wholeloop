@@ -3,6 +3,10 @@ import { type ParseArgsConfig, parseArgs } from 'node:util'
 import { usageError } from './errors.js'
 import { didYouMean } from './suggest.js'
 
+/**
+ * Read the options of a command. An unknown or incomplete one is a usage error with the right way
+ * to write it, and with the option that was probably meant.
+ */
 export function parse<T extends NonNullable<ParseArgsConfig['options']>>(
   args: string[],
   options: T,

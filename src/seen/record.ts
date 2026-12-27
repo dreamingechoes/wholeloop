@@ -8,22 +8,27 @@ import type { Action, ActionSeen, ActionSeenRecord } from './words.js'
 const HOST = 'on the code host'
 const ANSWER_MS = 20_000
 /** The run that an action belongs to. */
-export interface Of {
+interface Of {
   root: string
   store: string
   run: string
 }
 
+/** Add what was seen to the log of its run. */
 export const record = ({ root, store, run }: Of, seen: ActionSeen) =>
   appendEvent(store, run, root, { type: 'factory.seen', seen })
 
+/** What was seen after an action, or undefined. */
 export const lastSeen = (run: Pick<RunState, 'seen'>, action: Action) =>
   run.seen?.find((one) => one.action === action)
 
 /** From when a difference counts. The person who starts the factory again knows of the ones before. */
 export const countsFrom = (store: string, root: string) => readIntake(store, root).after ?? ''
 
-/** Whether one of these ended in another way, so that what comes after it waits for the person. */
+/**
+ * Whether an action ended in another way than it was asked, so that what comes after it waits for
+ * the person.
+ */
 export const holdsBack = (
   run: Pick<RunState, 'seen'>,
   actions: readonly Action[],
@@ -100,11 +105,13 @@ export function settlePull(of: Of, run: RunState, pull: Pull & { headRefOid: str
   }
 }
 
+/** What the host had after a merge or a release. With `found`, it was something else. */
 export const onHost = (action: 'merge' | 'release', asked: string, found?: string): ActionSeen => ({
   ...{ action, asked, where: HOST },
   ...(found ? { result: 'different', found } : { result: 'seen' }),
 })
 
+/** What the flag had after a change of exposure. */
 export const flagSeen = (
   percent: number,
   seen: Pick<ActionSeen, 'result' | 'found' | 'reason'>,

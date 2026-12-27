@@ -18,7 +18,7 @@ export const SETTINGS_CHOICES = ['commit', 'use', 'leave'] as const
 const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex')
 const content = (root: string) =>
   existsSync(configFile(root)) ? readFileSync(configFile(root), 'utf8') : null
-export const settingsHash = (root: string) => hash(content(root))
+const settingsHash = (root: string) => hash(content(root))
 
 function committedContent(root: string) {
   try {
@@ -28,11 +28,16 @@ function committedContent(root: string) {
   }
 }
 
+/** The settings of the team as the last commit has them, without what is pending. */
 export function committedSettings(root: string): Config | null {
   const prior = committedContent(root)
   return prior === null ? null : (JSON.parse(prior) as Config)
 }
 
+/**
+ * What to do with settings that nobody committed. It asks when the person has not chosen, and
+ * refuses a choice when there is nothing to choose.
+ */
 export function chooseSettings(
   context: RunContext,
   io: Io,
@@ -79,6 +84,10 @@ export function chooseSettings(
   return settings
 }
 
+/**
+ * Put the settings that the person chose in the checkout of the build. Refuses when they are not
+ * the ones that they saw.
+ */
 export function copySettings(root: string, work: string, selected: SettingsDecision) {
   const text = content(root)
   if (hash(text) !== selected.contentHash)
@@ -94,6 +103,7 @@ export function copySettings(root: string, work: string, selected: SettingsDecis
   }
 }
 
+/** Refuses when the settings changed since the person chose them. */
 export function verifyChosenSettings(work: string, selected: SettingsDecision) {
   if (settingsHash(work) !== selected.contentHash)
     throw new CliError(
@@ -103,6 +113,10 @@ export function verifyChosenSettings(work: string, selected: SettingsDecision) {
     )
 }
 
+/**
+ * Refuses when the settings that a build uses without committing them changed since the person
+ * chose them.
+ */
 export function verifyUsedSettings(work: string, run: RunState) {
   if (run.settingsDecision?.choice !== 'use') return
   if (settingsHash(work) !== run.settingsDecision.contentHash)
@@ -113,4 +127,5 @@ export function verifyUsedSettings(work: string, run: RunState) {
     )
 }
 
+/** Whether the build uses settings that must stay out of its commit. */
 export const leavesSettingsUncommitted = (run: RunState) => run.settingsDecision?.choice === 'use'

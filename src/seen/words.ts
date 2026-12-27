@@ -32,6 +32,7 @@ const NAME: Record<Action, string> = {
   notice: 'the message',
 }
 
+/** What was seen, in words. Not seen and not known yet are two different things. */
 export function seenWords({ result, where, found, reason }: ActionSeen): string {
   const why = reason ? `, because ${reason}` : ''
   if (result === 'seen') return `Seen${where ? ` ${where}` : ''}`
@@ -44,6 +45,7 @@ export function seenWords({ result, where, found, reason }: ActionSeen): string 
 export const unusual = (seen: ActionSeen | undefined) =>
   seen && seen.result !== 'seen' ? [`${seenWords(seen)}.`] : []
 
+/** The action with what was seen after it. */
 export const seenLine = (seen: ActionSeen) => `${DID[seen.action](seen.asked)}. ${seenWords(seen)}.`
 
 /** What a report says of one change. What was as it should takes one line. */
@@ -57,6 +59,7 @@ export function seenLines(all: readonly ActionSeen[] | undefined): string[] {
   ]
 }
 
+/** Where the result was not what was asked, among several runs. */
 export const differences = (
   runs: readonly { id?: string; slug: string; seen?: RunState['seen'] | undefined }[],
 ) =>

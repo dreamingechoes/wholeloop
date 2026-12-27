@@ -15,6 +15,7 @@ import {
 import { untilCleaned } from '../shared/interrupt.js'
 import { program } from '../shared/program.js'
 
+/** Every file that is different between the two trees. The caller keeps the ones that are tests. */
 export function changedTestFiles(root: string, base: string, tree: string): string[] {
   return execFileSync(program('git'), ['diff', '--name-only', '--no-renames', '-z', base, tree], {
     cwd: root,
@@ -53,6 +54,9 @@ export function filesNamingTest(root: string, tree: string, tests: readonly stri
   }
 }
 
+/**
+ * A file as a tree has it, without touching any checkout. It throws when the tree does not have it.
+ */
 export const fileAt = (root: string, tree: string, path: string) =>
   execFileSync(program('git'), ['show', `${tree}:${path}`], {
     cwd: root,
@@ -170,6 +174,10 @@ export const onBase = <T>(
     use,
   )
 
+/**
+ * Run one check on the code of before with the tests of now. A test that passes there does not need
+ * the change.
+ */
 export async function trialOnBase(
   root: string,
   base: string,

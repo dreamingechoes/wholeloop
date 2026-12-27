@@ -5,6 +5,7 @@ import type { Trial } from './trial.js'
 
 const AGAIN = 'then wl setup --try'
 
+/** What to look at first, from what is different between this checkout and what was tried. */
 export function checkAdvice(root: string, trial: Trial): string {
   const { base, commit } = trial
   // Every build starts from the local branch, so what origin has does not reach one yet.

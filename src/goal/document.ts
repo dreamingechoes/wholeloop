@@ -12,9 +12,9 @@ import { isEmpty, parseSpec, placeholderLine, placeholderProblem } from '../plan
 import type { MetricDefinition } from '../state/events.js'
 
 export const GOAL_SECTIONS = ['Goal', 'Measure', 'Guardrails', 'Limits'] as const
-export const READS = ['on each commit', 'after each release'] as const
-export type GoalTerms = Value<typeof goalTerms>
-export type GoalRead = GoalTerms['read']
+const READS = ['on each commit', 'after each release'] as const
+type GoalTerms = Value<typeof goalTerms>
+type GoalRead = GoalTerms['read']
 
 const LINE = '- [ ] <what is true then> — checked by metric "<name>" at most <number>'
 const bindLine = (name: string) => `wl config bind metric.${name} command "<command>"`
@@ -69,6 +69,7 @@ function definitionOf(check: MetricCheck, binding: MetricBinding): MetricDefinit
   }
 }
 
+/** The terms of a goal, or null with every problem that it has. */
 export function readGoal(
   text: string,
   bindings: readonly Binding[],

@@ -18,18 +18,23 @@ export interface Queued extends Task {
 }
 
 export const QUEUE_ORDER = ['source', 'priority', 'position', 'oldest'] as const
-export type Order = (typeof QUEUE_ORDER)[number]
+type Order = (typeof QUEUE_ORDER)[number]
 /** What happens with a task that has no acceptance criteria (#546). */
 export const INCOMPLETE = ['skip', 'ask', 'propose'] as const
 export type Incomplete = (typeof INCOMPLETE)[number]
 /** Where the work of a task is, as its board can show it (#547). */
-export const CARD_STATES = ['taken', 'waiting', 'review', 'done', 'returned'] as const
+const CARD_STATES = ['taken', 'waiting', 'review', 'done', 'returned'] as const
 export type CardState = (typeof CARD_STATES)[number]
 /** `queued` puts a task that exists into the queue, which happens before any work on it (#551). */
 export const QUEUE_STATES = ['queued', ...CARD_STATES] as const
-export type QueueState = (typeof QUEUE_STATES)[number]
+type QueueState = (typeof QUEUE_STATES)[number]
 /** What happens with a task that somebody has assigned. */
 export const ASSIGNED = ['skip', 'take'] as const
+
+/**
+ * The first one goes first. A tracker with other names needs the setting, because `wl` does not
+ * guess what they mean.
+ */
 export const DEFAULT_PRIORITIES = 'urgent,high,normal,low'
 
 export interface QueueRules {
@@ -66,6 +71,10 @@ export function parseOrder(value: string): Order[] | null {
     : null
 }
 
+/**
+ * The place of a task by its priority, where a lower one goes first. Null when it has none that is
+ * known, which is not the same as the last.
+ */
 export function priorityOf({ priority }: Queued, priorities: readonly string[]): number | null {
   if (priority === undefined) return null
   const name = String(priority).trim().toLowerCase()

@@ -33,6 +33,7 @@ import { underGrant, variableLines, variablesOf } from './variables.js'
 const pathsText = ({ paths }: Pick<Policy, 'paths'>) =>
   paths.includes('.') ? 'all' : paths.join(', ')
 
+/** The policy as it is now, with what is used and what it cannot do here although it says so. */
 export function show(
   io: Io,
   root: string,
@@ -237,6 +238,10 @@ async function tryBefore(policy: Policy, io: Io, root: string, store: string) {
 
 const NOT_GRANTED = 'nothing was granted'
 
+/**
+ * `wl policy grant`. Nothing is written before the person has read the whole of it and said yes.
+ * The new one takes the place of the old one.
+ */
 export async function grant(args: string[], io: Io, root: string, store: string) {
   const { policy, summary, values } = proposedPolicy(args, io, root, store, {
     asked: () =>

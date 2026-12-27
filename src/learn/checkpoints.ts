@@ -13,6 +13,10 @@ import type { Checkpoints } from './impact.js'
 export const DAY_MS = 24 * 60 * 60 * 1000
 const blank = (): Checkpoints => ({ next: null, waitingForExposure: false, history: [] })
 
+/**
+ * The days on which a change is measured: those of its plan, or else those of the repository.
+ * Settings that cannot be read give none, because `wl check` is the one that tells it.
+ */
 export function checkpointPlan(store: string, run: RunState) {
   const name = planFile(run)
   const text = readRunFile(store, run.id, name) ?? ''
@@ -29,6 +33,10 @@ export function checkpointPlan(store: string, run: RunState) {
   }
 }
 
+/**
+ * The moment from which the days count. With a rollout it is when everybody has the change, and
+ * null until then or while its flag is somewhere else.
+ */
 export function checkpointAnchor(
   run: RunState,
   runs: readonly RunState[],
@@ -52,6 +60,7 @@ export function checkpointAnchor(
   return null
 }
 
+/** Which day comes next and whether it can be read now. The days wait for full exposure. */
 export function checkpointProgress(
   store: string,
   run: RunState,
@@ -81,6 +90,7 @@ export function checkpointProgress(
   return { next, history, waitingForExposure: false }
 }
 
+/** What a day measures: from the end of the one before, so that no hour counts twice. */
 export function checkpointWindow(
   anchor: string,
   next: NonNullable<Checkpoints['next']>,
@@ -91,8 +101,8 @@ export function checkpointWindow(
 }
 
 /**
- * The same length of time before the change as its first reading has after it, for a baseline that
- * nobody read in time (#591).
+ * The time before a change that is as long as its first reading, for a baseline that nobody read in
+ * time (#591).
  */
 export function pastWindow(
   store: string,
@@ -105,6 +115,7 @@ export function pastWindow(
   return { past: true, window: { start, end: anchor } }
 }
 
+/** The window of the day that can be read now, or nothing when none is due. */
 export function activeWindow(store: string, run: RunState, runs: readonly RunState[]) {
   const progress = checkpointProgress(store, run, runs)
   const next = progress?.next
@@ -117,6 +128,10 @@ export function activeWindow(store: string, run: RunState, runs: readonly RunSta
     : {}
 }
 
+/**
+ * Each run with its progress. It is worked out when it is read and never stored, because it changes
+ * with the clock.
+ */
 export function addCheckpointProgress(store: string, runs: RunState[]): RunState[] {
   const now = Date.now()
   return runs.map((run) => {
@@ -126,12 +141,13 @@ export function addCheckpointProgress(store: string, runs: RunState[]): RunState
 }
 
 /** One that is late says by how much, because its reading covers another moment than planned. */
-export function lateness(due: string, now = Date.now()): string {
+function lateness(due: string, now = Date.now()): string {
   const day = due.slice(0, 10)
   const late = Math.floor((now - Date.parse(due)) / DAY_MS)
   return late < 1 ? `is due ${day}` : `was due ${day}, ${late} ${late === 1 ? 'day' : 'days'} ago`
 }
 
+/** The next day in words, or null when nothing is left to measure. */
 export function checkpointStanding(progress: Checkpoints | undefined): string | null {
   if (progress?.waitingForExposure)
     return 'Waiting for an observed or declared step at full exposure.'

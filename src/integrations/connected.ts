@@ -8,8 +8,11 @@ import type { MetricDefinition } from '../state/events.js'
 
 /** One tool has another spelling in each client: server.tool, server__tool or server_tool. */
 export const toolKey = (tool: string) => tool.toLowerCase().replace(/[^a-z0-9]+/g, '_')
+
+/** The server of a bound tool, in the form in which it is compared. */
 export const serverOf = (tool: string) => toolKey(tool.split('.')[0] ?? '')
 
+/** What an adapter needs to look at the settings of its client. */
 export const contextOf = (env: NodeJS.ProcessEnv, root: string): AdapterContext => ({
   env,
   home: env.HOME || homedir(),

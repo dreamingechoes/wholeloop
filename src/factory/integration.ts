@@ -77,6 +77,11 @@ function publish(
   git(root, ['update-ref', branchRef(branch), commit, local ?? '0'.repeat(commit.length)])
 }
 
+/**
+ * The integration branch and its commit, after bringing what the default branch has. It publishes
+ * the branch when it is needed. Refuses when either side has work that the other does not know,
+ * because joining them is for a person.
+ */
 export function prepareIntegration(root: string, store: string, io: Io, grant: Policy) {
   if (!hostFor(root, io.env).integration) return ask('Factory integration needs GitHub for now.')
   const { branch, main } = target(root, grant, io.env)
@@ -101,6 +106,10 @@ export function prepareIntegration(root: string, store: string, io: Io, grant: P
   return { branch, main, commit }
 }
 
+/**
+ * Advance the integration branch to this change. The pull request, its checks, its comments and its
+ * review are read again first, and anything that does not match refuses.
+ */
 export function integrateRun(io: Io, slug: string, expected: Policy) {
   const context = loadRun(io, slug, 'wl factory')
   const { root, store, run } = context
@@ -156,6 +165,10 @@ export function integrateRun(io: Io, slug: string, expected: Policy) {
   })
 }
 
+/**
+ * The address of the draft that collects the integrated work, made or brought up to date. Undefined
+ * when nothing was integrated.
+ */
 export function integrationPullRequest(root: string, store: string, io: Io, policy: Policy) {
   if (!hostFor(root, io.env).integration) return ask('Factory integration needs GitHub for now.')
   const { branch, main } = target(root, policy, io.env)

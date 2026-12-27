@@ -30,6 +30,7 @@ function hasCase(text: string, style: string) {
   return undefined
 }
 
+/** The rules of a commit configuration that can be read without running it. */
 export function commitClauses(config: string) {
   return RULES.flatMap((name) => {
     const rule = new RegExp(
@@ -39,6 +40,10 @@ export function commitClauses(config: string) {
   })
 }
 
+/**
+ * What a subject breaks, with the rule and its file, or null. Without rules in the repository it
+ * has to be a Conventional Commit.
+ */
 export function commitProblem(
   root: string,
   header: string,

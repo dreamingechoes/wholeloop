@@ -8,6 +8,7 @@ export type Observation = { name: string; value: string }[]
 const result = (value: boolean | null) =>
   value === null ? 'unverified' : value ? 'met' : 'not met'
 
+/** What a person sees when they decide about a rollout. */
 export function rolloutObservation(state: RolloutState): Observation {
   return [
     {
@@ -25,6 +26,7 @@ export function rolloutObservation(state: RolloutState): Observation {
   ]
 }
 
+/** What they see when they decide whether a change helped. */
 export function learnObservation(
   impact: readonly ImpactRow[],
   success: readonly CriterionResult[],
@@ -55,6 +57,7 @@ export function learnObservation(
   ]
 }
 
+/** What a person sees when they decide on one day of measuring, with its dates. */
 export const checkpointObservation = (checkpoint: Checkpoint): Observation => [
   {
     name: 'checkpoint window',
@@ -63,6 +66,10 @@ export const checkpointObservation = (checkpoint: Checkpoint): Observation => [
   ...learnObservation(checkpoint.impact, checkpoint.success),
 ]
 
+/**
+ * What identifies what they saw. The order of the rows does not count, and neither does when they
+ * were read.
+ */
 export function decisionFingerprint(evidence: Observation): string {
   const rows = [...evidence].sort(
     (a, b) => a.name.localeCompare(b.name) || a.value.localeCompare(b.value),
@@ -72,6 +79,7 @@ export function decisionFingerprint(evidence: Observation): string {
     .digest('hex')
 }
 
+/** The first thing that is different between two of them, in words, or undefined. */
 export function observationChange(before: Observation, after: Observation): string | undefined {
   if (decisionFingerprint(before) === decisionFingerprint(after)) return undefined
   const old = new Map(before.map((row) => [row.name, row.value]))
@@ -82,6 +90,7 @@ export function observationChange(before: Observation, after: Observation): stri
   return removed ? `${removed.name} is no longer shown` : 'the recorded evidence changed'
 }
 
+/** What an event showed to the person, or undefined when it showed nothing to decide. */
 export function observedDecisionState(event: RunEvent): Observation | undefined {
   if (event.type === 'build.settings-requested')
     return [{ name: 'uncommitted settings', value: event.hash }]

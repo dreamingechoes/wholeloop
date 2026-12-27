@@ -1,3 +1,5 @@
+// A slice of an initiative is not measured alone. Its learn step only closes it, because the numbers
+// belong to the whole.
 import { skillInvoker } from '../agent/skill.js'
 import type { loadRun } from '../build/context.js'
 import { chainOn } from '../check/chosen.js'
@@ -8,6 +10,10 @@ import { printJson } from '../shared/output.js'
 import type { RunState } from '../state/run-state.js'
 import { appendEvent } from '../state/store.js'
 
+/**
+ * Close a slice that is measured with its whole initiative, and say where that goes on. Doing it
+ * twice records it once.
+ */
 export function completeSlice(
   { root, store, run }: ReturnType<typeof loadRun>,
   owner: RunState,

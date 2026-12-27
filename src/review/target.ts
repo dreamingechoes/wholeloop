@@ -30,6 +30,11 @@ function requireCommit(root: string, hash: string, fetch: string) {
     refuse(`Could not fetch the pinned commit ${hash}.`)
   return hash
 }
+
+/**
+ * The two commits to compare. A pull request wins over a branch of the same name. Refuses one of
+ * another repository.
+ */
 export function reviewTarget(root: string, env: NodeJS.ProcessEnv, target: string) {
   const isPull = /^\d+$/.test(target) || /^https?:\/\//i.test(target)
   if (target.startsWith('-')) refuse('Name a pull request or branch.')
@@ -73,6 +78,10 @@ export function reviewTarget(root: string, env: NodeJS.ProcessEnv, target: strin
   }
 }
 
+/**
+ * The description of a pull request with the tasks that it links. A link that cannot be read is
+ * named, and one of another repository is not opened.
+ */
 export function pullIntent(root: string, env: NodeJS.ProcessEnv, pull: HostPull) {
   const body = pull.body ?? ''
   const linked = [
@@ -144,12 +153,15 @@ function gitText(root: string, args: string[]) {
     maxBuffer: 16 * 1024 * 1024,
   })
 }
+
+/** The change between two commits. It runs no program that the settings of Git could name. */
 export function reviewDiff(root: string, base: string, head: string) {
   return gitText(root, ['diff', '--no-ext-diff', '--no-textconv', base, head])
 }
+
 /**
  * Whether a line belongs to what changed: a changed line of the file as it is now, or one of the
- * three around it that the diff shows. A line of a deleted file counts as well.
+ * three next to it that the diff shows. A line of a deleted file counts as well.
  */
 export function lineInHunks(root: string, base: string, head: string, file: string, line: number) {
   const diff = gitText(root, [
@@ -159,7 +171,8 @@ export function lineInHunks(root: string, base: string, head: string, file: stri
   ])
   return inHunks(diff, line)
 }
-/** The same for the text of a diff of one file. */
+
+/** Whether a line belongs to what changed, in the text of a diff of one file. */
 export function inHunks(diff: string, line: number) {
   const deleted = /^\+\+\+ \/dev\/null$/m.test(diff)
   return [...diff.matchAll(/^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/gm)].some((hunk) => {

@@ -49,6 +49,10 @@ export function fallbackClient(env: NodeJS.ProcessEnv) {
     : { client: DEFAULT_ADAPTER.id, from: 'the default client' }
 }
 
+/**
+ * Which client and model each step would use now, with where each one comes from. It does not look
+ * at whether they are installed.
+ */
 export function currentChoices(
   root: string | null,
   store: string,
@@ -63,8 +67,11 @@ export function currentChoices(
   })
 }
 
+/** The same as `reviewMode`, for whoever has not read the settings yet. */
 export const reviewModeOf = (root: string | null, store: string) =>
   reviewMode(root ? readConfig(root) : null, readUserConfig(store))
+
+/** Whether a run reviews its builds, in any of the two ways. */
 export const reviewsOn = (root: string | null, store: string) => reviewModeOf(root, store) !== 'off'
 
 export interface AnglePlan {
@@ -384,12 +391,16 @@ export function reserveChoices(
   }
 }
 
+/** The two models of the reserved checks with their settings, to say which one is missing. */
 export const reserveNeeds = ({ writer, reader }: ReserveChoices) => [
   { name: 'writer of the reserved checks', setting: 'reserve', choice: writer },
   { name: 'second look at the reserved checks', setting: 'review-refute', choice: reader },
 ]
 
-/** What can build a task of these difficulties. One can move up, so the levels above them count too. */
+/**
+ * What can build a task of the given difficulties. One can move up, so the levels above them count
+ * too.
+ */
 export function buildersOf<C extends Choice>(
   { build, levels }: Pick<StepChoices<C>, 'build' | 'levels'>,
   covered: readonly Level[],
@@ -400,14 +411,20 @@ export function buildersOf<C extends Choice>(
   )
 }
 
+/** Whether another model argues against each decision before the person takes it. */
 export const asksAgainst = (root: string, store: string) =>
   [readConfig(root), readUserConfig(store)]
     .map((layer) => layer && settingIn(layer, 'decision-against'))
     .find((value) => value !== undefined) === 'on'
 
+/** Whether somebody checks the findings of a brief before it is used. */
 export const checksResearch = (root: string | null, store: string) =>
   verifyResearchOn(root ? readConfig(root) : null, readUserConfig(store))
 
+/**
+ * The adapter of a client. Refuses one that does not exist, and one of another program that failed
+ * its tests.
+ */
 export function clientAdapter(client: string, usage: string): ClientAdapter {
   const failure = clientModules().find((module) => module.id === client && !module.loaded)
   if (failure)
@@ -428,7 +445,7 @@ type StepChoices<C extends Choice> = Partial<Record<ModelStep, C>> & {
   levels?: Record<OwnLevel, C>
 }
 /** What the build can be: a level once the plan has it, and whether it can move up from there. */
-export interface BuildLevels {
+interface BuildLevels {
   level?: Level
   escalate: boolean
 }
@@ -455,8 +472,8 @@ export function neededChoices<C extends Choice>(
 }
 
 /**
- * The same for a run that reviews from several angles. The angles take the place of the one reviewer,
- * who would not work at all.
+ * Every choice that a run can come to use when it reviews from several angles. The angles take the
+ * place of the one reviewer, who would not work at all.
  */
 export const withAngles = <C extends Choice>(
   needed: { name: string; setting: string; choice: C }[],
@@ -466,7 +483,10 @@ export const withAngles = <C extends Choice>(
     ? [...needed.filter(({ setting }) => setting !== 'review'), ...angleNeeds(plan)]
     : needed
 
-/** Whether a model exists is only known by its client, so this can only look for the client. */
+/**
+ * Refuses when a client that a turn needs is not there. It cannot look for the model, because only
+ * the client knows whether that exists.
+ */
 export function requireClients(
   needed: readonly { name: string; setting: string; choice: Choice }[],
   env: NodeJS.ProcessEnv,

@@ -52,7 +52,10 @@ export function rememberTests(
   writeRepositoryState(store, 'base-tests', root, [{ tree, tests }, ...others].slice(0, KEPT))
 }
 
-/** Copied into the run, because other bases take its place while the build goes on. */
+/**
+ * Keeps in the run which tests its base had, because the results of other bases take their place
+ * while the build goes on.
+ */
 export function keepTestsOfBase(store: string, root: string, run: RunState, tree: string): void {
   const own = known(store, root).find((one) => one.tree === tree)
   if (own) writeRunFile(store, run.id, FILE, `${JSON.stringify(own)}\n`)
@@ -114,12 +117,16 @@ function ownSetting({
     : [{ path: CONFIG_PATH, reason: 'rewritten-files has another value' }]
 }
 
-export interface HowChecked {
+interface HowChecked {
   altered: Altered[]
   /** Adds the tests that ran on the base and do not run now, once the checks said which ones ran. */
   withTests: (checks: readonly CheckOutcome[]) => Altered[]
 }
 
+/**
+ * What this change alters of its own checks. The tests that no longer run are only known after the
+ * checks, so `withTests` completes the answer then.
+ */
 export function howChecked(
   { store, root, run, work }: Pick<RunContext, 'store' | 'root' | 'run' | 'work'>,
   tree: string,

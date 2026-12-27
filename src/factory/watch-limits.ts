@@ -35,6 +35,7 @@ export function ending({ store, root, clock, pinned }: Watch): Ending | undefine
   return undefined
 }
 
+/** Why nothing more can start today, or undefined. */
 export function spentDay({ store, io }: Watch, current: Policy, now: number) {
   const limit = budgetProblem(current, usageFor(current, store, io.env, undefined, now), true)
   return limit ? `${limit} Work resumes at ${iso(nextUtcDay(now))}.` : undefined

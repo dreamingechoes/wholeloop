@@ -34,6 +34,11 @@ import { syncPlanFile } from './work-files.js'
 export type HeadlessStep = Value<typeof headlessStep>
 /** The review runs with limits of its own, and is recorded as part of the build step. */
 export type RunStep = HeadlessStep | 'review'
+
+/**
+ * The variable that tells a command that a turn started it, and which step that is. What a turn may
+ * do depends on it, so `wl` sets it and nobody else.
+ */
 export const STEP = 'WHOLELOOP_HEADLESS_STEP'
 /** The check of a brief that a command records its results for (#456). */
 export const CHECK = 'WHOLELOOP_HEADLESS_CHECK'
@@ -47,8 +52,8 @@ export const AGAINST = 'against'
 /** What writes the checks that a builder does not see, or reads them after it (#684). */
 export const RESERVE = 'reserve'
 export const REPLY = 'WHOLELOOP_HEADLESS_REPLY'
-export const TOKENS = 'WHOLELOOP_HEADLESS_TOKENS'
-export const SECONDS = 'WHOLELOOP_HEADLESS_SECONDS'
+const TOKENS = 'WHOLELOOP_HEADLESS_TOKENS'
+const SECONDS = 'WHOLELOOP_HEADLESS_SECONDS'
 
 /** The caller's environment without its own client session, which no step may act for. */
 export function withoutSessions(own: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
@@ -177,6 +182,11 @@ export function openCase(io: Io, slug: string | undefined) {
   return run?.repo === root && run.slug === slug && own?.working ? { root, store, run, own } : null
 }
 
+/**
+ * Refuses what a turn without a person must not do: another run, another step, an answer or a
+ * permission. Each command goes through it before it starts. In a terminal of a person it does
+ * nothing.
+ */
 export function guardHeadless(
   command: string,
   args: string[],
@@ -337,6 +347,10 @@ export function guardHeadless(
   if (plan && assigned) syncPlanFile(linkedSpec(checkout, run.slug), specPath(root, run.slug))
 }
 
+/**
+ * Write down why `wl` refused something inside a turn, because the client may never show it to
+ * anybody.
+ */
 export function recordHeadlessRefusal(io: Io, error: CliError) {
   const step = io.env[STEP]
   if (
@@ -379,6 +393,10 @@ export function answeredHeadless(
   )
 }
 
+/**
+ * The answer of the person to exactly this spec or this result, or a refusal. What the turn says
+ * about it does not count.
+ */
 export function requireHeadlessReply(...asked: Parameters<typeof answeredHeadless>) {
   const step = asked[4] ?? 'plan'
   if (!answeredHeadless(...asked))

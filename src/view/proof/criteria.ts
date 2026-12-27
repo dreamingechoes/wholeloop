@@ -50,6 +50,7 @@ function resultText(result: CriterionResult, proofs: { whole: string }[]): strin
   )
 }
 
+/** Each criterion with how it is known to hold. */
 export function criteriaOf(run: RunState, spec: string): ProofCriterion[] {
   return criterionLines(spec).map((line): ProofCriterion => {
     const text = parseCriterion(line)?.text ?? line

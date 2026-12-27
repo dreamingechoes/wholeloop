@@ -38,6 +38,10 @@ type UnmatchedSchema<N extends OutputName, P> = N extends unknown
     : N
   : never
 
+/**
+ * Print one object for a script. The compiler refuses a field that the published contract does not
+ * have, so an output cannot change without its schema.
+ */
 export function printJson<N extends OutputName, P extends NoInfer<OutputPayload<N>>>(
   io: Io,
   schema: N,

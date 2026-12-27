@@ -52,7 +52,7 @@ export interface HeadlessTraceContext {
   roots: readonly string[]
 }
 
-export interface HeadlessRequest {
+interface HeadlessRequest {
   prompt: string
   session?: string
   model?: string
@@ -449,4 +449,4 @@ export interface SessionEntry {
 
 ---
 
-[← Add a code host](code-host.md) · [All the pages](../README.md) · [Write documentation →](../contributing/documentation.md)
+[← Add a code host](code-host.md) · [All the pages](../README.md) · [Find your way in the code →](../contributing/code.md)

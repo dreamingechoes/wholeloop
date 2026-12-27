@@ -67,6 +67,10 @@ const visualPath = (path: string) =>
 const writingPath = (path: string) =>
   /(?:^|\/)(?:content|posts?|articles?|blog|editorial|docs)(?:\/|$)|\.(?:md|mdx)$/i.test(path)
 
+/**
+ * What a change is about. The files that it touches say it better than its description, so the
+ * words count only when there are no files.
+ */
 export function changeScope(description: string, actualPaths?: readonly string[]) {
   const sections = ['Goal', 'Context', 'Acceptance criteria', 'Changes', 'Scope'].flatMap(
     (heading) => markdownSection(description, heading) ?? [],
@@ -85,6 +89,11 @@ export function changeScope(description: string, actualPaths?: readonly string[]
 }
 
 type Scope = ReturnType<typeof changeScope>
+
+/**
+ * Whether a skill or an agent of the repository is for this change. One that names paths needs one
+ * of them.
+ */
 export function matchesRule(rule: RepositoryRule, scope: Scope, step?: RuleStep): boolean {
   if (!rule.description) return false
   const declared = pathsIn(rule.description)
@@ -112,6 +121,7 @@ export function matchesRule(rule: RepositoryRule, scope: Scope, step?: RuleStep)
   )
 }
 
+/** Whether a document helps in this step of this change. */
 export function relevantKnowledge(rule: RepositoryRule, scope: Scope, step: RuleStep) {
   if (isAgent(rule)) return matchesRule(rule, scope, step)
   return (
@@ -123,6 +133,7 @@ export function relevantKnowledge(rule: RepositoryRule, scope: Scope, step: Rule
   )
 }
 
+/** The files of a change, or undefined when Git cannot say, which is not the same as none. */
 export function changedRulePaths(
   root: string,
   base: string | null,

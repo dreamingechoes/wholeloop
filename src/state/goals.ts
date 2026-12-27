@@ -61,7 +61,7 @@ export interface GoalState {
   updatedAt: string
 }
 
-export function projectGoal(events: readonly RunEvent[]): GoalState | null {
+function projectGoal(events: readonly RunEvent[]): GoalState | null {
   const [first] = events
   if (first?.type !== 'goal.started') return null
   const state: GoalState = {
@@ -142,5 +142,6 @@ export function listGoals(store: string, repo?: string): GoalState[] {
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
 }
 
+/** The goal with this name in this repository, or null. */
 export const findGoal = (store: string, repo: string, slug: string): GoalState | null =>
   listGoals(store, repo).find((goal) => goal.slug === slug) ?? null

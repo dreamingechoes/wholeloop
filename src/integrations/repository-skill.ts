@@ -18,6 +18,10 @@ export type Preparation = Value<typeof preparation>
 
 type Scope = { root: string; store: string; run: Pick<RunState, 'id' | 'slug'> }
 
+/**
+ * What to ask of a skill of the repository, or null when the binding has none or the skill is not
+ * there.
+ */
 export function skillHandoffFor(
   scope: Scope,
   binding: Binding | undefined,
@@ -43,6 +47,7 @@ export function draftText(scope: Scope, file: string): string | null {
   return lstatSync(file, { throwIfNoEntry: false })?.isFile() ? readFileSync(file, 'utf8') : null
 }
 
+/** What a skill of the repository is asked to do, for the session that has to follow it. */
 export function handoffLines(handoff: SkillHandoff): string[] {
   return [
     `Use repository skill ${handoff.skill} for ${handoff.point}. Read ${handoff.instructions}.`,
@@ -50,6 +55,10 @@ export function handoffLines(handoff: SkillHandoff): string[] {
   ]
 }
 
+/**
+ * What to ask the skills of the repository for each of the given points. Bindings that cannot be
+ * read give none, because others tell that problem.
+ */
 export function repositoryHandoffs(
   scope: Scope,
   points: readonly string[],
@@ -74,6 +83,7 @@ export function repositoryHandoffs(
   )
 }
 
+/** The last draft that was recorded for it, which can be older than its file. */
 export function recordedPreparation(scope: Scope, handoff: SkillHandoff): Preparation | undefined {
   const event = [...readRun(scope.store, scope.run.id)]
     .reverse()
@@ -87,6 +97,7 @@ export function recordedPreparation(scope: Scope, handoff: SkillHandoff): Prepar
   return event?.type === 'integration.prepared' ? event.preparation : undefined
 }
 
+/** The draft when it is still as it was recorded, or how to prepare it. */
 export function preparationLines(scope: Scope, handoff: SkillHandoff): string[] {
   const prepared = recordedPreparation(scope, handoff)
   const draft = prepared ? draftText(scope, prepared.file) : null

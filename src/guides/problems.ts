@@ -12,10 +12,11 @@ import {
 } from './files.js'
 
 /** Every name that a setting can use, with the ones that come with wl first. */
-export const namesOf = ({ repository, user }: Guides) => [
+const namesOf = ({ repository, user }: Guides) => [
   ...new Set([...Object.keys(BUILT_IN), ...repository.keys(), ...user.keys()]),
 ]
 
+/** Why a name is not a guide, with the nearest one, or undefined when it is. */
 export const missing = (guides: Guides, name: string) =>
   guideNamed(guides, name) || Object.hasOwn(BUILT_IN, name)
     ? undefined

@@ -101,6 +101,10 @@ export function changedRequest(
 export const MEASURES_NEXT =
   'copy the Measurement plan section of the tracker item into the spec, with its table and its Checkpoints line. Only a baseline can change.'
 
+/**
+ * What to restore in the spec when it lost how its task says that it will be measured. Empty when
+ * nothing was lost.
+ */
 export function changedMeasuresLines(changed: readonly string[]): string[] {
   if (!changed.length) return []
   return [
@@ -146,6 +150,10 @@ export function unaskedChecks(
     .filter((line) => byPerson(line) && !asked.has(normalized(line)))
 }
 
+/**
+ * The criteria that the spec leaves to the person and the task did not. A policy could otherwise be
+ * stopped by a question that nobody asked.
+ */
 export function unaskedCheckLines(lines: readonly string[]): string[] {
   if (!lines.length) return []
   return [
@@ -155,6 +163,7 @@ export function unaskedCheckLines(lines: readonly string[]): string[] {
   ]
 }
 
+/** The criteria of the task that are not word for word in the spec. Empty when all are. */
 export function changedCriteriaLines(changed: readonly string[]): string[] {
   if (!changed.length) return []
   return [

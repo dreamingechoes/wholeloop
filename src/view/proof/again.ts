@@ -64,6 +64,10 @@ function repeated(criterion: ProofCriterion, report: CheckReport): Repeated {
   }
 }
 
+/**
+ * Run the checks of that commit in a checkout of its own, after `agree` showed them. The files of
+ * the person are not touched.
+ */
 export async function checkAgain(
   root: string,
   proof: Proof,

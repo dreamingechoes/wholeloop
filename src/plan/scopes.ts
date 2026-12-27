@@ -16,8 +16,8 @@ import {
 } from './prd-fields.js'
 import { placeholderLine, placeholderProblem, type Spec } from './spec.js'
 
-export const MIN_SCOPES = 2
-export const MAX_SCOPES = 4
+const MIN_SCOPES = 2
+const MAX_SCOPES = 4
 /** Fewer slices than an initiative needs, because a part can be one change. */
 const MAX_SCOPE_SLICES = 7
 
@@ -134,7 +134,7 @@ export function scopePrd({ scope, sections }: ScopePlan, spec: Spec): string {
 }
 
 /** Every scope that has to be finished before this one starts, also through another. */
-export function earlierScopes(scopes: readonly Pick<Scope, 'slug' | 'after'>[], slug: string) {
+function earlierScopes(scopes: readonly Pick<Scope, 'slug' | 'after'>[], slug: string) {
   const earlier = new Set<string>()
   const visit = (name: string) => {
     for (const before of scopes.find((scope) => scope.slug === name)?.after ?? [])

@@ -17,7 +17,7 @@ const tried = ({ phase, buildStartedAt, goalOf }: RunState) =>
   phase !== 'dropped' || buildStartedAt !== null || goalOf?.policy !== undefined
 
 /** The first numbers that were read after a release. Later ones can be from other changes. */
-export const releasedRows = (run: RunState): readonly ImpactRow[] | undefined =>
+const releasedRows = (run: RunState): readonly ImpactRow[] | undefined =>
   run.checkpoints?.history[0]?.impact ?? run.impact
 
 /** A relative target of the goal looks at its first number, and not at the one before this change. */
@@ -55,7 +55,7 @@ const NOT_PROPOSED = {
 }
 
 /** Why the change of a measured attempt goes no further. */
-export function notProposed(run: RunState, gain?: string): string {
+function notProposed(run: RunState, gain?: string): string {
   const measured = run.lastCheck?.goal
   if (!measured) return 'not proposed'
   const { result, broken = [] } = measured
@@ -98,7 +98,7 @@ function onCommit(run: RunState, gain: string): Outcome {
 }
 
 /** The build has no attempts left, whether or not somebody recorded that this ends it. */
-export const usedUp = (run: RunState): boolean =>
+const usedUp = (run: RunState): boolean =>
   run.phase === 'dropped' ||
   run.phase === 'blocked' ||
   (run.phase === 'building' && run.limit !== null && run.attempts >= run.limit)

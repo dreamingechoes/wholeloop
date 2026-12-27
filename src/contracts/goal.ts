@@ -69,7 +69,11 @@ export const goalLink = object({ run: string, slug: string })
 /** The same for the plan that starts it, with the policy that did when it was the factory (#606). */
 const origin = { run: string, slug: string, policy: optional(string) }
 export const goalOrigin = object(origin)
-/** The same in the state of a run, with the moment it started. */
+
+/**
+ * The goal that a run is an attempt of, as the state of the run keeps it, with the moment it
+ * started.
+ */
 export const goalRun = object({ ...origin, at: string })
 export const goalResult = oneOf('gain', 'no gain', 'worse', 'guardrail')
 export const goalMeasured = object({

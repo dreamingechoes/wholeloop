@@ -15,12 +15,16 @@ import { findRun } from '../state/runs.js'
 import { appendEvent, readRun, writeRunFile } from '../state/store.js'
 import { workFolder } from '../workspace/paths.js'
 
-export const OUTCOME_FILE = 'outcome.md'
-export const NOT_BUILT = 'Not built with wl: no criteria, checks or approval were recorded.'
+const OUTCOME_FILE = 'outcome.md'
+const NOT_BUILT = 'Not built with wl: no criteria, checks or approval were recorded.'
 /** The checks of a branch did run, so only the rest is missing (#592). */
 export const NO_CRITERIA = 'Not built with wl: no acceptance criteria or approval were recorded.'
+
+/** What `wl` does not know about such a change, said wherever it is shown. */
 export const notBuilt = ({ outside }: Pick<RunState, 'outside'>) =>
   outside?.branch ? NO_CRITERIA : NOT_BUILT
+
+/** Where the document of work that wl did not build is. */
 export const outcomePath = (root: string, slug: string) =>
   join(workFolder(root, slug), OUTCOME_FILE)
 

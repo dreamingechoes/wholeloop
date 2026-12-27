@@ -8,6 +8,7 @@ const itemOf = (initiative: RunState | undefined, name: string | undefined) =>
 export const publishedIssue = (initiative: RunState | undefined, name: string | undefined) =>
   itemOf(initiative, name)?.number ?? null
 
+/** The line that a pull request has for that issue, or undefined when it has none. */
 export function publishedReference(run: RunState, runs: readonly RunState[]): string | undefined {
   const initiative = runs.find(({ id }) => id === run.partOf?.run)
   const item = itemOf(initiative, run.sliceSlug ?? run.slug)

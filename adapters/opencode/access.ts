@@ -7,6 +7,7 @@ const ACTION = 'external_directory'
 const rule = (folder: string) =>
   JSON.stringify({ action: ACTION, resource: `${folder}/*`, effect: 'allow' })
 
+/** How this client is let into a folder, in the two forms that its settings have had. */
 export const access = (settings: FolderAccess['files']): FolderAccess => ({
   files: settings,
   lines: (folder) => [`{ "permissions": [${rule(folder)}] }`],

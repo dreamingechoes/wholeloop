@@ -17,7 +17,7 @@ import {
 } from './sources.js'
 
 type Granted = NonNullable<Policy['signals']>[number]
-export type Use = Value<typeof signalUse>
+type Use = Value<typeof signalUse>
 const WEEK = 7 * 86_400_000
 const OVER = ['dropped', 'closed', 'released', 'learned', 'done']
 
@@ -41,6 +41,10 @@ const unfinished = (place: Place, name: string): RunState[] => {
   )
 }
 
+/**
+ * How much of a granted source is used. When its command or its rules changed it stops, because the
+ * person did not see those.
+ */
 export function signalUseOf(
   place: Place,
   { source, command, limit = 0 }: Granted,
@@ -70,7 +74,10 @@ export function signalUseOf(
 const roomIn = ({ limit, started, waiting, stopped }: Use) =>
   stopped ? 0 : Math.max(0, limit - Math.max(started, waiting))
 
-/** The same, after the host said which drafts were already merged or closed, if that matters. */
+/**
+ * How much of a granted source is used, after the host said which drafts were already merged or
+ * closed, if that matters.
+ */
 export function placesIn(place: Place, granted: Granted, env: NodeJS.ProcessEnv, now: number) {
   const use = signalUseOf(place, granted, now)
   if (roomIn(use) || use.stopped || use.started >= use.limit) return roomIn(use)
@@ -81,6 +88,7 @@ export function placesIn(place: Place, granted: Granted, env: NodeJS.ProcessEnv,
   return roomIn({ ...use, waiting: open.length })
 }
 
+/** How much of a granted source is used, in one sentence. */
 export const signalUseLine = (
   { source, limit, started, waiting, stopped }: Use,
   minutes: string | number | boolean,
@@ -98,7 +106,7 @@ const startable = (place: Place, source: Source, env: NodeJS.ProcessEnv, now: nu
     ({ slug, ended }) => !slug && !ended,
   )
 
-export interface SignalWork {
+interface SignalWork {
   source: string
   id: string
   title: string

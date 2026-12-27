@@ -53,6 +53,7 @@ function holder(root: string, slug: string): string {
   return keepsInRepository(root) ? repository : project
 }
 
+/** The folder of one piece of work. It can be missing: this only says where it is. */
 export const workFolder = (root: string, slug: string) => join(holder(root, slug), slug)
 
 /** Creates the folder that holds a slug, and the slug's own inside it. */
@@ -65,12 +66,7 @@ export function openWorkFolder(root: string, slug: string): string {
   return folder
 }
 
-/** Every folder that can hold work of a repository, the one for new work first. */
-export function workHolders(root: string): string[] {
-  const folders = [inProject(root), inRepository(root)]
-  return keepsInRepository(root) ? folders.reverse() : folders
-}
-
+/** Where the spec of a slug is. It can be missing. */
 export const specPath = (root: string, slug: string) => join(workFolder(root, slug), 'spec.md')
 
 /** The spec as a build checkout reaches it, through its link to the work folder. */

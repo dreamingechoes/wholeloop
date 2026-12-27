@@ -87,6 +87,7 @@ export function record(rolling: Rolling, next: RolloutState, decided = false) {
   writeReleaseSection(store, run.id, run.slug, BOARD_NOTES, boardNotes(run.board))
 }
 
+/** Print it with what the skills of the repository have to prepare. */
 export function show(rolling: Rolling, next: RolloutState) {
   const { io, json, context, decision, errors } = rolling
   const { run } = context
@@ -115,6 +116,7 @@ export function show(rolling: Rolling, next: RolloutState) {
   )
 }
 
+/** Record how the rollout is and then print it. */
 export function finish(rolling: Rolling, next: RolloutState) {
   record(rolling, next, Boolean(rolling.heard))
   return show(rolling, next)

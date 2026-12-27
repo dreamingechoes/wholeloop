@@ -24,6 +24,10 @@ const LABELS: Record<string, Topic> = {
   'commit cadence': 'commit cadence',
 }
 
+/**
+ * The settings that a document writes in the exact form that `wl` reads. Prose, examples and
+ * comments declare nothing.
+ */
 export function declarations(text: string) {
   const found = new Map<Topic, string>()
   let fence = ''
@@ -80,6 +84,7 @@ const configured = (
     : undefined
 }
 
+/** The sources that say something else than the chosen one. */
 export function conflictsFor(
   rule: string,
   chosen: Declaration,
@@ -93,6 +98,10 @@ export function conflictsFor(
   )
 }
 
+/**
+ * Which value counts for each setting, and over which others. A document can ask for more approvals
+ * than the person's settings, and never for fewer.
+ */
 export function resolveRules(
   root: string,
   env: NodeJS.ProcessEnv,
@@ -148,6 +157,7 @@ export function resolveRules(
   }
 }
 
+/** One conflict in words, with both files. */
 export function conflictLine({ rule, chosen, other, reason }: RuleConflict): string {
   return `Rule conflict for ${rule}: ${chosen.file} (${chosen.value}) takes precedence over ${other.file} (${other.value}) by ${reason}.`
 }

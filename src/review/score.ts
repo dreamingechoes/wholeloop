@@ -5,8 +5,12 @@ import type { Value } from '../contracts/schema.js'
 
 export type AngleReview = Value<typeof angleReview>
 export type AngleFinding = Value<typeof angleFinding>
-export type ReviewResult = Value<typeof reviewResult>
+type ReviewResult = Value<typeof reviewResult>
 
+/**
+ * How much a finding matters, from more to less. A minor one takes no points, so it never holds a
+ * change back.
+ */
 export const LEVELS = ['serious', 'important', 'minor'] as const
 const TAKES = { serious: 5, important: 2, minor: 0 } as const
 
@@ -18,6 +22,7 @@ export const challenged = (findings: readonly AngleFinding[]) =>
 export const standing = (findings: readonly AngleFinding[]) =>
   challenged(findings).filter(({ verdict }) => verdict !== 'refuted')
 
+/** The problems that the second reviewer has not judged yet. */
 export const unanswered = ({ findings }: Pick<AngleReview, 'findings'>) =>
   challenged(findings).filter(({ verdict }) => !verdict)
 
@@ -29,6 +34,10 @@ export const answered = (angle: Pick<AngleReview, 'read' | 'findings'>) =>
 export const silentOf = (angles: readonly AngleReview[]) =>
   angles.filter((angle) => !answered(angle) && !(angle.waits && !angle.turns.length))
 
+/**
+ * The number of one question, or null while it has no whole answer. Only what stands takes points
+ * away.
+ */
 export const scoreOf = (angle: Pick<AngleReview, 'read' | 'findings'>): number | null =>
   answered(angle)
     ? Math.max(
@@ -37,6 +46,10 @@ export const scoreOf = (angle: Pick<AngleReview, 'read' | 'findings'>): number |
       )
     : null
 
+/**
+ * The result of every question, with the findings in order of weight and a count of what was left
+ * out.
+ */
 export function resultOf(angles: readonly AngleReview[]): ReviewResult {
   const all = angles.flatMap(({ findings }) => findings)
   const late = all.filter((finding) => finding.late).length

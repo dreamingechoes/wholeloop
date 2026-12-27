@@ -8,6 +8,10 @@ const slugs = (slices: readonly Slice[]) => slices.map((slice) => slice.slug)
 const sameSlugs = (before: readonly string[], after: readonly string[]) =>
   before.length === after.length && before.every((slug) => after.includes(slug))
 
+/**
+ * Why an approved initiative cannot change in this way, or an empty list. What was started keeps
+ * its order and what it needs.
+ */
 export function revisionProblems(
   initiative: RunState,
   revised: Slice[],
@@ -120,6 +124,10 @@ export function scopeChanges(
   return Object.values(changes).some((list) => list.length) ? changes : null
 }
 
+/**
+ * What a new version adds, removes and moves. A slice counts as moved only against the ones that
+ * both versions have.
+ */
 export function sliceChanges(before: Slice[], revised: Slice[]) {
   const previous = slugs(before)
   const next = slugs(revised)

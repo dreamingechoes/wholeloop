@@ -155,7 +155,7 @@ async function read(place: Place, io: Io, name: string | undefined, now: number)
   }
 }
 
-export const sentLine = ({ source, id, url, queued }: Sent) =>
+const sentLine = ({ source, id, url, queued }: Sent) =>
   queued
     ? `Put the task of ${id} of ${source} in the queue${url ? `: ${url}` : '.'}`
     : `Created the task of ${id} of ${source}: ${url}`

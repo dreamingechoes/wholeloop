@@ -62,6 +62,9 @@ const OTHER: Record<string, string> = {
   workflows: 'a workflow of the organization',
 }
 
+/**
+ * What GitHub asks for before a merge, how a pull request stands against it, and the merge itself.
+ */
 export function githubMerge(
   call: Call,
   link: () => string | null,

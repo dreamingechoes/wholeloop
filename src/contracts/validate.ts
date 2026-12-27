@@ -1,10 +1,15 @@
 // Validate the contract vocabulary at the store boundary, before projection can use an event.
 import type { Schema, Value } from './schema.js'
 
+/** The same answer as `valid`, and TypeScript knows the type of the value after it. */
 export function matches<const S extends Schema>(schema: S, value: unknown): value is Value<S> {
   return valid(schema, value)
 }
 
+/**
+ * Whether a value read from outside follows a contract. It says no without the reason, never
+ * throws, and refuses a field that the contract does not name.
+ */
 export function valid(schema: Schema, value: unknown): boolean {
   if ('const' in schema) return value === schema.const
   if ('enum' in schema) return schema.enum.some((item) => item === value)

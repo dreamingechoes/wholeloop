@@ -37,6 +37,11 @@ import { proposalProblem } from './proposal.js'
 import { reservedProblem, reservedProof } from './reserved.js'
 
 const MINIMUM: Record<Point, number> = { spec: 0, result: 1, ready: 3, integrate: 4 }
+
+/**
+ * Whether a decision comes from the policy. Refuses any other name, so that nobody signs for the
+ * person.
+ */
 export function actor(value: string | undefined) {
   if (value !== undefined && value !== 'policy')
     ask('Use --by policy only for a delegated decision.')
@@ -93,6 +98,10 @@ export function personDecides(root: string, io: Io, since = 0, kept = 'nothing w
   return ask('This authorization needs the person’s recorded answer or their own terminal.')
 }
 
+/**
+ * The policy, when it can decide this now, or a refusal with what is missing. Every delegated
+ * decision starts here, and it reads the grant again each time.
+ */
 export function authorize(context: RunContext, io: Io, point: Point | 'draft' | 'build') {
   const { root, run, store, work } = context
   const policy = policyForRun(activePolicy(store, root), run)
@@ -116,6 +125,8 @@ export function authorize(context: RunContext, io: Io, point: Point | 'draft' | 
 }
 
 type Evidence = Pick<PolicyDecision, 'evidence' | 'angles'>
+
+/** The record of a decision, which says that a policy took it and never a person. */
 export const proof = (policy: Policy, point: Point, given: Evidence): PolicyDecision => ({
   id: policy.id,
   point,
@@ -123,6 +134,10 @@ export const proof = (policy: Policy, point: Point, given: Evidence): PolicyDeci
   ...given,
 })
 
+/**
+ * What allows a policy to approve this spec. Refuses with questions that nobody answered, or when
+ * the spec lost a criterion of its task.
+ */
 export function specEvidence(
   context: RunContext,
   spec: Spec,
@@ -195,6 +210,10 @@ export function specEvidence(
   return `Checked spec ${fingerprint} for ${origin}.${scores}${by}`
 }
 
+/**
+ * Refuses a change with a file or a size that the policy does not allow. A binary file is refused,
+ * because its size in lines means nothing.
+ */
 export function checkedDiff(context: RunContext, io: Io, policy: Policy, tree: string) {
   const { root, work, run } = context
   // Files that an update brought from the base are not part of the change, nor the policy's to allow.
@@ -272,5 +291,6 @@ export function reviewedTree(
   )
 }
 
+/** How a decision of a policy is told. */
 export const decisionLine = ({ id, point, evidence }: PolicyDecision) =>
   `${point} decided by policy ${id}. ${evidence}`

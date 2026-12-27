@@ -22,7 +22,7 @@ import { cause, spentSince } from './pass.js'
 import type { Pause } from './pause.js'
 import { factoryPreference } from './settings.js'
 
-export interface Place {
+interface Place {
   root: string
   store: string
   io: Io
@@ -35,12 +35,12 @@ export type Known = Partial<Record<Stored, Notice[]>>
 const HOUR = 60 * 60_000
 const iso = (at: number) => new Date(at).toISOString()
 
-export function chosenNotices({ root, store }: Pick<Place, 'root' | 'store'>): Set<NoticeKind> {
+function chosenNotices({ root, store }: Pick<Place, 'root' | 'store'>): Set<NoticeKind> {
   const chosen = String(factoryPreference(root, store, 'notify-about')).split(',')
   return new Set(NOTICE_KINDS.filter((kind) => chosen.includes(kind)))
 }
 
-export const personBinding = ({ root, store }: Pick<Place, 'root' | 'store'>) =>
+const personBinding = ({ root, store }: Pick<Place, 'root' | 'store'>) =>
   resolveBindings(root, store).find(
     ({ point, channel }) => point === 'notify.person' && channel === 'command',
   )
@@ -74,6 +74,7 @@ export function policyNotices(
     : []
 }
 
+/** A pause as a notice, with a key that is the same while it lasts, so it is told once. */
 export const pauseNotices = (paused: Pause | undefined): Notice[] =>
   paused
     ? [
