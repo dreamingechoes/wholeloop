@@ -1,0 +1,76 @@
+# Contribute to wholeloop
+
+From a clone to a pull request. Every kind of help is welcome: a problem that you found, a page that was not
+clear, a tool that you use and `wl` does not know.
+
+## Prepare the repository
+
+You need Node.js 22.13 or later, Git and npm. Nothing else has to be installed or signed in.
+
+```sh
+git clone https://github.com/dreamingechoes/wholeloop.git
+cd wholeloop
+npm ci
+npm run build
+node dist/wl.mjs --version
+```
+
+`npm ci` also adds a hook that runs the checks before each push. To see your version at work, run
+`node dist/wl.mjs tour`: it makes one change in a project of its own, without a model and without your projects.
+
+## Choose something to do
+
+- **A problem that you found.** [Open an issue](https://github.com/dreamingechoes/wholeloop/issues) with what you
+  did, what you expected and what happened. `wl doctor` prints what we usually need to know.
+- **An issue that is open.** Say in it that you are on it. If it is not clear, ask there before you write code.
+- **A tool or a client that is missing.** There is a guide for each one below.
+
+For something large, open an issue first, so that nobody writes what will not fit.
+
+## Make the change
+
+1. Read [AGENTS.md](AGENTS.md). It is short, and it has the rules for people and for models.
+2. Find the place in [the map of the code](docs/contributing/code.md). It says where each decision is made, and
+   which tests prove it.
+3. Make a branch, and change the code, its tests and its documentation together.
+
+Some changes always have the same shape. Each one has a guide with its steps, its easy mistakes and the command
+that proves it. They are skills too, so a coding client finds them when it opens the repository:
+
+| Change | Guide |
+| --- | --- |
+| Another coding client | [maintain-add-client](.agents/skills/maintain-add-client/SKILL.md) |
+| Another tracker, analytics service or tool | [maintain-add-source](.agents/skills/maintain-add-source/SKILL.md) |
+| Another code host | [maintain-add-host](.agents/skills/maintain-add-host/SKILL.md) |
+| A new setting | [maintain-add-setting](.agents/skills/maintain-add-setting/SKILL.md) |
+| A new field, event or output | [maintain-change-records](.agents/skills/maintain-change-records/SKILL.md) |
+| A look at the security of a change | [maintain-check-security](.agents/skills/maintain-check-security/SKILL.md) |
+
+For a page, read [how the documentation is written](docs/contributing/documentation.md).
+
+## Pass the gate
+
+While you work, run the tests of what you touch:
+
+```sh
+npx vitest run test/pr
+```
+
+Before you push, run everything. It takes a few minutes:
+
+```sh
+npm run check
+```
+
+Only its last line counts: `CHECK PASS`, or `CHECK FAIL` with the step that failed. When the step is
+`environment`, something on your computer keeps the tests from opening a local port or from reading processes, and
+it says which.
+
+## Open the pull request
+
+1. Write each commit as `<type>(<scope>): <description>`, such as `fix(plan): keep the order of the criteria`. Its
+   body says why, what you left out and how you tried it.
+2. Push your branch, and open a pull request that names its issue.
+3. Say what changes for whoever uses `wl`, and what you could not try.
+
+A person reads every pull request. If something has to change, the review says what and why.

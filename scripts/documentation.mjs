@@ -196,7 +196,9 @@ export function brokenLinks(root, file, text) {
 /** What has links to the pages, and the pages. */
 function documents(root) {
   return [
-    ...['README.md', 'adapters/README.md'].filter((file) => existsSync(join(root, file))),
+    ...['README.md', 'CONTRIBUTING.md', 'adapters/README.md'].filter((file) =>
+      existsSync(join(root, file)),
+    ),
     ...documentPages(root),
   ]
 }

@@ -104,5 +104,5 @@ already use.
 | See all your work in one page | [Follow the work](docs/guides/follow-the-work.md) |
 | Look something up | [Commands](docs/reference/commands.md), [settings](docs/reference/settings.md) and [every page](docs/README.md) |
 
-Plans and decisions are in the [issues](https://github.com/dreamingechoes/wholeloop/issues), and [AGENTS.md](AGENTS.md) says how
-to work on it. The license is [MIT](LICENSE).
+Plans and decisions are in the [issues](https://github.com/dreamingechoes/wholeloop/issues), and [CONTRIBUTING.md](CONTRIBUTING.md)
+goes from a clone to a pull request. The license is [MIT](LICENSE).
