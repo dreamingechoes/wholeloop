@@ -3,6 +3,7 @@ import { CliError, EXIT } from '../shared/errors.js'
 import { didYouMean } from '../shared/suggest.js'
 import type { RunEvent } from './events.js'
 import { findGoal, type GoalState, readGoalState } from './goals.js'
+import { type KeptRun, knownRun, type RunLogs } from './kept-runs.js'
 import { projectRun } from './project.js'
 import { movedPath, readMoves } from './repositories.js'
 import type { RunState } from './run-state.js'
@@ -14,14 +15,16 @@ export function readRunState(
   events: readonly RunEvent[],
   moves = readMoves(store),
 ): RunState | null {
-  const state = projectRun(events)
-  const at = events[0]?.at
-  return state && at && moves.length ? { ...state, repo: movedPath(moves, state.repo, at) } : state
+  return moved(moves, projectRun(events), events[0]?.at)
 }
 
+/** What is kept has the path of its events, because a repository can move without a new event. */
+const moved = (moves: ReturnType<typeof readMoves>, state: RunState | null, at?: string) =>
+  state && at && moves.length ? { ...state, repo: movedPath(moves, state.repo, at) } : state
+
 /**
- * Every run of the store, or of one repository, also from the paths it had before. It reads each
- * log, so ask once and keep the answer. A record that cannot be read stops it, unless the caller
+ * Every run of the store, or of one repository, also from the paths it had before. It looks at each
+ * one, so ask once and keep the answer. A record that cannot be read stops it, unless the caller
  * asks to be told.
  */
 export function listRuns(
@@ -29,8 +32,8 @@ export function listRuns(
   filter: {
     repo?: string
     invalidEvents?: InvalidEvent[]
-    /** Filled with the events of the runs returned, for a caller that needs both. */
-    events?: Map<string, RunEvent[]>
+    /** Receives the events that had to be read, for a caller that needs both. */
+    events?: RunLogs
     /** With it, a record that cannot be read is named there and the others go on. */
     unreadable?: { run: string; problem: string }[]
     /** Filled with the goals of the same repositories, which are not runs (#604). */
@@ -40,29 +43,26 @@ export function listRuns(
   const runs: RunState[] = []
   const moves = readMoves(store)
   for (const id of listRunIds(store)) {
-    let events: RunEvent[]
-    let state: RunState | null
+    let known: KeptRun
     try {
-      events = readRun(store, id, filter.invalidEvents)
-      state = readRunState(store, events, moves)
+      known = knownRun(store, id, (events) => filter.events?.set(id, events))
     } catch (error) {
       if (!filter.unreadable) throw error
       const problem = error instanceof Error ? error.message : String(error)
       filter.unreadable.push({ run: id, problem })
       continue
     }
-    if (events[0]?.type === 'goal.started') {
-      const goal = filter.goals && readGoalState(store, events, moves)
-      if (goal && (!filter.repo || goal.repo === filter.repo)) {
-        filter.goals?.push(goal)
-        filter.events?.set(id, events)
-      }
+    const { first, invalid } = known
+    filter.invalidEvents?.push(...invalid.map((line) => ({ run: id, line })))
+    if (first?.type === 'goal.started') {
+      const goal = filter.goals && readGoalState(store, readRun(store, id), moves)
+      if (goal && (!filter.repo || goal.repo === filter.repo)) filter.goals?.push(goal)
       continue
     }
+    const state = moved(moves, known.state, first?.at)
     if (!state) filter.unreadable?.push({ run: id, problem: 'Its first event cannot be read.' })
     if (!state || (filter.repo && state.repo !== filter.repo)) continue
     runs.push(state)
-    filter.events?.set(id, events)
   }
   return runs.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
 }

@@ -12,8 +12,8 @@ import { scopeRuns } from '../plan/initiative.js'
 import { reservedResults } from '../plan/reserved.js'
 import { HEADLESS, policySummary, usageFor } from '../policy/policy.js'
 import { withInterruption } from '../run/interruption.js'
-import type { RunEvent } from '../state/events.js'
 import type { GoalState } from '../state/goals.js'
+import { RunLogs } from '../state/kept-runs.js'
 import { storeRoot } from '../state/location.js'
 import type { RunState } from '../state/run-state.js'
 import { listRuns } from '../state/runs.js'
@@ -67,7 +67,7 @@ function arranged(runs: readonly StatusRun[], groupOf: (run: StatusRun) => Group
 /** The work of every project, for the page and for `wl view --json`. */
 export function readView(env: NodeJS.ProcessEnv, now: number, patience?: number): ViewReport {
   const store = storeRoot(env)
-  const events = new Map<string, RunEvent[]>()
+  const events = new RunLogs(store)
   const invalidEvents: InvalidEvent[] = []
   const unreadable: { run: string; problem: string }[] = []
   const goals: GoalState[] = []
@@ -83,12 +83,12 @@ export function readView(env: NodeJS.ProcessEnv, now: number, patience?: number)
   const attention = new Map(
     shown.map((run) => {
       const now = withInterruption(store, run)
-      return [run.id, { run: now, ...attentionOf(now, events.get(run.id) ?? []) }]
+      return [run.id, { run: now, ...attentionOf(now, () => events.get(run.id)) }]
     }),
   )
   const groupOf = (run: StatusRun) => attention.get(run.id)?.group ?? 'other'
   const ordered = arranged(shown, groupOf)
-  const withEvents = (run: RunState) => ({ run, events: events.get(run.id) ?? [] })
+  const withEvents = (run: RunState) => ({ run, events: events.get(run.id) })
   const costs = costsOf(
     store,
     // Replaced runs come last: nobody sees them, and their events mark where the others end.
@@ -156,7 +156,7 @@ export function readView(env: NodeJS.ProcessEnv, now: number, patience?: number)
     const project = state && projects.get(state.repo)
     if (!state || !seen || !project) continue
     try {
-      const log = events.get(id) ?? []
+      const log = events.get(id)
       const document = readRunFile(store, id, writtenFile(state)) ?? ''
       const { run, ...standing } = seen
       work.push(
@@ -200,7 +200,7 @@ export function readView(env: NodeJS.ProcessEnv, now: number, patience?: number)
     const project = projects.get(goal.repo)
     if (!project) return []
     const titles = (run: RunState) =>
-      titleOf(run, events.get(run.id) ?? [], readRunFile(store, run.id, writtenFile(run)) ?? '')
+      titleOf(run, events.get(run.id), readRunFile(store, run.id, writtenFile(run)) ?? '')
     const patience = patienceOf(goal.repo)
     const { name, runs } = project
     return goalOf(goal, { project: name, runs, now, patience, titleOf: titles }) ?? []

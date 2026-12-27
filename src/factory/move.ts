@@ -14,6 +14,7 @@ import type { Io } from '../shared/io.js'
 import { runCommand } from '../shared/process.js'
 import { oneLine } from '../shared/text.js'
 import type { RunEvent } from '../state/events.js'
+import { RunLogs } from '../state/kept-runs.js'
 import type { RunState } from '../state/run-state.js'
 import { listRuns } from '../state/runs.js'
 import { appendEvent, readUserConfig, takeRepositoryTask } from '../state/store.js'
@@ -125,20 +126,20 @@ interface Due {
 
 /** The cards that are not where the record says. A dropped item can be taken again by another run. */
 function dueCards({ root, store, io }: Where, board: Board): Due[] {
-  const events = new Map<string, RunEvent[]>()
+  const events = new RunLogs(store)
   const all = listRuns(store, { repo: root, events }).filter(onTracker)
   const followed = new Set(all.flatMap(({ requeuedFrom }) => requeuedFrom?.run ?? []))
   const now = io.clock?.now() ?? Date.now()
   const since = countsFrom(store, root)
   return all.flatMap((run) => {
     if (followed.has(run.id) || holdsBack(run, ['card'], since)) return []
-    const state = cardState(run, events.get(run.id) ?? [], now)
+    const state = cardState(run, events.get(run.id), now)
     const name = board.names[state]
     const last = run.card
     if (!name || (last?.name === name && ['moved', 'left'].includes(last.outcome))) return []
     const moves = all
       .filter((other) => isFor(run.tracker, other))
-      .flatMap(({ id }) => events.get(id) ?? [])
+      .flatMap(({ id }) => events.get(id))
       .filter((event) => event.type === 'factory.moved')
       .filter(({ card }) => card.outcome === 'moved')
       .sort((a, b) => a.at.localeCompare(b.at))

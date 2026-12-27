@@ -27,9 +27,9 @@ import { mainRoot } from '../shared/git.js'
 import { printJson } from '../shared/output.js'
 import { webUrl } from '../shared/web-url.js'
 import { signalsStanding } from '../signals/sources.js'
-import type { RunEvent } from '../state/events.js'
 import { factoryStanding } from '../state/factory.js'
 import type { GoalState } from '../state/goals.js'
+import { RunLogs } from '../state/kept-runs.js'
 import { storeRoot } from '../state/location.js'
 import { reviewsAtWork } from '../state/reviews.js'
 import type { RunState } from '../state/run-state.js'
@@ -104,7 +104,7 @@ export const statusCommand: Command = {
     const root = mainRoot(io.cwd)
     const all = values.all === true || root === null
     const invalidEvents: InvalidEvent[] = []
-    const events = new Map<string, RunEvent[]>()
+    const events = new RunLogs(store)
     const recordedGoals: GoalState[] = []
     const recorded = listRuns(store, {
       repo: all ? undefined : (root ?? ''),
@@ -154,7 +154,7 @@ export const statusCommand: Command = {
     const maintenance = root && !slug ? maintenanceStanding({ root, store }) : undefined
     const signals = root && !slug ? signalsStanding({ root, store }, io.env, now) : undefined
     const parked = root
-      ? escalationsOf(store, openRuns(store, root), now).filter(({ ended }) => !ended)
+      ? escalationsOf(store, openRuns(store, root, recorded), now).filter(({ ended }) => !ended)
       : []
     if (values.json) {
       printJson(io, 'wholeloop/status@2', {
@@ -167,7 +167,7 @@ export const statusCommand: Command = {
         ...(goals.length ? { goals: goals.map(({ repo: _repo, ...goal }) => goal) } : {}),
         scope: all ? 'all' : 'repository',
         runs: runs.map((run) => {
-          const { group, since, spent } = attentionOf(run, events.get(run.id) ?? [])
+          const { group, since, spent } = attentionOf(run, () => events.get(run.id))
           return { ...run, group, since, ...(spent ? { spent } : {}) }
         }),
         ...(invalidEvents.length ? { invalidEvents } : {}),

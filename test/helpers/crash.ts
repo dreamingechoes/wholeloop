@@ -5,9 +5,9 @@ import { existsSync, readFileSync } from 'node:fs'
 import { delimiter, dirname, join } from 'node:path'
 import { writeExecutable } from '../../measure/smoke/executable.js'
 import { processStart } from '../../src/shared/processes.js'
-import type { RunEvent } from '../../src/state/events.js'
 import { readReviews } from '../../src/state/reviews.js'
 import { listRuns } from '../../src/state/runs.js'
+import { readRun } from '../../src/state/store.js'
 
 export const alive = (pid: number) => {
   try {
@@ -74,9 +74,8 @@ exec "$WHOLELOOP_TEST_RUN_WL" "$@"
  * between leaves a turn that nothing can measure.
  */
 const heard = (store: string) => {
-  const events = new Map<string, RunEvent[]>()
-  listRuns(store, { events })
-  return [...events.values()].every((all) => {
+  return listRuns(store).every(({ id }) => {
+    const all = readRun(store, id)
     const open = all.slice(all.map(({ type }) => type).lastIndexOf('headless.turn-started'))
     const [first] = open
     return (

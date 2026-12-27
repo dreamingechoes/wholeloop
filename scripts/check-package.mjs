@@ -31,7 +31,7 @@ try {
   )
     .split('\0')
     .filter(Boolean)
-  expected.push('dist/wl.mjs')
+  expected.push('dist/wl.mjs', 'dist/core.mjs')
   const manifest = new Map(expected.map((name) => [name, digest(join(root, name))]))
   for (const dir of [install, fixture, home]) mkdirSync(dir)
   const env = {

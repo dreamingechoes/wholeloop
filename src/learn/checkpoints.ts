@@ -72,9 +72,9 @@ export function checkpointProgress(
   // An initiative with scopes is measured in each of them.
   const reached =
     run.merge || run.outside || (run.kind === 'initiative' && initiativeComplete(run, runs))
-  if (run.scopes || !reached) return run.checkpoints
+  if (run.scopes || !reached || run.learned) return run.checkpoints
   const { days, plan } = checkpointPlan(store, run)
-  if (!days.length || run.learned) return run.checkpoints
+  if (!days.length) return run.checkpoints
   const history = run.checkpoints?.history ?? []
   const anchor = checkpointAnchor(run, runs, Boolean(plan.rollout))
   if (!anchor) return { ...blank(), history, waitingForExposure: true }

@@ -12,6 +12,7 @@ import { differences, seenLine } from '../../seen/words.js'
 import { CliError, EXIT } from '../../shared/errors.js'
 import { git, treeOf } from '../../shared/git.js'
 import type { RunEvent } from '../../state/events.js'
+import { RunLogs } from '../../state/kept-runs.js'
 import { checkedTree, type RunState } from '../../state/run-state.js'
 import { listRuns } from '../../state/runs.js'
 import { type InvalidEvent, readRunFile } from '../../state/store.js'
@@ -134,7 +135,7 @@ interface ProofGiven {
 
 /** The proof of one change. Refuses work that has no commit. */
 export function readProof(id: string, { store, env, now, output = false }: ProofGiven): Proof {
-  const events = new Map<string, RunEvent[]>()
+  const events = new RunLogs(store)
   const invalidEvents: InvalidEvent[] = []
   const runs = addCheckpointProgress(
     store,
@@ -142,7 +143,7 @@ export function readProof(id: string, { store, env, now, output = false }: Proof
   )
   const found = runs.find((run) => run.id === id)
   if (!found) throw new Error(`There is no record of ${id}.`)
-  const log = events.get(id) ?? []
+  const log = events.get(id)
   const { slug, repo: root } = found
   if (found.kind !== 'change')
     throw new CliError(
@@ -208,9 +209,7 @@ export function readProof(id: string, { store, env, now, output = false }: Proof
   const cost = costOf(
     store,
     { run: found, events: log },
-    runs
-      .filter(({ repo }) => repo === root)
-      .map((run) => ({ run, events: events.get(run.id) ?? [] })),
+    runs.filter(({ repo }) => repo === root).map((run) => ({ run, events: events.get(run.id) })),
     env,
   )
   if (cost.reason) unknown.push(`Its cost is ${cost.state}: ${cost.reason.replace(/\.$/, '')}.`)

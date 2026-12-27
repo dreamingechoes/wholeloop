@@ -12,8 +12,9 @@ import type {
 } from '../contracts/goal.js'
 import type { Value } from '../contracts/schema.js'
 import type { ClientSession, Heard, RunEvent } from './events.js'
+import { knownRun } from './kept-runs.js'
 import { movedPath, readMoves } from './repositories.js'
-import { listRunIds, readRun, readRunTypes } from './store.js'
+import { listRunIds, readRun } from './store.js'
 
 export type GoalTerms = Value<typeof goalTerms>
 export type GoalNumber = Value<typeof goalNumber>
@@ -128,14 +129,12 @@ export function readGoalState(
   return state && at && moves.length ? { ...state, repo: movedPath(moves, state.repo, at) } : state
 }
 
-const NONE: ReadonlySet<RunEvent['type']> = new Set()
-
-/** Every goal, the one that changed last first. Only the first line of any other log is checked. */
+/** Every goal, the one that changed last first. */
 export function listGoals(store: string, repo?: string): GoalState[] {
   const moves = readMoves(store)
   return listRunIds(store)
     .flatMap((id) => {
-      if (readRunTypes(store, id, NONE)[0]?.type !== 'goal.started') return []
+      if (knownRun(store, id).first?.type !== 'goal.started') return []
       const goal = readGoalState(store, readRun(store, id), moves)
       return goal && (!repo || goal.repo === repo) ? [goal] : []
     })

@@ -33,7 +33,8 @@ interface RepoEntry {
 
 const runsDir = (store: string) => join(store, 'runs')
 const runDir = (store: string, run: string) => join(runsDir(store), run)
-const eventsFile = (store: string, run: string) => join(runDir(store, run), 'events.jsonl')
+/** The log of a run. It is for asking the disk about it: `readRun` reads it, and `appendEvent` adds to it. */
+export const eventsFile = (store: string, run: string) => join(runDir(store, run), 'events.jsonl')
 const NEWLINE = 0x0a
 const reposFile = (store: string) => join(store, 'repos.json')
 

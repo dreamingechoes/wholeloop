@@ -43,9 +43,11 @@ function place(repo = f.repo) {
   return { store, repo, extra, json, view: (): Promise<ViewReport> => json('view') }
 }
 
+/** The records. The page and the state that is kept beside the events only save time. */
 function files(folder: string): string[] {
   return readdirSync(folder, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile() && !entry.parentPath.includes('/view'))
+    .filter(({ name }) => name !== 'state.json')
     .map(({ parentPath, name }) => join(parentPath, name))
     .map((file) => `${file} ${statSync(file).mtimeMs} ${readFileSync(file, 'utf8')}`)
     .sort()

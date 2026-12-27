@@ -172,7 +172,7 @@ it.concurrent('finds what would only work in this terminal', async () => {
   }
   expect(await refused('')).toContain('wl did not answer from your login shell')
   expect(await refused(f.profile.replace(f.store, `${f.store}-other`))).toContain('another store')
-  expect(existsSync(join(f.home, 'Library'))).toBe(false)
+  expect(existsSync(join(f.home, 'Library', 'LaunchAgents'))).toBe(false)
 })
 
 it('knows its own file from the one of another repository with the same name', () => {

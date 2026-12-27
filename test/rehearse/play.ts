@@ -1,6 +1,6 @@
 // One situation of a trial, played for a grant that a test writes. The command plays all of them, which
 // is more than a test of one of them needs.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import type { Policy } from '../../src/policy/policy.js'
 import { playOne } from '../../src/rehearse/run.js'
@@ -60,10 +60,11 @@ export async function play(
 
 /** A wl that forgets one thing. The place has to be there once, or the test would try a whole one. */
 export function brokenWl(find: RegExp, instead: string): string {
-  const text = readFileSync('dist/wl.mjs', 'utf8')
+  const text = readFileSync('dist/core.mjs', 'utf8')
   const found = text.match(new RegExp(find, 'g'))?.length ?? 0
-  if (found !== 1) throw new Error(`${find} is ${found} times in dist/wl.mjs.`)
-  const file = join(tempDir(), 'wl.mjs')
-  writeFileSync(file, text.replace(find, instead))
-  return file
+  if (found !== 1) throw new Error(`${find} is ${found} times in dist/core.mjs.`)
+  const folder = tempDir()
+  writeFileSync(join(folder, 'core.mjs'), text.replace(find, instead))
+  copyFileSync('dist/wl.mjs', join(folder, 'wl.mjs'))
+  return join(folder, 'wl.mjs')
 }

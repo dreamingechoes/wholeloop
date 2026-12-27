@@ -46,6 +46,7 @@
     "docs": "npm run build --silent && node scripts/documentation.mjs",
     "prepare": "node scripts/install-hooks.mjs",
     "measure": "node scripts/measure.mjs measure/run.ts",
+    "measure:speed": "npm run build --silent && node scripts/measure.mjs measure/speed/run.ts",
     "measure:tool": "node scripts/measure.mjs measure/tool/run.ts",
     "measure:agent": "node scripts/measure.mjs measure/agent/run.ts",
     "measure:research": "node scripts/measure.mjs measure/research/run.ts",
