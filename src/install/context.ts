@@ -1,7 +1,7 @@
 // Configuration readers and the installer resolve the same client home and repository.
 import { homedir } from 'node:os'
-import type { Io } from '../cli/io.js'
 import { mainRoot } from '../shared/git.js'
+import type { Io } from '../shared/io.js'
 import type { AdapterContext } from './adapter.js'
 
 export function adapterContext(io: Io): AdapterContext {

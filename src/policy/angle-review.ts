@@ -4,12 +4,12 @@
 import { alteredLine } from '../build/altered.js'
 import type { RunContext } from '../build/context.js'
 import { ignoredLine } from '../build/exact.js'
-import { CliError } from '../cli/errors.js'
 import type { policyGrant } from '../contracts/policy.js'
 import type { Value } from '../contracts/schema.js'
 import { type ReviewGate, scoresText } from '../review/gate.js'
 import { standingNow } from '../review/round.js'
 import { buildGate } from '../run/clients.js'
+import { CliError } from '../shared/errors.js'
 import { readRun } from '../state/store.js'
 import type { Policy } from './policy.js'
 

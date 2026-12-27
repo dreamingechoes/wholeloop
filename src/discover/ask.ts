@@ -1,6 +1,6 @@
 // wl discover ask: put one query to a place that is a command (#511). The query travels in a variable,
 // so nothing in it can run, and what comes back is data for the research and is not recorded.
-import { CliError, EXIT } from '../cli/errors.js'
+import { CliError, EXIT } from '../shared/errors.js'
 import { runCommand } from '../shared/process.js'
 import type { Place } from './places.js'
 

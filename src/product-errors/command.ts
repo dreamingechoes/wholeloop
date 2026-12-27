@@ -1,25 +1,15 @@
 // wl learn <slug> --errors shows the new errors at this moment, and --error marks one as known. Both
 // leave the decision about the release alone.
 import { loadRun, requireOneRelease } from '../build/context.js'
-import { CliError, EXIT, usageError } from '../cli/errors.js'
-import type { Io } from '../cli/io.js'
-import { printJson } from '../cli/output.js'
-import type { MetricScope } from '../metrics/plan.js'
-import { type Reply, requireReply, UNHEARD_LINE } from '../shared/heard.js'
-import { quotedLine } from '../shared/text.js'
-import type { Heard, RunEvent } from '../state/events.js'
+import { requireReply, UNHEARD_LINE } from '../person/heard.js'
+import { EXIT, usageError } from '../shared/errors.js'
+import type { Io } from '../shared/io.js'
+import { printJson } from '../shared/output.js'
 import { appendEvent, readRun } from '../state/store.js'
-import type { ProductError } from './parse.js'
 import { reached } from './reach.js'
-import {
-  type ErrorOptions,
-  type ErrorView,
-  errorBinding,
-  errorReadings,
-  readErrors,
-  reportOf,
-} from './read.js'
-import { ERRORS_NEXT, errorLines, errorsCommand } from './text.js'
+import { type ErrorView, errorBinding, errorReadings, readErrors, reportOf } from './read.js'
+import { refuse, shownError, unknownError } from './shown.js'
+import { ERRORS_NEXT, errorLines } from './text.js'
 
 export const ERRORS_USAGE =
   'wl learn <slug> --errors [--json] | wl learn <slug> --error <id> --known --note "<why>" [--json]'
@@ -31,42 +21,6 @@ interface Options {
   note?: string
   json?: boolean
 }
-const refuse = (message: string, next: string) => new CliError(message, EXIT.refused, next)
-
-/** The first reading that had an error, and what the latest one says about it. */
-export function shownError(history: readonly RunEvent[], id: string) {
-  const readings = errorReadings(history).flatMap((event) => {
-    const error = event.reading.errors.find((candidate) => candidate.id === id)
-    return error ? [{ event, error }] : []
-  })
-  const [first, latest] = [readings[0], readings.at(-1)]
-  return first && latest
-    ? { error: latest.error, until: history.slice(0, history.indexOf(first.event) + 1) }
-    : null
-}
-
-export const unknownError = (slug: string, id: string) =>
-  refuse(
-    `No reading of the new errors of ${slug} has ${quotedLine(id)}.`,
-    `read them with ${errorsCommand(slug)}, and use an identifier from the list.`,
-  )
-
-/** The person decides with every new error in view. The reading is recorded, so it asks once. */
-export async function errorsForDecision(
-  scope: MetricScope,
-  options: Omit<ErrorOptions, 'decision'>,
-  { heard, reply, show }: { heard?: Heard | null; reply?: Reply; show: string },
-): Promise<ErrorView | null> {
-  const view = await readErrors(scope, { ...options, decision: { reply } })
-  const [first, ...rest] = view?.unseen ?? []
-  if (heard === 'yes' && first)
-    throw refuse(
-      `The person has not seen ${rest.length ? 'these new errors' : 'this new error'}: ${named(first)}${rest.length ? `, and ${rest.length} more` : ''}.`,
-      `show the new errors to the person with ${show}, and ask for their decision again.`,
-    )
-  return view
-}
-const named = ({ id, title }: ProductError) => `${id} ${quotedLine(title)}`
 
 export async function errorsCommandRun(
   slug: string | undefined,

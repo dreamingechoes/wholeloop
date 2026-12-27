@@ -3,10 +3,10 @@
 import { existsSync } from 'node:fs'
 import { basename, sep } from 'node:path'
 import { canClean, cleanPrompt } from '../clean/repository.js'
-import { shownPath, worktreeFolders } from '../plan/workspace.js'
 import { gitWorktrees, uncommittedPaths } from '../shared/git.js'
 import { worktreeDiscardNotice, worktreeRemoval } from '../shared/worktree-removal.js'
-import type { Phase, RunState } from './project.js'
+import type { Phase, RunState } from '../state/project.js'
+import { shownPath, worktreeFolders } from '../workspace/paths.js'
 
 interface LeftoverWorktree {
   path: string

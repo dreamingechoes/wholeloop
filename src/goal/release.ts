@@ -2,7 +2,6 @@
 // channel once, over the same length of time that a checkpoint has.
 
 import { readConfig, settingValues } from '../check/config.js'
-import { CliError, EXIT } from '../cli/errors.js'
 import { unconnectedMetrics } from '../integrations/connected.js'
 import { toolKey } from '../integrations/read-tool.js'
 import { DAY_MS } from '../learn/checkpoints.js'
@@ -10,6 +9,7 @@ import type { ReadingOptions } from '../metrics/read.js'
 import { observe } from '../metrics/read.js'
 import { meetsTarget, metricValue } from '../metrics/value.js'
 import { checkpointDays } from '../plan/checkpoint-days.js'
+import { CliError, EXIT } from '../shared/errors.js'
 import type { MetricDefinition, RunEvent } from '../state/events.js'
 import type { GoalNumber, GoalReading, GoalState, GoalTerms } from '../state/goals.js'
 import { type Baseline, baselineFor } from './measure.js'

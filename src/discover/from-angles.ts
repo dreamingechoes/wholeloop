@@ -4,7 +4,12 @@
 import type { briefResults } from '../contracts/research.js'
 import type { Value } from '../contracts/schema.js'
 import { choiceName } from '../run/choice.js'
-import { type FoundFinding, outcomeOf, problemOf, type ResearchAngle } from './angles.js'
+import {
+  type FoundFinding,
+  outcomeOf,
+  problemOf,
+  type ResearchAngle,
+} from '../state/research-angles.js'
 import type { Asked, Place } from './places.js'
 import { sourceOf } from './sources.js'
 

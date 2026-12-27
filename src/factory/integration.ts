@@ -5,7 +5,6 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { loadRun } from '../build/context.js'
-import type { Io } from '../cli/io.js'
 import { hostFor } from '../hosts/index.js'
 import { trackerReference } from '../plan/issue.js'
 import { authorize, checkedDiff, proof, reviewedTree } from '../policy/decision.js'
@@ -19,6 +18,7 @@ import {
   revision,
   validBranchName,
 } from '../shared/git.js'
+import type { Io } from '../shared/io.js'
 import { program } from '../shared/program.js'
 import { listRuns } from '../state/runs.js'
 import { appendEvent } from '../state/store.js'

@@ -1,14 +1,10 @@
 // wl plan review: several reviewers read the text of a plan before anybody approves it (#527). It
 // uses what reviews a change (#519). Only what they read, and the record it ends in, are its own.
+
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { requireActiveRun, requireOwnPlan } from '../build/context.js'
-import { requireRoot } from '../check/command.js'
-import { parse } from '../cli/args.js'
-import { CliError, EXIT, usageError } from '../cli/errors.js'
-import type { Io } from '../cli/io.js'
-import { printJson } from '../cli/output.js'
-import { duration } from '../cost/command.js'
+import { duration } from '../cost/report.js'
 import { angleReport, choiceLines, spentLine, waitingLine } from '../review/angle-lines.js'
 import { questionHash } from '../review/angles.js'
 import { reviewOutlook } from '../review/forecast.js'
@@ -36,7 +32,12 @@ import {
 import { plannedLevel } from '../run/planned-model.js'
 import { replannedLines, replanning } from '../run/replan.js'
 import { personLines } from '../run/review.js'
+import { parse } from '../shared/args.js'
+import { CliError, EXIT, usageError } from '../shared/errors.js'
 import { git, headCommit } from '../shared/git.js'
+import type { Io } from '../shared/io.js'
+import { printJson } from '../shared/output.js'
+import { requireRoot } from '../shared/root.js'
 import type { RunEvent } from '../state/events.js'
 import { storeRoot } from '../state/location.js'
 import type { RunState } from '../state/project.js'
@@ -50,27 +51,28 @@ import {
   takeRepositoryTask,
   writeRunFile,
 } from '../state/store.js'
+import { openWorkFolder } from '../workspace/paths.js'
 import { approvalHash } from './approval.js'
 import { PROPOSED_NOTE } from './proposal.js'
 import {
   asksOf,
   carriedInto,
-  type PlanReviews,
   type PlanRound,
-  type PlanStanding,
   planRoundOf,
   planStanding,
   withQuestions,
 } from './review-gate.js'
 import { reviewedLines } from './review-lines.js'
+import { nextOf } from './review-next.js'
 import { parseSpec } from './spec.js'
 import { checkedText, type PlanContext, planFile } from './standing.js'
-import { openWorkFolder } from './workspace.js'
 
 export const REVIEW_USAGE =
   'wl plan review <slug> [--rounds <n>] [--client <id>] [--model <id>] [--json]'
+
 /** The text of each round, to show a later one what is different. */
 const reviewedFile = (review: string) => `reviewed-${review}.md`
+
 /** Plans from before #566 kept only the last one. */
 const REVIEWED = 'reviewed.md'
 
@@ -268,40 +270,6 @@ export async function reviewPlanRound(
   const record = await runAngles({ root, store, gate, ...given }, opened.id)
   const done = (record.angles ?? []).every(answered)
   return { record, ...(done ? recordPlanRound(context, record, checked, alone) : {}) }
-}
-
-/** What to do after a review, for who is in front of it. */
-export function nextOf(
-  { slug, kind }: Pick<RunState, 'slug' | 'kind'>,
-  standing: PlanStanding | null,
-  reviews: PlanReviews | undefined,
-): string[] {
-  const last = reviews?.reviews.at(-1)
-  const check = `run wl plan check ${slug} and wl plan review ${slug} again`
-  if (standing === null)
-    return [
-      last?.asked
-        ? `ask the person what is now in Open questions, write their answers in the text and run wl plan check ${slug}.`
-        : last?.findings.length
-          ? `correct what is right in these findings, run wl plan check ${slug} and ask the person to approve it. A review is advice here.`
-          : `ask the person to approve it, then run wl plan approve ${slug}.`,
-    ]
-  if (standing === 'passed')
-    return [`ask the person to approve it, then run wl plan approve ${slug}.`]
-  if (standing === 'review') return [`wl plan review ${slug}`]
-  if (standing === 'question')
-    return [
-      `ask the person what is now in Open questions. Write their answers in the text, take the questions out, and ${check}.`,
-    ]
-  if (standing === 'correct')
-    return [
-      `correct the ${kind === 'initiative' ? 'PRD' : 'spec'} for each finding, and ${check}. Ask the person anything that only they can decide.`,
-    ]
-  return [
-    `wl plan review ${slug} --rounds ${(reviews?.gate?.rounds ?? 0) + 2}  gives it more rounds`,
-    `wl plan approve ${slug} --accept "<why>"  approves it with what is open`,
-    `wl drop ${slug} "<why>"  drops the work`,
-  ]
 }
 
 /** wl plan review <slug> */

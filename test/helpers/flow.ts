@@ -4,7 +4,6 @@ import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, writeFileSyn
 import { basename, delimiter, join } from 'node:path'
 import { writeExecutable } from '../../measure/smoke/executable.js'
 import { run } from '../../src/cli/run.js'
-import { specPath } from '../../src/plan/workspace.js'
 import {
   appendEvent,
   listRunIds,
@@ -13,6 +12,7 @@ import {
   registerRepo,
   setEventSession,
 } from '../../src/state/store.js'
+import { specPath } from '../../src/workspace/paths.js'
 import { isolatedClientEnv, memoryIo } from './io.js'
 import { publishSeed, repeatFixture, run as sh, tempDir, tempRepo, WITHOUT_TRIAL } from './temp.js'
 

@@ -2,7 +2,7 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { delimiter, dirname, join } from 'node:path'
 import { run } from '../../src/cli/run.js'
-import { specPath } from '../../src/plan/workspace.js'
+import { specPath } from '../../src/workspace/paths.js'
 import { fakeGh, SLUG, SPEC, titleTests } from '../helpers/flow.js'
 import { isolatedClientEnv, memoryIo } from '../helpers/io.js'
 import { run as git, tempDir, tempRepo } from '../helpers/temp.js'

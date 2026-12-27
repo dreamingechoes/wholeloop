@@ -1,6 +1,9 @@
 // wl check --for <slug>: runs the checks as one attempt of a build and records the result, so
 // success is always read from recorded state rather than from the agent's own report (#5, #10).
 
+import { appSettings, readConfig, testPaths } from '../check/config.js'
+import { conventionsIn } from '../check/conventions.js'
+import { formatCommand } from '../check/detect.js'
 import {
   type CheckFlags,
   checkTimeoutMs,
@@ -9,15 +12,8 @@ import {
   reportJson,
   unableChecks,
   warnMissingChecks,
-} from '../check/command.js'
-import { appSettings, readConfig, testPaths } from '../check/config.js'
-import { conventionsIn } from '../check/conventions.js'
-import { formatCommand } from '../check/detect.js'
+} from '../check/report.js'
 import { matchesTestPath } from '../check/test-paths.js'
-import { CliError, EXIT } from '../cli/errors.js'
-import type { Io } from '../cli/io.js'
-import { printJson } from '../cli/output.js'
-import { during } from '../cli/progress.js'
 import { goalOfRun, measureAttempt, settleAttempt } from '../goal/attempt.js'
 import { measuredLines, unmeasuredNext, unmeasuredText } from '../goal/lines.js'
 import {
@@ -35,13 +31,17 @@ import {
   reservedStop,
 } from '../plan/reserved.js'
 import { parseSpec } from '../plan/spec.js'
-import { checkoutPath } from '../plan/workspace.js'
 import { HEADLESS } from '../policy/policy.js'
+import { CliError, EXIT } from '../shared/errors.js'
 import { currentBranch, git } from '../shared/git.js'
+import type { Io } from '../shared/io.js'
+import { printJson } from '../shared/output.js'
+import { during } from '../shared/progress.js'
 import { storeRoot } from '../state/location.js'
 import type { RunState } from '../state/project.js'
 import { listRuns } from '../state/runs.js'
 import { appendEvent, readRunFile, writeRunFile } from '../state/store.js'
+import { checkoutPath } from '../workspace/paths.js'
 import { alteredLines } from './altered.js'
 import { changedChecks, checksChangedLine } from './check-changes.js'
 import { keepFailure, keepOutput } from './check-output.js'

@@ -7,7 +7,7 @@ import { decidedAlone } from '../plan/tracker-questions.js'
 import { heldGate } from '../review/held.js'
 import type { RunState } from '../state/project.js'
 import { SPEC_CHANGE } from './reply.js'
-import { SETTLE } from './spec-review.js'
+import { SETTLE } from './settle.js'
 
 type Replanned = Value<typeof replanned>
 

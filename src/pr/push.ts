@@ -1,6 +1,7 @@
 // Publishing a branch is the same for a build and for a branch that a person wrote (#592).
-import { CliError, EXIT } from '../cli/errors.js'
+
 import { hostSilent, silentHost } from '../hosts/answer.js'
+import { CliError, EXIT } from '../shared/errors.js'
 import { git } from '../shared/git.js'
 
 /** Pushes a branch. Never with force: an unexpected remote state is the person's to see. */

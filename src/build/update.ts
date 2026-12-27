@@ -5,7 +5,7 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { CliError, EXIT } from '../cli/errors.js'
+import { CliError, EXIT } from '../shared/errors.js'
 import {
   currentBranch,
   defaultBranch,

@@ -1,15 +1,15 @@
 // Pin how a number is read before running a channel. Retries reuse that definition and its baseline.
 
-import { CliError, EXIT } from '../cli/errors.js'
 import type { ClientToolBinding } from '../integrations/bindings.js'
 import { readTool, TOOL_UNAVAILABLE, toolKey } from '../integrations/read-tool.js'
 import { commandValue, filledArguments } from '../integrations/tool-value.js'
 import { previewCommand } from '../learn/success.js'
+import { requireReply } from '../person/heard.js'
+import type { Asked } from '../person/place.js'
 import { ownerOf } from '../plan/initiative.js'
 import { baselineProvenance, baselineValue } from '../plan/prd-fields.js'
+import { CliError, EXIT } from '../shared/errors.js'
 import { withFailureOutput } from '../shared/evidence.js'
-import { requireReply } from '../shared/heard.js'
-import type { Asked } from '../shared/person.js'
 import { runCommand } from '../shared/process.js'
 import type {
   LegacyMetricReport,

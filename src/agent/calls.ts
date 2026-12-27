@@ -14,7 +14,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { join, sep } from 'node:path'
-import { EXIT } from '../cli/errors.js'
+import { EXIT } from '../shared/errors.js'
 
 /** What a turn asks for, as its environment wrote it. Nothing in it is trusted. */
 export interface Call {

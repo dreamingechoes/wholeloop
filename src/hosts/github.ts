@@ -1,10 +1,10 @@
 // GitHub's CLI and API shapes stay here. The person's gh sign-in is the only credential.
 import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
-import { CliError, EXIT } from '../cli/errors.js'
-import { parseIssue } from '../plan/naming.js'
 import { repositoryEntries } from '../rules/files.js'
+import { CliError, EXIT } from '../shared/errors.js'
 import { remoteUrl } from '../shared/git.js'
+import { parseIssue } from '../shared/issue-number.js'
 import { program } from '../shared/program.js'
 import { shellWord } from '../shared/shell.js'
 import { webUrl } from '../shared/web-url.js'

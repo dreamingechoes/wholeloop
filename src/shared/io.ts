@@ -1,6 +1,6 @@
 // Commands receive their environment explicitly, so tests can run them without touching the real
 // process, terminal or working directory.
-import type { Clock } from '../shared/clock.js'
+import type { Clock } from './clock.js'
 import type { Live } from './progress.js'
 
 export interface Io {

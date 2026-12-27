@@ -3,11 +3,11 @@
 // step, and a slow push never holds up the other runs of a factory.
 import { agentEnvironment } from '../agent/environment.js'
 import type { RunContext } from '../build/context.js'
-import type { Io } from '../cli/io.js'
 import type { headlessTurn } from '../contracts/headless.js'
 import type { Value } from '../contracts/schema.js'
 import type { Policy } from '../policy/policy.js'
 import { runTurn } from '../shared/headless.js'
+import type { Io } from '../shared/io.js'
 import { forIsolatedTurn } from '../shared/isolated.js'
 import { processStart } from '../shared/processes.js'
 import type { NewEvent } from '../state/events.js'

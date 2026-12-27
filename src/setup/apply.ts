@@ -15,7 +15,6 @@ import {
   withSetting,
   writeTarget,
 } from '../check/config.js'
-import { CliError, EXIT, usageError } from '../cli/errors.js'
 import type { SetupChoice, SetupQuestion, SetupReport } from '../contracts/setup.js'
 import { chosenAuthors, requireAuthors, WRITERS } from '../factory/authors.js'
 import type { ClientAdapter } from '../install/adapter.js'
@@ -26,11 +25,12 @@ import {
   installClient,
   refusedText,
 } from '../install/client.js'
+import { filled, withRecipe } from '../integrations/apply.js'
 import { resolveBindings } from '../integrations/bindings.js'
-import { filled, withRecipe } from '../integrations/command.js'
 import { missingVariables, recipeFor } from '../integrations/recipes.js'
 import { repositoryPreferences } from '../rules/inventory.js'
 import { APPROVAL_DEFAULT, USER_CONFIG } from '../rules/order.js'
+import { CliError, EXIT, usageError } from '../shared/errors.js'
 import { findOnPath } from '../shared/path-command.js'
 import { storeRoot } from '../state/location.js'
 import {

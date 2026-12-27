@@ -3,11 +3,11 @@
 // refused deletion another way; this gives it one, limited to the build's own files.
 import { lstatSync, unlinkSync } from 'node:fs'
 import { isAbsolute, relative, resolve, sep } from 'node:path'
-import { parse } from '../cli/args.js'
-import { CliError, EXIT, usageError } from '../cli/errors.js'
-import type { Io } from '../cli/io.js'
-import { printJson } from '../cli/output.js'
+import { parse } from '../shared/args.js'
+import { CliError, EXIT, usageError } from '../shared/errors.js'
 import { git } from '../shared/git.js'
+import type { Io } from '../shared/io.js'
+import { printJson } from '../shared/output.js'
 import { loadRun } from './context.js'
 
 export const REMOVE_USAGE = 'wl build remove <slug> <path>... [--keep] [--json]'

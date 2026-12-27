@@ -1,13 +1,13 @@
 // Record the person's answer and return. The watch resumes the run with it at its next pass, so
 // answering costs the person one command and not the length of a turn.
 import { loadRun } from '../build/context.js'
-import { parse } from '../cli/args.js'
-import type { Command } from '../cli/commands.js'
-import { CliError, EXIT, usageError } from '../cli/errors.js'
-import type { Io } from '../cli/io.js'
-import { printJson } from '../cli/output.js'
 import { ownTerminal } from '../run/guard.js'
 import { replyProblem } from '../run/reply.js'
+import { parse } from '../shared/args.js'
+import type { Command } from '../shared/command.js'
+import { CliError, EXIT, usageError } from '../shared/errors.js'
+import type { Io } from '../shared/io.js'
+import { printJson } from '../shared/output.js'
 import { factoryStanding } from '../state/factory.js'
 import { appendEvent, newRunId, readRun } from '../state/store.js'
 import { answerNext, standing, stopText, takenByFactory } from './escalation.js'

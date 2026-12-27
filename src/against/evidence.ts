@@ -8,8 +8,8 @@ import { amountText } from '../metrics/value.js'
 import { MEASUREMENT, notApplicable, readPrdFields } from '../plan/prd-fields.js'
 import { parseSpec, SUCCESS } from '../plan/spec.js'
 import type { RunEvent } from '../state/events.js'
+import { type Evidence, MISSING } from '../state/opposing-case.js'
 import type { RunState } from '../state/project.js'
-import { type Evidence, MISSING } from './case.js'
 
 const PLANNED = 'planned'
 /** What a plan said that a decision can be judged by. The rest is about how to build it. */

@@ -1,6 +1,6 @@
 // The compiler must reject calls before their payload reaches serialization.
-import type { Io } from '../../src/cli/io.js'
-import { printJson } from '../../src/cli/output.js'
+import type { Io } from '../../src/shared/io.js'
+import { printJson } from '../../src/shared/output.js'
 
 export function typecheckOutput(io: Io): void {
   printJson(io, 'wholeloop/build-note@1', { run: 'run', slug: 'slug', note: 'why' })

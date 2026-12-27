@@ -1,9 +1,9 @@
 // The person's words resume a run only while the step they were asked about is unchanged. A reply
 // typed at the terminal and an answer recorded for the watch go through the same check.
 import { workingTree } from '../build/tree.js'
-import { CliError } from '../cli/errors.js'
 import type { headlessStop } from '../contracts/headless.js'
 import type { Value } from '../contracts/schema.js'
+import { CliError } from '../shared/errors.js'
 import { type RunEvent, unattended } from '../state/events.js'
 import { checkedTree, type RunState } from '../state/project.js'
 import type { Choice } from './choice.js'

@@ -5,9 +5,9 @@ import { expect, it } from 'vitest'
 import { run } from '../../src/cli/run.js'
 import { parseSpec } from '../../src/plan/spec.js'
 import { decidedAlone } from '../../src/plan/tracker-questions.js'
-import { openWorkFolder, specPath } from '../../src/plan/workspace.js'
 import { budgetProblem } from '../../src/policy/policy.js'
 import { appendEvent, newRunId } from '../../src/state/store.js'
+import { openWorkFolder, specPath } from '../../src/workspace/paths.js'
 import { refusedElsewhere } from '../helpers/elsewhere.js'
 import { committedBuild, SLUG } from '../helpers/flow.js'
 import { memoryIo } from '../helpers/io.js'
@@ -224,7 +224,7 @@ it('records readiness with its proof in the fixture pull request', async () => {
   expect((await invoke('policy', 'report', '--json')).text).toContain('"heard": "policy"')
   const override = ['policy', 'override', SLUG, 'ready', '--note', 'It needs another reader.']
   const { env } = io({ WHOLELOOP_HOME: store })
-  await refusedElsewhere('policy/command 4', override, { cwd: repo, env })
+  await refusedElsewhere('policy/command 2', override, { cwd: repo, env })
   expect((await invoke(...override)).code).toBe(0)
 })
 

@@ -2,14 +2,14 @@
 // issue, a page or a file of the repository, where the notes of wl at its top would say nothing.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
-import { CliError, EXIT } from '../cli/errors.js'
 import { writtenFile } from '../plan/document.js'
 import { parseSpec } from '../plan/spec.js'
-import { briefPath, goalPath, initiativePath, problemPath, workFolder } from '../plan/workspace.js'
+import { CliError, EXIT } from '../shared/errors.js'
 import type { GoalState } from '../state/goals.js'
 import { realPath } from '../state/location.js'
 import type { RunState } from '../state/project.js'
 import { readRunFile } from '../state/store.js'
+import { briefPath, goalPath, initiativePath, problemPath, workFolder } from '../workspace/paths.js'
 
 /** The document as it was finished, decided or approved. Before that, as it is written so far. */
 export function documentOf(store: string, root: string, run: RunState): string {

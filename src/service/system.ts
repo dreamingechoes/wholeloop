@@ -1,11 +1,11 @@
 // What wl asks the system to do with a service of the person. Each system has its own program, and
 // wl never asks for more than one user: no administrator is needed.
 import { userInfo } from 'node:os'
-import { CliError, EXIT } from '../cli/errors.js'
+import { CliError, EXIT } from '../shared/errors.js'
 import { findOnPath } from '../shared/path-command.js'
 import { type CommandResult, runCommand } from '../shared/process.js'
 import { shellWord } from '../shared/shell.js'
-import { oneLine } from '../state/attention.js'
+import { oneLine } from '../status/attention.js'
 import type { System } from './definition.js'
 
 const LIMIT_MS = 30_000

@@ -1,12 +1,12 @@
 // Letting a policy record releases and follow rollouts (#647). The grant keeps each command as the person
 // read it, because it changes what users see with nobody there.
 import { spawnSync } from 'node:child_process'
-import { CliError, EXIT, usageError } from '../cli/errors.js'
 import type { exposeGrant } from '../contracts/policy.js'
 import type { Value } from '../contracts/schema.js'
 import { factoryPreference } from '../factory/settings.js'
 import { resolveBindings } from '../integrations/bindings.js'
 import { canRefuse, flagChange } from '../rollout/exposure.js'
+import { CliError, EXIT, usageError } from '../shared/errors.js'
 import { program } from '../shared/program.js'
 import type { Policy } from './policy.js'
 

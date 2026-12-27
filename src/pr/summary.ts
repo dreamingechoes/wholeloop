@@ -3,8 +3,8 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { GENERATED } from '../build/attribution.js'
-import { linkedSpec, specPath } from '../plan/workspace.js'
 import { markdownHeadings } from '../shared/markdown-headings.js'
+import { linkedSpec, specPath } from '../workspace/paths.js'
 
 export const SUMMARY = 'summary.md'
 export const WHAT = 'What changes'

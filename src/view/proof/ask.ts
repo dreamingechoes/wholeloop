@@ -1,8 +1,9 @@
 // A yes of the person for something that they have to read first (#685, #686). Whoever cannot be asked
 // gets it as a refusal, with the flag that says that somebody read it.
-import { CliError, EXIT } from '../../cli/errors.js'
-import type { Io } from '../../cli/io.js'
-import { isOwnTerminal } from '../../shared/person.js'
+
+import { isOwnTerminal } from '../../person/place.js'
+import { CliError, EXIT } from '../../shared/errors.js'
+import type { Io } from '../../shared/io.js'
 
 export async function readFirst(
   io: Io,

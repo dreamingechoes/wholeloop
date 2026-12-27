@@ -1,19 +1,16 @@
 // wl discover angle and run: one question for each source of a research, and a reader for each one
 // (#526). What they brought is printed for the session, which writes the brief.
 import { ANGLE_NAME } from '../angles/files.js'
-import { requireCheckout } from '../check/command.js'
-import { parse } from '../cli/args.js'
-import { CliError, EXIT, usageError } from '../cli/errors.js'
-import type { Io } from '../cli/io.js'
-import { printJson } from '../cli/output.js'
-import { didYouMean } from '../cli/suggest.js'
 import { choiceName } from '../run/choice.js'
 import { readerChoices, requireClients, researchWays } from '../run/clients.js'
+import { parse } from '../shared/args.js'
 import { count } from '../shared/count.js'
+import { CliError, EXIT, usageError } from '../shared/errors.js'
+import type { Io } from '../shared/io.js'
+import { printJson } from '../shared/output.js'
+import { requireCheckout } from '../shared/root.js'
+import { didYouMean } from '../shared/suggest.js'
 import type { RunState } from '../state/project.js'
-import { findRun, listRuns } from '../state/runs.js'
-import { appendEvent, takeRepositoryTask } from '../state/store.js'
-import { type StandingAngles, standingAngles } from './angle-files.js'
 import {
   asked,
   MAX_RESEARCH_ANGLES,
@@ -22,30 +19,26 @@ import {
   problemOf,
   type ResearchAngle,
   unlooked,
-} from './angles.js'
+} from '../state/research-angles.js'
+import { findRun, listRuns } from '../state/runs.js'
+import { appendEvent, takeRepositoryTask } from '../state/store.js'
+import { type StandingAngles, standingAngles } from './angle-files.js'
 import { researchOutlook } from './forecast.js'
+import { pendingStanding, RUN_USAGE } from './pending.js'
 import { questionPlaces, questionRun, spentWith } from './question.js'
 import { type Reader, readersOf, runReaders } from './run-angles.js'
 
 export const ANGLE_USAGE =
   'wl discover angle <slug> [<name>] [--source <source> "<question>"] [--skip "<why>"] [--json]'
-export const RUN_USAGE = 'wl discover run <slug> [--client <id>] [--model <id>] [--json]'
 
 const oneLine = (text: string | undefined) => text?.replace(/\s+/g, ' ').trim() || undefined
+
 const plural = (value: number, one: string) => `${value} ${value === 1 ? one : `${one}s`}`
 
 /** Questions of the team that apply only sometimes, until the session says whether they do here. */
 const undecidedIn = (standing: StandingAngles, angles: readonly ResearchAngle[] | undefined) =>
   [...standing.values()].filter(
     ({ name, when }) => when && !angles?.some(({ angle }) => angle === name),
-  )
-/** Questions that every research answers, and that this one has not taken up yet. */
-export const pendingStanding = (
-  standing: StandingAngles,
-  angles: readonly ResearchAngle[] | undefined,
-) =>
-  [...standing.values()].filter(
-    ({ name, when }) => !when && !angles?.some(({ angle }) => angle === name),
   )
 
 function requireOpen(run: RunState) {

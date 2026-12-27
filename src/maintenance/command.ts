@@ -1,10 +1,11 @@
 // wl maintain: see what the routines of the repository propose, and start or dismiss each proposal.
-import { requireRoot } from '../check/command.js'
-import { parse } from '../cli/args.js'
-import type { Command } from '../cli/commands.js'
-import { EXIT, usageError } from '../cli/errors.js'
-import type { Io } from '../cli/io.js'
-import { printJson } from '../cli/output.js'
+
+import { parse } from '../shared/args.js'
+import type { Command } from '../shared/command.js'
+import { EXIT, usageError } from '../shared/errors.js'
+import type { Io } from '../shared/io.js'
+import { printJson } from '../shared/output.js'
+import { requireRoot } from '../shared/root.js'
 import { storeRoot } from '../state/location.js'
 import {
   dismissProposal,

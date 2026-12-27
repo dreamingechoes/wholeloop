@@ -1,16 +1,16 @@
 // wl lessons: recurring patterns across the recorded runs of this repository, or of every one
 // with --all (#91). It reads the store and changes nothing.
 
+import { skillInvoker } from '../agent/skill.js'
 import { loadRun } from '../build/context.js'
-import { parse } from '../cli/args.js'
-import type { Command } from '../cli/commands.js'
-import { CliError, EXIT, usageError } from '../cli/errors.js'
-import type { Io } from '../cli/io.js'
-import { printJson } from '../cli/output.js'
-import { skillInvoker } from '../cli/skill.js'
 import { difficultyRows, levelProposals, proposalLines } from '../cost/difficulty.js'
 import { currentChoices } from '../run/clients.js'
+import { parse } from '../shared/args.js'
+import type { Command } from '../shared/command.js'
+import { CliError, EXIT, usageError } from '../shared/errors.js'
 import { mainRoot } from '../shared/git.js'
+import type { Io } from '../shared/io.js'
+import { printJson } from '../shared/output.js'
 import { storeRoot } from '../state/location.js'
 import { listRuns } from '../state/runs.js'
 import { appendEvent, readRun } from '../state/store.js'

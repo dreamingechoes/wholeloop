@@ -5,10 +5,8 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, isAbsolute, join } from 'node:path'
 import type { Kind } from '../angles/files.js'
-import { didYouMean } from '../cli/suggest.js'
 import { LATER_POINTS, MERGE_METHODS } from '../contracts/policy.js'
 import { outputTokens } from '../cost/budget.js'
-import { MAX_RESEARCH_ANGLES } from '../discover/angles.js'
 import { NOTICE_KINDS, quietHours } from '../factory/notice-rules.js'
 import {
   ASSIGNED,
@@ -35,10 +33,12 @@ import {
 } from '../review/angles.js'
 import { fileAt } from '../shared/commit-files.js'
 import { git, mainRoot } from '../shared/git.js'
+import { didYouMean } from '../shared/suggest.js'
 import { VARIABLE } from '../shared/variables.js'
 import { webUrl } from '../shared/web-url.js'
 import { parseRule } from '../signals/rules.js'
 import { locationEnv, storeRoot } from '../state/location.js'
+import { MAX_RESEARCH_ANGLES } from '../state/research-angles.js'
 import { readRepositoryState, readUserConfig, writeRepositoryState } from '../state/store.js'
 import { conventionsIn, type FoundCommand } from './conventions.js'
 import { testLines } from './test-format.js'

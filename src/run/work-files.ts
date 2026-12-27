@@ -18,9 +18,9 @@ import { basename, dirname, join } from 'node:path'
 import { LAST_FAILURE } from '../build/attempts.js'
 import type { RunContext } from '../build/context.js'
 import { WL_FILES } from '../plan/kept.js'
-import { linkedSpec, shownPath, specPath, WORK_DIR, workFolder } from '../plan/workspace.js'
 import { ask } from '../policy/policy.js'
 import { SUMMARY } from '../pr/summary.js'
+import { linkedSpec, shownPath, specPath, WORK_DIR, workFolder } from '../workspace/paths.js'
 import { EARLIER_BUILD } from './earlier-build.js'
 
 function copy(source: string, destination: string) {

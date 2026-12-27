@@ -2,8 +2,8 @@
 // and what of them can be said to whoever builds the change.
 import { createHash } from 'node:crypto'
 import { readConfig, SETTINGS, settingIn } from '../check/config.js'
-import { CliError, EXIT } from '../cli/errors.js'
-import { isOwnTerminal } from '../shared/person.js'
+import { isOwnTerminal } from '../person/place.js'
+import { CliError, EXIT } from '../shared/errors.js'
 import type { RunState } from '../state/project.js'
 import {
   RESERVED,

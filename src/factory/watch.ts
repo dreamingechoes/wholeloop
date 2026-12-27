@@ -1,8 +1,6 @@
 // Keep taking work within the policy until it ends or the person stops it. Active runs hold a slot
 // each. A run that needs the person gives its slot back, and only their answer resumes it.
 
-import { EXIT } from '../cli/errors.js'
-import type { Io } from '../cli/io.js'
 import type { GoalStop } from '../goal/intake.js'
 import {
   activeOn,
@@ -18,6 +16,8 @@ import { interruptionLine, interruptionOf } from '../run/interruption.js'
 import { recoverRun } from '../run/recovery.js'
 import { differentNotices, settleTasks } from '../seen/tasks.js'
 import { nextUtcDay, systemClock } from '../shared/clock.js'
+import { EXIT } from '../shared/errors.js'
+import type { Io } from '../shared/io.js'
 import { ownProcess } from '../shared/processes.js'
 import { startsOwnWork } from '../signals/grant.js'
 import { signalsPass } from '../signals/pass.js'
@@ -41,6 +41,7 @@ import { dayResumes, letThrough, openRuns, pauseLine, standing } from './escalat
 import { integrationPullRequest, prepareIntegration } from './integration.js'
 import { moveCards } from './move.js'
 import { parkedRuns } from './notify.js'
+import { cause as causeOf, type Factory, type Share, spentSince } from './pass.js'
 import { openIntake, pausedNow, samePause } from './pause.js'
 import { lookAtPulls } from './pulls.js'
 import { grantedBindings, type Queued, readQueue, taskBindings } from './queue.js'
@@ -60,8 +61,6 @@ import {
   advance,
   awaitsIntegration,
   type Candidate,
-  cause as causeOf,
-  type Factory,
   goalsFor,
   goesLast,
   inPlace,
@@ -69,9 +68,7 @@ import {
   proposalsFor,
   requireChosenClients,
   requireIntake,
-  type Share,
   signalsFor,
-  spentSince,
   take,
 } from './work.js'
 

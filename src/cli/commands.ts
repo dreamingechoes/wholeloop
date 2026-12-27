@@ -9,13 +9,13 @@ import { costCommand } from '../cost/command.js'
 import { discoverCommand } from '../discover/command.js'
 import { doneCommand } from '../done/command.js'
 import { dropCommand } from '../drop/command.js'
-import { answerCommand } from '../factory/answer.js'
+import { answerCommand } from '../factory/answer-command.js'
 import { factoryCommand } from '../factory/command.js'
 import { frameCommand } from '../frame/command.js'
 import { goalCommand } from '../goal/command.js'
 import { guidesCommand } from '../guides/command.js'
 import { doctorCommand, installCommand, uninstallCommand } from '../install/command.js'
-import { prepareCommand } from '../integrations/repository-skill.js'
+import { prepareCommand } from '../integrations/repository-skill-command.js'
 import { learnCommand } from '../learn/command.js'
 import { lessonsCommand } from '../learn/lessons-command.js'
 import { logCommand } from '../log/command.js'
@@ -31,21 +31,13 @@ import { rolloutCommand } from '../rollout/command.js'
 import { rulesCommand } from '../rules/command.js'
 import { runCommand } from '../run/command.js'
 import { setupCommand } from '../setup/command.js'
+import type { Command } from '../shared/command.js'
 import { signalsCommand } from '../signals/command.js'
-import { nextCommand } from '../state/next.js'
-import { statusCommand } from '../state/status.js'
+import { statusCommand } from '../status/command.js'
+import { nextCommand } from '../status/next-command.js'
 import { templateCommand } from '../templates/command.js'
 import { tourCommand } from '../tour/command.js'
 import { viewCommand } from '../view/command.js'
-import type { Io } from './io.js'
-
-export interface Command {
-  /** One line for `wl --help`. */
-  summary: string
-  /** Every form of the command, for `wl <command> --help`. */
-  usage: string[]
-  run(args: string[], io: Io): Promise<number>
-}
 
 /** The help and the command reference list each command under the moment when a person needs it. */
 export const MOMENTS: readonly { title: string; commands: readonly string[] }[] = [

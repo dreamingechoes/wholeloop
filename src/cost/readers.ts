@@ -2,9 +2,9 @@
 // step of the person's session has it.
 import type { angleCost, checkCost } from '../contracts/research.js'
 import type { Value } from '../contracts/schema.js'
-import type { ResearchAngle } from '../discover/angles.js'
 import { choiceName } from '../run/choice.js'
 import { count } from '../shared/count.js'
+import type { ResearchAngle } from '../state/research-angles.js'
 
 export const readerTurns = (
   angles: readonly ResearchAngle[] | undefined,

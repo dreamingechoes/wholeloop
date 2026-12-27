@@ -3,7 +3,7 @@
 import { configTarget, readTarget, targetName, withSetting, writeTarget } from '../check/config.js'
 import { formatResults, outputLines, testLines } from '../check/test-format.js'
 import type { TestSource } from '../check/test-source.js'
-import { CliError, EXIT } from '../cli/errors.js'
+import { CliError, EXIT } from '../shared/errors.js'
 import type { Trial } from './trial.js'
 
 export type TestSetting = { key: 'test-report' | 'test-format'; value: string }

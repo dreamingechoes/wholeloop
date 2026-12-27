@@ -1,19 +1,20 @@
 // Records the release of what was merged once its deployment ended well (#647). wl release only writes
 // what the host says, so what needs a grant is to go on without the person looking at it.
-import type { Io } from '../cli/io.js'
+
 import { hostFor } from '../hosts/index.js'
 import { keptPoints, laterProof } from '../policy/later.js'
 import { type Policy, policyForRun } from '../policy/policy.js'
-import { releaseCommand } from '../release/command.js'
+import { release } from '../release/release.js'
 import { countsFrom, holdsBack, onHost, record } from '../seen/record.js'
+import type { Io } from '../shared/io.js'
 import type { RunState } from '../state/project.js'
 import { findRun, listRuns } from '../state/runs.js'
 import { appendEvent } from '../state/store.js'
 import { takenByFactory } from './escalation.js'
 import { lastLook } from './last-look.js'
 import { hostWords } from './merge.js'
+import type { Factory } from './pass.js'
 import type { Notice } from './tell.js'
-import type { Factory } from './work.js'
 
 type Place = Pick<Factory, 'root' | 'store' | 'io' | 'notes'>
 const ANSWER_MS = 20_000
@@ -80,7 +81,7 @@ export async function releasePass(place: Place, grant: Policy, now: number) {
             evidence: `Every check and deployment of ${short} ended well.`,
           }),
         })
-      if ((await releaseCommand.run([run.slug, '--json'], quiet(io))) === 0) {
+      if ((await release([run.slug, '--json'], quiet(io))) === 0) {
         found.released.push(run.slug)
         // The release reads the host again, so it can find another commit than the one looked at here.
         const out = findRun(store, root, run.slug)?.merge?.commit

@@ -2,11 +2,11 @@
 // settings and one version of wl, so a change of any of them makes it a trial of something else.
 import { createHash } from 'node:crypto'
 import { readProjectConfig, readSharedConfig, settingIn } from '../check/config.js'
-import { CliError, EXIT } from '../cli/errors.js'
 import { type Rehearsal, rehearsal, type rehearsalStanding } from '../contracts/rehearsal.js'
 import type { Value } from '../contracts/schema.js'
 import { matches } from '../contracts/validate.js'
 import { DAY, laterPoints, type Policy } from '../policy/policy.js'
+import { CliError, EXIT } from '../shared/errors.js'
 import { andList } from '../shared/text.js'
 import { readRepositoryState, readUserConfig, writeRepositoryState } from '../state/store.js'
 import { VERSION } from '../version.js'

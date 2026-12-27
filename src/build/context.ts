@@ -1,14 +1,14 @@
 // Looks up a run by slug in the current repository; shared by build, check --for and pr.
 import { existsSync, readFileSync } from 'node:fs'
-import { requireRoot } from '../check/command.js'
-import { CliError, EXIT, usageError } from '../cli/errors.js'
-import type { Io } from '../cli/io.js'
 import { declaredDifficulty } from '../plan/difficulty.js'
 import { bodyHash, parseSpec } from '../plan/spec.js'
-import { checkoutPath, specPath } from '../plan/workspace.js'
+import { CliError, EXIT, usageError } from '../shared/errors.js'
+import type { Io } from '../shared/io.js'
+import { requireRoot } from '../shared/root.js'
 import { storeRoot } from '../state/location.js'
 import type { RunState } from '../state/project.js'
 import { findRun, listRuns, noRunNamed, refuseGoal } from '../state/runs.js'
+import { checkoutPath, specPath } from '../workspace/paths.js'
 
 export interface RunContext {
   root: string

@@ -3,10 +3,10 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { writeExecutable } from '../../measure/smoke/executable.js'
-import type { Io } from '../../src/cli/io.js'
 import { run } from '../../src/cli/run.js'
 import type { Rehearsal } from '../../src/contracts/rehearsal.js'
 import { storedPolicy } from '../../src/policy/policy.js'
+import type { Io } from '../../src/shared/io.js'
 import { isolatedClientEnv, memoryIo } from '../helpers/io.js'
 import { run as program, tempDir, tempRepo } from '../helpers/temp.js'
 

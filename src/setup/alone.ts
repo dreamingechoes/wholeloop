@@ -1,11 +1,13 @@
 // The grant behind "work alone" (#627). It is the same policy that wl policy grant gives, with its limits
 // said before the person gives it, and nothing about it is ever written for a team.
-import type { Io } from '../cli/io.js'
+
 import { authorsLine } from '../factory/authors.js'
-import { policyCommand } from '../policy/command.js'
+import { grant } from '../policy/give.js'
 import { PRESETS } from '../policy/grant.js'
 import { storedPolicy } from '../policy/policy.js'
 import { requirePerson as requireShown } from '../policy/shown.js'
+import type { Io } from '../shared/io.js'
+import { requireRoot } from '../shared/root.js'
 import { storeRoot } from '../state/location.js'
 
 /** What each angle of the review has to give, when nobody chose another minimum. */
@@ -54,12 +56,17 @@ export const requirePerson = (root: string, io: Io, summary: string): void =>
 
 /** Gives the policy once its settings are written, and returns its id. */
 export async function grantAlone(root: string, io: Io): Promise<string> {
-  await policyCommand.run(GRANT.slice(1), {
-    ...io,
-    out() {},
-    err() {},
-    // Its yes came with the rest of the setup.
-    ...(io.confirm ? { confirm: async () => 'y' } : {}),
-  })
+  await grant(
+    GRANT.slice(2),
+    {
+      ...io,
+      out() {},
+      err() {},
+      // Its yes came with the rest of the setup.
+      ...(io.confirm ? { confirm: async () => 'y' } : {}),
+    },
+    requireRoot(io.cwd),
+    storeRoot(io.env),
+  )
   return storedPolicy(storeRoot(io.env), root)?.id ?? ''
 }

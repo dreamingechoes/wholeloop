@@ -11,12 +11,12 @@ import type { RunState } from '../state/project.js'
 import { appendEvent } from '../state/store.js'
 import { lastLook } from './last-look.js'
 import { hostWords, type Merge, type Merged, mergedRuns, mergePass, settleMerges } from './merge.js'
+import type { Factory } from './pass.js'
 import type { Pulls } from './pulls.js'
 import { Held, openRevert } from './revert.js'
 import { factoryPreference } from './settings.js'
 import { unsettledChecks } from './settled.js'
 import type { Notice } from './tell.js'
-import type { Factory } from './work.js'
 
 type Place = Pick<Factory, 'root' | 'store' | 'io' | 'usage' | 'notes'>
 /** A pipeline takes a moment to start. After this, none means that there is none. */

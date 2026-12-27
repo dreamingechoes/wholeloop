@@ -1,8 +1,8 @@
 // The targeted doctor's session check uses the same adapter reader as cost without recording a run.
 import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
+import type { resolveSession } from '../agent/session.js'
 import { readConfig, researchBudget } from '../check/config.js'
-import type { resolveSession } from '../cli/session.js'
 import { planPrompt } from '../run/turn.js'
 import { count } from '../shared/count.js'
 import type { AdapterContext, ClientAdapter, SessionEntry } from './adapter.js'

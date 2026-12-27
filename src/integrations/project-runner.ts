@@ -4,7 +4,7 @@ import { existsSync, lstatSync, mkdtempSync, readFileSync, realpathSync, rmSync 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { type Config, readConfig } from '../check/config.js'
-import { CliError, EXIT } from '../cli/errors.js'
+import { CliError, EXIT } from '../shared/errors.js'
 import { repositoryRoots } from '../shared/git.js'
 import { untilCleaned } from '../shared/interrupt.js'
 import { type CommandOptions, runCommand } from '../shared/process.js'

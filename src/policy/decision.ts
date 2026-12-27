@@ -1,9 +1,9 @@
 // Apply the same grant and evidence rules before every delegated decision (#338).
 import type { RunContext } from '../build/context.js'
-import { CliError, EXIT } from '../cli/errors.js'
-import type { Io } from '../cli/io.js'
 import { criteriaStop, personCriteria } from '../confirm/standing.js'
 import { goalGrantProblem } from '../goal/grant.js'
+import { personSpoke } from '../person/heard.js'
+import { requirePlace } from '../person/place.js'
 import { unaccepted } from '../plan/proposal.js'
 import type { Spec } from '../plan/spec.js'
 import {
@@ -15,9 +15,9 @@ import {
 } from '../plan/tracker-criteria.js'
 import { decidedAlone, unansweredQuestions } from '../plan/tracker-questions.js'
 import { scoresText } from '../review/gate.js'
+import { CliError, EXIT } from '../shared/errors.js'
 import { defaultBranch, git } from '../shared/git.js'
-import { personSpoke } from '../shared/heard.js'
-import { requirePlace } from '../shared/person.js'
+import type { Io } from '../shared/io.js'
 import { checkedTree } from '../state/project.js'
 import { readRun, readRunFile } from '../state/store.js'
 import { angleReview } from './angle-review.js'

@@ -1,10 +1,10 @@
 // Only a registered worktree on the recorded branch belongs to the build. Its path may have
 // been reused since the run ended (#207).
 import { existsSync } from 'node:fs'
-import { checkoutPath, ownsWorktree } from '../plan/workspace.js'
 import { commitsBeyond, git, gitWorktrees, uncommittedPaths } from '../shared/git.js'
 import { shellWord } from '../shared/shell.js'
 import type { RunState } from '../state/project.js'
+import { checkoutPath, ownsWorktree } from '../workspace/paths.js'
 
 export const canClean = (run: RunState) => Boolean(run.merge) || run.phase === 'dropped'
 

@@ -4,10 +4,10 @@ import { execFileSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { openWorktree } from '../build/worktree.js'
-import { checkoutPath, WORK_DIR, worktreePath } from '../plan/workspace.js'
 import { git } from '../shared/git.js'
 import { program } from '../shared/program.js'
 import type { ReviewSession } from '../state/reviews.js'
+import { checkoutPath, WORK_DIR, worktreePath } from '../workspace/paths.js'
 import type { AngleReview } from './score.js'
 
 export const PREPARED = ['description.md', 'change.diff', 'commits.txt'] as const

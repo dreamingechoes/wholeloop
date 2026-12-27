@@ -12,11 +12,11 @@ import { outputSchemas } from '../../src/contracts/output.js'
 import type { Schema } from '../../src/contracts/schema.js'
 import { matches } from '../../src/contracts/validate.js'
 import { approvalHash } from '../../src/plan/approval.js'
-import { specPath } from '../../src/plan/workspace.js'
 import { findGoal } from '../../src/state/goals.js'
 import { readReviews, saveReviews } from '../../src/state/reviews.js'
 import { findRun } from '../../src/state/runs.js'
 import { appendEvent, newRunId, readRunFile, writeRunFile } from '../../src/state/store.js'
+import { specPath } from '../../src/workspace/paths.js'
 import { goalText } from '../goal/goal-text.js'
 import { refusedElsewhere } from '../helpers/elsewhere.js'
 import { fakeGh, SLUG, SPEC, titleTests } from '../helpers/flow.js'
@@ -114,12 +114,12 @@ const cases: Case[] = [
   { name: name('guides'), args: ['guides', 'standard', 'build'] },
   { name: 'wholeloop/template@2', args: ['template', 'spec'] },
   { name: name('signal-template'), args: ['template', 'signal'] },
-  { name: name('policy'), decides: 'policy/command 2', args: ['policy', 'grant'] },
+  { name: name('policy'), decides: 'policy/give 2', args: ['policy', 'grant'] },
   { name: name('policy-report'), args: ['policy', 'report'] },
   { name: name('factory'), args: ['factory', 'report'] },
   {
     name: name('answer'),
-    decides: 'factory/answer 1',
+    decides: 'factory/answer-command 1',
     args: ['answer', 'parked-change', 'Use sentence case.'],
     before({ repo, env }) {
       const session = { client: 'opencode', id: 'fixture-parked' }
@@ -503,7 +503,7 @@ New styles.
     },
   },
   { name: 'wholeloop/build-finish@2', args: ['build', 'finish', SLUG] },
-  { name: name('policy-review'), decides: 'policy/command 5', args: ['policy', 'review', SLUG] },
+  { name: name('policy-review'), decides: 'policy/command 3', args: ['policy', 'review', SLUG] },
   {
     // A review that did not reach its minimum, without a client that has to answer.
     name: name('review-accept'),
@@ -634,7 +634,7 @@ New styles.
   },
   {
     name: name('learn'),
-    decides: 'learn/command 1',
+    decides: 'learn/learn 1',
     args: ['learn', SLUG, '--no-wait', '--decision', 'keep', '--note', 'It passed'],
   },
   {

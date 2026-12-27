@@ -1,14 +1,14 @@
 // What a headless plan is told about the review of its text, and what a run says when that review
 // needs the person (#527).
-import { nextOf } from '../plan/review.js'
 import { asksOf, type PlanRound, type PlanStanding } from '../plan/review-gate.js'
 import { findingsOf } from '../plan/review-lines.js'
-import { DECIDED_ALONE } from '../plan/tracker-questions.js'
+import { nextOf } from '../plan/review-next.js'
 import { stopText } from '../review/gate.js'
 import { asideLines } from '../review/gate-lines.js'
 import type { RunEvent } from '../state/events.js'
 import type { RunState } from '../state/project.js'
 import { personLines, SMALL } from './review.js'
+import { SETTLE } from './settle.js'
 
 /** What the review found in the last text, for the session that has to correct it. */
 export const specBrief = (round: PlanRound, events: readonly RunEvent[]) =>
@@ -21,9 +21,6 @@ export const specBrief = (round: PlanRound, events: readonly RunEvent[]) =>
     ...personLines(events),
     '',
   ].join('\n')
-
-/** How a plan settles a question with nobody there. The next review reads the choice (#559). */
-export const SETTLE = `Take the answer that loses nothing and is the easiest to undo, and write it under Assumptions as "${DECIDED_ALONE}". Leave Open questions empty.`
 
 /** Without a review the plan is approved in its own turn, as before. */
 export function specPrompt(

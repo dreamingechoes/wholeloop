@@ -4,7 +4,7 @@
 import { isAbsolute, relative, resolve, sep } from 'node:path'
 import type { ProjectCommands } from './project-commands.js'
 import { markScripts, SCRIPT } from './scripts.js'
-import { SETTLE } from './spec-review.js'
+import { SETTLE } from './settle.js'
 
 /** What a turn may be refused and go on. At this number it is ended: the model is not learning the rule. */
 export const MAX_LOOKS = 5

@@ -2,8 +2,8 @@
 // reads that checkout here, so it looks for such links before it does.
 import { lstatSync, readdirSync, readlinkSync, rmSync } from 'node:fs'
 import { dirname, join, resolve, sep } from 'node:path'
-import { WORK_DIR } from '../plan/workspace.js'
 import { git } from '../shared/git.js'
+import { WORK_DIR } from '../workspace/paths.js'
 
 function* links(folder: string): Generator<string> {
   for (const entry of readdirSync(folder, { withFileTypes: true })) {

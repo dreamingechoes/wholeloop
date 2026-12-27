@@ -1,7 +1,6 @@
 // What a recorded event says to a person who was not there. It repeats the record and adds nothing:
 // a field that an earlier version did not write is left out.
 
-import { isCase, type OpposingCase, type Option, withCase } from '../against/case.js'
 import { labelsOf } from '../against/lines.js'
 import { DOING } from '../against/prompt.js'
 import { namedFiles, unsettledText } from '../build/exact.js'
@@ -18,8 +17,9 @@ import { scoresText } from '../run/review.js'
 import { turnLine } from '../run/turn-line.js'
 import { type Action, seenLine, seenWords } from '../seen/words.js'
 import { quotedLine } from '../shared/text.js'
-import { askedLine } from '../state/attention.js'
 import type { RunEvent } from '../state/events.js'
+import { isCase, type OpposingCase, type Option, withCase } from '../state/opposing-case.js'
+import { askedLine } from '../status/attention.js'
 
 export interface Entry {
   at: string

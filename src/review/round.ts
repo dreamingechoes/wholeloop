@@ -2,15 +2,14 @@
 // each angle still has to look at, and the record that the commit reads.
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { CliError, EXIT } from '../cli/errors.js'
 import { changedRulePaths } from '../rules/matching.js'
 import type { AnglePlan } from '../run/clients.js'
+import { CliError, EXIT } from '../shared/errors.js'
 import { git, treeOf } from '../shared/git.js'
 import type { RunState } from '../state/project.js'
 import { type ReviewSession, readReviews } from '../state/reviews.js'
 import { appendEvent } from '../state/store.js'
 import { questionHash } from './angles.js'
-import type { Changed } from './angles-command.js'
 import {
   type GateReview,
   lastReading,
@@ -23,6 +22,7 @@ import {
   turnOfWaiting,
   waitsFor,
 } from './gate.js'
+import type { Changed } from './open-angles.js'
 import { sinceFile } from './pinned.js'
 import { prepareReview } from './prepare.js'
 import { keepReview } from './records.js'

@@ -1,9 +1,9 @@
 // Tell the person about a parked run through the command they bound, once for each stop.
 import { loadRun } from '../build/context.js'
-import type { Io } from '../cli/io.js'
 import type { Binding } from '../integrations/bindings.js'
 import { replyProblem } from '../run/reply.js'
 import { lastSeen, lostAnswer, notLookedAt, record } from '../seen/record.js'
+import type { Io } from '../shared/io.js'
 import { runCommand } from '../shared/process.js'
 import { withoutSecrets } from '../shared/secrets.js'
 import type { RunEvent } from '../state/events.js'
@@ -17,7 +17,7 @@ import {
   standing,
   stopText,
 } from './escalation.js'
-import { cause } from './work.js'
+import { cause } from './pass.js'
 
 export const SENDS = 3
 const SEND_TIMEOUT_MS = 10_000

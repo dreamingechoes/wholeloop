@@ -1,15 +1,13 @@
 // A scheduled prompt cannot answer for the person, or select a different run or step.
 
 import { ADAPTERS } from '../../adapters/index.js'
-import { CliError, EXIT } from '../cli/errors.js'
-import type { Io } from '../cli/io.js'
-import { detectSession } from '../cli/session.js'
-import { formsOf } from '../cli/suggest.js'
+import { detectSession } from '../agent/session.js'
 import type { headlessStep } from '../contracts/headless.js'
 import type { Value } from '../contracts/schema.js'
 import type { ClientAdapter } from '../install/adapter.js'
+import { personSpoke } from '../person/heard.js'
+import { type Asked, nobodyHere, whereFrom } from '../person/place.js'
 import { standingOf } from '../plan/standing.js'
-import { checkoutPath, linkedSpec, specPath } from '../plan/workspace.js'
 import {
   activePolicy,
   applyBudget,
@@ -21,14 +19,16 @@ import {
   personStartsFix,
   personStartsSignal,
 } from '../policy/policy.js'
+import { CliError, EXIT } from '../shared/errors.js'
 import { repositoryRoots } from '../shared/git.js'
-import { personSpoke } from '../shared/heard.js'
-import { type Asked, nobodyHere, whereFrom } from '../shared/person.js'
+import type { Io } from '../shared/io.js'
+import { formsOf } from '../shared/suggest.js'
 import { checkNames, pick } from '../shared/variables.js'
 import type { RunEvent } from '../state/events.js'
 import { storeRoot } from '../state/location.js'
 import { readRunState } from '../state/runs.js'
 import { appendEvent, readRun } from '../state/store.js'
+import { checkoutPath, linkedSpec, specPath } from '../workspace/paths.js'
 import { syncPlanFile } from './work-files.js'
 
 export type HeadlessStep = Value<typeof headlessStep>

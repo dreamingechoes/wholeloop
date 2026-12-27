@@ -3,8 +3,8 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { CliError, EXIT } from '../cli/errors.js'
 import { boundCommand, projectRunner } from '../integrations/project-runner.js'
+import { CliError, EXIT } from '../shared/errors.js'
 import { runCommand } from '../shared/process.js'
 import { gitSecret } from './git-secret.js'
 

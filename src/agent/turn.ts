@@ -10,8 +10,8 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { join } from 'node:path'
-import { EXIT } from '../cli/errors.js'
 import type { ClientAdapter } from '../install/adapter.js'
+import { EXIT } from '../shared/errors.js'
 import { git } from '../shared/git.js'
 import { runTurn } from '../shared/headless.js'
 import { forIsolatedTurn } from '../shared/isolated.js'

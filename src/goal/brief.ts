@@ -1,12 +1,12 @@
 // What a plan starts from when it is an attempt of a goal (#605): where the number is, what is left and
 // what was tried. It stays short however many attempts there are, because every plan pays for reading it.
 
-import { CliError, EXIT } from '../cli/errors.js'
-import type { Io } from '../cli/io.js'
 import { amountText } from '../metrics/value.js'
 import { criterionLines, parseSuccessCriterion } from '../plan/criteria.js'
 import { parseSpec, type Spec, SUCCESS } from '../plan/spec.js'
+import { CliError, EXIT } from '../shared/errors.js'
 import { changedFiles } from '../shared/git.js'
+import type { Io } from '../shared/io.js'
 import { andList, oneLine } from '../shared/text.js'
 import { findGoal, type GoalAttempt, type GoalState, listGoals } from '../state/goals.js'
 import type { RunState } from '../state/project.js'

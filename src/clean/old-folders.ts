@@ -2,15 +2,15 @@
 // folder (#463). Nothing removes them by itself: the scripts in them can still prove a release.
 import { existsSync, readdirSync, rmdirSync, rmSync } from 'node:fs'
 import { join, relative } from 'node:path'
-import { CliError, EXIT } from '../cli/errors.js'
-import type { Io } from '../cli/io.js'
-import { printJson } from '../cli/output.js'
 import { successIn } from '../learn/decision-due.js'
 import { WL_FILES } from '../plan/kept.js'
-import { keepsInRepository, WORK_DIR, WORKTREES_DIR } from '../plan/workspace.js'
+import { CliError, EXIT } from '../shared/errors.js'
 import { gitWorktrees } from '../shared/git.js'
+import type { Io } from '../shared/io.js'
+import { printJson } from '../shared/output.js'
 import { listRuns } from '../state/runs.js'
-import { statusRuns } from '../state/status.js'
+import { statusRuns } from '../status/runs.js'
+import { keepsInRepository, WORK_DIR, WORKTREES_DIR } from '../workspace/paths.js'
 
 const OWN = new Set([
   ...WL_FILES,

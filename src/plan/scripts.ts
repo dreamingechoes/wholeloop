@@ -5,7 +5,7 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { mainRoot } from '../shared/git.js'
-import { WORK_DIR, workFolder } from './workspace.js'
+import { WORK_DIR, workFolder } from '../workspace/paths.js'
 
 type Quote = '' | "'" | '"'
 

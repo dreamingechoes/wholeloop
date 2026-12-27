@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { LiveLines } from '../../src/cli/live.js'
-import { during } from '../../src/cli/progress.js'
+import { during } from '../../src/shared/progress.js'
 import { screen, withoutColour } from '../helpers/terminal.js'
 
 let stop = () => {}

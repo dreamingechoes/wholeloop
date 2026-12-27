@@ -4,7 +4,7 @@ import { appendFileSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { configureFactory, QUEUE } from '../../measure/smoke/factory.js'
-import { checkoutPath } from '../../src/plan/workspace.js'
+import { checkoutPath } from '../../src/workspace/paths.js'
 import { told } from '../review/angles-fixture.js'
 import { watchFixture } from './watch-fixture.js'
 

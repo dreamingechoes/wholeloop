@@ -1,12 +1,12 @@
 // wl log: what happened while the person was away, or the whole story of one piece of work (#444).
-import { requireRoot } from '../check/command.js'
-import { parse } from '../cli/args.js'
-import type { Command } from '../cli/commands.js'
-import { CliError, EXIT, usageError } from '../cli/errors.js'
-import { printJson } from '../cli/output.js'
+
+import { isOwnTerminal } from '../person/place.js'
 import { ownerOf } from '../plan/initiative.js'
-import { isOwnTerminal } from '../shared/person.js'
-import { oneLine, spentLine } from '../state/attention.js'
+import { parse } from '../shared/args.js'
+import type { Command } from '../shared/command.js'
+import { CliError, EXIT, usageError } from '../shared/errors.js'
+import { printJson } from '../shared/output.js'
+import { requireRoot } from '../shared/root.js'
 import type { RunEvent } from '../state/events.js'
 import type { GoalState } from '../state/goals.js'
 import { storeRoot } from '../state/location.js'
@@ -17,6 +17,7 @@ import {
   readRepositoryState,
   writeRepositoryState,
 } from '../state/store.js'
+import { oneLine, spentLine } from '../status/attention.js'
 import { type Entry, tell } from './story.js'
 
 const USAGE = 'wl log [<slug>] [--since <date>] [--json]'

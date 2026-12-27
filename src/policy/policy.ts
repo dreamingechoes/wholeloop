@@ -2,8 +2,6 @@
 import { homedir } from 'node:os'
 import { normalize, sep } from 'node:path'
 import { CONFIG_PATH, configSource, PROJECT_CONFIG, readConfig } from '../check/config.js'
-import { CliError, EXIT } from '../cli/errors.js'
-import type { Io } from '../cli/io.js'
 import {
   LATER_POINTS,
   type policyDecision,
@@ -12,12 +10,14 @@ import {
 } from '../contracts/policy.js'
 import type { Value } from '../contracts/schema.js'
 import { matches } from '../contracts/validate.js'
-import { costReport } from '../cost/command.js'
+import { costReport } from '../cost/report.js'
 import { runSteps } from '../cost/steps.js'
 import { repositoryFile } from '../rules/files.js'
 import { repositoryPreferences, ruleDocuments } from '../rules/inventory.js'
 import { APPROVAL_DEFAULT, declarations, USER_CONFIG } from '../rules/order.js'
+import { CliError, EXIT } from '../shared/errors.js'
 import { HEADLESS } from '../shared/headless.js'
+import type { Io } from '../shared/io.js'
 import { storeRoot } from '../state/location.js'
 import type { RunState } from '../state/project.js'
 import { listRuns } from '../state/runs.js'

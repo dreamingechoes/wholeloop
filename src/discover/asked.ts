@@ -3,7 +3,7 @@
 
 import { ADAPTERS } from '../../adapters/index.js'
 import { sessionEntries } from '../agent/records.js'
-import { detectSession } from '../cli/session.js'
+import { detectSession } from '../agent/session.js'
 import { STEP } from '../cost/kinds.js'
 import type { ClientAdapter } from '../install/adapter.js'
 import { contextOf, hasServer, toolKey as key, serverOf } from '../integrations/connected.js'

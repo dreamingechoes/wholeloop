@@ -4,12 +4,12 @@ import { loadRun } from '../build/context.js'
 import { hostProblem } from '../hosts/answer.js'
 import { type Policy, policyForRun } from '../policy/policy.js'
 import { readPrStatus } from '../pr/status.js'
-import { pullRequestNext } from '../run/command.js'
+import { pullRequestNext } from '../run/drive.js'
 import type { RunEvent } from '../state/events.js'
 import type { RunState } from '../state/project.js'
 import { appendEvent, readRun } from '../state/store.js'
 import { openRuns, standing } from './escalation.js'
-import { cause, type Factory } from './work.js'
+import { cause, type Factory } from './pass.js'
 
 /** Published as it was committed, and open when the host was last asked. */
 const published = (run: RunState) =>

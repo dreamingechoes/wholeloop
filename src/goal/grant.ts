@@ -1,9 +1,10 @@
 // How many attempts at a goal a policy lets the factory start (#606). The recorded runs are counted each
 // time, so a restart, a second lane or a new grant cannot start more than the person allowed.
-import { CliError, EXIT } from '../cli/errors.js'
+
 import type { goalUse } from '../contracts/goal.js'
 import type { Value } from '../contracts/schema.js'
 import type { Policy } from '../policy/policy.js'
+import { CliError, EXIT } from '../shared/errors.js'
 import { andList } from '../shared/text.js'
 import { findGoal, type GoalState, listGoals } from '../state/goals.js'
 import type { RunState } from '../state/project.js'

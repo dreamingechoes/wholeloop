@@ -1,9 +1,8 @@
 // Merges what the policy lets wl merge (#646). Every condition is read from the host or from a record in
 // the same pass that merges, one change goes at a time, and what is not known is never good enough.
-import { buildCommand } from '../build/command.js'
+
 import { loadRun, type RunContext } from '../build/context.js'
-import { CliError } from '../cli/errors.js'
-import type { Io } from '../cli/io.js'
+import { start } from '../build/start.js'
 import type { headlessStop } from '../contracts/headless.js'
 import type { Value } from '../contracts/schema.js'
 import { goalGrantProblem } from '../goal/grant.js'
@@ -24,16 +23,18 @@ import { feedbackFor, readPrStatus } from '../pr/status.js'
 import { pullRequestStop, SETTLES_MS } from '../run/pull-request.js'
 import { lostAnswer, onHost, record } from '../seen/record.js'
 import { nextUtcDay } from '../shared/clock.js'
+import { CliError } from '../shared/errors.js'
 import { contains, defaultBranch, fetchBranch, revision, treeOf } from '../shared/git.js'
+import type { Io } from '../shared/io.js'
 import type { RunState } from '../state/project.js'
 import { findRun, listRuns } from '../state/runs.js'
 import { appendEvent, readRun } from '../state/store.js'
 import { openRuns, standing } from './escalation.js'
 import { lastLook } from './last-look.js'
+import { cause, type Factory } from './pass.js'
 import type { Pulls } from './pulls.js'
 import { unsettledChecks } from './settled.js'
 import { taskNow } from './task-now.js'
-import { cause, type Factory } from './work.js'
 
 type Stop = Value<typeof headlessStop>
 type Place = Pick<Factory, 'root' | 'store' | 'io' | 'usage' | 'notes'>
@@ -456,7 +457,7 @@ export async function mergePass(
   const [oldest] = behind
   if (!oldest || spent) return found
   try {
-    await buildCommand.run(['start', oldest.slug, '--update'], quiet(io))
+    await start([oldest.slug, '--update'], quiet(io))
     const run = findRun(store, root, oldest.slug)
     if (run && !run.ready) found.due.push(run)
   } catch (error) {

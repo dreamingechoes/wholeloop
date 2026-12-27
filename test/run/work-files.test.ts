@@ -12,8 +12,8 @@ import {
 import { dirname, join } from 'node:path'
 import { expect, it } from 'vitest'
 import type { RunContext } from '../../src/build/context.js'
-import { WORK_DIR, workFolder } from '../../src/plan/workspace.js'
 import { projectWorkFiles, restoreWorkFiles } from '../../src/run/work-files.js'
+import { WORK_DIR, workFolder } from '../../src/workspace/paths.js'
 import { tempDir, tempRepo } from '../helpers/temp.js'
 
 const slug = 'trim-titles'

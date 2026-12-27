@@ -1,18 +1,18 @@
 // wl policy rehearse: a grant acts in an invented project before anybody gives it (#688). It has the
 // person's settings, limits and version of wl, and none of their files, records or services.
 
-import { CliError, EXIT } from '../cli/errors.js'
-import type { Io } from '../cli/io.js'
-import { printJson } from '../cli/output.js'
 import type { Rehearsal, RehearsedSituation } from '../contracts/rehearsal.js'
 import { factoryPreference } from '../factory/settings.js'
 import type { MergeRules } from '../hosts/types.js'
+import { isOwnTerminal } from '../person/place.js'
 import { proposedPolicy } from '../policy/grant.js'
 import { lastTrial } from '../policy/isolation.js'
 import { storedPolicy } from '../policy/policy.js'
 import { reachOf } from '../policy/reach.js'
 import { underGrant } from '../policy/variables.js'
-import { isOwnTerminal } from '../shared/person.js'
+import { CliError, EXIT } from '../shared/errors.js'
+import type { Io } from '../shared/io.js'
+import { printJson } from '../shared/output.js'
 import { requireGit } from '../tour/invented.js'
 import { VERSION } from '../version.js'
 import { changingCommands, type Read, readingCommands, runReads } from './reads.js'

@@ -42,9 +42,9 @@ import {
   writeRepositoryState,
 } from '../state/store.js'
 import { lastLook } from './last-look.js'
+import { cause, type Factory } from './pass.js'
 import { factoryPreference } from './settings.js'
 import type { Notice } from './tell.js'
-import { cause, type Factory } from './work.js'
 
 type Place = Pick<Factory, 'root' | 'store' | 'io' | 'usage' | 'notes'>
 type Granted = Value<typeof exposeGrant>['flags'][number]

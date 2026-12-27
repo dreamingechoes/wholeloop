@@ -4,14 +4,10 @@
 import { existsSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { ANGLE_NAME, angleFolder } from '../angles/files.js'
-import { parse } from '../cli/args.js'
-import type { Command } from '../cli/commands.js'
-import { CliError, EXIT, usageError } from '../cli/errors.js'
-import type { Io } from '../cli/io.js'
-import { printJson } from '../cli/output.js'
 import { requireGuides } from '../guides/command.js'
 import { hostChoice } from '../hosts/index.js'
 import { clientDeclarations, clientKey, clientModulePath } from '../install/extensions.js'
+import { APPLY } from '../integrations/apply.js'
 import {
   bindingFor,
   bindingsIn,
@@ -19,7 +15,7 @@ import {
   FILE_POINTS,
   withBinding,
 } from '../integrations/bindings.js'
-import { APPLY, applyRecipe, DETECT, detectRecipeCommand } from '../integrations/command.js'
+import { applyRecipe, DETECT, detectRecipeCommand } from '../integrations/command.js'
 import { toolArguments } from '../integrations/tool-value.js'
 import { isMetricBinding } from '../metrics/bindings.js'
 import { branchName } from '../plan/naming.js'
@@ -40,11 +36,16 @@ import {
 } from '../run/choice-lines.js'
 import { anglePlan, fallbackClient } from '../run/clients.js'
 import { ownTerminal } from '../run/guard.js'
+import { parse } from '../shared/args.js'
+import type { Command } from '../shared/command.js'
+import { CliError, EXIT, usageError } from '../shared/errors.js'
 import { repoRoot, validBranchName } from '../shared/git.js'
+import type { Io } from '../shared/io.js'
+import { printJson } from '../shared/output.js'
+import { requireCheckout, requireRoot } from '../shared/root.js'
 import { storeRoot } from '../state/location.js'
 import { readUserConfig, writeUserConfig } from '../state/store.js'
 import { templateDocument, templateSetting } from '../templates/choice.js'
-import { requireCheckout, requireRoot } from './command.js'
 import {
   angleSetting,
   angleSettings,

@@ -3,7 +3,7 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { run } from '../../src/cli/run.js'
-import { workFolder } from '../../src/plan/workspace.js'
+import { workFolder } from '../../src/workspace/paths.js'
 import { SLUG, SPEC } from '../helpers/flow.js'
 import { FILES, person, usedRepository } from '../helpers/own-folder.js'
 

@@ -1,16 +1,17 @@
 // The release notes of a change that wl did not build (#591): what the code host and Git say about
 // it, and one line for what nobody recorded.
-import { requireRoot } from '../check/command.js'
-import { CliError, EXIT } from '../cli/errors.js'
-import type { Io } from '../cli/io.js'
-import { printJson } from '../cli/output.js'
-import { skillInvoker } from '../cli/skill.js'
+
+import { skillInvoker } from '../agent/skill.js'
 import { hostFor } from '../hosts/index.js'
 import { readMerge } from '../hosts/merge.js'
 import { CHECKPOINT_NOTES, checkpointNotes } from '../learn/impact.js'
 import { deploymentLine, readDeployment } from '../release/deployment.js'
 import { ROLLOUT_NOTES, rolloutNotes } from '../rollout/notes.js'
+import { CliError, EXIT } from '../shared/errors.js'
 import { git } from '../shared/git.js'
+import type { Io } from '../shared/io.js'
+import { printJson } from '../shared/output.js'
+import { requireRoot } from '../shared/root.js'
 import { storeRoot } from '../state/location.js'
 import type { RunState } from '../state/project.js'
 import { listRuns } from '../state/runs.js'

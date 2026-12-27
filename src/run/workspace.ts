@@ -3,11 +3,11 @@ import { existsSync } from 'node:fs'
 import type { RunContext } from '../build/context.js'
 import { startPoint } from '../build/start-point.js'
 import { openWorktree } from '../build/worktree.js'
-import { asRefusal } from '../cli/errors.js'
-import { checkoutPath, worktreePath } from '../plan/workspace.js'
 import { ask } from '../policy/policy.js'
+import { asRefusal } from '../shared/errors.js'
 import { defaultBranch, git } from '../shared/git.js'
 import { appendEvent } from '../state/store.js'
+import { checkoutPath, worktreePath } from '../workspace/paths.js'
 
 export function openPlanWorktree(context: RunContext): string {
   const { root, store, run } = context

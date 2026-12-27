@@ -1,23 +1,24 @@
 // Dispatches argv to a command and turns failures into the documented exit codes.
 import { withClientModules } from '../../adapters/registry.js'
+import { detectSession, sandboxNote } from '../agent/session.js'
 import { loadClientModules } from '../install/extensions.js'
 import { guardHeadless, recordHeadlessRefusal } from '../run/guard.js'
 import { forgetAncestors } from '../shared/ancestry.js'
+import type { Command } from '../shared/command.js'
+import { CliError, EXIT, formatError } from '../shared/errors.js'
 import { repoRoot } from '../shared/git.js'
-import { here } from '../state/here.js'
+import type { Io } from '../shared/io.js'
+import { printJson } from '../shared/output.js'
+import { closest, didYouMean, formsOf } from '../shared/suggest.js'
+import { wrapForm } from '../shared/wrap.js'
 import { storeRoot, withLocationEnv } from '../state/location.js'
 import { setEventSession } from '../state/store.js'
 import { probeWrite, writeRefusal } from '../state/writable.js'
 import { VERSION } from '../version.js'
 import { aim } from './aim.js'
-import { COMMANDS, type Command, MOMENTS, RECORDING } from './commands.js'
-import { CliError, EXIT, formatError } from './errors.js'
-import type { Io } from './io.js'
-import { printJson } from './output.js'
-import { detectSession, sandboxNote } from './session.js'
-import { closest, didYouMean, formsOf } from './suggest.js'
+import { COMMANDS, MOMENTS, RECORDING } from './commands.js'
+import { here } from './here.js'
 import { isRich, richIo } from './terminal.js'
-import { wrapForm } from './wrap.js'
 
 export function helpText(): string {
   const names = MOMENTS.flatMap(({ commands }) => commands)
@@ -151,7 +152,7 @@ async function dispatch(argv: string[], io: Io, atHome = false): Promise<number>
       setEventSession(detectSession(io.env))
       guardHeadless(first, rest, io, command.usage)
       if (!atHome && RECORDING.has(first)) probeWrite(storeRoot(io.env))
-      return await command.run(rest, io)
+      return await command.run(rest, io, run)
     } catch (error) {
       // A refusal of its own is recorded in the store, which this one says cannot be written.
       if (error instanceof CliError && error.code === EXIT.refused) recordHeadlessRefusal(io, error)

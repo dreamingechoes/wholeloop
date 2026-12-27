@@ -1,10 +1,10 @@
 // A review compares pinned Git objects and never switches the person's checkout.
 
 import { execFileSync } from 'node:child_process'
-import { CliError, EXIT } from '../cli/errors.js'
 import { hostFor } from '../hosts/index.js'
 import { commitId, type HostPull } from '../hosts/types.js'
 import { readIssue, trackerIssueNumber } from '../plan/issue.js'
+import { CliError, EXIT } from '../shared/errors.js'
 import { defaultBranch, fetchBranch, git } from '../shared/git.js'
 import { program } from '../shared/program.js'
 import { findRun } from '../state/runs.js'

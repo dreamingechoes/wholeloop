@@ -1,9 +1,10 @@
 // A watch that nobody has to start again (#548). It waits where wl factory --watch would end, and
 // what ended by an error starts again later each time, so a failure cannot become a loop.
-import { CliError, EXIT } from '../cli/errors.js'
-import type { Io } from '../cli/io.js'
+
 import { activePolicy, type Policy, policySummary } from '../policy/policy.js'
 import { pauseAfter, systemClock } from '../shared/clock.js'
+import { CliError, EXIT } from '../shared/errors.js'
+import type { Io } from '../shared/io.js'
 import { ownProcess } from '../shared/processes.js'
 import { readNotices } from '../state/notices.js'
 import {

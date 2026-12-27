@@ -2,15 +2,15 @@
 // know, a container and a script leave no session to read, so a missing session alone says nothing: only a
 // terminal where the person can be asked, with no client among the programs that started it, is theirs.
 import { ADAPTERS } from '../../adapters/index.js'
+import { detectSession, resolveSession } from '../agent/session.js'
 import { settingIn } from '../check/config.js'
-import { CliError, EXIT } from '../cli/errors.js'
-import type { Io } from '../cli/io.js'
-import { detectSession, resolveSession } from '../cli/session.js'
+import { ancestorNames } from '../shared/ancestry.js'
+import { CliError, EXIT } from '../shared/errors.js'
+import { HEADLESS } from '../shared/headless.js'
+import type { Io } from '../shared/io.js'
 import type { ClientSession } from '../state/events.js'
 import { storeRoot } from '../state/location.js'
 import { readUserConfig } from '../state/store.js'
-import { ancestorNames } from './ancestry.js'
-import { HEADLESS } from './headless.js'
 
 export type Asked = Pick<Io, 'env' | 'confirm' | 'invented'>
 

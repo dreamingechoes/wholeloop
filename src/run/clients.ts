@@ -4,6 +4,7 @@
 import { ADAPTERS, DEFAULT_ADAPTER } from '../../adapters/index.js'
 import { clientModules } from '../../adapters/registry.js'
 import { agentEnvironment, requireProjectEnvironment } from '../agent/environment.js'
+import { detectSession } from '../agent/session.js'
 import {
   type Config,
   readConfig,
@@ -17,15 +18,14 @@ import {
   sharedConfigAt,
   withProjectConfig,
 } from '../check/config.js'
-import { CliError, EXIT, usageError } from '../cli/errors.js'
-import { detectSession } from '../cli/session.js'
-import { MAX_RESEARCH_ANGLES } from '../discover/angles.js'
 import type { ClientAdapter } from '../install/adapter.js'
 import { LEVELS, type Level } from '../plan/difficulty.js'
 import { angleFiles, angleProblem, type Reviewed, touches } from '../review/angle-files.js'
 import { type Angle, MAX_ANGLES, MAX_MINIMUM } from '../review/angles.js'
 import { type Asks, type Gate, gateOf } from '../review/gate.js'
+import { CliError, EXIT, usageError } from '../shared/errors.js'
 import { findOnPath } from '../shared/path-command.js'
+import { MAX_RESEARCH_ANGLES } from '../state/research-angles.js'
 import { readUserConfig } from '../state/store.js'
 import {
   type Choice,

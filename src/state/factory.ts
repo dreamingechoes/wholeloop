@@ -1,9 +1,9 @@
 // The factory shares its intake signal through the repository's per-user state.
 import { rmSync } from 'node:fs'
-import { CliError, EXIT } from '../cli/errors.js'
 import { factoryState, factoryWatch } from '../contracts/factory.js'
 import type { Value } from '../contracts/schema.js'
 import { matches } from '../contracts/validate.js'
+import { CliError, EXIT } from '../shared/errors.js'
 import { processState } from '../shared/processes.js'
 import {
   lockRepositoryTask,

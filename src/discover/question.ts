@@ -1,19 +1,19 @@
 // The researched question that a command names, and what it spent so far. Every research command starts
 // here, so all of them refuse the same way and measure the same turns.
 import { homedir } from 'node:os'
-import { requireRoot } from '../check/command.js'
 import { readConfig, researchBudget } from '../check/config.js'
-import { usageError } from '../cli/errors.js'
-import type { Io } from '../cli/io.js'
-import { spentSoFar } from '../cost/command.js'
+import { spentSoFar } from '../cost/report.js'
 import type { AdapterContext } from '../install/adapter.js'
 import { resolveBindings } from '../integrations/bindings.js'
+import { usageError } from '../shared/errors.js'
+import type { Io } from '../shared/io.js'
+import { requireRoot } from '../shared/root.js'
 import type { NewEvent } from '../state/events.js'
 import { storeRoot } from '../state/location.js'
 import type { RunState } from '../state/project.js'
+import { readerTokens } from '../state/research-angles.js'
 import { findRun, listRuns, noRunNamed } from '../state/runs.js'
 import { fullEvent } from '../state/store.js'
-import { readerTokens } from './angles.js'
 import { placesOf } from './places.js'
 
 /** The places of a question, also of one that started before they were recorded. */

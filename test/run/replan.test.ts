@@ -1,7 +1,7 @@
 // The person decides what a build cannot correct under its spec, in words or with another spec (#569).
 import { readFileSync, writeFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
-import { specPath } from '../../src/plan/workspace.js'
+import { specPath } from '../../src/workspace/paths.js'
 import { commits, corrections, finds, held, more, rounds } from './held-fixture.js'
 import { stateOf } from './review-fixture.js'
 

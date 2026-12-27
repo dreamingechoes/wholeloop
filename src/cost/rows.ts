@@ -1,6 +1,6 @@
 // The rows that a person reads: the parts of a step that was left and taken up again, added up.
 import type { TokenUsage } from '../install/adapter.js'
-import type { StepCost } from './command.js'
+import type { StepCost } from './report.js'
 import { addTokens, noTokens, type Subagents } from './steps.js'
 
 const sum = (a: number | null, b: number | null) => (a === null ? b : b === null ? a : a + b)

@@ -1,7 +1,7 @@
 // Whether a lesson adopted into the repository's guidance helped (#118). The brief keeps a lesson
 // only if the following runs show it helped, so each adoption is followed by the builds after its
 // merge. Pure: it reads the runs it is given and changes nothing.
-import { defaultSkillInvoker, type SkillInvoker } from '../cli/skill.js'
+import { defaultSkillInvoker, type SkillInvoker } from '../agent/skill.js'
 import type { RunState } from '../state/project.js'
 import { findLessons, type Lesson, RECUR } from './lessons.js'
 

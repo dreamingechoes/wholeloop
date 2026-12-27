@@ -1,6 +1,6 @@
 // Queries over all runs in the store, used by commands that look a run up by repository and slug.
-import { CliError, EXIT } from '../cli/errors.js'
-import { didYouMean } from '../cli/suggest.js'
+import { CliError, EXIT } from '../shared/errors.js'
+import { didYouMean } from '../shared/suggest.js'
 import type { RunEvent } from './events.js'
 import { findGoal, type GoalState, readGoalState } from './goals.js'
 import { projectRun, type RunState } from './project.js'

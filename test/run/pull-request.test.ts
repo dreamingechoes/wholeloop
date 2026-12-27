@@ -9,7 +9,7 @@ import {
   type HostFeedback,
   strangersNote,
 } from '../../src/pr/status.js'
-import { endpoint, pullRequestNext } from '../../src/run/command.js'
+import { endpoint, pullRequestNext } from '../../src/run/drive.js'
 import { pullRequestStop } from '../../src/run/pull-request.js'
 import type { RunState } from '../../src/state/project.js'
 import { appendEvent } from '../../src/state/store.js'

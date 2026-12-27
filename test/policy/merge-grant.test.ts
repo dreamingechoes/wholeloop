@@ -59,7 +59,7 @@ it.concurrent('shows what a merge needs before it asks, and grants only after a 
   After it   it waits for the pipeline of main. If that fails, it stops and prepares the way back
   To end it  wl policy revoke, or wl factory stop`
   const args = [...MERGED, '--merges', '3']
-  await refusedElsewhere('policy/command 1', ['policy', 'grant', ...args], {
+  await refusedElsewhere('policy/give 1', ['policy', 'grant', ...args], {
     ...{ cwd: f.project, env: f.env },
   })
   const seen = await f.grant([...args, '--preview'])

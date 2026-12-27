@@ -1,5 +1,5 @@
 // Merging on GitLab (#646). The host names the rule that stops a merge request, so nothing is guessed.
-import { CliError, EXIT } from '../cli/errors.js'
+import { CliError, EXIT } from '../shared/errors.js'
 import type { CodeHost, MergeMethod, MergeStanding } from './types.js'
 
 interface Api {

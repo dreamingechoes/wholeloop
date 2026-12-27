@@ -11,6 +11,7 @@ const tool = (name) => join('node_modules', '.bin', name)
 const steps = [
   ['lint', [tool('biome'), 'check', '.']],
   ['typecheck', [tool('tsc'), '--noEmit']],
+  ['layers', ['node', join('scripts', 'layers.mjs')]],
 ]
 const GATE_LIMIT_MS = 180_000
 const started = Date.now()
@@ -50,7 +51,7 @@ async function run() {
     console.log(missing.join('\n'))
     return failed('environment')
   }
-  // The tests need the build and nothing else. The other two read only the sources, and leave most
+  // The tests need the build and nothing else. The others read only the sources, and leave most
   // cores idle, so waiting for them would add their time to every gate.
   const reading = steps.map(async ([step, command]) => ({ step, ...(await quietly(command)) }))
   const built = await quietly(['node', 'scripts/build.mjs'])

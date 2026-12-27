@@ -2,18 +2,18 @@
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { CliError } from '../cli/errors.js'
-import type { SkillInvoker } from '../cli/skill.js'
+import type { SkillInvoker } from '../agent/skill.js'
 import type { flagRemoval } from '../contracts/checkpoints.js'
 import type { Value } from '../contracts/schema.js'
 import { type ClientToolBinding, isToolBinding, resolveBindings } from '../integrations/bindings.js'
 import { observedToolCall, toolKey } from '../integrations/read-tool.js'
 import { preparationLines, skillHandoffFor } from '../integrations/repository-skill.js'
 import { filledArguments, selectedToolResult } from '../integrations/tool-value.js'
-import { workFolder } from '../plan/workspace.js'
+import { CliError } from '../shared/errors.js'
 import { runCommand } from '../shared/process.js'
 import type { RunState } from '../state/project.js'
 import { appendEvent, readRun } from '../state/store.js'
+import { workFolder } from '../workspace/paths.js'
 
 export type FlagRemoval = Value<typeof flagRemoval>
 

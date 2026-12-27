@@ -3,9 +3,9 @@ import { mkdirSync, symlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { withScriptPaths } from '../../src/plan/scripts.js'
-import { projectDir, shownPath } from '../../src/plan/workspace.js'
 import { projectsRoot, storeRoot, withLocationEnv } from '../../src/state/location.js'
 import { movedPath, repositoryName } from '../../src/state/repositories.js'
+import { projectDir, shownPath } from '../../src/workspace/paths.js'
 import { tempDir } from '../helpers/temp.js'
 
 describe('the folder of the projects', () => {

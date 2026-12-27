@@ -2,15 +2,15 @@
 // recorded, so a change of the product that breaks one of them breaks the tour.
 import { writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import type { Io } from '../cli/io.js'
-import { run as dispatch } from '../cli/run.js'
 import type { TourStep } from '../contracts/tour.js'
-import { startPlan } from '../plan/command.js'
-import { specPath } from '../plan/workspace.js'
+import { startPlan } from '../plan/start.js'
+import type { Wl } from '../shared/command.js'
+import type { Io } from '../shared/io.js'
 import { withLocationEnv } from '../state/location.js'
 import type { RunState } from '../state/project.js'
 import { findRun } from '../state/runs.js'
 import { readRun, setEventSession } from '../state/store.js'
+import { specPath } from '../workspace/paths.js'
 import { type Invented, inventProject } from './invented.js'
 import * as project from './project.js'
 
@@ -25,7 +25,7 @@ export interface Tour extends Invented {
   run(): RunState
 }
 
-export function openTour(folder: string, io: Io): Tour {
+export function openTour(folder: string, io: Io, dispatch: Wl): Tour {
   const own = inventProject(folder, io.env, project.FILES)
   const { root, env } = own
   return {

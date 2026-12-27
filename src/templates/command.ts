@@ -1,10 +1,11 @@
 // wl template: show the shape a document follows here and who chose it, or the built-in one as a
 // start for a team's own (#468).
-import { requireCheckout } from '../check/command.js'
-import { parse } from '../cli/args.js'
-import type { Command } from '../cli/commands.js'
-import { CliError, EXIT, usageError } from '../cli/errors.js'
-import { printJson } from '../cli/output.js'
+
+import { parse } from '../shared/args.js'
+import type { Command } from '../shared/command.js'
+import { CliError, EXIT, usageError } from '../shared/errors.js'
+import { printJson } from '../shared/output.js'
+import { requireCheckout } from '../shared/root.js'
 import {
   TEMPLATE_SETTINGS,
   type TemplateSource,

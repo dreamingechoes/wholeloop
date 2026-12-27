@@ -1,8 +1,8 @@
 // The PR approves launch copy. A decision prepares a flag change, and read-back records it.
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import type { Io } from '../../src/cli/io.js'
 import { run } from '../../src/cli/run.js'
+import type { Io } from '../../src/shared/io.js'
 import { committedBuild, SLUG, SPEC } from '../helpers/flow.js'
 import { run as git, repeatFixture, tempDir } from '../helpers/temp.js'
 

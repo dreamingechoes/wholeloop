@@ -2,10 +2,10 @@
 // (#608). The grant keeps the names of the setting, so no change can add one for itself.
 import { ADAPTERS } from '../../adapters/index.js'
 import { readConfig, SETTINGS, settingIn } from '../check/config.js'
-import type { Io } from '../cli/io.js'
 import type { policyVariables } from '../contracts/policy.js'
 import type { Value } from '../contracts/schema.js'
 import { turnVariables } from '../run/guard.js'
+import type { Io } from '../shared/io.js'
 import { andList } from '../shared/text.js'
 import { CHECK_VARIABLES, leftOut, pick, withCheckNames } from '../shared/variables.js'
 import { readUserConfig } from '../state/store.js'

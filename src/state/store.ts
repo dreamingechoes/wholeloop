@@ -18,7 +18,6 @@ import {
 } from 'node:fs'
 import { dirname, join } from 'node:path'
 import eventV1 from '../../schemas/event@1.json' with { type: 'json' }
-import type { Config } from '../check/config.js'
 import { eventSchema, eventSchemaName } from '../contracts/events.js'
 import type { Schema } from '../contracts/schema.js'
 import { matches, valid } from '../contracts/validate.js'
@@ -304,16 +303,16 @@ export function moveRepo(store: string, from: string, to: string): void {
 }
 
 // User overrides belong beside the store, so they never enter a repository commit.
-export function readUserConfig(store: string): Config | null {
+export function readUserConfig(store: string): Record<string, unknown> | null {
   const file = join(store, 'config.json')
   if (!existsSync(file)) return null
   const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'))
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))
     throw new Error('The per-user config.json must contain a JSON object.')
-  return parsed as Config
+  return parsed as Record<string, unknown>
 }
 
-export function writeUserConfig(store: string, config: Config): void {
+export function writeUserConfig(store: string, config: Record<string, unknown>): void {
   mkdirSync(store, { recursive: true })
   writeAtomic(join(store, 'config.json'), `${JSON.stringify(config, null, 2)}\n`)
 }

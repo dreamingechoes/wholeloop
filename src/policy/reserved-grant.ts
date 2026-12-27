@@ -1,9 +1,10 @@
 // What a grant says of the checks that a builder does not see (#684), and when it cannot ask for them.
-import { CliError, EXIT, usageError } from '../cli/errors.js'
+
 import { reservingOutlook } from '../cost/reserving.js'
 import { LEVELS } from '../plan/difficulty.js'
 import { choiceName, sameModel } from '../run/choice.js'
 import { buildersOf, currentChoices, reserveChoices } from '../run/clients.js'
+import { CliError, EXIT, usageError } from '../shared/errors.js'
 import { listRuns } from '../state/runs.js'
 import type { Policy } from './policy.js'
 import { reservedLevels, reservedLimit, reservesHere, sameModelStop } from './reserved.js'

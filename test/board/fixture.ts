@@ -2,9 +2,9 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { run } from '../../src/cli/run.js'
-import { specPath, workFolder } from '../../src/plan/workspace.js'
 import { findRun } from '../../src/state/runs.js'
 import { appendEvent, readRun } from '../../src/state/store.js'
+import { specPath, workFolder } from '../../src/workspace/paths.js'
 import { memoryIo } from '../helpers/io.js'
 import { repeatFixture, tempDir, tempRepo } from '../helpers/temp.js'
 
