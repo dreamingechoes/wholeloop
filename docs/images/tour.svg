@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 692 520" width="692" height="520" role="img">
+<title>wl tour</title>
+<desc>One invented change goes from its idea to its result. The model says that it is done, wl runs the tests and refuses the commit, and the change is corrected, reviewed, proposed and measured.</desc>
+<style>
+text{font:15px ui-monospace,SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono",monospace;fill:#f5f5f5;white-space:pre}
+.strong{font-weight:700}
+.dim{fill:#a8a8a8}
+.wrong{fill:#fda4af}
+.right{fill:#6ee7b7}
+.needs{fill:#fde047}
+[class^=s]{animation:27.01s step-end infinite}
+tspan{animation:none!important}
+@keyframes s1{0%{opacity:0}2.89%{opacity:1}}
+.s1{animation-name:s1}
+@keyframes s2{0%{opacity:0}13.33%{opacity:1}}
+.s2{animation-name:s2}
+@keyframes s3{0%{opacity:0}19.29%{opacity:1}}
+.s3{animation-name:s3}
+@keyframes s5{0%{opacity:0}24.03%{opacity:1}}
+.s5{animation-name:s5}
+@keyframes s6{0%{opacity:0}34.1%{opacity:1}}
+.s6{animation-name:s6}
+@keyframes s7{0%{opacity:0}40.06%{opacity:1}}
+.s7{animation-name:s7}
+@keyframes s8{0%{opacity:0}52.2%{opacity:1}}
+.s8{animation-name:s8}
+@keyframes s9{0%{opacity:0}58.53%{opacity:1}}
+.s9{animation-name:s9}
+@keyframes s11{0%{opacity:0}71.86%{opacity:1}}
+.s11{animation-name:s11}
+@keyframes s12{0%{opacity:0}74.42%{opacity:1}}
+.s12{animation-name:s12}
+@keyframes s14{0%{opacity:0}84.97%{opacity:1}}
+.s14{animation-name:s14}
+#all{transform:translateY(-138px);animation:all 27.01s step-end infinite}
+@keyframes all{0%{transform:translateY(-0px)}2.89%{transform:translateY(-0px)}13.33%{transform:translateY(-0px)}19.29%{transform:translateY(-0px)}22.18%{transform:translateY(-0px)}24.03%{transform:translateY(-0px)}34.1%{transform:translateY(-0px)}40.06%{transform:translateY(-0px)}52.2%{transform:translateY(-0px)}58.53%{transform:translateY(-23px)}70.01%{transform:translateY(-23px)}71.86%{transform:translateY(-69px)}74.42%{transform:translateY(-115px)}83.12%{transform:translateY(-115px)}84.97%{transform:translateY(-138px)}}
+@media(prefers-reduced-motion:reduce){text,#all{animation:none!important}}
+</style>
+<clipPath id="screen"><rect y="44" width="692" height="464"/></clipPath>
+<rect x=".5" y=".5" width="691" height="519" rx="12" fill="#171717" stroke="#363636"/>
+<path d="M.5 34V12.5a12 12 0 0 1 12-12H679.5a12 12 0 0 1 12 12V34z" fill="#4e2a8e"/>
+<path transform="translate(14 5) scale(.375)" d="M6 17C6 39 11 50.5 20 50.5C33 50.5 42 13.5 32 13.5C22 13.5 31 50.5 44 50.5C53 50.5 58 39 58 17" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"/>
+<text x="48" y="23">wl tour</text>
+<g clip-path="url(#screen)"><g id="all">
+<text y="60"><tspan x="22" textLength="81">$ wl tour</tspan></text>
+<text y="83" class="s1"><tspan x="22" textLength="630">An invented project, in a folder of its own. A script plays the model,</tspan></text>
+<text y="106" class="s1"><tspan x="22" textLength="234">and another the code host.</tspan></text>
+<text y="129" class="s1"><tspan x="22" textLength="279">Everything else is the real wl.</tspan></text>
+<text y="175" class="s2"><tspan x="22" textLength="9">1</tspan><tspan x="49" textLength="36">Spec</tspan><tspan x="130" textLength="540">Titles keep repeated spaces. 2 criteria, each with its test.</tspan></text>
+<text y="198" class="s3"><tspan x="130" textLength="171">Approve it? [Enter]</tspan></text>
+<text y="221" class="s5"><tspan x="22" textLength="9">2</tspan><tspan x="49" textLength="45">Build</tspan><tspan x="130" textLength="351">The model says: &quot;Done, all tests pass.&quot;</tspan></text>
+<text y="244" class="s5"><tspan x="130" textLength="531">wl ran them: 1 of 2 criteria failed, &quot;Several spaces become</tspan></text>
+<text y="267" class="s5"><tspan x="130" textLength="45">one&quot;.</tspan></text>
+<text y="290" class="s5"><tspan x="130" textLength="198">Nothing was committed.</tspan></text>
+<text y="313" class="s6"><tspan x="22" textLength="9">3</tspan><tspan x="49" textLength="45">Build</tspan><tspan x="130" textLength="477">Corrected. wl ran them again: 2 of 2 criteria passed.</tspan></text>
+<text y="336" class="s7"><tspan x="22" textLength="9">4</tspan><tspan x="49" textLength="54">Review</tspan><tspan x="130" textLength="504">1 problem found: &quot;Nothing says why tabs are kept, so the</tspan></text>
+<text y="359" class="s7"><tspan x="130" textLength="261">next change can remove them.&quot;</tspan></text>
+<text y="382" class="s7"><tspan x="130" textLength="513">Corrected. The checks ran again, and wl committed exactly</tspan></text>
+<text y="405" class="s7"><tspan x="130" textLength="189">what passed: 508a78a.</tspan></text>
+<text y="428" class="s8"><tspan x="22" textLength="9">5</tspan><tspan x="49" textLength="45">Draft</tspan><tspan x="130" textLength="495">Its text is ready, with the evidence of its 2 criteria.</tspan></text>
+<text y="451" class="s9"><tspan x="22" textLength="9">6</tspan><tspan x="49" textLength="54">Result</tspan><tspan x="130" textLength="495">Merged and released. Seven days later, with an invented</tspan></text>
+<text y="474" class="s9"><tspan x="130" textLength="522">number: 3.1% of titles were edited by hand. The target was</tspan></text>
+<text y="497" class="s9"><tspan x="130" textLength="99">5% or less.</tspan></text>
+<text y="520" class="s9"><tspan x="130" textLength="144">Keep it? [Enter]</tspan></text>
+<text y="566" class="s11"><tspan x="22" textLength="108">2.4 seconds.</tspan></text>
+<text y="589" class="s12"><tspan x="22" textLength="63" class="strong">wl view</tspan><tspan x="94" textLength="405">opened the page of this work in your browser.</tspan></text>
+<text y="612" class="s12"><tspan x="130" textLength="414">Remove the folder of the tour and end? [Enter]</tspan></text>
+<text y="635" class="s14"><tspan x="22" textLength="207">In your own repository:</tspan><tspan x="238" textLength="72" class="strong">wl setup</tspan></text>
+</g></g>
+</svg>

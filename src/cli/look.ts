@@ -45,7 +45,7 @@ const OTHERS =
 
 /** How a client starts a skill, with the piece of work or the idea that follows. */
 const SKILLS =
-  /(?<![\w./-])[/$@]?wl-(?:build|discover|frame|learn|plan|review|rollout)(?![\w-])(?: (?:<[^>]*>|[a-z0-9]+(?:-[a-z0-9]+)*(?=$|[.,;:)]| \()))?/g
+  /(?<![\w./-])[/$@]?wl-(?:build|discover|frame|goal|learn|plan|review|rollout|setup|view)(?![\w-])(?: (?:<[^>]*>|[a-z0-9]+(?:-[a-z0-9]+)*(?=$|[.,;:)]| \()))?/g
 
 const WORD = /^ (?:"[^"]*"|'[^']*'|<[^>]*>|\[[^\]]*\]|[^\s"'<[]\S*)/
 

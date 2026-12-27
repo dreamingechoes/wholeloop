@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { delimiter, dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { pack } from './pack.mjs'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const work = mkdtempSync(join(tmpdir(), 'wl-package-'))
@@ -88,9 +89,7 @@ try {
     env.npm_config_globalconfig,
   ])
     writeFileSync(file, '')
-  const [{ filename }] = JSON.parse(
-    run('npm', ['pack', '--json', '--ignore-scripts', '--pack-destination', work], root, env),
-  )
+  const { file: packed } = pack(root, work, { env })
   run(
     'npm',
     [
@@ -102,7 +101,7 @@ try {
       '--package-lock=false',
       '--prefix',
       install,
-      join(work, filename),
+      packed,
     ],
     install,
     env,

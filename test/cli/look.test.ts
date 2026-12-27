@@ -1,3 +1,4 @@
+import { readdirSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { COMMANDS } from '../../src/cli/commands.js'
 import { commandsIn, look } from '../../src/cli/look.js'
@@ -36,6 +37,10 @@ describe('the look of a terminal', () => {
   ])('marks %s', (_name, text, shown) => {
     expect(look(text, 80)).toBe(shown)
   })
+
+  it.each(readdirSync('skills'))('marks the name of the skill %s', (name) =>
+    expect(look(`Installed ${name}.`, 80)).toBe(`Installed ${s('strong', name)}.`),
+  )
 
   it('keeps the columns of a line that does not fit', () => {
     expect(

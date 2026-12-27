@@ -8,6 +8,7 @@ How these pages are written, so that a new one reads like the rest.
 - [Examples](#examples)
 - [The pages of the commands](#the-pages-of-the-commands)
 - [A list, a table or a diagram](#a-list-a-table-or-a-diagram)
+- [The README and its images](#the-readme-and-its-images)
 - [A step](#a-step)
 - [A guide](#a-guide)
 - [A reference](#a-reference)
@@ -130,6 +131,29 @@ flowchart LR
 Copy those `classDef` lines, so that a page looks like the rest in the light theme and in the dark one. A box without a
 phase takes the first of them. When a diagram is wider than the page its text gets small, so write `flowchart TB` for more
 than five boxes in a row.
+
+## The README and its images
+
+The README is also the page of the package on npm, which shows no Mermaid and has no folder beside it. So it has its own
+rules, and the gate looks at the page inside the package:
+
+- **150 lines and 50 words in a paragraph**, at most. A particular case goes to its page.
+- **Its diagrams are SVG files** in `docs/images`, written by hand. They have the colours of `wl view` and a background of
+  their own, because one image has to be read on a light page and on a dark one.
+- **Each image says what it shows** in its text, for whoever cannot see it.
+- **Write relative addresses.** `npm run pack` makes the file that npm publishes from a copy, where each address is complete
+  and has the tag of the version. Nothing changes in the repository.
+
+The images that move are recordings of `wl`. After you change what they show, make them again:
+
+```sh
+npm run record -- tour
+npm run record -- setup
+npm run record -- view
+```
+
+The words are the ones that `wl` prints. The times are not, because a person reads more slowly than `wl` works. The last
+one needs Chrome or Chromium.
 
 ## A step
 

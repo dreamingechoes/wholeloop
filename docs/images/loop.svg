@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 370" width="760" height="370" role="img" font-family="system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif" fill="#171717">
+<title>The loop of wholeloop</title>
+<desc>Research, frame, plan, build, review, pull request, release and learn, which starts again. A model does each step, and wl checks it and records it. You decide in frame, plan, build, pull request, release and learn.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#4e2a8e"/></marker></defs>
+<rect x="1" y="1" width="758" height="368" rx="14" fill="#f7f5fb" stroke="#cdbfe8" stroke-width="1.5"/>
+<rect x="31" y="30" width="158" height="88" rx="10" fill="#fff" stroke="#cdbfe8" stroke-width="1.5"/>
+<text x="45" y="60" font-size="20" font-weight="700" fill="#4e2a8e">Research</text>
+<text x="45" y="84" font-size="16" fill="#565060">a brief with</text>
+<text x="45" y="104" font-size="16" fill="#565060">its sources</text>
+<rect x="211" y="30" width="158" height="88" rx="10" fill="#fff" stroke="#cdbfe8" stroke-width="1.5"/>
+<text x="225" y="60" font-size="20" font-weight="700" fill="#4e2a8e">Frame</text>
+<text x="225" y="84" font-size="16" fill="#565060">is it worth</text>
+<text x="225" y="104" font-size="16" fill="#565060">solving?</text>
+<path d="M339.48 20H350.52L357 30.0L350.52 40H339.48L333 30.0z" fill="#fde047" stroke="#a16207" stroke-width="1.5"/>
+<rect x="391" y="30" width="158" height="88" rx="10" fill="#fff" stroke="#cdbfe8" stroke-width="1.5"/>
+<text x="405" y="60" font-size="20" font-weight="700" fill="#4e2a8e">Plan</text>
+<text x="405" y="84" font-size="16" fill="#565060">a spec with</text>
+<text x="405" y="104" font-size="16" fill="#565060">its criteria</text>
+<path d="M519.48 20H530.52L537 30.0L530.52 40H519.48L513 30.0z" fill="#fde047" stroke="#a16207" stroke-width="1.5"/>
+<rect x="571" y="30" width="158" height="88" rx="10" fill="#fff" stroke="#cdbfe8" stroke-width="1.5"/>
+<text x="585" y="60" font-size="20" font-weight="700" fill="#4e2a8e">Build</text>
+<text x="585" y="84" font-size="16" fill="#565060">on a branch</text>
+<text x="585" y="104" font-size="16" fill="#565060">of its own</text>
+<path d="M699.48 20H710.52L717 30.0L710.52 40H699.48L693 30.0z" fill="#fde047" stroke="#a16207" stroke-width="1.5"/>
+<rect x="31" y="252" width="158" height="88" rx="10" fill="#fff" stroke="#cdbfe8" stroke-width="1.5"/>
+<text x="45" y="282" font-size="20" font-weight="700" fill="#4e2a8e">Learn</text>
+<text x="45" y="306" font-size="16" fill="#565060">what it did,</text>
+<text x="45" y="326" font-size="16" fill="#565060">and what now</text>
+<path d="M159.48 242H170.52L177 252.0L170.52 262H159.48L153 252.0z" fill="#fde047" stroke="#a16207" stroke-width="1.5"/>
+<rect x="211" y="252" width="158" height="88" rx="10" fill="#fff" stroke="#cdbfe8" stroke-width="1.5"/>
+<text x="225" y="282" font-size="20" font-weight="700" fill="#4e2a8e">Release</text>
+<text x="225" y="306" font-size="16" fill="#565060">to more people,</text>
+<text x="225" y="326" font-size="16" fill="#565060">step by step</text>
+<path d="M339.48 242H350.52L357 252.0L350.52 262H339.48L333 252.0z" fill="#fde047" stroke="#a16207" stroke-width="1.5"/>
+<rect x="391" y="252" width="158" height="88" rx="10" fill="#fff" stroke="#cdbfe8" stroke-width="1.5"/>
+<text x="405" y="282" font-size="20" font-weight="700" fill="#4e2a8e">Pull request</text>
+<text x="405" y="306" font-size="16" fill="#565060">a draft with</text>
+<text x="405" y="326" font-size="16" fill="#565060">its evidence</text>
+<path d="M519.48 242H530.52L537 252.0L530.52 262H519.48L513 252.0z" fill="#fde047" stroke="#a16207" stroke-width="1.5"/>
+<rect x="571" y="252" width="158" height="88" rx="10" fill="#fff" stroke="#cdbfe8" stroke-width="1.5"/>
+<text x="585" y="282" font-size="20" font-weight="700" fill="#4e2a8e">Review</text>
+<text x="585" y="306" font-size="16" fill="#565060">by a reader who</text>
+<text x="585" y="326" font-size="16" fill="#565060">did not write it</text>
+<path d="M190 74.0H208" fill="none" stroke="#4e2a8e" stroke-width="2.5" marker-end="url(#arrow)"/>
+<path d="M210 296.0H192" fill="none" stroke="#4e2a8e" stroke-width="2.5" marker-end="url(#arrow)"/>
+<path d="M370 74.0H388" fill="none" stroke="#4e2a8e" stroke-width="2.5" marker-end="url(#arrow)"/>
+<path d="M390 296.0H372" fill="none" stroke="#4e2a8e" stroke-width="2.5" marker-end="url(#arrow)"/>
+<path d="M550 74.0H568" fill="none" stroke="#4e2a8e" stroke-width="2.5" marker-end="url(#arrow)"/>
+<path d="M570 296.0H552" fill="none" stroke="#4e2a8e" stroke-width="2.5" marker-end="url(#arrow)"/>
+<path d="M650.0 119V249" fill="none" stroke="#4e2a8e" stroke-width="2.5" marker-end="url(#arrow)"/>
+<path d="M110.0 251V121" fill="none" stroke="#4e2a8e" stroke-width="2.5" marker-end="url(#arrow)"/>
+<path transform="translate(196 150) scale(1.03125)" d="M6 17C6 39 11 50.5 20 50.5C33 50.5 42 13.5 32 13.5C22 13.5 31 50.5 44 50.5C53 50.5 58 39 58 17" fill="none" stroke="#4e2a8e" stroke-width="7" stroke-linecap="round"/>
+<text x="278" y="166" font-size="20" font-weight="700">A model does each step.</text>
+<text x="278" y="192" font-size="20" font-weight="700">wl checks it and records it.</text>
+<path d="M284.48 205H295.52L302 215.0L295.52 225H284.48L278 215.0z" fill="#fde047" stroke="#a16207" stroke-width="1.5"/>
+<text x="311" y="221" font-size="17" fill="#565060">where you decide</text>
+</svg>

@@ -91,6 +91,8 @@ Page: file://~/.local/share/wholeloop/view/index.html
 
 `wl view` opens that page in your browser. It is a file on your machine that sends nothing:
 
+![A recording of wl view with invented projects: what needs the person, a question of one change, the results of the released ones and what the factory did](../images/view.svg)
+
 - **Work** has every piece of work, what needs you first, with its criteria, its evidence, its story and its cost.
 - **Results** has the number of each change before and after its release, and how far each [goal](goals.md) is.
 - **Factory** has what it did in the last day, what stopped and how much of its limits is used.
