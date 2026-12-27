@@ -1,0 +1,130 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 692 520" width="692" height="520" role="img">
+<title>wl setup</title>
+<desc>wl says what is ready in a repository, asks what the repository does not say, and shows everything that it will write before it writes it.</desc>
+<style>
+text{font:15px ui-monospace,SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono",monospace;fill:#f5f5f5;white-space:pre}
+.strong{font-weight:700}
+.dim{fill:#a8a8a8}
+.wrong{fill:#fda4af}
+.right{fill:#6ee7b7}
+.needs{fill:#fde047}
+[class^=s]{animation:27.02s step-end infinite}
+tspan{animation:none!important}
+@keyframes s1{0%{opacity:0}2.26%{opacity:1}}
+.s1{animation-name:s1}
+@keyframes s2{0%{opacity:0}6.59%{opacity:1}}
+.s2{animation-name:s2}
+@keyframes s3{0%{opacity:0}15.73%{opacity:1}}
+.s3{animation-name:s3}
+@keyframes s5{0%{opacity:0}19.58%{opacity:1}}
+.s5{animation-name:s5}
+@keyframes s6{0%{opacity:0}23.13%{opacity:1}}
+.s6{animation-name:s6}
+@keyframes s8{0%{opacity:0}26.98%{opacity:1}}
+.s8{animation-name:s8}
+@keyframes s9{0%{opacity:0}32.75%{opacity:1}}
+.s9{animation-name:s9}
+@keyframes s11{0%{opacity:0}36.6%{opacity:1}}
+.s11{animation-name:s11}
+@keyframes s12{0%{opacity:0}44.71%{opacity:1}}
+.s12{animation-name:s12}
+@keyframes s14{0%{opacity:0}48.56%{opacity:1}}
+.s14{animation-name:s14}
+@keyframes s15-16{0%{opacity:0}53.4%{opacity:1}56.55%{opacity:0}100%{opacity:0}}
+.s15-16{animation-name:s15-16;opacity:0}
+@keyframes s16{0%{opacity:0}56.55%{opacity:1}}
+.s16{animation-name:s16}
+@keyframes s17{0%{opacity:0}59.84%{opacity:1}}
+.s17{animation-name:s17}
+@keyframes s17-18{0%{opacity:0}59.84%{opacity:1}76.83%{opacity:0}100%{opacity:0}}
+.s17-18{animation-name:s17-18;opacity:0}
+@keyframes s18{0%{opacity:0}76.83%{opacity:1}}
+.s18{animation-name:s18}
+@keyframes s19{0%{opacity:0}80.24%{opacity:1}}
+.s19{animation-name:s19}
+@keyframes s20{0%{opacity:0}82.35%{opacity:1}}
+.s20{animation-name:s20}
+#all{transform:translateY(-1334px);animation:all 27.02s step-end infinite}
+@keyframes all{0%{transform:translateY(-0px)}2.26%{transform:translateY(-0px)}6.59%{transform:translateY(-0px)}15.73%{transform:translateY(-0px)}17.73%{transform:translateY(-0px)}19.58%{transform:translateY(-0px)}23.13%{transform:translateY(-0px)}25.13%{transform:translateY(-0px)}26.98%{transform:translateY(-92px)}32.75%{transform:translateY(-115px)}34.75%{transform:translateY(-115px)}36.6%{transform:translateY(-322px)}44.71%{transform:translateY(-345px)}46.71%{transform:translateY(-345px)}48.56%{transform:translateY(-575px)}53.4%{transform:translateY(-621px)}56.55%{transform:translateY(-621px)}59.84%{transform:translateY(-1173px)}76.83%{transform:translateY(-1173px)}80.24%{transform:translateY(-1196px)}82.35%{transform:translateY(-1334px)}}
+@media(prefers-reduced-motion:reduce){text,#all{animation:none!important}}
+</style>
+<clipPath id="screen"><rect y="44" width="692" height="464"/></clipPath>
+<rect x=".5" y=".5" width="691" height="519" rx="12" fill="#171717" stroke="#363636"/>
+<path d="M.5 34V12.5a12 12 0 0 1 12-12H679.5a12 12 0 0 1 12 12V34z" fill="#4e2a8e"/>
+<path transform="translate(14 5) scale(.375)" d="M6 17C6 39 11 50.5 20 50.5C33 50.5 42 13.5 32 13.5C22 13.5 31 50.5 44 50.5C53 50.5 58 39 58 17" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"/>
+<text x="48" y="23">wl setup</text>
+<g clip-path="url(#screen)"><g id="all">
+<text y="60"><tspan x="22" textLength="90">$ wl setup</tspan></text>
+<text y="83" class="s1"><tspan x="22" textLength="45" class="strong">Ready</tspan></text>
+<text y="106" class="s1"><tspan x="40" textLength="54" class="strong">Checks</tspan><tspan x="139" textLength="207">test, from package.json</tspan><tspan x="355" textLength="108" class="dim">(JavaScript)</tspan></text>
+<text y="129" class="s1"><tspan x="40" textLength="81" class="strong">Worktrees</tspan><tspan x="139" textLength="162">nothing to install</tspan></text>
+<text y="152" class="s1"><tspan x="40" textLength="72" class="strong">Requests</tspan><tspan x="139" textLength="189">the built-in template</tspan></text>
+<text y="175" class="s1"><tspan x="40" textLength="81" class="strong">Code host</tspan><tspan x="139" textLength="153">GitHub, signed in</tspan></text>
+<text y="221" class="s2"><tspan x="22" textLength="54">1 of 3</tspan><tspan x="94" textLength="216">How do you want to work?</tspan></text>
+<text y="244" class="s2"><tspan x="40" textLength="9" class="strong">1</tspan><tspan x="67" textLength="549">With me at each decision: the spec, and the result before its</tspan></text>
+<text y="267" class="s2"><tspan x="67" textLength="54">commit</tspan></text>
+<text y="290" class="s2"><tspan x="40" textLength="9" class="strong">2</tspan><tspan x="67" textLength="594">With me on the spec, and the rest alone up to a draft pull request</tspan></text>
+<text y="313" class="s2"><tspan x="67" textLength="117" class="dim">(recommended)</tspan></text>
+<text y="336" class="s2"><tspan x="40" textLength="9" class="strong">3</tspan><tspan x="67" textLength="585">Alone from the task to a draft pull request, within limits that I</tspan></text>
+<text y="359" class="s2"><tspan x="67" textLength="63">see now</tspan></text>
+<text y="382" class="s3"><tspan x="22" textLength="9">&gt;</tspan></text>
+<text y="428" class="s5"><tspan x="22" textLength="54">2 of 3</tspan><tspan x="94" textLength="351">Which clients can work in this project?</tspan></text>
+<text y="451" class="s5"><tspan x="40" textLength="9" class="strong">1</tspan><tspan x="67" textLength="54">claude</tspan><tspan x="130" textLength="117" class="dim">(recommended)</tspan></text>
+<text y="474" class="s6"><tspan x="22" textLength="9">&gt;</tspan></text>
+<text y="520" class="s8"><tspan x="22" textLength="126" class="strong">Who does what?</tspan></text>
+<text y="543" class="s8"><tspan x="40" textLength="9" class="strong">1</tspan><tspan x="67" textLength="414">claude does everything, with its default model</tspan><tspan x="490" textLength="117" class="dim">(recommended)</tspan></text>
+<text y="566" class="s8"><tspan x="40" textLength="9" class="strong">2</tspan><tspan x="67" textLength="450">claude does everything, with a model that I choose</tspan></text>
+<text y="589" class="s8"><tspan x="40" textLength="9" class="strong">3</tspan><tspan x="67" textLength="270">I choose for each kind of work</tspan></text>
+<text y="612" class="s9"><tspan x="22" textLength="9">&gt;</tspan></text>
+<text y="658" class="s11"><tspan x="22" textLength="54">3 of 3</tspan><tspan x="94" textLength="180">Where are the tasks?</tspan></text>
+<text y="681" class="s11"><tspan x="40" textLength="9" class="strong">1</tspan><tspan x="67" textLength="117">github column</tspan></text>
+<text y="704" class="s11"><tspan x="40" textLength="9" class="strong">2</tspan><tspan x="67" textLength="522">The issues of this repository with the label wl-autonomous</tspan></text>
+<text y="727" class="s11"><tspan x="67" textLength="117" class="dim">(recommended)</tspan></text>
+<text y="750" class="s11"><tspan x="40" textLength="9" class="strong">3</tspan><tspan x="67" textLength="144">github milestone</tspan></text>
+<text y="773" class="s11"><tspan x="40" textLength="9" class="strong">4</tspan><tspan x="67" textLength="351">Nowhere yet: I start each change myself</tspan></text>
+<text y="796" class="s11"><tspan x="40" textLength="585">Or: jira-issues, linear-issues and markdown-list, or a command of</tspan></text>
+<text y="819" class="s11"><tspan x="40" textLength="54">yours:</tspan><tspan x="103" textLength="126" class="strong">wl config bind</tspan><tspan x="238" textLength="279">tasks.queue command &quot;&lt;command&gt;&quot;</tspan></text>
+<text y="842" class="s12"><tspan x="22" textLength="9">&gt;</tspan></text>
+<text y="888" class="s14"><tspan x="22" textLength="270" class="strong">This will be set, only for you</tspan></text>
+<text y="911" class="s14"><tspan x="40" textLength="81" class="strong">approvals</tspan><tspan x="139" textLength="36">spec</tspan></text>
+<text y="934" class="s14"><tspan x="40" textLength="54" class="strong">recipe</tspan><tspan x="139" textLength="117">github-issues</tspan></text>
+<text y="957" class="s14"><tspan x="40" textLength="54" class="strong">skills</tspan><tspan x="139" textLength="153">of wl, for claude</tspan></text>
+<text y="1003" class="s14"><tspan x="22" textLength="270" class="strong">Written outside the repository</tspan></text>
+<text y="1026" class="s14"><tspan x="40" textLength="144">~/.claude/skills</tspan></text>
+<text y="1049" class="s14"><tspan x="40" textLength="207">~/.claude/settings.json</tspan></text>
+<text y="1072" class="s14"><tspan x="40" textLength="432">~/.local/share/wholeloop/settings/19b706ba….json</tspan></text>
+<text y="1118" class="s15-16"><tspan x="22" textLength="351">Set it? y, n, or c to change an answer:</tspan></text>
+<text y="1118" class="s16"><tspan x="22" textLength="369">Set it? y, n, or c to change an answer: y</tspan></text>
+<text y="1141" class="s17"><tspan x="22" textLength="531">Set approvals to spec in your settings for this repository.</tspan></text>
+<text y="1164" class="s17"><tspan x="22" textLength="297">Applied the recipe github-issues.</tspan></text>
+<text y="1187" class="s17"><tspan x="22" textLength="342">github-issues works: it reads 0 tasks.</tspan></text>
+<text y="1210" class="s17"><tspan x="22" textLength="279" class="strong">Written outside the repository:</tspan></text>
+<text y="1233" class="s17"><tspan x="40" textLength="144">~/.claude/skills</tspan></text>
+<text y="1256" class="s17"><tspan x="40" textLength="207">~/.claude/settings.json</tspan></text>
+<text y="1279" class="s17"><tspan x="40" textLength="432">~/.local/share/wholeloop/settings/19b706ba….json</tspan></text>
+<text y="1302" class="s17"><tspan x="22" textLength="81">Installed</tspan><tspan x="112" textLength="72" class="strong">wl-build</tspan><tspan x="184" textLength="9">,</tspan><tspan x="202" textLength="99" class="strong">wl-discover</tspan><tspan x="301" textLength="9">,</tspan><tspan x="319" textLength="72" class="strong">wl-frame</tspan><tspan x="391" textLength="9">,</tspan><tspan x="409" textLength="63" class="strong">wl-goal</tspan><tspan x="472" textLength="9">,</tspan><tspan x="490" textLength="72" class="strong">wl-learn</tspan><tspan x="562" textLength="9">,</tspan><tspan x="580" textLength="63" class="strong">wl-plan</tspan><tspan x="643" textLength="9">,</tspan></text>
+<text y="1325" class="s17"><tspan x="22" textLength="81" class="strong">wl-review</tspan><tspan x="103" textLength="9">,</tspan><tspan x="121" textLength="90" class="strong">wl-rollout</tspan><tspan x="211" textLength="9">,</tspan><tspan x="229" textLength="72" class="strong">wl-setup</tspan><tspan x="310" textLength="27">and</tspan><tspan x="346" textLength="63" class="strong">wl-view</tspan><tspan x="418" textLength="189">for Claude Code (user</tspan></text>
+<text y="1348" class="s17"><tspan x="22" textLength="63">scope).</tspan></text>
+<text y="1371" class="s17"><tspan x="22" textLength="549" class="strong">To let them run wl without asking each time, add this rule to</tspan></text>
+<text y="1394" class="s17"><tspan x="22" textLength="216" class="strong">~/.claude/settings.json:</tspan></text>
+<text y="1417" class="s17"><tspan x="40" textLength="414">{ &quot;permissions&quot;: { &quot;allow&quot;: [&quot;Bash(wl:*)&quot;] } }</tspan></text>
+<text y="1440" class="s17"><tspan x="22" textLength="243" class="strong">Allowed Claude Code to edit</tspan></text>
+<text y="1463" class="s17"><tspan x="22" textLength="198" class="strong">~/.wholeloop/projects,</tspan></text>
+<text y="1486" class="s17"><tspan x="22" textLength="450" class="strong">where the specs and build checkouts live. Added to</tspan></text>
+<text y="1509" class="s17"><tspan x="22" textLength="216" class="strong">~/.claude/settings.json:</tspan></text>
+<text y="1532" class="s17"><tspan x="40" textLength="369">&quot;permissions&quot;: { &quot;additionalDirectories&quot;:</tspan></text>
+<text y="1555" class="s17"><tspan x="40" textLength="225">[&quot;~/.wholeloop/projects&quot;]</tspan></text>
+<text y="1578" class="s17"><tspan x="40" textLength="9">}</tspan></text>
+<text y="1601" class="s17"><tspan x="22" textLength="270">Restart Claude Code, then try:</tspan><tspan x="301" textLength="135" class="strong">/wl-plan &lt;idea&gt;</tspan></text>
+<text y="1624" class="s17"><tspan x="22" textLength="45" class="needs">Next:</tspan><tspan x="76" textLength="126" class="strong">wl setup --try</tspan></text>
+<text y="1670" class="s17-18"><tspan x="22" textLength="423">Try a build in a worktree of its own now? [Y/n]</tspan></text>
+<text y="1670" class="s18"><tspan x="22" textLength="441">Try a build in a worktree of its own now? [Y/n] y</tspan></text>
+<text y="1693" class="s19"><tspan x="22" textLength="108">Checks: test</tspan></text>
+<text y="1716" class="s20"><tspan x="22" textLength="531">Tried main (235ff38) in a worktree of its own, now removed.</tspan></text>
+<text y="1739" class="s20"><tspan x="22" textLength="171">Nothing to install.</tspan></text>
+<text y="1762" class="s20"><tspan x="22" textLength="9" class="right">✓</tspan><tspan x="40" textLength="36">test</tspan><tspan x="94" textLength="108" class="strong">npm run test</tspan><tspan x="220" textLength="36" class="dim">0.2s</tspan></text>
+<text y="1785" class="s20"><tspan x="22" textLength="198">A build can work here.</tspan></text>
+<text y="1808" class="s20"><tspan x="22" textLength="324">wl can read which tests ran: 1 test.</tspan></text>
+<text y="1831" class="s20"><tspan x="22" textLength="45" class="needs">Next:</tspan><tspan x="76" textLength="135" class="strong">/wl-plan &lt;idea&gt;</tspan></text>
+</g></g>
+</svg>

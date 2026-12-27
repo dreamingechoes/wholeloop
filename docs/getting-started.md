@@ -11,7 +11,7 @@ You will have `wl` on your machine, a repository ready for it and a first change
 ## Install it
 
 ```sh
-git clone git@github.com:dreamingechoes/wholeloop.git
+git clone https://github.com/dreamingechoes/wholeloop.git
 cd wholeloop
 npm ci
 npm run build
@@ -42,6 +42,8 @@ wl setup
 It reads the repository and asks only what it does not say. Any language and any tools are fine. `wl` needs one thing: a
 command that ends with 0 when a change is right.
 
+![A recording of wl setup in an invented repository: what is ready, its questions with their recommended answers, and everything that it will write](images/setup.svg)
+
 | It asks | What your answer decides |
 | --- | --- |
 | Which command proves that a change works | The [checks](concepts.md#check) that every change has to pass. It offers the ones that it finds, each with its file |
@@ -52,8 +54,9 @@ command that ends with 0 when a change is right.
 
 Type the number of an answer, or press Enter for the one that it recommends. Then it shows everything that it will write, and
 writes it when you type `y`. Where there is nobody to ask, as in a pipe, it prints its choices with the command that applies
-them. To begin, `npm test` or the command that you run yourself, your client and the first way of
-working are enough. Prove that a build can work here:
+them.
+
+To begin, the command that you run yourself, your client and the first way of working are enough. Prove that a build can work here:
 
 ```sh
 wl setup --try
