@@ -82,7 +82,32 @@ function named(positionals: string[], usage: string) {
 
 export const maintainCommand: Command = {
   summary: 'See the maintenance that routines propose, and start or dismiss it',
-  usage: [LIST, SHOW, START, DISMISS],
+  forms: [
+    {
+      usage: LIST,
+      schemas: ['maintenance@1'],
+      does: 'Run the routines that you connected, and list what they propose.',
+      example: 'wl maintain',
+    },
+    {
+      usage: SHOW,
+      schemas: ['maintenance-item@1'],
+      does: 'Show one proposal with its details.',
+      example: 'wl maintain show dependencies left-pad',
+    },
+    { usage: START, schemas: ['plan-start@1'], does: 'Start the plan of one proposal.' },
+    {
+      usage: DISMISS,
+      schemas: ['maintenance-item@1'],
+      does: 'Leave one out, so that nobody starts it.',
+      example: 'wl maintain dismiss dependencies left-pad --reason "We remove it this month"',
+    },
+  ],
+  options: {
+    '<routine>': 'Only that routine. Without it, all of them.',
+    reason: 'Why you leave it out.',
+  },
+  negative: 'A routine did not answer as it should.',
   async run(args, io) {
     const place = { root: requireRoot(io.cwd), store: storeRoot(io.env) }
     const now = io.clock?.now() ?? Date.now()

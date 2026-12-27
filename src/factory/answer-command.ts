@@ -74,7 +74,15 @@ export function recordAnswer(io: Io, slug: string, text: string) {
 
 export const answerCommand: Command = {
   summary: 'Answer a parked run, for the factory watch to resume it',
-  usage: [USAGE],
+  forms: [
+    {
+      usage: USAGE,
+      schemas: ['answer@1'],
+      does: 'Answer what a stopped piece of work asked. The factory goes on with it at its next look.',
+      example: 'wl answer invoices-show-month-as-number "Yes, with its whole name"',
+    },
+  ],
+  options: { '<answer>': 'Your answer. Only from your own terminal, because it is a decision.' },
   async run(args, io) {
     const {
       values,

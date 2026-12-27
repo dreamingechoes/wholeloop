@@ -102,7 +102,28 @@ async function initiativeSlug(
 
 export const runCommand: Command = {
   summary: 'Advance a run under the repository’s policy',
-  usage: [USAGE, IDEA],
+  forms: [
+    {
+      usage: USAGE,
+      schemas: ['run@1'],
+      does: 'Take one piece of work as far as the policy allows, with nobody at the keyboard.',
+      example: 'wl run clear-dates',
+    },
+    {
+      name: '--idea',
+      usage: IDEA,
+      schemas: ['run@1'],
+      does: 'Start from an idea that nobody planned yet.',
+    },
+  ],
+  options: {
+    reply: 'Your answer to the question that stopped it. Only from your own terminal.',
+    client: 'The client for this time. Without it, the one of your settings.',
+    model: 'The model for this time. Without it, the one of your settings.',
+    guide: 'The guide that the model reads for this step. Without it, the one of its settings.',
+    idea: 'What should change.',
+    type: 'The kind of change, such as fix or feat. The policy has to allow it.',
+  },
   async run(args, io) {
     const {
       values,

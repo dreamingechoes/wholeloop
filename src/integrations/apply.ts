@@ -6,6 +6,7 @@ import { type Recipe, valueArgs, withValues } from './recipes.js'
 
 export const APPLY =
   'wl config apply <recipe> [--value <name>=<text>]... [--user | --shared] [--json]'
+export const DETECT = 'wl config detect [--json]'
 
 /** Keeps the bindings that exist, including an explicit none. Changing one is for config bind. */
 export function withRecipe(

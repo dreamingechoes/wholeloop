@@ -76,4 +76,4 @@ the manifest.
 
 ---
 
-[← Settings](settings.md) · [All the pages](../README.md) · [How a criterion is proven →](evidence.md)
+[← Settings of places and appearance](settings/places.md) · [All the pages](../README.md) · [How a criterion is proven →](evidence.md)

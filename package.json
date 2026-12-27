@@ -39,6 +39,7 @@
     "test:later": "node scripts/test-later.mjs",
     "check": "node scripts/check.mjs",
     "check:package": "node scripts/check-package.mjs",
+    "docs:examples": "WHOLELOOP_WRITE_EXAMPLES=yes vitest run test/docs/examples.test.ts && npm run docs",
     "docs": "npm run build --silent && node scripts/documentation.mjs",
     "prepare": "node scripts/install-hooks.mjs",
     "measure": "node scripts/measure.mjs measure/run.ts",

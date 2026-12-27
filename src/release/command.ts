@@ -5,6 +5,14 @@ import { release, USAGE } from './release.js'
 
 export const releaseCommand: Command = {
   summary: 'Record a merge, and write the release notes of the change',
-  usage: [USAGE],
+  forms: [
+    {
+      usage: USAGE,
+      schemas: ['release@1', 'outside-release@1'],
+      does: 'Read the merge from the code host, and write what changed for whoever uses it.',
+      example: 'wl release clear-dates',
+    },
+  ],
+  negative: 'It is not merged yet.',
   run: release,
 }

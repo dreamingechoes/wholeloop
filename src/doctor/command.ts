@@ -68,7 +68,19 @@ function runFindings(ctx: AdapterContext, store: string, io: Io, all: boolean) {
 
 export const doctorCommand: Command = {
   summary: 'Check that wl, the skills and the store are ready',
-  usage: [DOCTOR_USAGE],
+  forms: [
+    {
+      usage: DOCTOR_USAGE,
+      schemas: ['doctor@1'],
+      does: 'Say whether wl, its skills and its store are ready, and what to do about each problem.',
+      example: 'wl doctor',
+    },
+  ],
+  options: {
+    '<client>': 'Look at one client in more detail, such as whether its records can be read.',
+    all: 'Look at every client and at what is optional too, such as tools and left worktrees.',
+  },
+  negative: 'Something needs your attention.',
   async run(args, io) {
     const { values, positionals } = parse(
       args,

@@ -6,7 +6,6 @@ import { ANGLE_NAME, angleFolder } from '../angles/files.js'
 import { requireGuides } from '../guides/command.js'
 import { hostChoice } from '../hosts/index.js'
 import { clientDeclarations, clientKey, clientModulePath } from '../install/extensions.js'
-import { APPLY } from '../integrations/apply.js'
 import {
   bindingFor,
   bindingsIn,
@@ -14,7 +13,7 @@ import {
   FILE_POINTS,
   withBinding,
 } from '../integrations/bindings.js'
-import { applyRecipe, DETECT, detectRecipeCommand } from '../integrations/command.js'
+import { applyRecipe, detectRecipeCommand } from '../integrations/command.js'
 import { toolArguments } from '../integrations/tool-value.js'
 import { isMetricBinding } from '../metrics/bindings.js'
 import { branchName } from '../plan/naming.js'
@@ -66,12 +65,23 @@ import {
   writeTarget,
 } from './config.js'
 import {
+  ADD_CHECK,
+  BIND,
+  CONFIG_FORMS,
+  CONFIG_OPTIONS,
+  COPY,
+  howToSet,
+  PERSONAL,
+  SET,
+  SET_SIGNAL,
+  SHOW,
+} from './config-forms.js'
+import {
   angleSetting,
   angleSettings,
   isPersonal,
   ownSettings,
   RUN_SETTINGS,
-  SETTING_KEYS,
   SETTING_MOMENTS,
   SETTINGS,
   settingIn,
@@ -79,18 +89,6 @@ import {
   signalSetting,
   withSetting,
 } from './settings.js'
-
-const ADD_CHECK = 'wl config add-check <name> "<command>" [--replace] [--shared] [--json]'
-const SET = `wl config set <${SETTING_KEYS.join('|')}> <value> [--user | --shared] [--json]`
-const SET_CLIENT = 'wl config set client.<id> <path> [--json]'
-const SET_ANGLE =
-  'wl config set review.<angle>.<client|model|minimum> <value> [--user | --shared] [--json]'
-const SET_SIGNAL =
-  'wl config set signals.<source>.<when|ignore|urgent|per-day> <value> [--user | --shared] [--json]'
-const SHOW = 'wl config show [--all] [--json]'
-const COPY = 'wl config copy-checks [--for <slug>] [--json]'
-const BIND = `wl config bind <point> <channel> ["<source>"] [--args '<json>'] [--value '<path|re:pattern>'] [--fields '<json>'] [--change "<template>"] [--about "<what for>"] [--repeatable] [--user | --shared] [--json]`
-const PERSONAL = 'wl config personal [--json]'
 
 function current(root: string, read = readConfig): Config | null {
   try {
@@ -492,7 +490,7 @@ async function set(args: string[], io: Io): Promise<number> {
         ? `run it as ${SET_SIGNAL}, with a rule such as "people >= 5 or count >= 50"`
         : result.meant
           ? 'run it again with the right name. wl config show --all lists every setting.'
-          : `run it as ${SET}, where ${SETTING_KEYS.map((name) => `${name} is ${SETTINGS[name].help}`).join('; ')}`,
+          : howToSet(key),
     )
   const named =
     key === 'review-angles' || key === 'plan-angles' ? String(result.config[key]).split(',') : []
@@ -584,19 +582,8 @@ async function copyChecks(args: string[], io: Io): Promise<number> {
 
 export const configCommand: Command = {
   summary: 'Declare the checks and set the preferences for this repository',
-  usage: [
-    ADD_CHECK,
-    SET,
-    SET_ANGLE,
-    SET_SIGNAL,
-    SET_CLIENT,
-    SHOW,
-    PERSONAL,
-    COPY,
-    BIND,
-    APPLY,
-    DETECT,
-  ],
+  forms: CONFIG_FORMS,
+  options: CONFIG_OPTIONS,
   async run(args, io) {
     const [sub, ...rest] = args
     if (sub === 'add-check') return addCheck(rest, io)
@@ -613,19 +600,7 @@ export const configCommand: Command = {
     }
     throw usageError(
       'Choose add-check, set, show, personal, copy-checks, bind, apply or detect.',
-      [
-        ADD_CHECK,
-        SET,
-        SET_ANGLE,
-        SET_SIGNAL,
-        SET_CLIENT,
-        SHOW,
-        PERSONAL,
-        COPY,
-        BIND,
-        APPLY,
-        DETECT,
-      ].join(' | '),
+      CONFIG_FORMS.map(({ usage }) => usage).join(' | '),
     )
   },
 }

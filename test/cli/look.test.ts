@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { COMMANDS } from '../../src/cli/commands.js'
 import { commandsIn, look } from '../../src/cli/look.js'
-import { commandHelp, helpText } from '../../src/cli/run.js'
+import { helpText } from '../../src/cli/run.js'
+import { commandHelp, formsHelp } from '../../src/shared/help.js'
 import { type Style, styled } from '../../src/shared/style.js'
 import { lookProblems, withoutColour } from '../helpers/terminal.js'
 
@@ -84,7 +85,10 @@ describe('the commands of a line', () => {
 it.each([60, 80, 120])('keeps the words of all the help in %i columns', (columns) => {
   const texts = [
     helpText(),
-    ...Object.entries(COMMANDS).map(([name, command]) => commandHelp(name, command)),
+    ...Object.entries(COMMANDS).flatMap(([name, command]) => [
+      commandHelp(name, command),
+      ...formsHelp(command).map((form) => commandHelp(name, command, form.name.split(' '))),
+    ]),
   ]
   expect(texts.flatMap((text) => lookProblems(text, columns))).toEqual([])
 })

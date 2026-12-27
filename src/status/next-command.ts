@@ -35,7 +35,14 @@ export function nextPayload(next: Next, chain: boolean) {
 
 export const nextCommand: Command = {
   summary: 'Say what to do next in this repository, and the command for it',
-  usage: [USAGE],
+  forms: [
+    {
+      usage: USAGE,
+      schemas: ['next@1'],
+      does: 'Say the most urgent thing to do in this repository, with the command for it.',
+      example: 'wl next',
+    },
+  ],
   async run(args, io) {
     const { values } = parse(args, { json: { type: 'boolean' } }, USAGE)
     const root = requireRoot(io.cwd)

@@ -230,7 +230,33 @@ async function decide(args: string[], io: Io): Promise<number> {
 
 export const frameCommand: Command = {
   summary: 'Frame a problem, and record whether to go ahead, hold or drop it',
-  usage: [START_USAGE, DECIDE_USAGE, AGAINST_USAGE],
+  forms: [
+    {
+      usage: START_USAGE,
+      schemas: ['frame-start@1'],
+      does: 'Open the document that says what is wrong, before anybody plans a solution.',
+      example: 'wl frame start unreadable-dates "People do not understand our dates"',
+    },
+    {
+      usage: DECIDE_USAGE,
+      schemas: ['frame-decide@1'],
+      does: 'Record your decision about the problem. The document has to be complete.',
+      example: 'wl frame decide unreadable-dates go --note "Support answers this every week"',
+    },
+    {
+      name: 'decide --against',
+      usage: AGAINST_USAGE,
+      schemas: ['case-against@1'],
+      does: 'Hear the case against a decision before you take it.',
+    },
+  ],
+  options: {
+    from: 'The brief of a research that this problem comes from.',
+    guide: 'The guide that the model reads for this step. Without it, the one of its settings.',
+    note: 'Why you decide so. It stays with the decision.',
+    against: 'The decision that you are about to take: go, hold or drop.',
+  },
+  negative: 'Nobody could write the case.',
   async run(args, io) {
     const [sub, ...rest] = args
     if (sub === 'start') return start(rest, io)

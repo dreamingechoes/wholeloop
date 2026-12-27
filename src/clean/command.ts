@@ -37,7 +37,24 @@ interface Kept extends Artifact {
 
 export const cleanCommand: Command = {
   summary: 'Remove the worktree and branch of a finished build, or old folders',
-  usage: [USAGE, FOLDERS_USAGE],
+  forms: [
+    {
+      usage: USAGE,
+      schemas: ['clean@1'],
+      does: 'Remove the worktree and the branch of a build that merged or was dropped.',
+      example: 'wl clean clear-dates',
+    },
+    {
+      name: '--old-folders',
+      usage: FOLDERS_USAGE,
+      schemas: ['clean-folders@1'],
+      does: 'List the working folders that an earlier place of the files left behind.',
+    },
+  ],
+  options: {
+    discard: 'Remove them although they have changes or commits that nobody merged.',
+    'old-folders': 'Remove those folders. Without it, wl only lists them.',
+  },
   async run(args, io) {
     const { values, positionals } = parse(
       args,

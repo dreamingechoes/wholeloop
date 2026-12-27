@@ -26,7 +26,15 @@ const SOURCES: Record<TemplateSource, string> = {
 
 export const templateCommand: Command = {
   summary: 'Show the template that a spec, PRD, issue or pull request follows',
-  usage: [USAGE],
+  forms: [
+    {
+      usage: USAGE,
+      schemas: ['template@2', 'signal-template@1'],
+      does: 'Print the template of a document, and which file it comes from.',
+      example: 'wl template spec --default',
+    },
+  ],
+  options: { default: 'The built-in one, to copy it and write yours.' },
   async run(args, io) {
     const { values, positionals } = parse(
       args,

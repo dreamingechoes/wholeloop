@@ -24,7 +24,18 @@ const USAGE = 'wl rules [--step plan|build|commit|pr|release|review] [--for <slu
 
 export const rulesCommand: Command = {
   summary: "Show the repository's guidance, templates, ownership and skills",
-  usage: [USAGE],
+  forms: [
+    {
+      usage: USAGE,
+      schemas: ['rules@1'],
+      does: 'List what the repository says about how to work, in the order that wl follows.',
+      example: 'wl rules',
+    },
+  ],
+  options: {
+    step: 'Only what that step needs.',
+    for: 'Only what applies to the paths of that piece of work.',
+  },
   async run(args, io) {
     const { values } = parse(
       args,

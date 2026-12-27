@@ -143,7 +143,7 @@ Passed on the files that passed the checks.
 A 10 means that nobody confirmed a serious or important finding. It does not mean that there is nothing to find. Minor
 remarks are listed and hold nothing back, because there is always another one.
 
-The review takes nobody's place. After it passes, your [approvals](../reference/settings.md#every-setting) decide what follows: with `spec-and-result`
+The review takes nobody's place. After it passes, your [approvals](../reference/settings/approvals.md#what-stops-for-you) decide what follows: with `spec-and-result`
 you see the change with its scores and approve it, and with `spec` or `none` the build goes on to its commit and pull
 request. [Unattended runs](../guides/unattended-reviews.md#hold-an-unattended-build-back) go round by themselves.
 

@@ -70,7 +70,7 @@ it.concurrent('shows what a merge needs before it asks, and grants only after a 
 
   const no = await f.grant(args, '')
   expect(no).toMatchObject({ code: 3, asked: ['Grant it? [y/N] '] })
-  expect(no.out).toMatch(/^It ends at merged, in /)
+  expect(no.out).toMatch(/^It ends at merged, on /)
   expect(no.out).toContain(conditions)
   expect(f.stored()).toBeNull()
 

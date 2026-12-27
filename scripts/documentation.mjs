@@ -1,39 +1,127 @@
 // Build the command reference from the CLI's actual help and keep the two interface blocks and
 // local documentation links checkable without a documentation-site dependency.
-import { execFileSync } from 'node:child_process'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { build } from 'esbuild'
+import { definitions } from './definitions.mjs'
 import { anchorOf, documentPages, missingPages, pageDocument, pageProblems } from './pages.mjs'
 
 const COMMANDS = 'docs/reference/commands.md'
+/** What each example of the reference printed in the invented project of its test. */
+const EXAMPLES = 'docs/reference/examples.json'
+const SKILLS = 'docs/reference/skills.md'
 const INTERFACES = 'docs/extending/interfaces.md'
 
+const pageOf = (name) => `docs/reference/commands/${name}.md`
+const cell = (text) => text.replaceAll('|', '\\|')
+
+const CODES = [
+  ['0', 'It was done.'],
+  ['2', 'It was not called as it should. The message has the form that fits.'],
+  ['3', 'It could not start: something has to come first, and the message says what.'],
+  ['4', 'A fault of `wl`.'],
+]
+
+/** Every command with one line, under the moment when somebody needs it. */
 export function commandDocument(commands, moments) {
   return [
-    '# Command reference',
+    '# Commands',
     '',
-    'Generated from the CLI usage. Run `npm run docs` after changing a command.',
-    '',
-    'Use `wl --help` for the command list, `wl <command> --help` for its usage, and `wl --version` for the installed version.',
-    '',
-    'From a client, use the skill of a step. For example, `wl view` in a terminal is `/wl-view` in Claude Code, `$wl-view` in Codex and `@wl-view` in OpenCode.',
+    'Every command has a page with its forms, its options and an example. `wl <command> --help` has the same in the terminal.',
     '',
     ...moments.flatMap(({ title, commands: names }) => [
       `## ${title}`,
       '',
-      ...names.flatMap((name) => [
-        `### wl ${name}`,
-        '',
-        commands[name].summary,
-        '',
-        '```text',
-        ...commands[name].usage,
-        '```',
-        '',
-      ]),
+      '| Command | What it does |',
+      '| --- | --- |',
+      ...names.map(
+        (name) => `| [\`wl ${name}\`](commands/${name}.md) | ${commands[name].summary} |`,
+      ),
+      '',
     ]),
+    '## What all of them share',
+    '',
+    '| Option | What it does |',
+    '| --- | --- |',
+    '| `--help` | Shows the forms of the command, or the options of one form after its name |',
+    '| `--json` | Prints one object with a `schema`, for a script. [The contracts](contracts.md) say how it changes |',
+    '| `--in <project>` | Goes before the command, and says in which project it acts |',
+    '| `--seen <moment>` | Goes before the command. It does nothing when the work went on since then |',
+    '',
+    'Every command ends with one of these codes. The page of each one says what 1 means there.',
+    '',
+    '| Code | What it means |',
+    '| --- | --- |',
+    ...CODES.map(([code, text]) => `| ${code} | ${text} |`),
+    '',
+    'From a client, use [the skill of the step](skills.md): the model runs these commands for you.',
+    '',
   ].join('\n')
+}
+
+/** One form: how it is written, what each option decides and what a real call prints. */
+function formLines(name, form, only, examples) {
+  const output = form.example && examples[form.example]
+  return [
+    ...(only ? [] : [`## ${`wl ${name} ${form.name}`.trim()}`, '']),
+    form.does,
+    '',
+    '```text',
+    ...form.lines,
+    '```',
+    '',
+    ...(form.explained.length
+      ? [
+          '| Option | What it does |',
+          '| --- | --- |',
+          ...form.explained.map(({ option, text }) => `| \`${cell(option)}\` | ${cell(text)} |`),
+          '',
+        ]
+      : []),
+    ...(form.schemas?.length
+      ? [
+          `\`--json\` prints ${form.schemas.map((schema) => `\`wholeloop/${schema}\``).join(' or ')}.`,
+          '',
+        ]
+      : []),
+    ...(output === undefined
+      ? []
+      : ['```text', `$ ${form.example}`, ...output.split('\n'), '```', '']),
+  ]
+}
+
+/** The page of a command, from the text beside its code and from examples that were run. */
+export function commandPage(name, { summary, negative, forms }, examples) {
+  return [
+    `# wl ${name}`,
+    '',
+    `${summary}.`,
+    '',
+    ...forms.flatMap((form) => formLines(name, form, forms.length === 1, examples)),
+    '## How it ends',
+    '',
+    '| Code | What it means |',
+    '| --- | --- |',
+    ...[...CODES.slice(0, 1), ...(negative ? [['1', negative]] : []), ...CODES.slice(1)].map(
+      ([code, text]) => `| ${code} | ${text} |`,
+    ),
+    '',
+  ].join('\n')
+}
+
+/** What the generated pages should be, by their path. */
+function commandPages(root, commands, moments) {
+  const file = join(root, EXAMPLES)
+  const examples = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {}
+  return [
+    [COMMANDS, commandDocument(commands, moments)],
+    ...Object.entries(commands).map(([name, command]) => [
+      pageOf(name),
+      commandPage(name, command, examples),
+    ]),
+  ]
 }
 
 function block(text, name, language, content) {
@@ -115,24 +203,68 @@ function documents(root) {
 
 const read = (root, path) => readFileSync(join(root, path), 'utf8')
 
-/** The settings that no page names as code. The generated reference has all of them, and explains none. */
-export function undocumentedSettings(root, keys) {
-  const named = new Set(
-    documents(root)
-      .filter((file) => file !== COMMANDS)
-      .flatMap((file) => proseLines(read(root, file)))
-      .flatMap((line) => line.match(/`[^`]+`/g) ?? [])
-      .flatMap((code) => code.split(/[^\w.-]+/)),
-  )
-  return keys
-    .filter((key) => !named.has(key))
-    .map((key) => `No page of docs/ says what the setting ${key} decides.`)
+/** The rows of the settings pages: each setting with what it takes, its default and who sets it. */
+function settingRows(root) {
+  return documentPages(root)
+    .filter((path) => path.startsWith('docs/reference/settings/'))
+    .flatMap((path) =>
+      proseLines(read(root, path)).flatMap((line) => {
+        const [, first = '', , takes = '', value, who] = line.split(/(?<!\\)\|/)
+        const key = /^ `([a-z][a-z-]*)` $/.exec(first)?.[1]
+        return key && who ? [{ path, key, takes, value: value.trim(), who: who.trim() }] : []
+      }),
+    )
+}
+
+/** What the pages say about the settings, against the code that has them. */
+export function settingProblems(root, settings) {
+  const rows = settingRows(root)
+  const missing = Object.keys(settings)
+    .filter((key) => rows.filter((row) => row.key === key).length !== 1)
+    .map((key) => `The setting ${key} needs one row in one page of docs/reference/settings/.`)
+  const wrong = rows.flatMap(({ path, key, takes, value, who }) => {
+    const setting = settings[key]
+    if (!setting) return [`${path} explains ${key}, which is not a setting.`]
+    // A value that has no place in a table is in a block of code of the same page.
+    const written = value.replaceAll('`', '')
+    const known =
+      written === setting.default ||
+      (setting.default === '' && value === 'Unset') ||
+      (value === 'The usual names' &&
+        setting.default.split(',').every((one) => read(root, path).includes(one)))
+    const example = / as in `([^`]+)`/.exec(takes)?.[1] ?? /`([^`]+)`/.exec(takes)?.[1]
+    return [
+      ...(known ? [] : [`${path} says that ${key} is ${written}, and it is ${setting.default}.`]),
+      ...(who === setting.who ? [] : [`${path} says ${who} for ${key}, and it is ${setting.who}.`]),
+      ...(example === undefined
+        ? [`${path} has no value for ${key} to copy.`]
+        : setting.takes(example)
+          ? []
+          : [`${path} says that ${key} takes ${example}, and it does not.`]),
+    ]
+  })
+  return [...missing, ...wrong]
+}
+
+/** The skills that the page of skills does not have, with what a person types in each client. */
+export function skillProblems(root, skills) {
+  const text = read(root, SKILLS)
+  return Object.entries(skills).flatMap(([name, typed]) => [
+    ...(text.includes(`\n## ${name}\n`) ? [] : [`${SKILLS} has no section for ${name}.`]),
+    ...typed
+      .filter((command) => !text.includes(`\`${command}\``))
+      .map((command) => `${SKILLS} does not say that ${name} is ${command}.`),
+  ])
 }
 
 export function documentationProblems(root, commands, moments) {
   const problems = []
-  const expected = pageDocument(root, COMMANDS, commandDocument(commands, moments))
-  if (read(root, COMMANDS) !== expected) problems.push(`${COMMANDS} is stale; run npm run docs.`)
+  const generated = commandPages(root, commands, moments)
+  for (const [path, text] of generated) {
+    const found = existsSync(join(root, path)) ? read(root, path) : null
+    if (found !== pageDocument(root, path, text))
+      problems.push(`${path} is stale; run npm run docs.`)
+  }
   const extension = read(root, INTERFACES)
   if (
     extension !==
@@ -145,7 +277,7 @@ export function documentationProblems(root, commands, moments) {
     problems.push(`${INTERFACES} is stale; run npm run docs.`)
   return [
     ...problems,
-    ...pageProblems(root, [COMMANDS, INTERFACES]),
+    ...pageProblems(root, [...generated.map(([path]) => path), INTERFACES]),
     ...missingPages(
       root,
       ['src', 'adapters', 'skills', 'guides'].filter((folder) => existsSync(join(root, folder))),
@@ -154,39 +286,20 @@ export function documentationProblems(root, commands, moments) {
   ]
 }
 
-/** The forms as they are written, from the lines that the help breaks them into. */
-function forms(lines) {
-  const found = []
-  for (const line of lines) {
-    const text = line.trim()
-    if (/^ {2}\S/.test(line)) {
-      found.push(text)
-      continue
-    }
-    const before = found.pop()
-    // Only a list of names is broken without a space, always after its bar.
-    found.push(`${before}${/\S\|$/.test(before) ? '' : ' '}${text}`)
+/** The commands as the code has them. They are TypeScript, so they are bundled to be read here. */
+async function fromCode(root) {
+  const folder = mkdtempSync(join(tmpdir(), 'wl-docs-'))
+  try {
+    const outfile = join(folder, 'described.mjs')
+    await build({
+      entryPoints: [join(root, 'src/cli/described.ts')],
+      ...{ bundle: true, platform: 'node', format: 'esm', outfile, logLevel: 'error' },
+      define: definitions(root),
+    })
+    return await import(pathToFileURL(outfile).href)
+  } finally {
+    rmSync(folder, { recursive: true, force: true })
   }
-  return found
-}
-
-function cliCommands(root) {
-  const help = (...args) =>
-    execFileSync(process.execPath, [join(root, 'dist/wl.mjs'), ...args], {
-      cwd: root,
-      encoding: 'utf8',
-    }).trimEnd()
-  const commands = {}
-  const moments = []
-  for (const line of help('--help').split('\n')) {
-    const title = /^([A-Z][^:]+):$/.exec(line)?.[1]
-    if (title) moments.push({ title, commands: [] })
-    const [, name, summary] = /^ {2}([a-z][a-z-]*)\s+(.+)$/.exec(line) ?? []
-    if (!name) continue
-    moments.at(-1).commands.push(name)
-    commands[name] = { summary, usage: forms(help(name, '--help').split('\n').slice(3)) }
-  }
-  return [commands, moments.filter((moment) => moment.commands.length)]
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
@@ -196,7 +309,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     read(root, 'src/install/adapter.ts'),
     read(root, 'schemas/recipe@1.json'),
   )
-  writeFileSync(join(root, COMMANDS), commandDocument(...cliCommands(root)))
+  const { DESCRIBED, MOMENTS } = await fromCode(root)
+  mkdirSync(join(root, 'docs/reference/commands'), { recursive: true })
+  for (const [path, text] of commandPages(root, DESCRIBED, MOMENTS))
+    writeFileSync(join(root, path), text)
   writeFileSync(join(root, INTERFACES), interfaces)
   for (const path of documentPages(root))
     writeFileSync(join(root, path), pageDocument(root, path, read(root, path)))

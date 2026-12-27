@@ -1,0 +1,73 @@
+# Settings of the models
+
+Which client and which model do each part of the work, and which guide they read.
+
+**Who** says who can set each one. *This repository* is the team, or you in one repository. *Anyone* adds you in
+all of yours, with `--user`. *Only you* is about you, and no repository can decide it.
+
+In a session, the model is the one that you chose in your client. These settings are for what `wl` starts by
+itself: runs with nobody there, readers and reviewers. Unset, a more general setting decides, and in the end the
+client of the session.
+
+## Build
+
+| Setting | What it decides | Takes | Default | Who |
+| --- | --- | --- | --- | --- |
+| `run-client` | Every step of a run with nobody there | A client, as in `codex` | Unset | Anyone |
+| `run-model` | Every step of a run with nobody there | A model, as in `provider/model` | Unset | Anyone |
+| `plan-client` | Its plans, instead of the one of the run | A client, as in `codex` | Unset | Anyone |
+| `plan-model` | Its plans, instead of the one of the run | A model, as in `provider/model` | Unset | Anyone |
+| `build-client` | Its builds, instead of the one of the run | A client, as in `codex` | Unset | Anyone |
+| `build-model` | Its builds, instead of the one of the run | A model, as in `provider/model` | Unset | Anyone |
+| `build-easy-client` | The builds of [easy tasks](../../guides/models.md#choose-the-model-by-how-difficult-the-task-is) | A client, as in `codex` | Unset | Anyone |
+| `build-easy-model` | The builds of [easy tasks](../../guides/models.md#choose-the-model-by-how-difficult-the-task-is) | A model, as in `provider/model` | Unset | Anyone |
+| `build-hard-client` | The builds of hard tasks | A client, as in `codex` | Unset | Anyone |
+| `build-hard-model` | The builds of hard tasks | A model, as in `provider/model` | Unset | Anyone |
+| `escalate` | Whether a build that fails twice goes on with the model of the next level | `on` or `off` | `on` | Anyone |
+
+## Read and review
+
+| Setting | What it decides | Takes | Default | Who |
+| --- | --- | --- | --- | --- |
+| `review-client` | Reviews, and the check of a brief | A client, as in `codex` | Unset | Anyone |
+| `review-model` | Reviews, and the check of a brief | A model, as in `provider/model` | Unset | Anyone |
+| `review-refute-client` | The second look at what a review found | A client, as in `codex` | Unset | Anyone |
+| `review-refute-model` | The second look at what a review found | A model, as in `provider/model` | Unset | Anyone |
+| `research-client` | The readers of a research | A client, as in `codex` | Unset | Anyone |
+| `research-model` | The readers of a research | A model, as in `provider/model` | Unset | Anyone |
+| `reserve-client` | Who writes [reserved checks](../../guides/reserved-checks.md#write-them). Once one of the two is set, runs with nobody there have them | A client, as in `codex` | Unset | Anyone |
+| `reserve-model` | Who writes [reserved checks](../../guides/reserved-checks.md#write-them). Once one of the two is set, runs with nobody there have them | A model, as in `provider/model` | Unset | Anyone |
+| `against-client` | The case against a decision | A client, as in `codex` | Unset | Anyone |
+| `against-model` | The case against a decision | A model, as in `provider/model` | Unset | Anyone |
+
+## What they read
+
+| Setting | What it decides | Takes | Default | Who |
+| --- | --- | --- | --- | --- |
+| `guides` | [The guide that each model reads](../../guides/models.md#choose-the-guide-that-each-model-reads). The ones of the repository are tried first | Patterns with commas, as in `local/*=short-own,*=payments` | Unset | Anyone |
+
+## More precise ones
+
+| Setting | What it decides | Takes |
+| --- | --- | --- |
+| `research.<angle>.client`, `research.<angle>.model` | Who reads one source in a research | As in `research.usage.model` |
+| `client.<id>` | The module of [a client of your own](../../extending/client.md). Only you can set it | A file, as in `./my-client.mjs` |
+
+The ones of a single question of a review are in [the settings of the reviews](reviews.md#one-question-at-a-time).
+
+## An example
+
+Easy tasks go to a small model, and another one reviews all of them:
+
+```sh
+wl config set build-easy-model provider/small --user
+wl config set review-model provider/large --user
+```
+
+`wl config show` says which client and model each step would use, and which file decides it.
+
+<!-- navigation: npm run docs writes it -->
+
+---
+
+[← Settings of the reviews](reviews.md) · [All the pages](../../README.md) · [Settings of the factory →](factory.md)

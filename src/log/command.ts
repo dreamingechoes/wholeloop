@@ -65,7 +65,18 @@ export function entryLines(entries: readonly Entry[], story: boolean): string[] 
 
 export const logCommand: Command = {
   summary: 'Tell what happened since you last looked, or the story of one item',
-  usage: [USAGE],
+  forms: [
+    {
+      usage: USAGE,
+      schemas: ['log@1'],
+      does: 'Tell what happened since you last looked, or everything about one piece of work.',
+      example: 'wl log clear-dates',
+    },
+  ],
+  options: {
+    '<slug>': 'Only this piece of work, from its start.',
+    since: 'From this day, as in 2027-01-31. Without it, from your last look.',
+  },
   async run(args, io) {
     const {
       values,

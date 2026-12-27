@@ -107,7 +107,15 @@ function unstartedSlices(run: RunState, runs: readonly RunState[]): string[] {
 
 export const dropCommand: Command = {
   summary: 'Drop work before its merge and show what it left',
-  usage: [USAGE],
+  forms: [
+    {
+      usage: USAGE,
+      schemas: ['drop@1'],
+      does: 'Leave work before its merge. It says which branch and which files stay.',
+      example: 'wl drop other-languages "The new calendar solves it"',
+    },
+  ],
+  options: { '<reason>': 'Why you leave it. wl log keeps it.' },
   async run(args, io) {
     const { values, positionals } = parse(args, { json: { type: 'boolean' } }, USAGE, true)
     const [slug, reason = ''] = positionals

@@ -324,7 +324,84 @@ async function intake(
 
 export const factoryCommand: Command = {
   summary: 'Take queued items through the repository policy',
-  usage: [START, WATCH, STAY, NEXT, ACCEPT, REPORT, STOP, STARTS, ...SERVICE],
+  forms: [
+    {
+      usage: START,
+      schemas: ['factory@1'],
+      does: 'Look once at the queue, and take what the policy allows as far as it can go.',
+      example: 'wl factory',
+    },
+    {
+      name: '--watch',
+      usage: WATCH,
+      schemas: ['factory@1'],
+      does: 'Look again every few minutes until the policy ends.',
+    },
+    {
+      name: '--watch --stay',
+      usage: STAY,
+      does: 'Do not end either when the limits of the day are spent. For a service.',
+    },
+    {
+      usage: NEXT,
+      schemas: ['factory-next@1'],
+      does: 'Say what the next look would take, and why. It starts nothing.',
+      example: 'wl factory next',
+    },
+    {
+      usage: ACCEPT,
+      schemas: ['factory-accept@1'],
+      does: 'Read a task of somebody who cannot write here, and let the factory take it.',
+    },
+    {
+      usage: REPORT,
+      schemas: ['factory@1'],
+      does: 'Tell what the factory did, and what waits for you.',
+      example: 'wl factory report',
+    },
+    {
+      usage: STOP,
+      schemas: ['factory@1'],
+      does: 'Take nothing new. What is at work ends first.',
+    },
+    {
+      usage: STARTS,
+      schemas: ['factory@1'],
+      does: 'Take work again after a stop or a pause.',
+    },
+    {
+      usage: SERVICE[0],
+      schemas: ['factory-service@1'],
+      does: 'Say whether the service that keeps the factory at work is running.',
+    },
+    {
+      usage: SERVICE[1],
+      schemas: ['factory-service@1'],
+      does: 'Keep the factory at work after you close the terminal or restart.',
+    },
+    {
+      usage: SERVICE[2],
+      schemas: ['factory-service@1'],
+      does: 'Stop that service and remove its file.',
+    },
+    {
+      usage: SERVICE[3],
+      schemas: ['factory-service-check@1'],
+      does: 'Prove that the client works without a terminal, as the service needs.',
+    },
+  ],
+  options: {
+    watch: 'Look again, instead of only once.',
+    stay: 'Wait for the next day, or for a new policy, instead of ending.',
+    parallel: 'How many tasks at the same time. Without it, factory-parallel.',
+    interval: 'The minutes between two looks. Without it, factory-interval.',
+    client: 'The client for this time. Without it, the one of your settings.',
+    model: 'The model for this time. Without it, the one of your settings.',
+    preview: 'Show the task and what would run it, and accept nothing.',
+    since: 'From this day, as in 2027-01-31. Without it, everything.',
+    apply: 'Do it. Without it, wl only shows what it would do.',
+  },
+  negative: 'The service is not running, or the client does not work without a terminal.',
   async run(args, io) {
     const root = requireRoot(io.cwd)
     const store = storeRoot(io.env)

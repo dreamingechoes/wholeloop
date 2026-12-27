@@ -76,7 +76,22 @@ const goalLines = (goals: (GoalSummary & { repo: string })[], all: boolean): str
 
 export const statusCommand: Command = {
   summary: 'Show where each piece of work is',
-  usage: [USAGE, ONE_USAGE],
+  forms: [
+    {
+      usage: USAGE,
+      schemas: ['status@2'],
+      does: 'List the open work of this repository, what needs you first.',
+      example: 'wl status',
+    },
+    {
+      name: '<slug>',
+      usage: ONE_USAGE,
+      schemas: ['status@2'],
+      does: 'Show one piece of work: its attempts, its checks, its reviews and what is next.',
+      example: 'wl status clear-dates',
+    },
+  ],
+  options: { all: 'The work of every repository, and not only of this one.' },
   async run(args, io) {
     const {
       values,

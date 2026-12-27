@@ -4,13 +4,13 @@ import { detectSession, sandboxNote } from '../agent/session.js'
 import { loadClientModules } from '../install/extensions.js'
 import { guardHeadless, recordHeadlessRefusal } from '../run/guard.js'
 import { forgetAncestors } from '../shared/ancestry.js'
-import type { Command } from '../shared/command.js'
+import { usageOf } from '../shared/command.js'
 import { CliError, EXIT, formatError } from '../shared/errors.js'
 import { repoRoot } from '../shared/git.js'
+import { commandHelp } from '../shared/help.js'
 import type { Io } from '../shared/io.js'
 import { printJson } from '../shared/output.js'
 import { closest, didYouMean, formsOf } from '../shared/suggest.js'
-import { wrapForm } from '../shared/wrap.js'
 import { storeRoot, withLocationEnv } from '../state/location.js'
 import { setEventSession } from '../state/store.js'
 import { probeWrite, writeRefusal } from '../state/writable.js'
@@ -40,15 +40,6 @@ export function helpText(): string {
     'Before a command, as wl view writes them:',
     `  ${'--in'.padEnd(width)}  The project where it acts`,
     `  ${'--seen'.padEnd(width)}  What you had seen of a change. It does nothing if it went on`,
-  ].join('\n')
-}
-
-export function commandHelp(name: string, command: Command): string {
-  return [
-    `wl ${name}: ${command.summary}`,
-    '',
-    'Usage:',
-    ...command.usage.flatMap((form) => wrapForm(form)),
   ].join('\n')
 }
 
@@ -141,7 +132,7 @@ async function dispatch(argv: string[], io: Io, atHome = false): Promise<number>
   // Anything after -- is an argument, so a commit message or idea that reads --help stays one.
   const options = rest.includes('--') ? rest.slice(0, rest.indexOf('--')) : rest
   if (options.includes('--help') || options.includes('-h')) {
-    io.out(commandHelp(first, command))
+    io.out(commandHelp(first, command, options))
     return EXIT.ok
   }
   const loading = loadClientModules(io.env)
@@ -150,14 +141,14 @@ async function dispatch(argv: string[], io: Io, atHome = false): Promise<number>
   return scope(async () => {
     try {
       setEventSession(detectSession(io.env))
-      guardHeadless(first, rest, io, command.usage)
+      guardHeadless(first, rest, io, usageOf(command))
       if (!atHome && RECORDING.has(first)) probeWrite(storeRoot(io.env))
       return await command.run(rest, io, run)
     } catch (error) {
       // A refusal of its own is recorded in the store, which this one says cannot be written.
       if (error instanceof CliError && error.code === EXIT.refused) recordHeadlessRefusal(io, error)
       const failure = error instanceof CliError ? error : storeRefusal(error, io)
-      return report(unknownForm(failure, first, rest[0], command.usage) ?? failure, rest, io)
+      return report(unknownForm(failure, first, rest[0], usageOf(command)) ?? failure, rest, io)
     }
   })
 }

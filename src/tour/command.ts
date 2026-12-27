@@ -41,7 +41,19 @@ function replaceEnv(env: NodeJS.ProcessEnv) {
 
 export const tourCommand: Command = {
   summary: 'See one invented change go from its idea to its result, in a minute',
-  usage: [USAGE],
+  forms: [
+    {
+      usage: USAGE,
+      schemas: ['tour@1'],
+      does: 'Take an invented change from its idea to its result, in a folder of its own.',
+      example: 'wl tour --alone',
+    },
+  ],
+  options: {
+    alone: 'Go on without waiting for you at each step. Without a terminal it is always so.',
+    keep: 'Leave the invented project in its folder. Without it, the folder is removed.',
+  },
+  negative: 'The tour stopped before its end.',
   async run(args, io, dispatch) {
     if (!dispatch) throw new Error('The tour runs other commands, so wl has to start it.')
     const { values } = parse(

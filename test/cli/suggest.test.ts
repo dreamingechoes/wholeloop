@@ -1,9 +1,11 @@
 // A mistyped name gets the one that was meant, and nothing more happens (#509).
+
 import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { COMMANDS } from '../../src/cli/commands.js'
 import { run } from '../../src/cli/run.js'
+import { usageOf } from '../../src/shared/command.js'
 import { closest, formsOf } from '../../src/shared/suggest.js'
 import { isolatedClientEnv, memoryIo } from '../helpers/io.js'
 import { tempDir, tempRepo } from '../helpers/temp.js'
@@ -30,7 +32,7 @@ describe('the closest name', () => {
 })
 
 it('knows which commands take a form, and which take something else there', () => {
-  const forms = (name: string) => formsOf(COMMANDS[name]?.usage ?? [])
+  const forms = (name: string) => formsOf(usageOf(COMMANDS[name] ?? { forms: [] }))
   expect(forms('plan')).toEqual(['start', 'check', 'review', 'reserve', 'approve', 'publish'])
   expect(forms('policy')).toEqual(expect.arrayContaining(['grant', 'show', 'revoke', 'extend']))
   for (const name of ['status', 'run', 'rollout', 'learn', 'clean', 'pr'])

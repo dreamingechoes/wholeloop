@@ -1,20 +1,41 @@
-interface CommandUsage {
+interface DescribedForm {
+  name: string
+  usage: string
+  does: string
+  lines: readonly string[]
+  explained: readonly { option: string; text: string }[]
+  example?: string | undefined
+  schemas?: readonly string[] | undefined
+}
+export interface DescribedCommand {
   summary: string
-  usage: readonly string[]
+  negative?: string | undefined
+  forms: readonly DescribedForm[]
+}
+export interface DescribedSetting {
+  default: string
+  who: string
+  takes(value: string): boolean
 }
 interface Moment {
   title: string
   commands: readonly string[]
 }
 export function commandDocument(
-  commands: Record<string, CommandUsage>,
+  commands: Record<string, DescribedCommand>,
   moments: readonly Moment[],
+): string
+export function commandPage(
+  name: string,
+  command: DescribedCommand,
+  examples: Record<string, string>,
 ): string
 export function extensionDocument(text: string, adapter: string, recipe: string): string
 export function brokenLinks(root: string, file: string, text: string): string[]
-export function undocumentedSettings(root: string, keys: readonly string[]): string[]
+export function settingProblems(root: string, settings: Record<string, DescribedSetting>): string[]
+export function skillProblems(root: string, skills: Record<string, readonly string[]>): string[]
 export function documentationProblems(
   root: string,
-  commands: Record<string, CommandUsage>,
+  commands: Record<string, DescribedCommand>,
   moments: readonly Moment[],
 ): string[]

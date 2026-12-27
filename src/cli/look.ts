@@ -1,5 +1,6 @@
 // How the text of any command looks in a person's own terminal (#488). It gets the plain text and
 // only adds colour and line breaks, so a command has one text and nobody else sees a difference.
+import { usageOf } from '../shared/command.js'
 import { type Style, styled } from '../shared/style.js'
 import { COMMANDS } from './commands.js'
 
@@ -18,19 +19,22 @@ let known: Map<string, Known> | undefined
  */
 function knownCommands(): Map<string, Known> {
   known ??= new Map(
-    Object.entries(COMMANDS).map(([name, { usage }]) => [
-      name,
-      {
-        words: new Set(
-          usage.flatMap((form) => /^wl [a-z]+ ([a-z|-]+)/.exec(form)?.[1]?.split('|') ?? []),
-        ),
-        valued: new Set(
-          usage.flatMap((form) =>
-            [...form.matchAll(/(--[a-z-]+) (?=[<"'a-z])/g)].map(([, flag = '']) => flag),
+    Object.entries(COMMANDS).map(([name, command]) => {
+      const usage = usageOf(command)
+      return [
+        name,
+        {
+          words: new Set(
+            usage.flatMap((form) => /^wl [a-z]+ ([a-z|-]+)/.exec(form)?.[1]?.split('|') ?? []),
           ),
-        ),
-      },
-    ]),
+          valued: new Set(
+            usage.flatMap((form) =>
+              [...form.matchAll(/(--[a-z-]+) (?=[<"'a-z])/g)].map(([, flag = '']) => flag),
+            ),
+          ),
+        },
+      ]
+    }),
   )
   return known
 }

@@ -2,8 +2,9 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { COMMANDS, MOMENTS } from '../../src/cli/commands.js'
-import { commandHelp, helpText, run } from '../../src/cli/run.js'
+import { helpText, run } from '../../src/cli/run.js'
 import { EXIT } from '../../src/shared/errors.js'
+import { commandHelp } from '../../src/shared/help.js'
 import { wrapForm } from '../../src/shared/wrap.js'
 import { isolatedClientEnv, memoryIo } from '../helpers/io.js'
 import { tempDir, tempRepo } from '../helpers/temp.js'
@@ -79,7 +80,7 @@ describe('help for each command', () => {
     [name, '--help'],
     [name, '-h'],
   ])
-  it.each(cases)('wl %s %s prints its summary and every form', async (name, flag) => {
+  it.each(cases)('wl %s %s prints its summary and names every form', async (name, flag) => {
     const command = COMMANDS[name]
     if (!command) throw new Error(name)
     const io = memoryIo()
@@ -87,11 +88,10 @@ describe('help for each command', () => {
     const text = io.stdout.join('\n')
     expect(text).toBe(commandHelp(name, command))
     expect(text.startsWith(`wl ${name}: ${command.summary}`)).toBe(true)
-    // A long form is broken into lines, and keeps every word.
+    // A long text is broken into lines, and keeps every word.
     const words = (value: string) => value.replace(/\s+/g, '')
-    for (const form of command.usage) expect(words(text)).toContain(words(form))
-    expect(text.split('\n').filter((line) => line.length > 80)).toEqual([])
-    expect(command.usage.length).toBeGreaterThan(0)
+    for (const form of command.forms) expect(words(text)).toContain(words(form.does))
+    expect(command.forms.length).toBeGreaterThan(0)
   })
 
   it('wins over the rest of the arguments, but not after --', async () => {

@@ -6,6 +6,7 @@ How these pages are written, so that a new one reads like the rest.
 - [Where a page goes](#where-a-page-goes)
 - [How to write it](#how-to-write-it)
 - [Examples](#examples)
+- [The pages of the commands](#the-pages-of-the-commands)
 - [A list, a table or a diagram](#a-list-a-table-or-a-diagram)
 - [A step](#a-step)
 - [A guide](#a-guide)
@@ -59,6 +60,21 @@ The gate looks at what can be counted:
   A block that somebody copies is `sh`, and has only commands.
 - **Say which client an example is from**, and that the words of a model change from one time to another.
 - **Invent the project.** Use a list of tasks, a shop or a newsletter. Never use a real person, company or address.
+
+## The pages of the commands
+
+`docs/reference/commands/` is written by `npm run docs`, so change the text beside the code. Each form of a
+command says there what it does, what every option decides and an example.
+
+The examples run in the invented project of `test/docs/examples.test.ts`, with a script in place of the model. When an
+output changes and you meant it, write them again:
+
+```sh
+npm run docs:examples
+```
+
+The gate fails for an option without an explanation, a setting without its row and an example that prints
+something else.
 
 ## A list, a table or a diagram
 

@@ -328,7 +328,42 @@ async function dismiss(place: Place, io: Io, args: string[], now: number): Promi
 
 export const signalsCommand: Command = {
   summary: 'See what goes wrong in your product, and make tasks of it',
-  usage: [LIST, EXPLAIN, SHOW, SEND, START, DISMISS],
+  forms: [
+    {
+      usage: LIST,
+      schemas: ['signals@1'],
+      does: 'Read the places that say what goes wrong, and which of it deserves a task.',
+      example: 'wl signals',
+    },
+    {
+      name: '--explain',
+      usage: EXPLAIN,
+      schemas: ['signal-explained@1'],
+      does: 'Say which rule decided about one signal, and with which values.',
+      example: 'wl signals --explain E-412',
+    },
+    { usage: SHOW, schemas: ['signal@1'], does: 'Show one signal with its details.' },
+    {
+      usage: SEND,
+      schemas: ['signal@1'],
+      does: 'Show the task that a signal would have, or create it.',
+    },
+    { usage: START, schemas: ['plan-start@1'], does: 'Start the plan of its correction.' },
+    {
+      usage: DISMISS,
+      schemas: ['signal@1'],
+      does: 'Leave one out, for ever or until a day.',
+      example: 'wl signals dismiss app-errors E-412 --reason "It comes from a test"',
+    },
+  ],
+  options: {
+    '<source>': 'Only that place. Without it, all of them.',
+    explain: 'The id of the signal.',
+    create: 'Create it where your tasks are. Without it, wl only shows it.',
+    reason: 'Why you leave it out.',
+    until: 'The day when it can come back. Without it, it stays out.',
+  },
+  negative: 'A source did not answer as it should.',
   async run(args, io) {
     const place = { root: requireRoot(io.cwd), store: storeRoot(io.env) }
     const now = io.clock?.now() ?? Date.now()

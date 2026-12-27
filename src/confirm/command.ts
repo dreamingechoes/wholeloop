@@ -22,7 +22,20 @@ const USAGE =
 
 export const confirmCommand: Command = {
   summary: 'Record a check the person made',
-  usage: [USAGE],
+  forms: [
+    {
+      usage: USAGE,
+      schemas: ['confirm@1'],
+      does: 'Record what you saw when you checked a criterion that only a person can check.',
+      example: 'wl confirm clear-dates "An invoice is easy to read" --note "I read three"',
+    },
+  ],
+  options: {
+    '<criterion>': 'The text of the criterion, as the spec or the rollout has it.',
+    note: 'What you saw.',
+    not: 'The condition to go back did not happen. Only for a rollback rule of a rollout.',
+    'not-met': 'It is not as the criterion says.',
+  },
   async run(args, io) {
     const {
       values,

@@ -21,7 +21,7 @@ import { requireCheckout } from '../shared/root.js'
 import { storeRoot } from '../state/location.js'
 import { readUserConfig, writeUserConfig } from '../state/store.js'
 import { detectedLine, detectTemplates } from '../templates/choice.js'
-import { APPLY, filled, withRecipe } from './apply.js'
+import { APPLY, DETECT, filled, withRecipe } from './apply.js'
 import { bindingsIn, resolveBindings } from './bindings.js'
 import {
   detectRecipes,
@@ -30,8 +30,6 @@ import {
   recipeFor,
   recipeSourceLine,
 } from './recipes.js'
-
-export const DETECT = 'wl config detect [--json]'
 
 export function applyRecipe(args: string[], io: Io): number {
   const {

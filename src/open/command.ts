@@ -43,7 +43,31 @@ function opened(io: Io, slug: string | undefined) {
 
 export const openCommand: Command = {
   summary: 'Show where a piece of work is, open it, or take its document out',
-  usage: [USAGE, PRINT_USAGE, TO_USAGE],
+  forms: [
+    {
+      usage: USAGE,
+      schemas: ['open@1'],
+      does: 'Say in which folder a piece of work is, and where its code is.',
+      example: 'wl open clear-dates',
+    },
+    {
+      name: '--print',
+      usage: PRINT_USAGE,
+      does: 'Print its document: the spec, the brief, the framed problem or the goal.',
+      example: 'wl open clear-dates --print',
+    },
+    {
+      name: '--to',
+      usage: TO_USAGE,
+      schemas: ['open@1'],
+      does: 'Copy its document to a file of your repository.',
+    },
+  ],
+  options: {
+    editor: 'Open both with the command of VISUAL or EDITOR.',
+    print: 'Write the document and nothing else, for another program.',
+    to: 'The new file. wl never writes over one that exists.',
+  },
   async run(args, io) {
     const { values, positionals } = parse(
       args,

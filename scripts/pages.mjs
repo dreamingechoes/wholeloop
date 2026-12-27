@@ -4,6 +4,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, posix } from 'node:path'
 
 export const INDEX = 'docs/README.md'
+const COMMANDS = 'docs/reference/commands.md'
 const LINES = 300
 const WORDS = 80
 /** From here on, a reader cannot see on one screen what a page has. */
@@ -36,13 +37,21 @@ export function anchorOf(title) {
     .replace(/\s+/g, '-')
 }
 
+/** The page of each command, which the list of commands has and the index does not repeat. */
+function commandPages(root) {
+  if (!existsSync(join(root, COMMANDS))) return []
+  return [...read(root, COMMANDS).matchAll(/\[`(wl [a-z-]+)`\]\((commands\/[a-z-]+\.md)\)/g)].map(
+    ([, title, path]) => ({ title, path: posix.join('docs/reference', path) }),
+  )
+}
+
 /** The pages in the order in which the index lists them, which is also the order of reading. */
 export function pagesOf(root) {
   const index = read(root, INDEX).split('## Every page')[1] ?? ''
-  return [...index.matchAll(/^- \[([^\]]+)\]\(([^)#\s]+)\)/gm)].map(([, title, path]) => ({
-    title,
-    path: posix.join('docs', path),
-  }))
+  return [...index.matchAll(/^- \[([^\]]+)\]\(([^)#\s]+)\)/gm)].flatMap(([, title, path]) => {
+    const page = posix.join('docs', path)
+    return [{ title, path: page }, ...(page === COMMANDS ? commandPages(root) : [])]
+  })
 }
 
 /** A page without what the command writes in it. */

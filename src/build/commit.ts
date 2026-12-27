@@ -41,7 +41,7 @@ import { recordCommit, reportKept } from './record-commit.js'
 import { leavesSettingsUncommitted, verifyUsedSettings } from './settings-choice.js'
 import { commitTree, treeWithoutSettings, workingTree } from './tree.js'
 import { merging, refuseUnresolved } from './update.js'
-import { ANSWER_USAGE, USAGE } from './usage.js'
+import { ANSWERS, USAGE } from './usage.js'
 import { workFile } from './work-file.js'
 
 export async function commit(args: string[], io: Io): Promise<number> {
@@ -90,7 +90,7 @@ export async function commit(args: string[], io: Io): Promise<number> {
       throw new CliError(
         `Nothing changed for ${run.slug}, and a review finding has no answer yet.`,
         EXIT.negative,
-        `change the code for it, or run ${ANSWER_USAGE.replace('<slug>', run.slug)}.`,
+        `change the code for it, or run ${ANSWERS.replaceAll(' [--json]', '').replace('<slug>', run.slug)}.`,
       )
     return reportKept(io, run, run.commit, values.json)
   }
