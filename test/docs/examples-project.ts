@@ -147,6 +147,7 @@ export const ERRORS = [
 export const TASK = {
   id: '31',
   title: 'Invoices show the month as a number',
+  author: 'ada',
   body: `Type: fix
 
 People read 2026-12-07 as the 12th of July.
@@ -157,7 +158,13 @@ People read 2026-12-07 as the 12th of July.
 }
 export const QUEUE = [
   TASK,
-  { id: '32', title: 'Show the time of a payment', body: 'Type: feature', blockedBy: ['31'] },
+  {
+    id: '32',
+    title: 'Show the time of a payment',
+    author: 'ada',
+    body: 'Type: feature',
+    blockedBy: ['31'],
+  },
 ]
 
 /** What the script that plays the model writes for a task. */

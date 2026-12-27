@@ -17,6 +17,8 @@ You will have written down what `wl` may decide without you, up to where and unt
 - The checks of the project pass. `wl setup --try` proves it.
 - You are in your own terminal, or you answer in the session of your client. [Nobody else can give a
   policy](../reference/decisions.md#where-you-can-decide).
+- For `--review angles`, as in this page, you have [a minimum](angles.md#hold-a-build-back-until-it-is-good-enough):
+  `wl config set review-minimum 8 --user`.
 
 ## Choose how far it goes
 
@@ -92,7 +94,7 @@ Nobody reads a change before its draft. Merging it is yours.
 …
 ```
 
-You read it and answer yes. An empty answer gives nothing. These are the limits that you can change:
+You read it and type `yes`. An empty answer gives nothing. These are the limits that you can change:
 
 | Option | What it limits |
 | --- | --- |
@@ -110,8 +112,8 @@ A path includes what is inside it. Put the tests there too, because a fix needs 
 | `week`, without another | 3 attempts, 300 lines, 24k output tokens, 1 hour | 4 runs, 64k output tokens, 4 hours |
 | `overnight` | 2 attempts, 150 lines, 16k output tokens, 30 minutes | 2 runs, 24k output tokens, 2 hours |
 
-An option that you write wins over its preset. Nothing limits the hours of the clock: to work only at night, use
-`wl factory start` and `wl factory stop`.
+An option that you write wins over its preset. Nothing limits the hours of the clock: to work only at night, start
+`wl factory --watch` in the evening and run `wl factory stop` in the morning. After a stop, `wl factory start` comes first.
 
 [`wl policy`](../reference/commands/policy.md) has all of them. `--preview` shows it and gives nothing.
 

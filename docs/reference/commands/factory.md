@@ -54,7 +54,7 @@ and its default model, and it takes 5)
 
 ## wl factory --watch
 
-Look again every few minutes until the policy ends.
+Look again every few minutes, until the policy ends or the limits of the day are spent.
 
 ```text
 wl factory --watch [--interval <minutes>] [--parallel <n>] [--client <id>] [--model <id>] [--json]
@@ -112,7 +112,7 @@ Not now:
 
 ## wl factory accept
 
-Read a task of somebody who cannot write here, and let the factory take it.
+Read a task of somebody that queue-authors leaves out, and let the factory take it.
 
 ```text
 wl factory accept <task> [--preview] [--json]

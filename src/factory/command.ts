@@ -335,7 +335,7 @@ export const factoryCommand: Command = {
       name: '--watch',
       usage: WATCH,
       schemas: ['factory@1'],
-      does: 'Look again every few minutes until the policy ends.',
+      does: 'Look again every few minutes, until the policy ends or the limits of the day are spent.',
     },
     {
       name: '--watch --stay',
@@ -351,7 +351,7 @@ export const factoryCommand: Command = {
     {
       usage: ACCEPT,
       schemas: ['factory-accept@1'],
-      does: 'Read a task of somebody who cannot write here, and let the factory take it.',
+      does: 'Read a task of somebody that queue-authors leaves out, and let the factory take it.',
     },
     {
       usage: REPORT,

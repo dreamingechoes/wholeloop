@@ -2,6 +2,17 @@
 
 You will have the tasks of your tracker built one after another, in the order that you choose, and shown on your board.
 
+<!-- contents: npm run docs writes them -->
+- [Before you start](#before-you-start)
+- [Connect the place where the tasks are](#connect-the-place-where-the-tasks-are)
+- [Say whose tasks count](#say-whose-tasks-count)
+- [See what it would take](#see-what-it-would-take)
+- [Start it](#start-it)
+- [Move the cards of your board](#move-the-cards-of-your-board)
+- [What can go wrong](#what-can-go-wrong)
+- [Next](#next)
+<!-- end of the contents -->
+
 ## Before you start
 
 - A [policy](policy.md) that you have tried. It says how far each task goes.
@@ -31,6 +42,12 @@ People read 2026-12-07 as the 12th of July.
 
 ## Open questions
 - Which month names, when the page is not in English?
+```
+
+With that text in `task.md`, this makes the issue on GitHub:
+
+```sh
+gh issue create --title "Invoices show the month as a number" --label wl-autonomous --body-file task.md
 ```
 
 The spec keeps those criteria word for word. While there is something under `Open questions`, a policy does not approve it

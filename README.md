@@ -76,7 +76,7 @@ A model says that it is done. `wl` is an ordinary program, and it looks for itse
 
 ![Four ways of working. With you at each step, you decide the spec, the result, the merge and whether it helped. With you on the spec, wl decides the result. With drafts while nobody is there, a policy decides the spec and the result. In a factory that never stops, a policy decides the four](docs/images/who-decides.svg)
 
-Start with the first way. When you want more, `wl policy rehearse` shows what a policy would do, in an invented project and
+`wl setup` proposes the second way. Take the first one while you get to know it. When you want more, `wl policy rehearse` shows what a policy would do, in an invented project and
 before you give it. [Give a policy and try it first](docs/guides/policy.md) explains it.
 
 ## What it works with

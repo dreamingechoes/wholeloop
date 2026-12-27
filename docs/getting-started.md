@@ -50,13 +50,15 @@ command that ends with 0 when a change is right.
 | What has to run first in a new copy | How a [worktree](concepts.md#worktree) is prepared, such as installing the packages |
 | How you want to work | With you on the spec and on the result, with you only on the spec, or alone within the limits of a [policy](concepts.md#policy) |
 | Which clients can work here | `wl` starts no other in this project. [Each step can have its own](guides/models.md) |
+| Who does what | One client and its default model for everything, or [others for some steps](guides/models.md) |
 | Where the tasks are | Only when you have a [tracker](guides/queue.md) that `wl` can read |
 
 Type the number of an answer, or press Enter for the one that it recommends. Then it shows everything that it will write, and
 writes it when you type `y`. Where there is nobody to ask, as in a pipe, it prints its choices with the command that applies
 them.
 
-To begin, the command that you run yourself, your client and the first way of working are enough. Prove that a build can work here:
+To begin, the command that you run yourself and your client are enough. The way that it recommends asks you about the spec and
+not about the result. Choose the first one to see both. Then prove that a build can work here:
 
 ```sh
 wl setup --try
