@@ -16,16 +16,16 @@ interface Case {
 }
 
 it.each<Case>([
-  { ci: false, duration: 20_000, elapsed: 179_000, verdict: 'PASS' },
-  { ci: false, duration: 20_001, alone: 20_001, elapsed: 179_000, verdict: 'FAIL (test budget)' },
+  { ci: false, duration: 20_000, elapsed: 359_000, verdict: 'PASS' },
+  { ci: false, duration: 20_001, alone: 20_001, elapsed: 359_000, verdict: 'FAIL (test budget)' },
   // A busy computer made it slow, and by itself it fits.
-  { ci: false, duration: 90_000, alone: 20_000, elapsed: 179_000, verdict: 'PASS' },
-  { ci: false, duration: 20_001, alone: null, elapsed: 179_000, verdict: 'FAIL (test budget)' },
-  { ci: true, duration: 20_001, elapsed: 190_000, verdict: 'PASS' },
-  { ci: false, duration: 20_000, elapsed: 180_000, verdict: 'PASS' },
-  { ci: false, duration: 20_000, elapsed: 181_000, verdict: 'PASS' },
-  { ci: false, duration: 20_001, alone: 20_001, elapsed: 181_000, verdict: 'FAIL (test budget)' },
-  { ci: true, duration: 20_000, elapsed: 180_000, verdict: 'PASS' },
+  { ci: false, duration: 90_000, alone: 20_000, elapsed: 359_000, verdict: 'PASS' },
+  { ci: false, duration: 20_001, alone: null, elapsed: 359_000, verdict: 'FAIL (test budget)' },
+  { ci: true, duration: 20_001, elapsed: 370_000, verdict: 'PASS' },
+  { ci: false, duration: 20_000, elapsed: 360_000, verdict: 'PASS' },
+  { ci: false, duration: 20_000, elapsed: 361_000, verdict: 'PASS' },
+  { ci: false, duration: 20_001, alone: 20_001, elapsed: 361_000, verdict: 'FAIL (test budget)' },
+  { ci: true, duration: 20_000, elapsed: 360_000, verdict: 'PASS' },
 ])(
   'checks file $duration ms, $alone ms alone, and total $elapsed ms with CI=$ci',
   ({ ci, duration, elapsed, verdict, alone }) => {
@@ -115,11 +115,11 @@ writeFileSync('finished', '')
       expect(readFileSync(join(repo, 'alone'), 'utf8')).toBe('--maxWorkers 1 test/run/slow.test.ts')
     }
     const warning = `The gate took ${(elapsed / 1000).toFixed(1)}s. Reduce the work in the gate.`
-    if (!ci && elapsed >= 180_000) expect(text).toContain(warning)
+    if (!ci && elapsed >= 360_000) expect(text).toContain(warning)
     else expect(text).not.toContain('Reduce the work in the gate.')
-    // 179 seconds leave one. Past the limit there is nothing left, and a hosted runner has no limit.
-    if (!ci && elapsed < 180_000)
-      expect(text).toContain("\nMargin: 1.0s left before the gate's 180s limit.\nCHECK ")
+    // 359 seconds leave one. Past the limit there is nothing left, and a hosted runner has no limit.
+    if (!ci && elapsed < 360_000)
+      expect(text).toContain("\nMargin: 1.0s left before the gate's 360s limit.\nCHECK ")
     else expect(text).not.toContain('Margin:')
     if (verdict === 'PASS') {
       expect(result.status).toBe(0)

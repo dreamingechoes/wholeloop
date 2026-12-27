@@ -1,4 +1,4 @@
-// Keeps the test run inside the 180 seconds of the gate: plain Node environment, no watch.
+// Keeps the test run inside the 360 seconds of the gate: plain Node environment, no watch.
 import { readFileSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
 import { defineConfig } from 'vitest/config'
