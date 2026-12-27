@@ -4,7 +4,7 @@ Bring what goes wrong in production, from the place that knows it.
 
 ## Read new errors
 
-`wl rollout` and `wl learn` can show the [errors that appeared after a release](../guides/launch.md#seeing-new-errors).
+`wl rollout` and `wl learn` can show the [errors that appeared after a release](../guides/launch.md#see-the-new-errors).
 Bind the command that asks your error tracker:
 
 ```text
@@ -74,7 +74,7 @@ wl config bind errors.read tool tracker.search --args '{"since":"{since}","relea
 ## Write a source of signals
 
 A source tells `wl` what goes wrong somewhere: errors of an application, issues that people report, or the
-failures of a job. [The autonomy guide](../guides/signals.md#from-a-signal-to-a-task) explains what happens with
+failures of a job. [The autonomy guide](../guides/signals.md#choose-what-happens-next) explains what happens with
 them. Bind a command as `signals.<name>`, with as many sources as you need. It prints a JSON list, one JSON
 object per line, or an object with the list in `errors`:
 
@@ -86,7 +86,7 @@ object per line, or an object with the list in `errors`:
 | `firstSeen`, `lastSeen` | Optional: ISO dates. `lastSeen` helps to know whether a correction worked |
 | `location`, `url` | Optional: the file, and an HTTP address with more |
 | `labels` | Optional: names, or objects with a `name`. A rule can use them |
-| `details` | Optional: more text, up to 4000 characters. `body` works too. It stays on your machine unless [you allow it](../guides/signals.md#from-a-signal-to-a-task) |
+| `details` | Optional: more text, up to 4000 characters. `body` works too. It stays on your machine unless [you allow it](../guides/signals.md#choose-what-happens-next) |
 | `task` | Optional: the id or the address of the task that it already has |
 
 The command runs in the repository and has 60 seconds. `WHOLELOOP_ERRORS_FROM` is a week ago and

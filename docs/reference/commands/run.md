@@ -12,7 +12,7 @@ wl run <slug> [--reply "<answer>"] [--client <id>] [--model <id>] [--guide <name
 
 | Option | What it does |
 | --- | --- |
-| `--reply "<answer>"` | Your answer to the question that stopped it. Only from your own terminal. |
+| `--reply "<answer>"` | Your answer to the question that stopped it. It is a decision, so only you can give it. |
 | `--client <id>` | The client for this time. Without it, the one of your settings. |
 | `--model <id>` | The model for this time. Without it, the one of your settings. |
 | `--guide <name>` | The guide that the model reads for this step. Without it, the one of its settings. |

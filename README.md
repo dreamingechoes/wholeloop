@@ -95,30 +95,30 @@ reopen a bounded follow-up under your approvals or policy, and stops for questio
 
 `wl review run <target>` reviews a change from several angles at the same time, each with its own question and, when you
 choose it, its own client and model. A second reviewer tries to refute what they find, and `wl` counts the score.
-With `review-minimum`, a build is [held back until every angle reaches it](docs/steps/review.md#hold-a-build-back-until-its-review-is-good-enough).
+With `review-minimum`, a build is [held back until every angle reaches it](docs/guides/angles.md#hold-a-build-back-until-it-is-good-enough).
 
-No step needs the ones before it. A research can end in its brief, `wl pr start <branch>` [proposes a branch that you wrote](docs/steps/pull-request.md#proposing-a-branch-that-you-wrote),
-and `wl learn start` [measures a change that shipped without `wl`](docs/steps/learn.md#measuring-a-change-that-was-not-built-with-wl).
+No step needs the ones before it. A research can end in its brief, `wl pr start <branch>` [proposes a branch that you wrote](docs/steps/pull-request.md#a-branch-that-you-wrote),
+and `wl learn start` [measures a change that shipped without `wl`](docs/steps/learn.md#a-change-that-was-not-built-with-wl).
 
-Before you let `wl` decide alone, `wl policy rehearse` [tries the grant in an invented project](docs/guides/policy.md#try-a-grant-before-giving-it) with your settings: a task that is closed halfway, a computer that stops during a merge, a flag that somebody else moved.
+Before you let `wl` decide alone, `wl policy rehearse` [tries the grant in an invented project](docs/guides/policy.md#try-it) with your settings: a task that is closed halfway, a computer that stops during a merge, a flag that somebody else moved.
 
-When one change is not enough, `wl goal start` agrees [a result with its number](docs/guides/goals.md#agree-a-goal), such as a page under 200 KB, and `wl` measures how far it is.
+When one change is not enough, `wl goal start` agrees [a result with its number](docs/guides/goals.md#agree-the-goal), such as a page under 200 KB, and `wl` measures how far it is.
 
 The [getting started guide](docs/getting-started.md#your-first-change) walks through every step.
 Run `wl status` to see what needs you, `wl log` to see what happened since you last looked, or `wl next` for the next step.
 On its own, `wl` prints what waits for you and the next command.
 
 `wl view` in a terminal, `/wl-view` in Claude Code, `$wl-view` in Codex or `@wl-view` in OpenCode opens all of it in your browser: what needs you in every project, how each change goes, and whether the
-released ones helped. It is one file on your machine, which [reads the records and sends nothing](docs/guides/follow-the-work.md#seeing-all-the-work-in-a-page).
+released ones helped. It is one file on your machine, which [reads the records and sends nothing](docs/guides/follow-the-work.md#see-all-of-it-in-a-page).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/view-dark.png">
   <img src="docs/images/view.png" alt="The page of wl view with invented projects: on the left, four pieces of work that need the person, and on the right one of them, with its question, its five phases and its numbers before and after">
 </picture>
 
-`wl view <slug> --to proof.html` writes [the proof of one change](docs/guides/proof.md#write-it) for somebody who does not have your records: what was asked, how each criterion is proven, what the review said and who decided each step.
+`wl view <slug> --to proof.html` writes [the proof of one change](docs/guides/proof.md#write-the-page) for somebody who does not have your records: what was asked, how each criterion is proven, what the review said and who decided each step.
 Only what fails without the change is called proven, and the paths, names and addresses of your machine stay out.
-Whoever receives it runs `wl view --verify proof.html` in their own clone to see whether [it speaks of the files that they have](docs/guides/proof.md#checking-a-proof-that-you-received).
+Whoever receives it runs `wl view --verify proof.html` in their own clone to see whether [it speaks of the files that they have](docs/guides/proof.md#check-a-page-that-you-received).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/proof-dark.png">

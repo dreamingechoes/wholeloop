@@ -27,9 +27,11 @@ for this repository. Add `--shared` to write them to `.wholeloop/config.json` fo
 ```sh
 wl config add-check test "./run-tests"
 wl config add-check api "cd services/api && ./run-tests"
-wl config set setup "./install-tools"          # what a new copy needs first
+wl config set setup "./install-tools"
 wl check --list
 ```
+
+`setup` is what a new copy of the project needs first.
 
 Your own checks are not part of the repository, so the pull request lists the ones that ran. If
 they change after a build starts, its report and the pull request name what changed.

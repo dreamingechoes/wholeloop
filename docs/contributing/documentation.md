@@ -51,23 +51,32 @@ The gate looks at what can be counted:
 | A paragraph, or an item of a list. Tables and code do not count | 80 words |
 | A page that is not in the index | None |
 | A link or an anchor that does not exist | None |
+| A step or a guide without one of its parts, or with them in another order | None |
+| A message in **What can go wrong** that `wl` does not have. Write `…` for the part that changes | None |
+| An example of a step or a guide that the command does not print | None |
+| The boxes of a diagram | 12 |
+| A shape or a colour that has no meaning below | None |
 
 ## Examples
 
-- **Run every example of a terminal** before you write it, and copy what it printed. Shorten a path or an
-  id with `…`, and leave out what does not matter here.
+- **Run every example of a terminal**, and copy what it printed. Write `…` for what you leave out.
 - **Show the command and its answer together**, in a block of `text` where the command starts with `$`.
-  A block that somebody copies is `sh`, and has only commands.
+  A block that somebody copies is `sh`, and has only commands. A comment after one goes to the command in some shells,
+  such as zsh, so explain it in the text.
 - **Say which client an example is from**, and that the words of a model change from one time to another.
 - **Invent the project.** Use a list of tasks, a shop or a newsletter. Never use a real person, company or address.
+
+The examples of the steps and the guides run in the invented project of `test/docs/examples.test.ts`. Add the command to a
+scene there, run `npm run docs:examples` and copy its text from `docs/reference/examples.json`. One that is too slow for
+that goes in `BY_HAND`, with the reason.
 
 ## The pages of the commands
 
 `docs/reference/commands/` is written by `npm run docs`, so change the text beside the code. Each form of a
 command says there what it does, what every option decides and an example.
 
-The examples run in the invented project of `test/docs/examples.test.ts`, with a script in place of the model. When an
-output changes and you meant it, write them again:
+Their examples run in the same project, with a script in place of the model. When an output changes and you meant it, write
+them again:
 
 ```sh
 npm run docs:examples
@@ -111,20 +120,23 @@ flowchart LR
   build --> check[wl runs the checks]
   check -- failed --> build
   check -- passed --> store[(The record)]
+  classDef default fill:#f6f8fa,stroke:#57606a,color:#1f2328
   classDef think fill:#dbeafe,stroke:#1d4ed8,color:#0b1f4d
   classDef make fill:#ede9fe,stroke:#6d28d9,color:#2a1065
   classDef ship fill:#dcfce7,stroke:#15803d,color:#052e16
   classDef learn fill:#fef3c7,stroke:#b45309,color:#451a03
 ```
 
-Copy those four `classDef` lines, so that a page looks like the rest in the light theme and in the dark one.
+Copy those `classDef` lines, so that a page looks like the rest in the light theme and in the dark one. A box without a
+phase takes the first of them. When a diagram is wider than the page its text gets small, so write `flowchart TB` for more
+than five boxes in a row.
 
 ## A step
 
 ```markdown
 # <What you do, as an order>
 
-<One line: what you get.>
+<One line that starts with “You get”.>
 
 ## At a glance
 
@@ -136,7 +148,7 @@ Copy those four `classDef` lines, so that a page looks like the rest in the ligh
 | Leaves | |
 | You decide | |
 
-## When to use it
+## When to use it, and when not to
 
 <When it helps, and when another step is better.>
 
@@ -163,7 +175,7 @@ Copy those four `classDef` lines, so that a page looks like the rest in the ligh
 ```markdown
 # <The task, as an order>
 
-<One line: what you will have at the end.>
+<One line that starts with “You will”.>
 
 ## Before you start
 

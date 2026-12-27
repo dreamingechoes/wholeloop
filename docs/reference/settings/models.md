@@ -44,7 +44,7 @@ client of the session.
 
 | Setting | What it decides | Takes | Default | Who |
 | --- | --- | --- | --- | --- |
-| `guides` | [The guide that each model reads](../../guides/models.md#choose-the-guide-that-each-model-reads). The ones of the repository are tried first | Patterns with commas, as in `local/*=short-own,*=payments` | Unset | Anyone |
+| `guides` | [The guide that each model reads](../../guides/models.md#choose-the-guide-that-a-model-reads). The ones of the repository are tried first | Patterns with commas, as in `local/*=short-own,*=payments` | Unset | Anyone |
 
 ## More precise ones
 

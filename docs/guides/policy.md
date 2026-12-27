@@ -1,182 +1,146 @@
 # Give a policy and try it first
 
-Say what may be decided without you, up to where and with which limits.
+You will have written down what `wl` may decide without you, up to where and until when, and seen it act before it does.
 
 <!-- contents: npm run docs writes them -->
-- [Give a policy](#give-a-policy)
-- [What counts as your decision](#what-counts-as-your-decision)
-- [Try a grant before giving it](#try-a-grant-before-giving-it)
+- [Before you start](#before-you-start)
+- [Choose how far it goes](#choose-how-far-it-goes)
+- [Try it](#try-it)
+- [Give it](#give-it)
+- [See what it did, and end it](#see-what-it-did-and-end-it)
+- [What can go wrong](#what-can-go-wrong)
+- [Next](#next)
 <!-- end of the contents -->
 
-## Give a policy
+## Before you start
 
-Grant a repository policy from your terminal or after answering in the current client session.
-It belongs to your per-user store and expires after seven days by default, with a maximum of
-thirty. `wl policy show` shows its rules, limits and usage. `wl policy extend --expires 7` renews
-it with your consent, and `wl policy revoke` ends it at the next decision.
+- The checks of the project pass. `wl setup --try` proves it.
+- You are in your own terminal, or you answer in the session of your client. [Nobody else can give a
+  policy](../reference/decisions.md#where-you-can-decide).
 
-```sh
-wl policy grant --preset overnight --until draft --points spec,result --kinds fix --paths src,test
-wl policy show
-wl policy report --since 2026-01-01
+## Choose how far it goes
+
+```mermaid
+flowchart LR
+  spec[spec]:::think --> result[result]:::make
+  result --> draft[(A draft)]
+  draft --> ready[ready]:::ship
+  ready --> merge[merge]:::ship
+  merge --> release[release]:::ship
+  release --> expose[expose]:::ship
+  expose --> learn[learn]:::learn
+  you{{Any point that you leave out waits for you}} -.- draft
+  classDef default fill:#f6f8fa,stroke:#57606a,color:#1f2328
+  classDef think fill:#dbeafe,stroke:#1d4ed8,color:#0b1f4d
+  classDef make fill:#ede9fe,stroke:#6d28d9,color:#2a1065
+  classDef ship fill:#dcfce7,stroke:#15803d,color:#052e16
+  classDef learn fill:#fef3c7,stroke:#b45309,color:#451a03
 ```
 
-The named points are `spec`, `result`, `ready` and `integrate`. The available endpoints are
-`planned`, `built`, `draft`, `ready` and `integrated`. The last needs `--integration <branch>` and
-the branch must differ from the default. Choose each point explicitly. The `overnight` and `week`
-presets fill the limits.
+Each box is a point where somebody decides. `--points` names the ones that the policy decides, and `--until` says where it
+ends:
 
-Without a preset, recorded costs can supply twice the median tokens and time for a change of the
-allowed kind. Supply `--tokens <run,day>` and `--hours <run,day>` to choose both, and `--runs` for
-the daily intake. `--attempts` limits the build's checks and `--max-diff` counts added and deleted
-lines.
+| You want | `--until` | `--points` | More |
+| --- | --- | --- | --- |
+| Drafts to review in the morning | `draft` | `spec,result` | This page |
+| Pull requests that are ready | `ready` | and `ready` | [Merge with nobody there](merge-alone.md) |
+| Changes that are merged | `merged` | and `merge` | [Merge with nobody there](merge-alone.md) |
+| Changes that people have | `released` or `exposed` | and `release,expose` | [Release with nobody there](release-alone.md) |
+| Also to decide on their numbers | `learned` | and `learn` | [Release with nobody there](release-alone.md) |
 
-Paths are repository-relative files or directory prefixes, with `.` for the repository. Use
-`--forbid` to exclude paths. A repository can require the person's approval or add `Policy forbidden
-paths` in its guide with a backticked list of paths. `wl rules` and `wl doctor` show those
-restrictions.
+Start with a draft. Some decisions [always stay with you](../reference/decisions.md#what-each-decision-needs), such as a PRD
+or a message to people.
 
-`wl plan approve --by policy` requires a checked spec that preserves the written criteria of
-its authorized tracker item word for word. `wl plan check` names the ones that changed or are
-missing, so they can be restored first, and the refusal names them too. An answer goes in the
-Context, or in a criterion of its own next to the original.
+## Try it
 
-If the spec changed after its last check, the approval of the policy checks it again first. Only a
-person has to see the text again, because they approve what they read.
-
-When the item has a Measurement plan, the spec keeps that table and its `Checkpoints:` line too. Only a
-baseline can change, because a plan can read the one that the item did not know. Without the table
-nothing would read the numbers after the release, and a policy that covers `learn` could not decide.
-For the same reason, the spec adds no Success line for you to check when the item did not ask for it.
-
-It also refuses a criterion `checked by the person` that the item does not ask for, because nobody is there to look. Prove
-it with a test, a command or the running app. When only you can judge it, write it that way in the item, or answer the plan
-that asks you.
-
-Once the review of such a result has passed, the run stops and names what is left for you, with the command for each one:
+`wl policy rehearse` takes the same options and runs that policy in an invented project, with your settings. It meets what a
+real project only meets by accident: a task that is closed halfway, a grant that is revoked, an answer that is lost.
 
 ```text
-Waiting for your answer or decision
-  search-titles   Look at this, and say if it is met: The box is above the list
-                  Next: wl confirm search-titles "The box is above the list — checked by the person" --note "<what you saw>" (with --not-met when it is not)
-```
-
-After the last one, `wl factory --watch` goes on at its next pass, and a run of your own goes on with `wl run <slug>`. What
-you confirm counts for the files you saw. When they change, `wl` asks again. With `--not-met` the run stops with your note,
-and your answer says what to change. That answer never approves the same files.
-
-A PRD, frame, release, rollout, learn decision and manual evidence stay with the person. For a
-build, `wl policy review <slug>` records the person's review on the checked tree. Use `--finding
-"<open finding>"` to keep a finding open.
-
-`wl build commit --by policy` and `wl pr --ready --by policy` require passing checks and a clear
-review of that exact tree. That review is yours, unless you grant the policy with [`--review
-angles`](merge-alone.md#go-to-ready-with-nobody-there).
-
-In a turn that `wl` started, a decision that you did not answer and that the policy covers is the
-policy's, also when the model leaves `--by policy` out. It is never recorded as yours. Status, the
-pull request and `wl policy report` identify the policy and its evidence. To replace its recorded
-decision, use `wl policy override <slug> <point> --note "<why>"`.
-
-Only your explicit `--comment` grant can allow one tracker comment per item at its stop.
-
-## What counts as your decision
-
-`wl` records a decision as yours only from a place where you can have made it. It is the same for every one of them: a
-spec, a frame, a release, a rollout, a criterion that you look at, what is published, a goal, an accepted review and a
-policy.
-
-| Where the command runs | What `wl` does |
-| --- | --- |
-| The session of a client | Reads in its records whether you answered |
-| A terminal, with no client among the programs that started it | It is yours |
-| A client started it, and `wl` finds no session | Refuses |
-| There is no terminal to ask in, as in a script or a scheduled task | Refuses |
-
-```text
-$ wl policy grant --until merged --points spec,result,ready,merge </dev/null
-Nobody could be asked here, so nothing was granted.
-Next: run it in your own terminal, or answer in the session of your client.
-```
-
-- **A policy is always asked.** In your terminal, `wl policy grant`, `wl policy extend` and a `wl setup` that lets `wl` work
-  alone show what they give and wait for your yes. An empty answer gives nothing.
-- **Taking away needs nobody.** `wl policy revoke` and `wl factory stop` work from anywhere, because they only make it safer.
-- **Name the clients that `wl` does not know.** `wl config set agent-programs <name>,<name>` takes the names of programs as
-  `ps -o comm` shows them. What they start is never yours. It is a personal setting, and only you can take a name off it.
-- **`approvals none` and a policy decide as before,** because nothing that they decide is recorded as yours.
-- **`wl doctor` says it** for the place where you run it, as in `decisions  yours, because this is your own terminal.`
-
-This is against mistakes and silent guesses. It does not stop a program that wants to pass for you: one with your
-permissions can open a terminal and type in it, or write the records by itself. Against a program that you do not trust, use
-[an environment whose limits hold](isolation.md#require-an-environment-whose-limits-hold), with `--isolated`.
-
-## Try a grant before giving it
-
-A trial does not prove that your real services behave like the invented ones, or that a model works well. It shows what a
-grant does with your settings, on this machine and with this version of `wl`, in the moments that a real project only meets
-by accident.
-
-`wl policy rehearse` takes the options of `wl policy grant`. Without any, it tries the policy that you have:
-
-```text
-$ wl policy rehearse --until exposed --points spec,result,ready,merge,release,expose --review angles --expose search=50 --read
+$ wl policy rehearse --until draft --points spec,result --review angles
 An invented project, with your settings. Nothing of yours is changed.
-
-  A task from the queue to the end of the grant          one draft, merged once
+  A task from the queue to the end of the grant          one draft
   The plan leaves out something that the task asks for   stopped, nothing published
-  The task is closed during the build                    stopped, nothing published
   The grant is revoked during a turn                     stopped, nothing published
   Somebody that you do not trust writes the task         not started, and you would be told
   The answer to the draft is lost                        one draft
-  The task asks for more after the draft                 it stayed a draft
-  It is given to somebody else before the merge          stopped, nothing merged
-  wl is killed after the merge, before it is recorded    merged once, and recorded
-  The checks of the pull request fail                    nothing went further than the draft
-  Another check comes after the first ones, and fails    nothing merged
-  The main branch fails some time after the merge        you would be told
-  The deployment of a merge ends well                    its release was recorded
-  The deployment of a merge fails                        no release recorded, and you would be told
-  The numbers of a rollout are good                      it went to 50%, and no further
-  A person lowers the flag just before a step            left where the person put it
-  A number cannot be read                                the flag stayed, and you would be told
-
-Your own commands, only to read:
-  tasks.queue  answered, 3 tasks
-  tasks.item   answered, task 41 is open
-  flag.search  answered, 10%
-
-Your own commands that change something, as they would run. None of them ran:
-  flag.search  flags set search --percent 50 --only-from 10
-
-17 of 17 as it should. 30 s, no model used.
+…
+5 of 5 as it should. 6 s, no model used.
+Give it with: wl policy grant --until draft --points spec,result --review angles
 ```
 
-- **What is yours:** the settings that say how much is asked of a change and what stays with you, the angles that you wrote,
-  the limits of the grant and `wl` itself. The processes are real, and so are the interruptions.
-- **What is invented:** the project, the code host, the queue, the flag, the numbers and the model, which a script plays. They
-  live in a folder that goes away at the end, with a home and records of their own, so nothing of yours can be reached.
-- **What is tried:** only what the grant includes. A grant that ends at a draft does not try a merge. A small limit is
-  raised to what the invented change needs, and what no invented project has is listed under `Not tried`.
-- **How it is judged:** by what the invented services were asked to do. A release and the decision about its numbers reach no
-  service, so those two are read from the records.
-- **Your own commands:** the ones that only read run once, after you say yes or with `--read`. They get the variables that
-  the policy would give them. The ones that change something are shown and never run.
+Nothing of yours is changed and no model is used. When something is not as it should, it says which point to leave out. A
+trial does not prove that your real services behave like the invented ones.
 
-When something is not as it should, the exit code is 1, and it says what was expected, what happened and which point to leave
-out of the grant until it is corrected. A command of yours that gives no answer counts as well.
-
-The result is kept with the grant, the settings and the version that it is about. `wl policy show` says `Tried today, 17 of 17
-as it should`, or which of the three changed since then. Dates, tokens, time and runs do not count as a change of the grant.
-
-A team can ask for it. With this setting, a grant that goes further than a draft is refused until a trial of the same grant,
-settings and version ended well:
+Your team can ask for a good trial before any grant that goes further than a draft:
 
 ```sh
 wl config set policy-rehearsal require --shared
 ```
 
-A policy that you already gave goes on when one of them changes, and you hear about it once.
+## Give it
+
+```text
+$ wl policy grant --until draft --points spec,result --review angles
+It ends at draft, on 2026-12-14. Points: spec, result.
+Kinds: fix. Paths: all. Forbidden: none declared.
+For each change: 3 attempts, 300 changed lines, 24000 output tokens and 3600s.
+For each day: 4 runs, 64000 output tokens and 14400s.
+…
+A review by angles counts for result: 4 angles, minimum 8.
+Nobody reads a change before its draft. Merging it is yours.
+…
+```
+
+You read it and answer yes. An empty answer gives nothing. These are the limits that you can change:
+
+| Option | What it limits |
+| --- | --- |
+| `--kinds fix,docs` | The kinds of change |
+| `--paths src,test` and `--forbid` | The files |
+| `--attempts`, `--max-diff` | The tries and the size of each change |
+| `--runs`, `--tokens`, `--hours` | How much for each run and for each day |
+| `--expires 14` | The days, seven without it and thirty at most |
+| `--preset overnight` or `week` | All the limits at once |
+
+A path includes what is inside it. Put the tests there too, because a fix needs one.
+
+| Preset | For each change | For each day |
+| --- | --- | --- |
+| `week`, without another | 3 attempts, 300 lines, 24k output tokens, 1 hour | 4 runs, 64k output tokens, 4 hours |
+| `overnight` | 2 attempts, 150 lines, 16k output tokens, 30 minutes | 2 runs, 24k output tokens, 2 hours |
+
+An option that you write wins over its preset. Nothing limits the hours of the clock: to work only at night, use
+`wl factory start` and `wl factory stop`.
+
+[`wl policy`](../reference/commands/policy.md) has all of them. `--preview` shows it and gives nothing.
+
+## See what it did, and end it
+
+| You want to | Command |
+| --- | --- |
+| See its limits and what is used | `wl policy show` |
+| See each decision with its evidence | `wl policy report` |
+| Replace one of its decisions with yours | `wl policy override <slug> <point> --note "<why>"` |
+| Give it more days | `wl policy extend --expires 7` |
+| Change its limits | Give it again. The new one takes the place of the old one |
+| End it now | `wl policy revoke` |
+
+## What can go wrong
+
+| Message | What to do |
+| --- | --- |
+| `Nobody could be asked here…` | Run it in your own terminal |
+| `A review by angles can count only when it has a minimum, and this repository has none.` | Set `review-minimum`, then grant it again |
+| `The settings of this repository leave … with a person (policy-person).` | Your team keeps that point. Leave it out |
+| `A grant that goes further than a draft needs a good trial here (policy-rehearsal), …` | Run the trial that the message names |
+| `The policy does not allow changes to ….` | The change needs a file outside `--paths`. Do that part yourself, or grant it with that path |
+| `The policy does not cover … work.` | That kind is not in `--kinds` |
+
+## Next
+
+- [Let a change go on alone](run-alone.md), one at a time
+- [Take tasks from a tracker](queue.md), many of them
 
 <!-- navigation: npm run docs writes it -->
 

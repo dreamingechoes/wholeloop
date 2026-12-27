@@ -1,53 +1,34 @@
 # When nobody will answer
 
-Say beforehand what happens with a question, and with a task that does not say when it is done.
+You will have said beforehand what happens with a question, and with a task that does not say when it is done.
+
+## Before you start
+
+- A [minimum for the review of the spec](angles.md#review-a-spec), because somebody has to read what the model decides.
+- Without anything of this page, every question waits for you. That is the safe way.
 
 ## Let the model settle a question
-
-You can say beforehand that the model settles the questions of a plan, for a queue that has to go on without you:
 
 ```sh
 wl policy grant --until draft --points spec,result --review angles --questions model
 ```
 
-A question of the review then goes back to the plan. It takes the answer that loses nothing and is the easiest to undo, and
-writes it under Assumptions, where the next review reads it:
+The plan then takes the answer that loses nothing and is the easiest to undo, and writes it in the spec:
 
 ```text
 - Decided without the person: Will the file be opened in a spreadsheet program? It starts with a byte-order mark, because every program reads it and some need it.
 ```
 
-The pull request lists these lines under **Decided without the person**, so you can change a choice before you merge. They are
-never recorded as your answer. A plan or a build that ends its turn with a question gets one more turn, and stops for you if
-it asks again. A script that the client refuses does not stop the run either: see
-[what a refusal does](run-alone.md#run-while-away).
+The pull request lists those lines, so you can change one before the merge. They are never recorded as your answer.
 
-The review of a build can also find something that the approved spec does not let anybody correct. The build then says what
-the spec has to decide, instead of defending its code:
+If the review of the build finds something that the spec does not decide, the plan is opened again once, corrected, reviewed
+and approved, and the build goes on. The second time it stops for you.
 
-```sh
-wl build answer export-titles 1 --spec "It says that titles are exported as written, and one can run as a formula."
-```
+What the task itself has under `Open questions` always waits for you, because you wrote that it is yours.
 
-With this grant and a [minimum for the
-build](../steps/review.md#hold-a-build-back-until-its-review-is-good-enough), the plan is opened
-again for that finding. It corrects the spec, keeps the criteria of the task word for word and
-writes what it decided. The spec passes its check, its review and its approval once more, and the
-build goes on in the same branch.
+## Say what a task without criteria needs
 
-The pull request says that the spec changed during the build, and why. This happens once for each
-build. The second time, in a build whose pull request is already open, and always without the grant,
-the run stops and shows you the finding and the reason.
-
-Answer with `wl run <slug> --reply "<answer>"` to stay with the spec, or change it and approve it
-yourself.
-
-What the task has under Open questions still waits for you, because you wrote that it is yours to decide. Without
-`--questions model` every question waits, and no setting or preset turns it on.
-
-## Tasks without acceptance criteria
-
-A policy approves only criteria that you wrote. For a task without any, `queue-incomplete` says what happens:
+A policy approves only criteria that somebody wrote. For a task without any:
 
 ```sh
 wl config set queue-incomplete propose
@@ -55,11 +36,9 @@ wl config set queue-incomplete propose
 
 | Value | What happens |
 | --- | --- |
-| `skip` | The task stays in the queue, and `wl factory next` names it |
-| `ask` | The run starts, and stops until you give the criteria. This is the default |
-| `propose` | `wl` reads the task and the code, and proposes the criteria |
-
-A proposal is a question for you, in `wl status` and in your notification:
+| `skip` | The task stays in the queue |
+| `ask` | It starts, and stops until you give the criteria. This is the default |
+| `propose` | `wl` reads the task and the code, proposes the criteria and asks you |
 
 ```text
 export-titles  Are these the criteria of “Titles have double spaces in the export”?
@@ -70,29 +49,30 @@ export-titles  Are these the criteria of “Titles have double spaces in the exp
     Next: wl answer export-titles "<your answer, and what to change>".
 ```
 
-- A plain `yes` accepts the criteria as they are, and the spec with what it assumes. When the proposal has a question, your
-  words are the answer to it.
-- Anything else corrects them, and `wl` shows you the result before it builds.
-- `no` refuses them. Then say what to change, or write the criteria in the task and drop the run, so that the task is
-  taken again. A dropped task whose text did not change is not proposed twice.
-
-To go on without you, let the policy accept them:
+`yes` accepts them, anything else corrects them and `no` refuses them. To go on without you, let the policy accept them:
 
 ```sh
-wl config set plan-minimum 10 --user
+wl config set plan-minimum 8 --user
 wl policy grant --until draft --points spec,result --criteria proposed
 ```
 
-The grant needs a [minimum for the spec](unattended-reviews.md#review-the-spec-before-the-build) and keeps the angles that you saw. Every angle
-has to reach it, and the review knows that the criteria are a proposal: one that the task does not ask for is a finding.
-A question still waits for you, unless you also granted `--questions model`.
+The review then knows that they are a proposal, and one that the task does not ask for is a finding. The pull request says
+who proposed them and who accepted them. `wl` never edits the text of a task.
 
-The front matter of the spec, the pull request, `wl status <slug>` and the report say that `wl` proposed the criteria, and
-whether you or a policy accepted them. With `--comment`, the single comment of the task has them too. `wl` never edits
-the text of a task, and never adds to the criteria of one that has its own.
+## What can go wrong
+
+| Message | What to do |
+| --- | --- |
+| `Criteria that wl proposes can be accepted only after a review with a minimum, and plans have none here.` | Set `plan-minimum`, then grant it again |
+| `The tracker item still has open questions for the person: …` | Answer them with `wl answer`, or take them out of the task |
+| `The spec leaves a check to the person that nobody asked for: …` | The model asked you to look at something. Answer the plan with how to prove it |
+
+## Next
+
+- [Answer a run](answer.md)
 
 <!-- navigation: npm run docs writes it -->
 
 ---
 
-[← Review with nobody there](unattended-reviews.md) · [All the pages](../README.md) · [Limit what a turn can reach →](isolation.md)
+[← Let a change go on alone](run-alone.md) · [All the pages](../README.md) · [Limit what a turn can reach →](isolation.md)

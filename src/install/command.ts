@@ -32,7 +32,7 @@ export const installCommand: Command = {
     {
       usage: INSTALL_USAGE,
       schemas: ['install@1'],
-      does: 'Copy the skills of wl to a client, and let it run wl without asking each time.',
+      does: 'Copy the skills of wl to a client, and print the rule that lets it run wl without asking.',
       example: `wl install ${EXAMPLE}`,
     },
   ],

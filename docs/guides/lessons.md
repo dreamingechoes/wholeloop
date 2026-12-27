@@ -1,36 +1,49 @@
 # Learn from what repeats
 
-Find what goes wrong again and again, and write it where the next change reads it.
+You will find what goes wrong again and again, and have it written where the next change reads it.
 
-## Lessons
+## Before you start
 
-`wl lessons` (or `/wl-learn` without a slug) reports patterns that recur across recorded runs, each
-with its evidence and a suggestion: checks or criteria that keep failing on the first attempt,
-criteria `wl` cannot verify, builds that run out of attempts or need follow-ups, a base that already
-fails, and changes the person sent back after release, with their reasons.
+Some builds in this repository. A pattern needs at least two.
 
-When nothing recurs, it says what it looked for. It changes nothing. The same lessons, for the
-current repository only, end the output of `wl plan start` and `wl build start`, so the next spec
-and build can avoid them.
+## Find what repeats
 
-When criteria kept failing first, the lesson shows what each build's failing command printed, or the
-build's own note. When a build's notes describe something since fixed, `wl lessons --retire <build>
---note "<why>"` stops lessons, and the plans that print them, from repeating them; the build still
-counts, and `wl lessons --json` lists retired notes with their reason.
+```text
+$ wl lessons
+No pattern recurs in at least 2 of the 1 builds in this repository yet.
+Looked for, in 1 builds and 0 decisions after release: checks failing first, criteria failing first,
+builds fixing their own check, criteria wl could not verify, builds out of attempts or followed up,
+a failing base, changes sent back after release.
+```
 
-A lesson about something the repository always does belongs in its guidance.
+In a client, use the skill of [Learn](../steps/learn.md) without a name. When there is one, it comes with its evidence, a
+suggestion and its id in brackets, such as `[own-check]`. The next plan and the next build see it too.
 
-Each lesson ends with its id in brackets, such as `[own-check]`, and `wl plan start <slug> --lesson
-<id>` starts a docs change that adopts it: the spec, the build, the review and the merge are the
-usual ones, so the guidance line is approved and can be undone like any other change.
+## Write it down
 
-The run records the lesson and its builds, `wl status` shows it, and the release notes name it. Once
-merged, `wl lessons` follows it under `Adopted:`, counting the builds in the repository that started
-after the merge and those that repeated the pattern.
+```sh
+wl plan start explain-checks --lesson own-check "Say how our checks are run"
+```
 
-With fewer than three it is too early to tell; when two repeat it, the guidance has not helped yet,
-and the person can revise it or remove it. An adopted lesson is not reported as current, nor printed
-when a plan or a build starts, unless it recurs after the merge.
+That is a small change to the guidance of the repository, approved and merged like any other. `wl lessons` then follows it
+under `Adopted:`, and says whether the next builds repeat the problem. After three it can tell.
+
+When something is solved and still appears, take its notes away:
+
+```sh
+wl lessons --retire clear-dates --note "The test no longer depends on the hour"
+```
+
+## What can go wrong
+
+| Message | What to do |
+| --- | --- |
+| `… is not a current lesson for this repository.` | Use one of the ids that `wl lessons` shows today |
+| `… has no build notes to retire.` | Name the build whose notes the lesson repeats |
+
+## Next
+
+- [Rules and templates](rules-and-templates.md), for where the guidance of a repository goes
 
 <!-- navigation: npm run docs writes it -->
 

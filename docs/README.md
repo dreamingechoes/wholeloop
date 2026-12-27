@@ -17,13 +17,15 @@ work. `wl` checks it, records it and commits exactly what passed.
 | Make a first change in my project | [Your first change](getting-started.md#your-first-change) |
 | Let it work alone | [Give a policy and try it first](guides/policy.md) |
 | Know why it stopped | [Answer a run](guides/answer.md) |
+| Give it the tasks of my tracker | [Take tasks from a tracker](guides/queue.md) |
 | See all my work at once | [Follow the work](guides/follow-the-work.md) |
 | Look up a command or a setting | [Commands](reference/commands.md) and [settings](reference/settings.md) |
 | Connect a tool that my team uses | [Write a recipe](extending/recipe.md) |
 
 ## The steps
 
-Each step can be used on its own. Nobody has to do the ones before it.
+Each step can be used on its own, and nobody has to do the ones before it. [How they go one after
+another](concepts.md#the-loop) is in the concepts.
 
 | Step | Skill | What it leaves |
 | --- | --- | --- |
@@ -46,7 +48,7 @@ They are in the order in which they can be read. Each one ends with a link to th
 ### Start
 
 - [Getting started](getting-started.md): install it, prepare a project and make a first change.
-- [Concepts](concepts.md): the principles, and what each word means here.
+- [Concepts](concepts.md): how a change goes through it, what never changes and what each word means.
 
 ### Steps
 
@@ -74,7 +76,6 @@ They are in the order in which they can be read. Each one ends with a link to th
 
 - [Give a policy and try it first](guides/policy.md): say what may be decided without you.
 - [Let a change go on alone](guides/run-alone.md): one change, as far as its policy allows.
-- [Review with nobody there](guides/unattended-reviews.md): correct a plan or a build until it is good enough.
 - [When nobody will answer](guides/questions.md): settle questions and missing criteria beforehand.
 - [Limit what a turn can reach](guides/isolation.md): its variables, its files and its network.
 - [Take tasks from a tracker](guides/queue.md): whose tasks count, and which one goes first.
@@ -93,6 +94,7 @@ They are in the order in which they can be read. Each one ends with a link to th
 ### Guides: make it yours
 
 - [Choose models](guides/models.md): for each step, for each difficulty, with its guide.
+- [Review from several angles](guides/angles.md): one reader for each question, until it is good enough.
 - [Checks that the builder does not see](guides/reserved-checks.md): keep some for yourself.
 - [Rules and templates](guides/rules-and-templates.md): the rules of the repository, and the shape of your team.
 
@@ -110,6 +112,13 @@ They are in the order in which they can be read. Each one ends with a link to th
 - [Settings of places and appearance](reference/settings/places.md): folders, branches and the terminal.
 - [Checks](reference/checks.md): which commands prove a change, and how they are found.
 - [How a criterion is proven](reference/evidence.md): what counts as evidence, in any language.
+- [Formats of the documents](reference/documents.md): what `wl` reads in a spec, a PRD or a goal.
+- [What counts as your decision](reference/decisions.md): and what a policy can decide.
+- [How a research is checked](reference/research.md): its sources, its readers and its second look.
+- [How a review is scored](reference/reviews.md): the questions, the score and the rounds.
+- [How a result is measured](reference/measures.md): where a number comes from, and when it is read.
+- [What a turn may do](reference/turns.md): its commands, its variables and its walls.
+- [What the factory does](reference/factory.md): each pass, each merge and each reason to wait.
 - [Files](reference/files.md): where everything is, and who can reach it.
 - [JSON contracts](reference/contracts.md): what a script can read, and how it changes.
 

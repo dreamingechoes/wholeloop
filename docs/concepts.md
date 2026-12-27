@@ -1,292 +1,183 @@
 # Concepts
 
-wholeloop accompanies a change from the first question to what the team learns after it ships.
-A person's judgment remains central while deterministic commands record what actually happened.
-The [steps](README.md#the-steps) take a change there, and a [policy](guides/policy.md) says which
-decisions a person delegates.
+How a change goes through wholeloop, what never changes on the way, and what each word means in these pages.
 
-## Principles
+<!-- contents: npm run docs writes them -->
+- [The loop](#the-loop)
+- [Inside a step](#inside-a-step)
+- [What never changes](#what-never-changes)
+- [Glossary](#glossary)
+<!-- end of the contents -->
 
-1. **Observed results.** A passing check recorded for a tree is evidence. A statement that the
-   implementation works is a claim until the repository's checks run.
-2. **Visible decisions.** A person sees a spec before approving it, sees the checked result
-   before a result approval where required, and sees measured evidence before widening a rollout.
-   A personal policy can cover particular decisions within the limits the person grants.
-3. **Few calls.** The CLI detects checks, records attempts, builds commit messages and prepares
-   pull requests. The skills spend their context on the work that needs judgment.
-4. **Plain documents.** A spec, a brief or an initiative is Markdown, edited using normal tools.
-   The CLI owns its event records and can present them as JSON to other consumers.
-5. **Client-neutral core.** A client adapter supplies installation, invocation and session
-   reading. The skills and the commands have the same meaning across clients.
-6. **The repository leads.** If the project has its own check commands, branch naming pattern,
-   pull request template or guidance, those govern the work. The CLI records which sources applied.
-7. **Measured use.** A fixture smoke exercises a real client; a trial uses real work. The
-   recorded time, tokens, checks and decisions describe what happened.
-8. **Preferences and guarantees.** Teams may choose checks, approval levels and branch patterns.
-   The exact checked tree, repository hooks and recorded evidence remain requirements for a commit.
-9. **The team's tools.** A recipe or binding connects a tracker, metric reader or flag service
-   at a named point. Credentials stay with the tool. A person approves and carries out operations
-   that change exposure or deliver messages to people.
+## The loop
+
+```mermaid
+flowchart LR
+  research(Research):::think --> frame(Frame):::think
+  frame --> plan(Plan):::think
+  plan --> build(Build):::make
+  build --> review(Review):::make
+  review --> pr(Pull request):::ship
+  pr --> release(Release):::ship
+  release --> learn(Learn):::learn
+  learn -- another idea --> plan
+  classDef default fill:#f6f8fa,stroke:#57606a,color:#1f2328
+  classDef think fill:#dbeafe,stroke:#1d4ed8,color:#0b1f4d
+  classDef make fill:#ede9fe,stroke:#6d28d9,color:#2a1065
+  classDef ship fill:#dcfce7,stroke:#15803d,color:#052e16
+  classDef learn fill:#fef3c7,stroke:#b45309,color:#451a03
+```
+
+You can enter at any [step](README.md#the-steps) and leave after any of them. Most changes start with a plan.
+
+## Inside a step
+
+Every step works in the same way. A model does the work, `wl` checks it, and you decide when it matters:
+
+```mermaid
+flowchart LR
+  before[(What the step before left)] --> work(A model works)
+  work --> check[wl checks the result]
+  check -- not yet --> work
+  check -- good --> you{{You decide}}
+  you -- change this --> work
+  you -- yes --> record[(wl records it)]
+  record --> after[The next step]
+  classDef default fill:#f6f8fa,stroke:#57606a,color:#1f2328
+```
+
+What the model says about its own work is never enough. `wl` runs the checks, reads the files and looks at the code host by
+itself, and the next step starts from that record. A [policy](guides/policy.md) can take some of the decisions for you.
+
+## What never changes
+
+1. **Only what passed is committed.** A result belongs to the exact files that were checked. If one changes, it is checked
+   again.
+2. **A decision is of whoever took it.** `wl` never writes that you approved something when a policy or a model did.
+3. **Your repository leads.** Its checks, branch names, templates, hooks and written rules go before any default.
+4. **Nothing is lost.** Each step is recorded when it happens, also what failed and what you left.
+5. **Nothing is sent anywhere.** The records are files on your machine. What a model reads goes to the service of that model,
+   as in any session of your client.
+6. **Preferences can change, and these guarantees cannot.** No setting, policy or model turns them off.
 
 ## Glossary
 
+The words that these pages use all the time come first, and the rest are in the tables below.
+
 ### Target repository
 
-The Git project where a change is being made. It supplies its checks, settings, templates and guidance.
-
-### Phase
-
-A part of the loop, such as Discover, Define, Build, Review, Release or Learn, that can also be used independently.
-
-### Step
-
-A specific action in a phase, such as checking a plan, running a build's checks or preparing a release.
-
-### Run
-
-A record of one piece of work moving through the phases. It has a stable run identifier, a slug and events.
-
-### Slug
-
-A short English name for work, such as `collapse-title-spaces`, two to five words in kebab-case.
-It helps name the work folder and branch.
-
-### Event
-
-An append-only record of an observed result or decision, such as a passing attempt or a spec approval.
-
-### Store
-
-The per-user wholeloop state directory. It holds run records and personal configuration. `wl doctor`
-prints its location; `wl status --json` exposes the recorded state.
-
-### Work folder
-
-The directory of one piece of work, with its working documents and related artifacts. It is in the
-person's own folder, or in the repository when they
-[choose that layout](reference/files.md#where-everything-lives). `wl open <slug>` prints it.
-
-### Worktree
-
-A separate Git checkout for a plan or build, allowing the person's checkout and independent work to remain available.
+The Git project where the change is made.
 
 ### Client
 
-The coding tool that hosts a model and invokes the shared skills, such as Claude Code, Codex or OpenCode.
-
-### Adapter
-
-A client-specific module that supplies invocation, skill installation locations, permission guidance and session evidence.
+The program where you talk to a model, such as Claude Code, Codex or OpenCode.
 
 ### Skill
 
-A short instruction document in Agent Skills format. The client loads it when invoked and it calls
-`wl` for deterministic work. A repository may also have skills of its own.
+A short document that tells the model of a client how to do one step with `wl`. Its name starts with `wl-`.
 
 ### Session
 
-A client's conversation and recorded tool use. When readable, its records supply evidence of a person's answer and cost.
+One conversation in a client. When `wl` can read its records, it knows what you answered and what it cost.
 
-### Brief
+### Slug
 
-The output of Discover: a researched question, its evidence, the answer and what remains unknown.
-
-### Problem
-
-A framed opportunity with an owner, evidence and a success measure, ready for a decision to go, hold or drop.
+A short name for a piece of work, such as `clear-dates`. Commands use it, and so do its folder and its branch.
 
 ### Spec
 
-The document for a change, `spec.md` in its work folder. It contains the goal, context,
-acceptance criteria, exclusions, checks and open questions.
+The document of a change: its goal, its criteria and what stays out. You approve it before anything is built.
 
 ### Acceptance criterion
 
-An observable condition that the change must satisfy. It names how it is checked, such as a test,
-a command or a person's observation.
+Something that has to be true at the end, with the way to check it: a test, a command, the running app or a person.
 
 ### Check
 
-A repository command that runs against the project's files and produces an observed result.
+A command of the repository that proves a change when it ends with 0, such as its tests.
 
-### Attempt
+### Worktree
 
-One recorded execution of a build's checks and criteria. A build limit bounds how many attempts it can take.
+Another folder with the same repository, where a change is built while yours stays as it is.
 
-### Baseline
+### Store
 
-A recorded observation before a change, such as the base check result or the metric value used for comparison.
-
-### Decision point
-
-A place where the person's approval, a permitted policy decision or an explicitly recorded choice is required.
-
-### Approval
-
-A recorded decision on the particular document or checked result that was shown. Changing that evidence can require a new approval.
-
-### Initiative
-
-Work larger than one change, with an approved PRD and a set of slices that can be planned, built and reviewed separately.
-
-### PRD
-
-A product requirements document holding the problem, hypothesis, audience, goal, acceptance, measurement plan, rollout and slices.
-
-### Slice
-
-A change delivering part of an initiative, with its own spec and dependencies on other slices where necessary.
-
-### Scope
-
-A part of an initiative that is released, measured and decided on its own, with its own flag, metrics and slices.
-
-### Pull request
-
-The code host's proposed merge. It carries the change, observed checks, review information and the spec.
-
-### Review finding
-
-An identified problem in a change that needs attention before accepting the result.
-
-### Integration point
-
-A named place where the loop needs data or a prepared action, such as `metric.signups` or `tasks.queue`.
-
-### Channel
-
-How a point obtains its value or artifact: a command, client tool, repository skill or person.
-
-### Binding
-
-The configured association of an integration point with a channel and source.
-
-### Recipe
-
-A named set of bindings and optional detection indicators that a person can apply together.
-
-### Evidence label
-
-The recorded origin of a value or artifact, such as observed, declared by the person or prepared by repository skill.
-
-### Success check
-
-A condition of the spec that measures the real outcome before or after release. It may use a preview or a production observation.
-
-### Measurement plan
-
-The approved metrics, pinned definitions, baselines, targets and timing used to judge a change or an initiative.
-
-### Rollout
-
-A sequence of exposure steps, criteria and recorded decisions that widen, hold or roll back a release.
-
-### Checkpoint
-
-A scheduled observation after release, such as D+7, when the recorded outcome informs the next decision.
-
-### Lesson
-
-A recurring finding from recorded runs proposed as a change to the work's guidance or checks. Adoption and effectiveness have their own evidence.
+The folder where `wl` keeps its records and your settings. `wl doctor` prints where it is, and only `wl` writes there.
 
 ### Policy
 
-A personal, expiring authorization that covers named decisions in one repository, with limits on work, paths, attempts, cost and endpoint.
-
-### Endpoint
-
-The boundary a policy permits a run to reach, such as a checked commit, draft pull request, ready pull request or integration branch.
-
-### Factory
-
-A controller that takes eligible tracker items, starts isolated runs and advances them under the repository's policy.
-
-### Watch
-
-A factory that repeats its pass over the queue until the policy ends or the person stops it.
-
-### Parked run
-
-A factory run that stopped for the person. It frees its place for other work and resumes only with the person's answer or their own command.
+What you let `wl` decide without you in one repository, with its limits and the day it ends.
 
 ### Headless turn
 
-A bounded invocation of a client's native model session for a single recorded step, with its permitted commands and paths. The pull request step has a turn in the record too, but `wl` runs it without a model.
-
-### Cost
-
-The time, tool calls and tokens recorded from the client's native session and the CLI's observed step times.
-
-### Work type
-
-The Conventional Commits type chosen for a change, such as `fix`, `feat` or `docs`.
-It is part of the repository's branch pattern and commit subject.
-
-### Tree
-
-A Git fingerprint of the files that would be committed. A recorded check binds its result to a tree,
-so a changed file needs another check before a commit.
-
-### Result
-
-The implemented change and its recorded checks and criterion results. A result approval is a decision
-on that checked tree.
-
-### Verification level
-
-The repository's choice of how far verification goes beyond the checks `wl` records: criteria,
-standard or thorough.
-
-### Setting
-
-A declared preference in repository or personal configuration, such as approvals, branch pattern or
-attempt limit. Repository guidance may require an approval that a personal setting would waive.
-
-### Scope
-
-Where a choice applies, such as a user's client installation, one repository, or the paths covered
-by a policy.
+One piece of work that `wl` gives to a model with nobody there. It has a limit of time and of tokens.
 
 ### Permission rule
 
-A client's declaration allowing particular tool calls, such as plain `wl` shell commands. A refusal
-is a recorded stop that the person can resolve.
+What lets a client run plain `wl` commands without asking you each time.
 
-### Kept check
+### Evidence label
 
-A check from released work retained as regression evidence for a later change to the same files.
+Where a value comes from: observed, declared by a person, or prepared by a skill of the repository.
 
-### Confirmation
+### Work and its parts
 
-A person's recorded observation of a specific acceptance or Success criterion or external value.
+| Word | What it means |
+| --- | --- |
+| Step | Each of the eight parts of the loop |
+| Run | The record of one piece of work, from its start to its end |
+| Brief | What a research leaves: an answer, its findings and what nobody knows |
+| Problem | What a frame leaves: what is wrong, for whom, and whether it is worth solving |
+| Initiative | Work that takes several changes, with one result |
+| PRD | The document of an initiative |
+| Slice | Each change of an initiative |
+| Scope | A part of an initiative that is released and measured by itself |
+| Goal | A number that several changes try to reach |
+| Attempt | One time that the checks of a build ran, or one change that tries to reach a goal |
+| Lesson | Something that went wrong in several changes |
 
-### Metric
+### Reviews and evidence
 
-A defined number and optional unit read at a named point, with its source and comparison baseline.
+| Word | What it means |
+| --- | --- |
+| Angle | One question that a reviewer answers |
+| Finding | A problem that a reviewer placed in a line |
+| Reserved check | A check that whoever builds the change does not see |
+| Proof | A page with what was done and how it is proven, for somebody else |
+| Tree | The fingerprint that Git gives to a set of files. It is how `wl` knows that they are the same |
 
-### Flag
+### After the merge
 
-A project's feature-flag identifier used to control a rollout.
+| Word | What it means |
+| --- | --- |
+| Success check | How to know, after the release, that the change worked |
+| Metric | A number with a place to read it |
+| Guardrail | A number that must not get worse |
+| Baseline | The number before the change |
+| Flag | The switch that decides who sees a change |
+| Rollout | The steps in which more people get it |
+| Checkpoint | A day after the release to look at the numbers, as in `D+7` |
 
-### Exposure
+### Your tools
 
-The observed fraction of actors or traffic that receives the change, expressed as a percentage.
+| Word | What it means |
+| --- | --- |
+| Code host | Where the pull requests are: GitHub or GitLab |
+| Integration point | A named place where `wl` needs something of yours, such as `metric.signups` or `tasks.queue` |
+| Channel | How it gets it: a command, a tool of your client, a skill of the repository or a person |
+| Binding | The choice of a channel for a point |
+| Recipe | Bindings that are ready for a common tool |
 
-### Preview rehearsal
+### With nobody there
 
-A Success check run against the preview before the merge, preserving its result and source as evidence.
-
-### Integration branch
-
-A named branch where a policy can collect reviewed changes before the person reviews and merges the integration pull request.
-
-### Prepared action
-
-A command or artifact written for the person to carry out, such as a flag change or communication draft.
-
-### Budget
-
-The permitted output tokens or elapsed time of a research, plan, run or day, measured from the recorded costs.
+| Word | What it means |
+| --- | --- |
+| Queue | The place where the factory finds its tasks |
+| Factory | The part of `wl` that takes tasks and works on them |
+| Watch | A factory that repeats its pass until you stop it |
+| Parked | It waits for you, and does not hold back the rest |
+| Signal | An error, an alert or a complaint that can become a task |
+| Routine | A command that proposes maintenance |
 
 <!-- navigation: npm run docs writes it -->
 

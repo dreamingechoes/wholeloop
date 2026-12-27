@@ -1,116 +1,115 @@
 # Open a pull request
 
-Propose exactly what passed, with its evidence, and follow it until it is merged.
+You get a draft that shows what was asked, how each criterion is proven and what is left for you to look at.
 
-## Open it
+## At a glance
 
-`wl pr <slug>` opens a draft pull request with the spec and the check results. With `--ready` it
-opens it ready for review, or marks the build's open draft ready. When there is other work to
-report, it points to `wl next`. Set the production origin with `wl config set site <url>`.
+| | |
+| --- | --- |
+| Command | [`wl pr`](../reference/commands/pr.md) |
+| Skill | `/wl-build` in Claude Code, `$wl-build` in Codex, `@wl-build` in OpenCode. It opens it after the commit |
+| Reads | The commit that passed, its evidence and the template of your repository |
+| Leaves | A draft on GitHub or GitLab |
+| You decide | When it is ready, and whether it is merged |
 
-`wl pr` runs the approved Success commands that use that origin before the merge. It records and
-prints them as `before the change` and adds them under Success in the pull request. A check for the
-new behaviour may fail on production at this point. Read the failure output to distinguish that from
-a broken check.
+## When to use it, and when not to
 
-With no site, no matching Success commands or `wl pr --no-wait`, the checks are skipped. Run `wl
-learn <slug> --rehearse` before merging. It waits for the pull request head's preview deployment,
-also while the pull request's checks are still running and no deployment exists yet.
+Use it when the change is committed. It is also the way to propose [a branch that you wrote](#a-branch-that-you-wrote),
+with the same checks and without a spec.
 
-When the checks have finished and none is recorded, it reads once more within 20 seconds, since a
-provider records the deployment a moment after its check. It substitutes its origin in the spec's
-Success commands, also where a shell variable follows the origin, as in `https://example.com$path`.
+Do not push to that branch by hand while `wl` follows it. It publishes only commits that it saw pass.
 
-It lists commands without the production origin as not rehearsable, and `wl plan approve` lists the
-Success lines that will not be rehearsed, and why, before the build starts. Missing configuration or
-preview exits with 3, and so does a preview that requires authentication: it answers 401 or 403, or
-redirects to another host.
+## How it works
 
-The refusal starts with `Success not rehearsed: <reason>.`, and its next step quotes the line to end
-the reply with, before how to give rehearsals access. The refusal is also commented on the pull
-request, once per reason and head commit, with the Success lines to check by hand; a later rehearsal
-that runs comments its result.
-
-No check result is recorded, but the refusal is: `wl status` shows `Success not rehearsed` with its
-reason on the pull request until a rehearsal runs or the change merges, and `wl next`, in any
-session, tells the person to check the preview.
-
-`wl pr` says the rehearsal comes next and that its result, whatever it is, goes in the reply. To
-rehearse on a protected preview, name the provider's bypass header and the environment variable
-holding its secret with `wl config set preview-header "<Header-Name>:<ENV_VAR>"`.
-
-The rehearsal then runs a proxy on the loopback interface that adds the header, and the Success
-commands reach the preview through it, so the secret is in no command, output or record. A failed
-check exits with 1 and shows its spec line.
-
-Failed Success and acceptance-criterion commands show their last ten output lines, up to 1,000
-characters. After approval, revise that line with `wl plan approve <slug>` and rehearse again.
-Production checks still run at learn.
-
-## Answers on the pull request
-
-For a wholeloop draft, `wl pr <slug> --status` records the code host's checks and comments since the
-last build, tied to the published head. `wl run <slug>` can start a follow-up on the same branch for
-a failed check or requested change.
-
-Only the required checks count, or all of them when the repository requires none; the check output
-and placed comments are the brief. The original build and its follow-ups share the policy attempt
-limit. Follow-up commits list the review comment identifiers.
-
-A question, a comment without a file and line or a changed remote head stops for the person. Posting
-replies, resolving comments, requesting another review and merging are the person's decisions.
-
-The person can ask for an independent review of a build with `/wl-review <slug>` in a new
-session, before its commit or after it, as under the `spec` approvals level. The reviewer knows
-only the spec, the change `wl build finish` wrote next to it and the repository, and reports
-located problems the checks cannot see: requirements not really met, changes nobody asked for,
-logic copied instead of reused, avoidable cost, and tests that would not catch a regression.
-
-The review is optional (#65). Measured on builds with seeded defects, it found all three, with no
-false findings, at about a third to a half of a build's tokens.
-
-After the commit, running `/wl-build <slug>` again reopens the build for a follow-up on its
-branch, through the same checks and criteria, and `wl pr` pushes it to the open pull request.
-
-When a pull request conflicts with its base, for example after a sibling slice of the same
-initiative merged first, `wl next` says so and prints `wl build start <slug> --update`. It merges
-origin's base branch into the build and leaves the merge uncommitted, listing any conflicting files
-for the agent to resolve with its editing tool.
-
-`wl check --for` refuses while a conflict marker remains, and `wl build commit` concludes the merge
-after a passing check, with the base as its second parent, so `wl pr` pushes it without a
-force-push. A follow-up made only to bring the base in does not count against the spec in `wl
-lessons`.
-
-## Proposing a branch that you wrote
-
-A branch that was written by hand, or with another tool, can have its pull request without a spec:
-
-```text
-$ wl pr start short-links
-Branch: short-links, 3 commits over main, at 9b1c7e2.
-✓ test  npm test  12.1s
-Checks on that commit: PASS.
-Not built with wl: no acceptance criteria or approval were recorded.
-Description: .wholeloop/work/short-links/pr.md
-Next: complete its summary, show it to the person, then run wl pr short-links
+```mermaid
+flowchart LR
+  commit[(The commit)] --> open[wl opens a draft]:::ship
+  open --> host[The code host runs its checks]:::ship
+  host -- one failed --> fix(Correct it on the same branch):::make
+  host -- a comment asks for a change --> fix
+  fix --> open
+  host -- all passed --> ready{{You mark it ready}}
+  ready --> merge{{You merge it}}
+  classDef default fill:#f6f8fa,stroke:#57606a,color:#1f2328
+  classDef make fill:#ede9fe,stroke:#6d28d9,color:#2a1065
+  classDef ship fill:#dcfce7,stroke:#15803d,color:#052e16
 ```
 
-The checks run on the commit, in a worktree of their own. What you have not committed is neither
-checked nor proposed, and `wl` names it. When a check fails, nothing is opened and your branch stays as
-it is. `--issue <number>` links the issue, and `--as <slug>` gives the work another name.
+1. `wl` pushes the branch and opens a draft. The description has the criteria with their evidence, in your template. When the
+   work has an issue, the merge closes it.
+2. If the change has [checks for after the release](learn.md), `wl` can try them now on the preview of your host.
+3. When a check fails or somebody asks for a change, `/wl-build <slug>` opens the build again, on the same branch.
+4. The draft is updated with each new commit that passed.
+5. You mark it ready and merge it.
 
-`wl pr short-links` pushes the branch and opens a draft with your summary, in the template of the
-repository. At its end, one part says which commit was checked, its commits and the review that `wl`
-made of it.
+`wl` never pushes with force, never merges for you and never resolves a comment, unless
+[a policy that you gave](../guides/merge-alone.md) says so.
 
-An update replaces that part and nothing else, so what you wrote around it stays, also in a pull
-request that you opened by hand. After a new commit, run `wl pr start short-links` again: without
-its checks, `wl` neither publishes nor updates.
+## Example
 
-`wl pr short-links --ready`, `wl pr short-links --status` and `wl review run short-links` use the same
-name. Once it is merged, `wl release short-links` writes its notes and `wl learn start short-links
-"<what it was for>"` measures it. `wl clean` never removes a branch that you wrote.
+In Claude Code, right after the commit. The words of a model change from one time to another:
+
+> **You:** Yes, I approve it. Commit it and open the draft.
+>
+> **Claude:** I committed the change as `285a246` on `feat/clear-dates` and opened the draft pull request:
+> https://github.com/example/dates/pull/1
+>
+> - **Review (optional):** run `/wl-review clear-dates` in a new session for an independent look.
+> - **Merge:** that's yours to do. Once it's merged, `wl release clear-dates` records it. […]
+>
+> Success checks were not rehearsed: no production site origin is set. […]
+
+In a terminal:
+
+```text
+$ wl pr clear-dates
+Opened a draft pull request: https://github.com/example/dates/pull/1
+…
+$ wl pr clear-dates --status
+https://github.com/example/dates/pull/1 at 9f2c41b07d6e58a3c1b4f0927ae6d85b3c7f1e02: OPEN, CI none.
+```
+
+## A branch that you wrote
+
+`wl` can run the checks of a branch that it did not build, and open its draft with the result:
+
+```text
+$ wl pr start short-dates
+Branch: short-dates, 1 commit over main, at 9f2c41b.
+✓ test  node --test --test-reporter=spec  0.3s
+Checks on that commit: PASS.
+Not built with wl: no acceptance criteria or approval were recorded.
+Description: ~/.wholeloop/projects/dates-5b0e7c91d2/work/short-dates/pr.md
+Next: complete its summary, show it to the person, then run wl pr short-dates
+```
+
+Write the summary in that file, then run `wl pr short-dates`. After a new commit, run `wl pr start` again: `wl`
+publishes nothing that it did not check. What you write around its part of the description stays.
+
+## Options that matter
+
+| Option or setting | What it changes |
+| --- | --- |
+| `--ready` | Marks the draft as ready |
+| `--status` | Reads the checks and the comments, and changes nothing |
+| `--update` | Writes the description again with what is recorded now |
+| `site` | The address of your production. With it, the checks for after the release are [tried on the preview](../reference/measures.md#a-rehearsal-on-the-preview) |
+| `pr-template` | [Your own shape](../guides/rules-and-templates.md#use-your-own-templates) for the description |
+
+All of them: [`wl pr`](../reference/commands/pr.md) and [the settings of places](../reference/settings/places.md).
+
+## What can go wrong
+
+| Message | What to do |
+| --- | --- |
+| `… has no committed build.` | Finish the build first |
+| `This repository has no origin remote to push to.` | Add an `origin` that points to GitHub or GitLab |
+| `The push of … was rejected, probably because the remote branch has changed.` | Look at the remote branch. Somebody pushed to it |
+| `… no longer holds the build of … as it was committed, so wl cannot vouch for it.` | Put the branch back where it was, or open the pull request by hand |
+| `Success not rehearsed: …` | There was no preview to try. Look at it yourself, or give `wl` [access to it](../reference/measures.md#a-rehearsal-on-the-preview) |
+
+When it conflicts with its base, run `wl build start <slug> --update`. It brings the base in, and the conflicts are
+resolved and checked like any other change.
 
 <!-- navigation: npm run docs writes it -->
 

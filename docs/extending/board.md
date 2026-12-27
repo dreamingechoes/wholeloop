@@ -4,7 +4,7 @@ Draw the numbers of a launch in your own analytics tool.
 
 ## Your command
 
-`wl learn <slug> --board --create` sends the [board of a launch](../guides/launch.md#on-a-board)
+`wl learn <slug> --board --create` sends the [board of a launch](../guides/launch.md#put-the-numbers-on-a-board)
 to the tool where your team follows its numbers. Bind the command that knows that tool:
 
 ```text

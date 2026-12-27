@@ -48,4 +48,4 @@ to its own worktree and working files only, whatever your settings allow.
 
 ---
 
-[← How a criterion is proven](evidence.md) · [All the pages](../README.md) · [JSON contracts →](contracts.md)
+[← What the factory does](factory.md) · [All the pages](../README.md) · [JSON contracts →](contracts.md)

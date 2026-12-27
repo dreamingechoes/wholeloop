@@ -1,186 +1,116 @@
 # Learn from a change
 
-See whether a released change did what it was for, and decide what happens with it.
+You get what the change did, next to what it was for, and a decision: keep it, try again or remove it.
 
-<!-- contents: npm run docs writes them -->
-- [Decide what happens with it](#decide-what-happens-with-it)
-- [Measuring an outcome](#measuring-an-outcome)
-- [Learning at checkpoints](#learning-at-checkpoints)
-- [Recording the person's checks](#recording-the-persons-checks)
-- [Measuring a change that was not built with wl](#measuring-a-change-that-was-not-built-with-wl)
-<!-- end of the contents -->
+## At a glance
 
-## Decide what happens with it
+| | |
+| --- | --- |
+| Command | [`wl learn`](../reference/commands/learn.md) |
+| Skill | `/wl-learn` in Claude Code, `$wl-learn` in Codex, `@wl-learn` in OpenCode |
+| Reads | The `Success` checks of the spec, its metrics and the new errors since the release |
+| Leaves | Each number before and after, and your decision with its reason |
+| You decide | `keep`, `iterate` or `remove`, or `continue` until the next date |
 
-Once the change has had time to show its effect, `/wl-learn <slug>` checks what the spec's `##
-Success` section names and records the person's decision: keep, iterate or remove. If deployment is
-still running, `wl learn` checks again every 15 seconds for up to 10 minutes before running the
-Success checks.
+## When to use it, and when not to
 
-Within ten minutes of the merge, a deployment not yet recorded is read once more within 20 seconds.
-`--no-wait` runs them immediately. A failed deployment is shown alongside the results. It also shows
-criteria the reviewer confirmed when `wl release` recorded the merge.
+Use it when enough time has passed for the change to show its effect. `wl next` says when a date of the plan arrives.
 
-A plan that follows an iterate or remove starts with `wl plan start <slug> --after <earlier-slug>`:
-it prints the earlier decision and its note, `wl status` shows the link, and the release notes open
-with the change it iterates on or removes.
+It also works for [something that was not built with `wl`](#a-change-that-was-not-built-with-wl).
 
-For a slice, `wl learn` gives its place in the initiative and the number of slices merged.
+Do not use it for a change that nobody can notice, such as an internal clean-up. Release it and go on.
 
-## Measuring an outcome
+## How it works
 
-Bind the metric named by an approved Measurement plan or Success check. A command binding
-prints a number, with an optional unit, on its last output line. A person binding names where
-they read the value. `wl config show --all` lists both.
-
-```sh
-wl config bind metric.signup-rate command "node scripts/signup-rate.mjs"
-wl config bind metric.support-requests person "the weekly support report"
+```mermaid
+flowchart LR
+  out[(Released)] --> wait[wl waits for the date]:::learn
+  wait --> read[wl reads the numbers and the checks]:::learn
+  read --> you{{You decide}}
+  you -- continue --> wait
+  you -- keep --> end1[(It stays)]
+  you -- iterate --> plan(Plan the next one):::think
+  you -- remove --> plan
+  classDef default fill:#f6f8fa,stroke:#57606a,color:#1f2328
+  classDef think fill:#dbeafe,stroke:#1d4ed8,color:#0b1f4d
+  classDef learn fill:#fef3c7,stroke:#b45309,color:#451a03
 ```
 
-A Success line can end with `— checked by metric "signup-rate" up 20%`. Use `at most <n>`,
-`at least <n>`, `down <n>%` or `up <n>%`. The latter two compare with the baseline. Approval
-checks the binding and the target. An exit of zero with no number is **no data**. An unsuccessful
-exit is **failed**, with its output shown. An observed zero remains a number.
+1. The spec says how to know that it worked, under `Success`. A plan can also have a table of metrics and dates.
+2. `wl pr` reads the numbers before the merge, so that there is something to compare with.
+3. After the release, `wl learn` runs the checks and reads the numbers again.
+4. You see both, with who said each one: a command, a tool of your client or a person.
+5. You decide. To iterate or to remove starts another plan, with these numbers in it.
 
-`wl pr` reads the before-change metrics. Repeat the reading with `wl learn <slug> --baseline`
-while the change is still unmerged. To supply a value when the channel is the person, run
-`wl learn <slug> --baseline --metric support-requests --value "0"`. Omit `--baseline` to record a
-current value after release. Baselines planned as `none by construction` or `not instrumented`
-keep that provenance. On a rehearsal, a command that names the site reads the preview instead.
+## Example
 
-The first reading pins the channel, its source and value selector, the window and closing rule. To replace the
-definition after an intentional edit, use `wl learn <slug> --redefine <name> --note "<why>"`.
-Add `--baseline` before merge to read a new baseline. A changed source, selector, window or closing rule
-makes the previous baseline unavailable for comparison. `wl learn` and `wl status --json` show
-the latest reading, baseline, target and evidence label.
+In Claude Code. The words of a model change from one time to another:
 
-### Reading a metric through a client tool
+> **You:** `/wl-learn clear-dates`
+>
+> **Claude:** `clear-dates` is now recorded as released (merged as `285a246`, PR #1). One check is yours before you decide.
+> […] Open a real invoice and compare its date with the day it was issued. […]
+>
+> **Then tell me:** what you saw on the invoice, and your decision, and why […]
+>
+> I have no recommendation yet, since nobody has reported what a real invoice shows. […]
+>
+> **You:** I opened three invoices from today and they show 27 December 2026. Keep it, it did what we wanted.
+>
+> **Claude:** I recorded **keep** for `clear-dates`, with your reason "It did what we wanted". Your check is recorded as met:
+> three invoices from today show 27 December 2026.
 
-```sh
-wl config bind metric.signups tool "analytics.read_count" --args '{"scope":"production"}' --value '$.count'
-```
-
-The same `--value` option applies to command readers and to `flag.<name>`. Without a selector,
-a command reads its last result line. Use a path such as `$.results[0].count` for JSON,
-or a pattern such as `re:Signups: (\d+)` for a text result. The first capture, or the whole
-match when there is no capture, supplies the number and optional unit. Tool arguments describe
-the read. Authentication stays with the client and the MCP server.
-
-When a tool reading is due, `wl` prints its exact name and arguments. Make that call in the current
-client session, then retry the command. `wl` reads the call and result from that session, checks the
-arguments, and records the number as **observed · client tool** with its session and call ID.
-
-The log keeps only the selected value and a short excerpt. For a preview, a tool binding names the
-production origin in its arguments so `wl` can substitute the preview origin.
-
-`wl doctor <client>` reports which records the client keeps. When native results are unavailable,
-`wl` asks the person for a value and labels it **declared by the person**. In OpenCode, use
-`codemode: false` on a server that supplies observed values. This makes its calls direct and
-the client records each tool's own result.
-
-## Learning at checkpoints
-
-Put `Checkpoints: D+7, D+30` in the approved Measurement plan, above or below the table.
-Set a repository default with `wl config set checkpoints "D+7, D+30"`. An explicit
-`Checkpoints: none` uses the ordinary learn flow. Dates start at the verified step that
-reached full exposure, or the merge without a rollout. Each window ends at its checkpoint
-and starts at the preceding checkpoint or at release for the first one.
-
-`wl next` and `wl status` show the next due date. `wl learn <slug>` reads the due window
-through the pinned bindings. A metric command can use `WHOLELOOP_CHECKPOINT_FROM`,
-`WHOLELOOP_CHECKPOINT_TO`, `WHOLELOOP_METRIC_WINDOW` and `WHOLELOOP_METRIC_CLOSING_RULE`.
-Tool arguments can use `{window-start}`, `{window-end}`, `{window}` and `{closing-rule}`
-in JSON strings. The impact table carries the baseline, value, change, target and evidence.
-An observed zero stays a number. Missing observations show their state, and failed
-guardrails appear first.
-
-Reading the same table again keeps an answer the person has already given. A changed value or
-result calls for a fresh decision. Status records a fingerprint of the evidence used.
-
-After seeing the impact, the person can choose `continue` to wait for the next checkpoint, or
-`keep`, `iterate` or `remove`. A keep after a flagged release prepares `remove-flag.md` beside the
-approved plan. A `tasks.track` command receives the proposal path in `WHOLELOOP_TASK_FILE` and a
-stable `WHOLELOOP_TASK_KEY` to use when creating or finding the task.
-
-A tool binding can put `{task-key}`, `{task-file}` and `{task-body}` in its JSON arguments and
-select the task identifier with `--value`. Make the call `wl learn` requests, then repeat it to
-verify the recorded result. Use the same key across retries. A repository skill binding can guide
-the person through taking the proposal to their tracker.
-
-`wl plan start --after <slug>` carries the decision, its reason and the latest impact table
-into the next planning turn. With chaining on, iterate and remove lead to that plan in the
-same turn, up to its approval. The release notes and `wl status --json` carry the recorded
-checkpoint history.
-
-## Recording the person's checks
-
-After the person describes what they checked, run
-`wl confirm <slug> "<criterion>" --note "<what the person saw>"`. For a negative
-result, add `--not-met`. For a rollback condition that did not happen, use
-`wl confirm <slug> "<rule>" --not --note "<what the person saw>"`. A rollback condition
-that happened is handled by the rollback decision. Use the approved criterion text or the label printed by
-rollout. Release, learn and status keep the note under **checked by the person**.
-
-Rollout evaluates metric and person parts separately. Parts joined by `and` must all pass, and an
-`or` can satisfy the criterion through either group. Read the printed command for an outstanding
-confirmation or metric. A Measurement source such as `person: dashboard` works without a binding.
-
-A baseline can read `2% (declared 2026-12-01 · dashboard)` or `declared 2026-12-01 · dashboard: 2%`.
-Rollout names unreadable baselines using the same message as plan check. The measurement and rollout
-tables can have prose above and below them.
-
-When no earlier reading exists, a measured or declared baseline in the plan supplies the number,
-unit and its original provenance. In a compound cell, put the comparison value after `=`. Plan check
-shows which value will be used.
-
-Relative targets include `at most baseline +5%`, `at most +5% over baseline`, `at most baseline
-(+0%)` and `at least +20% relative`. A target can also say when it applies, as in `at least +20%
-relative at full exposure` or `at least 30% at D+30`.
-
-`wl` leaves those words out of the comparison, because the rollout and the checkpoints decide when a
-metric is read. Plan check names the targets that it cannot read, and a reading that cannot be
-compared says why. Give a value with the unit of its baseline.
-
-Unconfirmed person Success checks are listed by `wl learn` with their confirmation commands.
-A learn decision needs those confirmations, or the person's decision note giving the reason
-as `Not checked: <reason>`.
-
-## Measuring a change that was not built with wl
-
-Most of what you have in production was there before `wl`. Name the merged change and say what it was
-for:
+In a terminal, with a number that a person reads:
 
 ```text
-$ wl learn start faster-search --change 128 "People find an order at the first attempt"
-Change: pull request 128, merged 2026-11-20 as 4f2a91c.
-Not built with wl: no criteria, checks or approval were recorded.
-Outcome: .wholeloop/work/faster-search/outcome.md
-Next: write its Success checks with the person, then run wl learn faster-search
+$ wl learn clear-dates --metric questions-about-dates --value 1
+questions-about-dates: no baseline (waiting · person), 1 now (declared by the person · person):
+target at most 2, met
+$ wl learn clear-dates --no-wait
+…
+Success:
+  ✓ Few people ask about a date: metric questions-about-dates met its target at most 2
+Next: ask the person whether to keep the change, iterate on it or remove it, then run
+wl learn clear-dates --decision <keep|iterate|remove> --note "<why>"
 ```
 
-`--change` takes a pull request, its address, or a commit of the default branch. `wl` reads the merge
-itself and refuses a change that has not merged. For something without a commit, such as a setting or a
-campaign, use `--since 2026-12-01`. That day is recorded as declared by you.
+## A change that was not built with wl
 
-`outcome.md` is short: what the change was for and its `Success` checks. It can also have a
-`Measurement plan` and a `Rollout`, in the same form as in a spec. `wl` asks for your answer before it
-uses the document, and again when the document changes, because it can name commands.
+Name what was done and what it was for. Then the same commands work:
 
-After that you use the same commands: `wl learn`, `wl rollout`, `wl confirm`, the board, the new
-errors, the case against a decision and `wl plan start --after`. The dates count from the merge. When
-one has passed, its reading is due now, and `wl` says how late it is.
+```text
+$ wl learn start price-page --since 2026-12-01 "People find our prices"
+Change: none with a commit. Since 2026-12-01, declared by the person.
+Not built with wl: no criteria, checks or approval were recorded.
+Outcome: ~/.wholeloop/projects/dates-5b0e7c91d2/work/price-page/outcome.md
+Next: write its Success checks with the person, then run wl learn price-page
+```
 
-`wl rollout start` takes the same arguments and also asks for the flag and its steps. `wl release 128`
-writes the release notes from the title, the description and the commits. The three share one piece of
-work, so you can begin with any of them.
+Use `--change <pull request>` instead of `--since` when there is one. `wl rollout start` does the same for its flag.
 
-**What nobody measured in time.** `wl learn <slug> --baseline` reads the days before the change when
-the source can be asked for a period: a command that uses `WHOLELOOP_CHECKPOINT_FROM`, or a tool with
-`{window-start}` in its arguments. For any other source, declare the value with
-`wl learn <slug> --baseline --metric <name> --value "<value>"`. Without either, the impact table says
-`no baseline`. You can still keep the change, and the record says that it was not compared with
-anything.
+## Options that matter
+
+| Option or setting | What it changes |
+| --- | --- |
+| `wl config bind metric.<name>` | [Where a number is read](../reference/measures.md#where-a-number-comes-from): a command, a tool or a person |
+| `checkpoints` | The dates of every plan that does not say its own, as in `D+7, D+30` |
+| `--against keep` | Another reader writes [the case against that decision](../reference/decisions.md#hear-the-other-side-first) |
+| `--errors` | Shows [the new errors](../guides/launch.md#see-the-new-errors) since the release |
+| `--next-task` | Shows the task that follows from the decision, and `--create` sends it |
+
+All of them: [`wl learn`](../reference/commands/learn.md) and [how a result is measured](../reference/measures.md).
+
+## What can go wrong
+
+| Message | What to do |
+| --- | --- |
+| `… is not released yet.` | Run `wl release <slug>` after the merge |
+| `Timed out waiting for deployment of …. Success checks did not run.` | Run it again when the deployment ends, or add `--no-wait` |
+| `The person has unconfirmed Success checks.` | Look at each one and use `wl confirm`, or say in the note why nobody looked |
+| `Keeping this flagged change needs a verified step at full exposure.` | Finish the [rollout](release.md) first |
+| `A baseline is read before the change merges.` | It is late for that number. Read the current one, and decide without a comparison |
+
+Without a slug, `wl lessons` and the skill show [what repeats](../guides/lessons.md) in all your changes.
 
 <!-- navigation: npm run docs writes it -->
 

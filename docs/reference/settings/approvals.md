@@ -11,10 +11,10 @@ all of yours, with `--user`. *Only you* is about you, and no repository can deci
 | --- | --- | --- | --- | --- |
 | `approvals` | How often a change stops for you. Below is what each level does | `spec-and-result`, `spec` or `none` | `spec-and-result` | This repository |
 | `chain` | Whether the work goes on by itself between two decisions, in the same turn | `on` or `off` | `on` | This repository |
-| `decision-against` | Whether you hear [the case against a decision](../../steps/frame.md#hear-the-other-side-before-deciding) before you take it | `on` or `off` | `off` | Anyone |
-| `policy-person` | What stays with a person [whatever a policy says](../../guides/merge-alone.md#let-a-policy-merge). Every layer counts | `merge`, `release`, `expose` and `learn`, with commas, or `none` | `none` | Anyone |
-| `policy-rehearsal` | Whether a grant that goes further than a draft needs [a trial first](../../guides/policy.md#try-a-grant-before-giving-it). Every layer counts | `offer` or `require` | `offer` | Anyone |
-| `agent-programs` | Programs whose commands [are never your decision](../../guides/policy.md#what-counts-as-your-decision), besides the clients. Only you can take one off | Names with commas, as in `my-runner`, or `none` | `none` | Only you |
+| `decision-against` | Whether you hear [the case against a decision](../decisions.md#hear-the-other-side-first) before you take it | `on` or `off` | `off` | Anyone |
+| `policy-person` | What stays with a person [whatever a policy says](../factory.md#what-a-merge-needs). Every layer counts | `merge`, `release`, `expose` and `learn`, with commas, or `none` | `none` | Anyone |
+| `policy-rehearsal` | Whether a grant that goes further than a draft needs [a trial first](../../guides/policy.md#try-it). Every layer counts | `offer` or `require` | `offer` | Anyone |
+| `agent-programs` | Programs whose commands [are never your decision](../decisions.md#where-you-can-decide), besides the clients. Only you can take one off | Names with commas, as in `my-runner`, or `none` | `none` | Only you |
 
 | Level | You approve | The work goes on alone until |
 | --- | --- | --- |

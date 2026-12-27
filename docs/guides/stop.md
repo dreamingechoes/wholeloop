@@ -1,56 +1,59 @@
 # Stop, drop or clean up
 
-End a piece of work at any step, and leave nothing behind.
+You will end a piece of work at any step, with its reason written down and nothing left behind.
 
-## Stopping after any step
+## Before you start
 
-You can use one step and nothing else. A finished brief ends by itself, and so does a problem that
-you put on hold or drop. A problem that you decided to solve, or an approved spec, waits for its next
-step until you say that it ends there:
+Nothing. Choose what you want to do:
 
-```sh
-wl done export-orders --note "the platform team builds it"
+| You want to | Command |
+| --- | --- |
+| End it here, because this step was all you needed | `wl done <slug> --note "<why>"` |
+| Abandon it | `wl drop <slug> "<why>"` |
+| Remove the folder and the branch of a build | `wl clean <slug>` |
+| Take the document somewhere else | `wl open <slug> --to <file>` |
+
+## End it here
+
+```text
+$ wl done unreadable-dates --note "The team of invoices plans it"
+Done: unreadable-dates ends with its decision to go ahead.
+Next: nothing. /wl-plan --from unreadable-dates <idea> opens it again.
 ```
 
-It stays in the record as `done`, with its document, and `wl next` skips it. Planning from it or
-building it opens it again. `wl done` refuses work that has a build, and names the step that is due.
+A brief ends by itself. A problem that you decided to solve, or an approved spec, waits until you say this.
 
-Take the document wherever you need it, without the notes that `wl` keeps at its top:
+## Abandon it
 
-```sh
-wl open slow-search --print
-wl open slow-search --to docs/research/slow-search.md
+```text
+$ wl drop other-languages "The new calendar solves it"
+Dropped other-languages. Reason: The new calendar solves it
 ```
 
-`--print` writes the brief, problem, spec or PRD and nothing else, so another tool can read it.
-`--to` writes a new file in the repository. It never writes over one that exists.
+It also prints the commands for what is left, such as a draft or a remote branch. The record and its checks stay. For a
+change that is merged already, [decide to remove it](../steps/learn.md) instead.
 
-## Dropping work
+## Clean up a build
 
-When you decide to stop a piece of work before it merges, run `wl drop <slug> "<reason>"`. The
-run stays in the record as `dropped`, with its reason in `wl status`, and `wl next` skips it.
-Its recorded checks remain evidence for `wl lessons`. Dropping it does not count as a check failure.
+```text
+$ wl clean clear-dates
+Removed worktree ~/.wholeloop/projects/dates-5b0e7c91d2/worktrees/clear-dates.
+Deleted local branch feat/clear-dates.
+```
 
-`wl drop` prints `wl clean` for the local build and separate commands for the draft pull
-request and remote branch it finds. Run `wl drop` again to see what remains. With `--json`, the
-commands are under `cleanup`. If the change has already merged, use `/wl-learn` to record a
-remove decision and start a new plan with `--after`.
+It stops when the folder has files that nobody committed, and names them. `--discard` removes them too. A branch with
+commits that are not merged stays, and so does the remote one.
 
-## Cleaning up a build
+## What can go wrong
 
-After a merge or a drop, run `wl clean <slug>` from the main checkout. It removes the worktree and
-then the local branch. If the worktree holds uncommitted or untracked files, the command names up to
-five and stops. Review them before using `wl clean <slug> --discard`. The command reports what it
-removed and what it kept.
+| Message | What to do |
+| --- | --- |
+| `… was dropped.` | You tried to go on with it. Plan it again with another name |
+| `No … named … here.` | Look for the name with `wl status` |
 
-A branch with commits beyond the merge, or checked out elsewhere, is kept. Your checkout and the
-remote branch stay in place. `--json` returns `removed` and `kept`; running the command again
-reports what remains.
+## Next
 
-Without a slug, `wl clean` looks at the `.wholeloop/work` and `.wholeloop/worktrees` folders of a
-repository that no longer uses them. It names the work that still needs them, or the files in
-them that `wl` did not write, such as the script of a criterion. Nothing is removed until you run
-`wl clean --old-folders`, which refuses while any open work reads its files there.
+- [Follow the work](follow-the-work.md)
 
 <!-- navigation: npm run docs writes it -->
 

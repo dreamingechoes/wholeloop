@@ -1,192 +1,102 @@
 # Getting started
 
-Install `wl`, add the [skills](concepts.md#skill) to your [coding client](concepts.md#client),
-and use both in a [target repository](concepts.md#target-repository).
-See the [concepts](concepts.md#glossary) for the terms used throughout this guide.
+You will have `wl` on your machine, a repository ready for it and a first change in a draft pull request.
 
-<!-- contents: npm run docs writes them -->
-- [Install from source](#install-from-source)
-- [See one change first](#see-one-change-first)
-- [Get a repository ready](#get-a-repository-ready)
-- [Your first change](#your-first-change)
-- [Permissions](#permissions)
-<!-- end of the contents -->
+## Before you start
 
-## Install from source
+- Node.js 22.13 or newer, and Git.
+- A [client](concepts.md#client) where you talk to a model: Claude Code, Codex or OpenCode.
+- For the pull request, `gh` or `glab` with your account signed in. `wl tour` needs neither an account nor a client.
 
-Requires Node 22.13 or newer.
+## Install it
 
 ```sh
 git clone git@github.com:dreamingechoes/wholeloop.git
 cd wholeloop
 npm ci
 npm run build
-npm link        # puts wl on your PATH
+npm link
 wl --version
 ```
+
+`npm link` puts `wl` on your PATH, and the last line prints its version.
 
 ## See one change first
 
 ```sh
-wl tour                                        # an invented change, from its idea to its result
+wl tour
 ```
 
-It takes less than a minute and needs only Node.js and Git. A script plays the model and another one
-the code host, and it says so.
-
-The commands, the checks, the commit, the records and the page are the ones of any other work, so
-you see `wl` refuse a change that was reported as done and was not. You approve the
-[spec](concepts.md#spec) with a key. With `--alone`, or without a terminal, a
-[policy](guides/policy.md) decides and each decision says so.
-
-Everything is in a temporary folder with records of its own, and nothing of yours is read or changed. The
-folder is removed at the end, unless you add `--keep`.
+In less than a minute, an invented change goes from its idea to its result. You see `wl` refuse a change that a model said
+was done and was not. A script plays the model, so there is no account and no cost. Everything happens in a temporary folder
+that is removed at the end.
 
 ## Get a repository ready
 
 In the Git repository where you want to make a change:
 
-```text
-$ wl setup
-Ready
-  Code host  GitHub, signed in
-
-1 of 5  Which command proves that a change works?
-  1  ./run-tests --all  from .github/workflows/check.yml
-  2  ./lint             from CONTRIBUTING.md
-  Or write a command, as you run it yourself.
-  Several are possible, as in 1,2.
-> 1
-
-2 of 5  Does anything have to run first in a new copy of the project?
-  1  ./install-tools  from CONTRIBUTING.md
-  2  Nothing
-  Or write a command, as you run it yourself.
-> 1
-
-3 of 5  How do you want to work?
-  1  With me at each decision: the spec, and the result before its commit
-  2  With me on the spec, and the rest alone up to a draft pull request (recommended)
-  3  Alone from the task to a draft pull request, within limits that I see now
->
+```sh
+wl setup
 ```
 
-The project can use any language and any tools. `wl` needs one thing from it: a command that ends with 0
-when a change is right. It asks only what the repository does not say:
+It reads the repository and asks only what it does not say. Any language and any tools are fine. `wl` needs one thing: a
+command that ends with 0 when a change is right.
 
-- **Which command proves a change**, and what has to run before it. `wl` reads your pipelines, task
-  runners, documents and scripts as text, runs none of them, and offers what it finds with its file.
-  A command that needs a secret, a service or a variable of the code host is left out.
+| It asks | What your answer decides |
+| --- | --- |
+| Which command proves that a change works | The [checks](concepts.md#check) that every change has to pass. It offers the ones that it finds, each with its file |
+| What has to run first in a new copy | How a [worktree](concepts.md#worktree) is prepared, such as installing the packages |
+| How you want to work | With you on the spec and on the result, with you only on the spec, or alone within the limits of a [policy](concepts.md#policy) |
+| Which clients can work here | `wl` starts no other in this project. [Each step can have its own](guides/models.md) |
+| Where the tasks are | Only when you have a [tracker](guides/queue.md) that `wl` can read |
 
-  When the project already declares its checks in a way that `wl` knows, it does not ask. Write
-  `none` to go on without one, and then nothing can be built until you declare it.
-- **How you want to work.** Alone means a [policy](concepts.md#policy). You read its limits and the day
-  it ends before you give it, and it is only for this repository. Your `approvals` here become `none`, because a
-  decision that is kept for you is also kept from a policy.
-- **Which clients can work in this project.** `wl` starts no other here, whatever your other projects use.
-  One can do everything, or you say who plans, who builds the easy, the normal and the hard
-  [tasks](guides/policy.md), and who reviews, each with its model, as in `codex:<model>`.
-- **Where the tasks are**, when you have a tracker that `wl` can read.
-- **Which other tools `wl` should read**, when it finds signs of one.
-
-Then it shows everything that it will write, and writes it when you answer `y`. The next repository
-proposes the same answers, so Enter is enough. A setting that a team shares goes before yours.
-
-**From your client.** The skill `wl-setup` asks the same questions there, with the same
-recommendations, and shows what the answers write before you accept them: `/wl-setup` in Claude
-Code, `$wl-setup` in Codex or `@wl-setup` in OpenCode.
-
-One thing has to happen first in a terminal, and only once: `wl install <claude|codex|opencode>`,
-because the client cannot have the skill before. It then works in every repository. To work alone,
-`wl` needs your answer in the session after it showed you the limits.
-
-If it cannot find one, it writes nothing and asks you to run `wl setup` yourself.
-
-`wl setup --page` prints all of it without asking, with the command that applies it, and so does `wl setup`
-where there is nobody to ask:
+Type the number of an answer, or press Enter for the one that it recommends. Then it shows everything that it will write, and
+writes it when you type `y`. Where there is nobody to ask, as in a pipe, it prints its choices with the command that applies
+them. To begin, `npm test` or the command that you run yourself, your client and the first way of
+working are enough. Prove that a build can work here:
 
 ```sh
-wl setup --page
-wl setup --apply 4f2a91 check.test="./run-tests --all" prepare=./install-tools work=spec client=codex,opencode easy=opencode:<model> tasks=github-issues --preview
-wl setup --try                                 # proves that a build can work here
+wl setup --try
 ```
 
-The page says what is ready, proposes a few choices with a reason, and names what is in the way
-of a first change with the command that solves it. The code names what you read: if something changed
-since then, nothing is applied. `--preview` says what the answers would write. In the session of a
-client, `wl` applies them only after you have answered to that.
+That runs your checks in a copy of the main branch, and says what is missing when they cannot run.
 
-Applying installs the skills in your client, saves your choices as personal settings and names every
-file that it writes outside the repository. It never replaces a value that is already set, and
-`<choice>=none` leaves one out. With `--shared`, the choices about the repository go to
-`.wholeloop/config.json` for you to commit. The client and its models stay personal.
+At the end, `wl setup` puts [the skills](reference/skills.md) in your client and prints a [permission
+rule](concepts.md#permission-rule). Add it to the file that it names, next to what is there, and restart the client. It lets
+the client run `wl` without asking you each time.
 
-When the trial cannot find a program or a file that your command names, it says which one and asks for the
-command again. When the checks pass, it also says whether `wl` can read which tests ran, and how to teach it:
-see [the evidence of a test in any stack](reference/evidence.md#the-evidence-of-a-test-in-any-stack).
-
-The trial runs the setup and the [checks](concepts.md#check) in a disposable
-[worktree](concepts.md#worktree) of the main branch. When a failure names a file that Git ignores,
-such as `.env`, it proposes the link that a build needs.
-
-Add the [permission rule](concepts.md#permission-rule) that the command prints, and restart the
-client. `wl install <claude|codex|opencode>` adds one more client, and `--scope project` installs the
-skills for one repository. See the [Codex sandbox settings](../adapters/codex/README.md#sandbox-permissions)
-and [OpenCode permissions](../adapters/opencode/README.md#sandbox-permissions) for what each one asks.
-`wl doctor` starts with what is in the way and the command for it, and `wl doctor --all` shows every check. `wl doctor <client>` checks one installation, and whether its session can be read for the cost report.
+You can answer the same questions in your client, with `/wl-setup` in Claude Code, `$wl-setup` in Codex or `@wl-setup` in
+OpenCode. The client needs the skills first: `wl install <claude|codex|opencode>` puts them there,
+once for every repository.
 
 ## Your first change
 
-Open your coding client in the repository that you prepared. The following example changes a title
-helper to collapse repeated spaces.
+Take something small, such as collapsing the repeated spaces of a title.
 
-1. Invoke the plan skill with your idea, for example `/wl-plan Collapse repeated spaces in titles`
-   in Claude Code, `$wl-plan Collapse repeated spaces in titles` in Codex, or
-   `@wl-plan Collapse repeated spaces in titles` in OpenCode. The agent chooses a [slug](concepts.md#slug)
-   and writes a [spec](concepts.md#spec) with [acceptance criteria](concepts.md#acceptance-criterion).
-2. Review the document and answer its questions in the client. The agent runs `wl plan check` to
-   show what you approve, and `wl plan approve <slug>` records your approval. If the document
-   changes, review the new version before approving it.
-3. Follow the build command printed by the plan. The change runs in a separate
-   [worktree](concepts.md#worktree). The agent runs `wl check --for <slug>` against the
-   repository's own checks; the passing result is recorded for the exact tree.
-4. Review the result when your settings ask you to. The agent runs `wl build commit <slug> --message "fix(titles): collapse spaces"` with
-   the repository's commit convention and opens a draft pull request with `wl pr <slug>`.
-   Invoke `/wl-review <slug>` in Claude Code, `$wl-review <slug>` in Codex, or
-   `@wl-review <slug>` in OpenCode to read the approved spec and committed change in a fresh
-   session. Review the pull request and merge it yourself when ready.
+1. **Plan it.** Type `/wl-plan Collapse repeated spaces in titles` in Claude Code, `$wl-plan …` in Codex or `@wl-plan …` in
+   OpenCode. The model reads the code, asks what it needs and writes a [spec](concepts.md#spec).
+2. **Approve it.** Read the goal and the criteria. Say yes, or what to change.
+3. **Build it.** Run the command that the plan gives you, as in `/wl-build title-spaces`. The change is made in a folder of
+   its own, and `wl` runs your checks. What does not pass is not committed.
+4. **Look at the result**, and approve it when your settings ask for it. The draft pull request opens after that.
+5. **Review it** in a new session, with `/wl-review title-spaces`. Then you merge it.
 
-To see all your work, with what needs you first, open its page: `/wl-view` in Claude Code, `$wl-view`
-in Codex, `@wl-view` in OpenCode or `wl view` in a terminal. Add a slug to start at one piece of work.
-Its buttons copy commands, which you can run in your terminal or paste in your client.
+At any moment, `wl status` says what needs you and `wl next` gives the next command. `wl view` opens all of it in your
+browser.
 
-You can run `wl status`, `wl next` or `wl --help` from your own terminal at any point. The
-[steps](README.md#the-steps) go on with the release and with what the change did. A
-[policy](guides/policy.md) says what can be decided without you, and the [command
-reference](reference/commands.md) has every form.
+## What can go wrong
 
-### In your own terminal
+| What you see | What to do |
+| --- | --- |
+| Something of your machine is missing | `wl doctor` names it, with the command that solves it |
+| Your client asks for permission each time | Add the rule that `wl setup` printed, then restart the client |
+| The checks fail in `wl setup --try` | They fail on your main branch too. Correct that first, because every change is compared with it |
+| `wl` cannot say which tests ran | [Teach it to read them](reference/evidence.md#the-evidence-of-a-test-in-any-stack) |
 
-When you run a command yourself, `wl` makes its text easier to read:
+## Next
 
-- Green is right, yellow needs you, red is wrong and grey is secondary. The marks and the words are
-  the same without colour.
-- Lines break at the width of the terminal. A path or a command stays whole, to be copied.
-- `wl check`, `wl setup --try`, `wl run` and `wl factory` say what they are doing and for how long.
-  That line disappears at the end.
-- `wl` without a command, in a repository, prints what waits for you and the next command.
-
-An agent, a pipe, a file and `--json` always get the plain text. To have it in your terminal too, run
-`wl config set terminal plain`; `wl config set terminal rich` brings the look back. `NO_COLOR` and
-`TERM=dumb` have the same effect as `plain`.
-
-## Permissions
-
-If a command is refused, the skills ask for the exact command they need, explain why and wait.
-The refusal covers the same work through a binary, a package runner or script, an interpreter,
-a code-execution tool, a check script, a subagent, a web API or another `wl` call. Research,
-framing and planning edit only the file for their step, inside the repository. Review and learn
-read the repository without editing files.
+- [Every step](README.md#the-steps), one page each
+- [Give a policy and try it first](guides/policy.md), to have some of it done without you
 
 <!-- navigation: npm run docs writes it -->
 

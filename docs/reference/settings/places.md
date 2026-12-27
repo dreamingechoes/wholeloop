@@ -11,7 +11,7 @@ all of yours, with `--user`. *Only you* is about you, and no repository can deci
 | --- | --- | --- | --- | --- |
 | `workspace` | Where [specs and worktrees](../files.md#where-everything-lives) go: your own folder, or `.wholeloop/` in the repository | `user` or `repository` | `user` | Anyone |
 | `worktrees` | Whether a build has a folder of its own. `off` builds in your checkout, on the branch of the build | `on` or `off` | `on` | This repository |
-| `proof-folder` | Where [the proof of each change](../../guides/proof.md#write-it) that a policy finished is left | A folder outside the project, as in `~/proofs`, or `none` | `none` | Anyone |
+| `proof-folder` | Where [the proof of each change](../../guides/proof.md#write-the-page) that a policy finished is left | A folder outside the project, as in `~/proofs`, or `none` | `none` | Anyone |
 | `host` | The code host, when the address of `origin` does not say it | `github` or `gitlab` | `github` | This repository |
 
 ## How things are called and look

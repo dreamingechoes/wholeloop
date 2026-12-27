@@ -1,33 +1,48 @@
 # Recover after a crash
 
-Go on where the work was, after a restart or a program that ended.
+You will have interrupted work go on from its last recorded step, without anything done twice.
 
-## After a crash
+## Before you start
 
-When the machine restarts or the terminal closes in the middle of a step, `wl status` and the
-factory report show the run as interrupted, with its step and the time. The next watch recovers
-such runs before it takes new items. `wl run <slug>` recovers one run without a watch. Nothing
-starts the watch again by itself.
+Nothing is lost. Each step is recorded when it happens, so a restart or a closed terminal only loses the step that was in
+the middle.
 
-Recovery takes the run back to its last recorded state:
+## Go on
 
-1. It stops the client process that was left behind, only when that is certainly the same process.
-2. It puts the checkout's work files back. A spec draft of the client is kept, and when you changed
-   the spec since then, your version stays and the draft is saved as `spec.interrupted.md`.
-3. It records a commit or a pull request that already exists, when it matches the checked tree.
-4. It continues from the recorded step in a new client session. An answer you had given is used
-   again if its step has not changed, in the session that asked, because it only counts there.
+| What was running | What to do |
+| --- | --- |
+| A session of your client | Open it and invoke the same skill again, as in `/wl-build <slug>` |
+| `wl run` | Run `wl run <slug>` again |
+| `wl factory --watch` | Start it again. It recovers the interrupted runs before new work |
+| The factory service | Nothing. Your system starts it again |
 
-The interrupted turn counts towards the run and the day. It is read from the client's own record.
-Without a readable record, everything the turn was allowed to use counts as spent.
+`wl status` shows such a run as interrupted, with its step and the hour.
 
-The run is parked, and you are told as for any other stop, when recovery cannot be sure: a client
-that may still be running, changes outside the policy's paths, or a commit that does not match the
-checked tree. The same happens when a step is interrupted a second time without progress. Recovery
-deletes nothing and never repeats a commit, a pull request, a comment or a notification.
+## What it does first
 
-A lock left by an earlier version does not say who holds it, so it is never taken over. The refusal
-names the file to remove once you have checked that no `wl run` or `wl factory` is working there.
+1. It ends the client that was left behind, only when it is surely the same process.
+2. It puts the working files back. If you changed the spec meanwhile, your text stays, and the other one is kept as
+   `spec.interrupted.md`.
+3. It looks for a commit or a pull request that exists already, and records it instead of making another.
+4. It goes on in a new conversation, with the answer that you had given.
+
+The turn that was interrupted counts towards the limits. When `wl` cannot be sure, for example because a client may still
+be running, it parks the run and tells you. It deletes nothing.
+
+## What can go wrong
+
+| Message | What to do |
+| --- | --- |
+| `The client of an interrupted review may still be running (process …).` | Look at that process. When it has ended, run it again |
+| `The interrupted start has commits or uncommitted changes.` | Look at them. `wl clean <slug> --discard` removes them, and then start again |
+| `Another review of … is running.` | Wait for it, or end that command |
+
+A lock file from an earlier version does not say who has it. The message names the file, and you can remove it once no `wl
+run` or `wl factory` works there.
+
+## Next
+
+- [Know what happened while you were away](away.md)
 
 <!-- navigation: npm run docs writes it -->
 

@@ -10,7 +10,7 @@ wl answer <slug> "<answer>" [--json]
 
 | Option | What it does |
 | --- | --- |
-| `<answer>` | Your answer. Only from your own terminal, because it is a decision. |
+| `<answer>` | Your answer. It is a decision, so only you can give it. |
 | `--json` | Print one object for a script. |
 
 `--json` prints `wholeloop/answer@1`.

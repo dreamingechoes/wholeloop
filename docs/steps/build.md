@@ -1,67 +1,136 @@
 # Build a change
 
-Get the change on its own branch, with every check and every criterion passed on the files that are committed.
+You get a commit on its own branch with exactly the files that passed every check and every criterion.
 
-## Build and commit
+<!-- contents: npm run docs writes them -->
+- [At a glance](#at-a-glance)
+- [When to use it, and when not to](#when-to-use-it-and-when-not-to)
+- [How it works](#how-it-works)
+- [Example](#example)
+- [Options that matter](#options-that-matter)
+- [What can go wrong](#what-can-go-wrong)
+<!-- end of the contents -->
 
-`/wl-build <slug>`: `wl` first checks that the base passes, so an existing failure never costs an
-attempt, and refuses a base that is behind origin, so the change never builds on code that is
-already out of date. Without a network it says so and builds on the local base.
+## At a glance
 
-The agent then implements the spec on its own branch and runs `wl check` until the project's checks
-pass, up to a limit. The build runs in its own worktree, in [your folder for the
-repository](../reference/files.md#where-everything-lives): your checkout keeps its branch and any
-uncommitted changes, and `wl` commands work from either place.
+| | |
+| --- | --- |
+| Command | [`wl build`](../reference/commands/build.md) and [`wl check`](../reference/commands/check.md) |
+| Skill | `/wl-build` in Claude Code, `$wl-build` in Codex, `@wl-build` in OpenCode |
+| Reads | The approved spec, the code and the rules of the repository |
+| Leaves | One commit, with the evidence of each criterion |
+| You decide | Whether the result is right, unless your [approvals](../reference/settings/approvals.md) say that the spec was enough |
 
-`wl open <slug>` prints where the spec and the worktree are, and `--editor` opens them.
+## When to use it, and when not to
 
-A new worktree holds only what git tracks, so `wl` first links the ignored files listed in
-`worktree-links`, such as `.env`, and runs the setup command: the one in `setup`, or the one the
-lockfile implies (`npm ci` for `package-lock.json`, and likewise for the other
-[conventions](../reference/checks.md#the-checks-of-a-project)). A failed setup cleans up the
-worktree and branch it created.
+Use it after you approved a spec. You can leave it working: your own checkout keeps its branch and your open files,
+because the build has a folder of its own.
 
-Repeat `wl build start` after an interruption. If there are changes or new commits, review them
-before discarding them with `wl clean <slug> --discard`. `wl config set worktrees off` builds on
-your checkout instead.
+Do not use it when the base is broken. `wl` checks that first and stops, so that an old failure never costs an attempt.
 
-When a check the agent wrote fails because of the check itself, it records why in one line with `wl
-build note <slug> "<cause>"`, and `wl lessons` shows those causes once two builds have needed one.
+## How it works
 
-A file the spec deletes, or one that becomes a build output and must leave the index, goes with `wl
-build remove <slug> <path>...`, adding `--keep` to stop tracking it while it stays on disk. It
-removes only files inside the build, outside `.wholeloop/`, and changes nothing when any path is
-refused.
-
-`wl build finish` says whether to ask you to review the result or commit and open the pull
-request now, according to the build's approval level. `wl build commit` commits exactly what
-passed.
-
-## Names
-
-Work is named the way a team would name it. The branch is `<type>/<issue>-<slug>` when the work
-has an issue (`wl plan start finance-tracker-cli --issue 42 "<idea>"`), and `<type>/<slug>`
-otherwise. The commit subject and the pull request title are the same Conventional Commit line,
-and an issue is linked with `Refs #42` in the commit and `Closes #42` in the pull request. The issue
-of a [published slice](../guides/initiatives.md#publishing-a-plan) is linked with `Closes #42` in both.
-
-A build only ever creates its branch. If a branch with that name already exists, locally or on
-`origin`, for example from an earlier run of the same work, `wl build start` refuses and says what
-to do; it never adopts, renames or deletes it.
-
-To use another branch pattern, set it, with `--shared` when the team uses it too:
-
-```sh
-wl config set branch "{type}/{issue}-{slug}"
+```mermaid
+flowchart TB
+  spec[(The approved spec)] --> base[wl checks the base]
+  base --> build(Write the change):::make
+  build --> check[wl runs the checks and the criteria]
+  check -- failed --> left[Attempts left?]
+  left -- yes --> build
+  left -- no --> stop{{You decide}}
+  check -- passed --> look{{You look at the result}}
+  look -- change this --> build
+  look -- yes --> commit[wl commits what passed]
+  commit --> done[(The commit)]
+  classDef default fill:#f6f8fa,stroke:#57606a,color:#1f2328
+  classDef make fill:#ede9fe,stroke:#6d28d9,color:#2a1065
 ```
 
-## Commit hooks
+1. `wl` checks that the base passes and is up to date, and prepares a branch in a worktree.
+2. The model writes the change there.
+3. `wl` runs the checks and each criterion itself. What the model says about them does not count.
+4. When something fails, the model reads the output and tries again, three times unless you say another number.
+5. When everything passed, you see the result with its evidence.
+6. `wl` commits those files. If one changed since the check, it refuses until they are checked again.
 
-Every commit `wl` makes goes through the repository's `pre-commit` and `commit-msg` hooks, found
-where git looks for them, including `core.hooksPath` as husky sets it. If a hook fails, nothing is
-committed and `wl` shows its output. If `pre-commit` changes a file, for example by formatting it,
-nothing is committed either: the change is kept, and the checks run again with `wl check`, so the
-commit still holds exactly what passed. A `commit-msg` hook may rewrite the message.
+For a fix or a new feature, `wl` also runs the new test without the change. A test that passes in both cases proves
+nothing, and [the evidence says so](../reference/evidence.md).
+
+## Example
+
+In Claude Code. The words of a model change from one time to another:
+
+> **You:** `/wl-build clear-dates`
+>
+> **Claude:** The build passes its checks and is ready for your approval. Nothing is committed yet. […]
+>
+> | Criterion | Result |
+> | --- | --- |
+> | Date written in words | Passed; the test fails without the change |
+> | Same day in any time zone | Passed; the test fails without the change |
+> | Year is still written | Passed, with and without the change |
+>
+> **Left to you:** check that a real invoice shows the day it was issued. […]
+>
+> **Do you approve this for commit, or do you want changes?** For an independent review first, run `/wl-review clear-dates`
+> in a new session.
+
+In a terminal, where you write the code in the folder that `wl build start` prints. Every command is run from your own
+repository:
+
+```text
+$ wl build start clear-dates
+Started clear-dates on feat/clear-dates.
+Building in ~/.wholeloop/projects/dates-5b0e7c91d2/worktrees/clear-dates/: edit files there; your
+checkout is not touched.
+…
+Base: all checks pass.
+Attempts: 0 of 3 used. Check with wl check --for clear-dates.
+…
+$ wl check --for clear-dates
+✓ test  0.3s
+PASS (1 checks, 0.3s)
+Criteria:
+  ✓ The month has its name: test "the month has its name" passed in test; test "the month has its
+    name" fails without the change, passes with it
+  ◦ An invoice is easy to read: for the person
+Attempt 1 of 3.
+$ wl build finish clear-dates
+Last check (attempt 1 of 3): ✓ test
+…
+$ wl build commit clear-dates --message "feat(dates): name the month"
+Committed 9f2c41b on feat/clear-dates. Open a pull request with wl pr clear-dates.
+```
+
+The commit is your approval of the result. Before it, write [`summary.md`](../reference/documents.md#a-summary) next to the
+spec, for whoever reviews the change.
+
+## Options that matter
+
+| Option or setting | What it changes |
+| --- | --- |
+| `approvals` | Whether you approve the spec, the result, both or none |
+| `--limit <n>` | How many attempts it has |
+| `--update` | Brings the last default branch to a build that already started |
+| `setup` and `worktree-links` | What a new folder needs before the checks can run, such as a dependency install or `.env` |
+| `review-minimum 8` | [Reviewers](../guides/angles.md#hold-a-build-back-until-it-is-good-enough) that did not write it have to agree before the commit |
+| `branch` | How the branches are named, as in `{type}/{issue}-{slug}` |
+
+All of them: [`wl build`](../reference/commands/build.md) and [the settings of the checks](../reference/settings/checks.md).
+
+## What can go wrong
+
+| Message | What to do |
+| --- | --- |
+| `The base already fails its checks…` | Correct the base in a change of its own, then start again |
+| `… behind origin/…` | Run `git pull --ff-only` on that branch, then start again |
+| `The branch … already exists…` | It is from other work. Rename it, remove it or set another `branch` pattern |
+| `Setup failed in the build's worktree: …` | A new folder needs something. Set `setup`, or link the ignored file with `worktree-links` |
+| `Attempt limit (…) reached for ….` | Read the failures. Then give it more with `--limit`, or correct the spec |
+| `Files changed after the last check.` | Run `wl check --for <slug>` again. Only what passed is committed |
+| `The pre-commit hook changed …, so nothing was committed.` | The changes of your hook stay. Check them again, then commit |
+
+An interrupted build goes on with the same `wl build start <slug>`.
 
 <!-- navigation: npm run docs writes it -->
 

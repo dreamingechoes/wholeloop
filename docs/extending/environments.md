@@ -152,7 +152,7 @@ and the pull request are still its work.
 Your own session, the research and the commands that you run in that checkout stay on this machine.
 
 A policy can require an environment, once `wl` has tried to leave it and could not. See
-[Require an environment whose limits hold](../guides/isolation.md#require-an-environment-whose-limits-hold).
+[Require an environment whose limits hold](../guides/isolation.md#require-walls-that-hold).
 
 ### Docker
 

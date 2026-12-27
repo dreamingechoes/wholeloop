@@ -4,9 +4,9 @@ Hear from a run that stopped in the place that you already look at.
 
 ## Your command
 
-A [factory watch](../guides/factory.md#keep-the-factory-watching) runs the `notify.person` command once for
+A [factory watch](../guides/factory.md#keep-it-watching) runs the `notify.person` command once for
 each stop that needs the person, and for the other things that
-[`notify-about`](../guides/away.md#hear-from-the-factory-without-looking) names. The point accepts a `command` binding, or `none` to send nothing.
+[`notify-about`](../guides/away.md#hear-from-it-without-looking) names. The point accepts a `command` binding, or `none` to send nothing.
 The command runs in the repository, has ten seconds to finish, and reads the message from its
 environment:
 
