@@ -65,6 +65,10 @@ describe('the README', () => {
     const { file } = pack(process.cwd(), tempDir(), { files: FILES })
     const page = execFileSync('tar', ['-xzOf', file, 'package/README.md'], { encoding: 'utf8' })
     expect(pageProblems(page)).toEqual([])
+    // What is for whoever works on wl stays in the repository (#719).
+    const packed = execFileSync('tar', ['-tzf', file], { encoding: 'utf8' })
+    expect(packed).toContain('package/skills/wl-plan/SKILL.md')
+    expect(packed).not.toMatch(/maintain-|\.agents|\.claude/)
     const named = filesOfPage(page, TAG)
     expect(named).toContain('docs/images/tour.svg')
     expect(named).toContain('docs/getting-started.md')
