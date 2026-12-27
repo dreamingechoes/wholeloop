@@ -346,7 +346,7 @@ it('keeps a reader to its own source and its own commands', async () => {
   })
   const said = logged(f).flatMap(({ called, status, said }) => (called ? [[status, said]] : []))
   const of = (text: string) => said.filter(([, words]) => String(words).includes(text)).length
-  expect(of('Your source is repository, and not usage.')).toBe(1)
+  expect(of('Your source is repository, and not usage.'), JSON.stringify(said)).toBe(1)
   expect(of('is not a file of the repository')).toBe(1)
   expect(of('Name a file and its lines')).toBe(1)
   expect(of('A reader of a research can only ask its source')).toBe(4)
