@@ -76,6 +76,7 @@ the tracker cannot be read, because an empty list means that there is nothing to
 | `createdAt` | No | An ISO date |
 | `blockedBy` | No | The ids of what has to be finished before. Leave out what is finished already |
 | `assignees` | No | A list of names. The factory leaves an item that somebody has, unless `queue-assigned` is `take` |
+| `author` | No | The account that opened it. Without one, the factory only starts the task when [`queue-authors`](autonomy.md#say-whose-tasks-count) is `anyone` |
 | `type` | No | The kind of work, such as `fix`. A `Type:` line in the text goes first |
 
 For example, a tracker that prints `KEY`, `NAME`, `TEXT` and a level from 1 to 4 needs only another shape:

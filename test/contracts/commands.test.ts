@@ -176,6 +176,12 @@ const cases: Case[] = [
     ],
   },
   { name: name('factory-next'), args: ['factory', 'next'] },
+  {
+    name: name('factory-accept'),
+    decides: 'factory/accept 1',
+    args: ['factory', 'accept', '1'],
+  },
+  { name: name('config'), args: ['config', 'set', 'queue-authors', 'anyone', '--user'] },
   { name: name('factory-service-check'), args: ['factory', 'service', 'check'] },
   {
     name: name('factory-service'),

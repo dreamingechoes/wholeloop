@@ -390,7 +390,7 @@ export function lookAt(root: string, io: Io): Look {
     { name: 'Requests', detail: template ?? 'the built-in template' },
     ...others,
   ]
-  const known = attempt(() => trackerRecipes(root, store), [])
+  const known = attempt(() => trackerRecipes(root, store, io.env), [])
   const queues = new Set(known.map(({ name }) => name))
   const choices = [
     ...(found.choice ? [found.choice] : []),

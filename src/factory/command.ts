@@ -30,6 +30,7 @@ import { listRuns } from '../state/runs.js'
 import { saveHold, serviceStanding } from '../state/service.js'
 import { readRun } from '../state/store.js'
 import { keepProofs } from '../view/proof/keep.js'
+import { ACCEPT, acceptTask } from './accept.js'
 import { lookAfterReady } from './after-ready.js'
 import { beforeOwnWork, type Choice, chooseItems } from './choose.js'
 import { onTracker } from './claims.js'
@@ -46,7 +47,14 @@ import { factoryReportFor, printFactory } from './report.js'
 import { heldNotices } from './rollouts.js'
 import { factorySetting } from './settings.js'
 import { stayFactory } from './stay.js'
-import { goalNotices, pauseNotices, policyNotices, reviewNotices, tellNotices } from './tell.js'
+import {
+  authorNotices,
+  goalNotices,
+  pauseNotices,
+  policyNotices,
+  reviewNotices,
+  tellNotices,
+} from './tell.js'
 import { WATCH, watchFactory } from './watch.js'
 import {
   advance,
@@ -288,6 +296,7 @@ async function intake(
             ...pauseNotices(paused),
             ...(after.notices ?? []),
             ...heldNotices(listRuns(store, { repo: root })),
+            ...authorNotices(waits.left, grant.id),
             ...differentNotices(root, store),
           ],
           review: reviewNotices({ root, store }, waits.merges),
@@ -314,7 +323,7 @@ async function intake(
 
 export const factoryCommand: Command = {
   summary: 'Take queued items through the repository policy',
-  usage: [START, WATCH, STAY, NEXT, REPORT, STOP, STARTS, ...SERVICE],
+  usage: [START, WATCH, STAY, NEXT, ACCEPT, REPORT, STOP, STARTS, ...SERVICE],
   async run(args, io) {
     const root = requireRoot(io.cwd)
     const store = storeRoot(io.env)
@@ -331,6 +340,7 @@ export const factoryCommand: Command = {
       return EXIT.ok
     }
     if (sub === 'next') return showNext(remaining, io, root, store)
+    if (sub === 'accept') return acceptTask(remaining, io, root, store)
     if (sub === 'stop') {
       const { values } = parse(remaining, { json: { type: 'boolean' } }, STOP)
       requestStop(store, root)

@@ -300,8 +300,8 @@ function observeHost(root: string, env: NodeJS.ProcessEnv, url: string): Observe
   }
 }
 
-function canWrite(root: string, env: NodeJS.ProcessEnv, account: string, pr: string): boolean {
-  const target = pullRequestRepo(pr)
+function canWrite(root: string, env: NodeJS.ProcessEnv, account: string, page: string): boolean {
+  const target = pullRequestRepo(page.replace(/\/issues\/(\d+)\/?$/, '/pull/$1'))
   // An app, such as example[bot], is not a collaborator, so there is nothing to ask.
   if (!target || !/^[a-z\d](?:[a-z\d]|-(?=[a-z\d]))*$/i.test(account)) return false
   try {
@@ -599,7 +599,7 @@ export function github(root: string, env: NodeJS.ProcessEnv): CodeHost {
       let output: string
       try {
         output = call(
-          ['issue', 'view', String(number), '--json', 'number,title,body,labels,url'],
+          ['issue', 'view', String(number), '--json', 'number,title,body,labels,url,author'],
           30_000,
         )
       } catch (error) {
@@ -613,10 +613,12 @@ export function github(root: string, env: NodeJS.ProcessEnv): CodeHost {
         return { problem: detail || 'gh could not read it' }
       }
       try {
-        const issue = JSON.parse(output) as HostIssue
+        const { author, ...issue } = JSON.parse(output) as Omit<HostIssue, 'author'> & {
+          author?: { login?: string }
+        }
         // A missing title was rejected by the former issue formatter as well.
         issue.title.trim()
-        return { issue }
+        return { issue: { ...issue, author: author?.login } }
       } catch {
         return { problem: 'gh returned something that is not an issue' }
       }

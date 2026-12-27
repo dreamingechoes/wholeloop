@@ -19,6 +19,7 @@ async function granted() {
   await f.set('signals.app-errors.when', 'people >= 5')
   await f.set('signals-action', 'create')
   await f.must('config', 'bind', 'tasks.queue', 'command', `cat ${f.file('queue')}`, '--user')
+  await f.set('queue-authors', 'anyone')
   f.prints([], 'queue')
   const grant = () => f.wl('policy', 'grant', '--points', 'spec', '--until', 'planned')
   const pass = async () => {

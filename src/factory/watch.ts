@@ -47,6 +47,7 @@ import { grantedBindings, type Queued, readQueue, taskBindings } from './queue.j
 import { factoryReportFor, printFactory } from './report.js'
 import { heldNotices } from './rollouts.js'
 import {
+  authorNotices,
   emptyNotice,
   goalNotices,
   type Notice,
@@ -124,7 +125,9 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
   const before = readFactory(store, root)
   let pull = before?.integrationPullRequest
   let queue: Queued[] = []
-  let reading = { root, store, env: io.env, said: new Map() }
+  let reading: Parameters<typeof chooseItems>[0]['reading'] = {
+    ...{ root, store, env: io.env, said: new Map() },
+  }
   const offered = new Set<string>()
   let waits: Pick<Choice, 'left' | 'merges'> = { left: [], merges: [] }
   // Each reason is told once, also by the watch that takes over from another.
@@ -295,7 +298,7 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
     for (const item of left)
       if (told.get(item.id) !== item.reason) {
         news.push(item)
-        say(`Left ${item.id}: ${item.reason}.`)
+        say(`Left ${item.id}: ${item.reason}.${item.next ? ` Next: ${item.next}` : ''}`)
       }
     told = new Map(left.map(({ id, reason }) => [id, reason]))
     const items = free
@@ -375,7 +378,7 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
     queue = []
     offered.clear()
     news = []
-    reading = { ...reading, said: new Map() }
+    reading = { root, store, env: io.env, said: new Map() }
     const interrupted: Job[] = []
     let queued = 0
     let answered = 0
@@ -534,6 +537,7 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
             ...(brief ? [] : pauseNotices(paused)),
             ...hostNotices,
             ...heldNotices(listRuns(store, { repo: root })),
+            ...authorNotices(waits.left, policy?.id ?? ''),
             ...differentNotices(root, store),
           ],
           review: reviewNotices({ root, store }, waits.merges),

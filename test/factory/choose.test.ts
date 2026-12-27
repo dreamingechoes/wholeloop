@@ -16,7 +16,7 @@ const item = (id: number | string, turn: Partial<Queued> = {}): Queued => ({
   ...turn,
 })
 const grant = (values: Partial<Policy> = {}) =>
-  ({ until: 'draft', integration: null, kinds: ['fix'], ...values }) as Policy
+  ({ until: 'draft', integration: null, kinds: ['fix'], authors: ['anyone'], ...values }) as Policy
 
 function board(settings: Record<string, string> = {}) {
   const [root, store, bin] = [tempRepo(), tempDir(), tempDir()]
@@ -33,7 +33,7 @@ if (!state) process.exit(1)
 console.log(JSON.stringify({ state, mergedAt: null }))
 `,
   )
-  writeUserConfig(store, settings)
+  writeUserConfig(store, { 'queue-authors': 'anyone', ...settings })
   const env = {
     ...isolatedClientEnv(),
     WHOLELOOP_HOME: store,

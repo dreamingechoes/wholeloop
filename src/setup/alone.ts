@@ -1,6 +1,7 @@
 // The grant behind "work alone" (#627). It is the same policy that wl policy grant gives, with its limits
 // said before the person gives it, and nothing about it is ever written for a team.
 import type { Io } from '../cli/io.js'
+import { authorsLine } from '../factory/authors.js'
 import { policyCommand } from '../policy/command.js'
 import { PRESETS } from '../policy/grant.js'
 import { storedPolicy } from '../policy/policy.js'
@@ -21,7 +22,11 @@ const GRANT = [
 const thousands = (value: number) => `${value / 1000}k`
 const hours = (seconds: number) => `${seconds / 3600} ${seconds === 3600 ? 'hour' : 'hours'}`
 
-export function aloneLines(minimum: number, queue: boolean): string[] {
+export function aloneLines(
+  minimum: number,
+  /** Whose tasks count, when there is a queue. */
+  authors: string[] | null,
+): string[] {
   const { attempts, maxDiff, runs, seconds } = PRESETS.week
   return [
     'wl approves the spec and commits the result, for fixes and features that start from a task.',
@@ -30,8 +35,8 @@ export function aloneLines(minimum: number, queue: boolean): string[] {
     `For each change: ${attempts} attempts, ${maxDiff} changed lines, ${thousands(TOKENS.run)} tokens and ${hours(seconds.run)}.`,
     `For each day: ${runs} changes, ${thousands(TOKENS.day)} tokens and ${hours(seconds.day)}.`,
     `It ends in ${DAYS} days. wl policy revoke ends it before, and wl config set approvals spec brings each spec back to you.`,
-    ...(queue
-      ? []
+    ...(authors
+      ? authorsLine({ queue: 'tasks', authors })
       : [
           'There is no list of tasks yet, so each spec still waits for you: nobody else has asked for that work.',
         ]),

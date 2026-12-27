@@ -102,7 +102,7 @@ function parseRecipe(raw: unknown): Recipe {
   if (files.some((name) => name.includes('/') || name.startsWith('..')))
     throw new Error('Detect files by their name at the root of the repository.')
   return {
-    ...(raw.note ? { note: oneLine(raw.note, 200) } : {}),
+    ...(raw.note ? { note: oneLine(raw.note, 300) } : {}),
     values,
     variables,
     bindings,

@@ -97,6 +97,9 @@ function graphql() {
 function api(endpoint) {
   if (endpoint === 'graphql') return graphql()
   if (endpoint.endsWith('/merge')) return merge()
+  // Everybody can write here but the visitor of a trial.
+  if (endpoint.endsWith('/permission'))
+    return say({ permission: endpoint.includes('/a-visitor/') ? 'read' : 'write' })
   if (/\/branches\/[^/]+$/.test(endpoint) && !endpoint.includes('/rules/'))
     return say({
       protection: { required_status_checks: { contexts: pipeline.requires ?? ['test'] } },

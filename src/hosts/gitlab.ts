@@ -306,6 +306,7 @@ export function gitlab(
           description?: string
           labels?: string[]
           web_url?: string
+          author?: { username?: string }
         }>(`issues/${number}`)
         const issue: HostIssue = {
           number: raw.iid,
@@ -313,6 +314,7 @@ export function gitlab(
           body: raw.description,
           url: raw.web_url,
           labels: raw.labels?.map((name) => ({ name })),
+          author: raw.author?.username,
         }
         issue.title.trim()
         return { issue }

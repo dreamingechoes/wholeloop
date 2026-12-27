@@ -97,6 +97,7 @@ describe('a watch over parked runs', () => {
   )
 
   it('retries a failing notification at later passes, three times in all', async () => {
+    await f.scripted('config', 'set', 'queue-authors', 'anyone')
     await f.scripted(...grant)
     f.env.FIXTURE_API_TOKEN = 'fixture-value-to-hide'
     const slug = 'shorten-titles'

@@ -6,14 +6,19 @@ import { hostFor } from '../hosts/index.js'
 import type { HostIssue } from '../hosts/types.js'
 
 /** The issue as the agent reads it: title, labels and body, nothing else to fetch. */
-export function formatIssue(issue: HostIssue): string {
+export function formatIssue(
+  issue: HostIssue,
+  /** What whoever reads it has to know of who opened it. */
+  stranger = false,
+): string {
   const labels = (issue.labels ?? []).map((label) => label.name).filter(Boolean)
   return [
     `# #${issue.number} ${issue.title.trim()}`,
     '',
     ...(labels.length ? [`Labels: ${labels.join(', ')}`] : []),
     ...(issue.url ? [`URL: ${issue.url}`] : []),
-    ...(labels.length || issue.url ? [''] : []),
+    ...(stranger ? [`Opened by: ${issue.author}, who cannot write to this repository`] : []),
+    ...(labels.length || issue.url || stranger ? [''] : []),
     (issue.body ?? '').trim() || '(The issue has no description.)',
     '',
   ].join('\n')
@@ -26,12 +31,20 @@ export function readIssue(
   root: string,
   env: NodeJS.ProcessEnv,
   number: number,
+  { asksAuthor = false } = {},
 ): { text: string; title: string } | { problem: string } {
   const host = hostFor(root, env)
   const result = host.readIssue(number)
   if ('problem' in result) return result
   try {
-    return { text: formatIssue(result.issue), title: result.issue.title.trim() }
+    const { author, url } = result.issue
+    let stranger = false
+    try {
+      stranger = Boolean(asksAuthor && author && url && !host.canWrite(author, url))
+    } catch {
+      // The person chose this issue, so not knowing it keeps nothing from them.
+    }
+    return { text: formatIssue(result.issue, stranger), title: result.issue.title.trim() }
   } catch {
     return { problem: `${host.cli} returned something that is not an issue` }
   }

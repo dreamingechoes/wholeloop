@@ -23,7 +23,7 @@ const CARRIED: readonly SettingKey[] = [
   ...(['plan-angles', 'plan-minimum', 'plan-rounds', 'attribution'] as const),
   ...(['reserved-for', 'reserved-limit', 'reserved-rounds'] as const),
   ...(['queue-order', 'queue-priorities', 'queue-incomplete', 'queue-states'] as const),
-  ...(['queue-assigned', 'factory-parallel', 'factory-pause-after'] as const),
+  ...(['queue-assigned', 'queue-authors', 'factory-parallel', 'factory-pause-after'] as const),
   ...(['merge-method', 'merge-wait', 'merge-watch', 'expose-interval', 'policy-person'] as const),
 ]
 const OF_ANGLE = /^(?:review|plan)\.[a-z0-9-]+\.minimum$/

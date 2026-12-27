@@ -187,6 +187,7 @@ it.concurrent('asks a queue that does not answer later each time', async () => {
   const down = join(f.project, '..', 'down')
   writeFileSync(down, '')
   await f.scripted('config', 'bind', 'tasks.queue', 'command', `test ! -e '${down}' && printf '[]'`)
+  await f.scripted('config', 'set', 'queue-authors', 'anyone')
   await f.scripted(...grant, 'planned')
   const start = Date.now()
   const shown: string[] = []

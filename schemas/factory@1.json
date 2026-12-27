@@ -79,6 +79,12 @@
                   },
                   "reason": {
                     "type": "string"
+                  },
+                  "next": {
+                    "type": "string"
+                  },
+                  "author": {
+                    "enum": ["task", "queue"]
                   }
                 },
                 "required": ["id", "title", "reason"],
@@ -187,6 +193,12 @@
                       },
                       "reason": {
                         "type": "string"
+                      },
+                      "next": {
+                        "type": "string"
+                      },
+                      "author": {
+                        "enum": ["task", "queue"]
                       }
                     },
                     "required": ["id", "title", "reason"],
@@ -290,6 +302,9 @@
             "items": {
               "type": "string"
             }
+          },
+          "author": {
+            "type": "string"
           },
           "run": {
             "type": "string"

@@ -38,6 +38,7 @@ async function released(spec: string) {
     ok(f.invoke(['config', 'bind', point, 'command', command, ...rest, '--user']))
   await bind('flag.checkout', 'cat "$EXPOSURE_FILE"', '--change', CHANGE)
   await bind('tasks.queue', 'echo "[]"')
+  await ok(f.invoke(['config', 'set', 'queue-authors', 'anyone', '--user']))
   await bind('notify.person', `echo "$WHOLELOOP_NOTIFY_TEXT" >> "${sent}"`)
   return { ...f, sentFile: sent }
 }

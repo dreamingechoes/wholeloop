@@ -85,6 +85,8 @@ export const policyGrant = object({
   expose: optional(exposeGrant),
   learn: optional(learnGrant),
   queue: optional(string),
+  /** Whose tasks of that queue it takes. Without it, those of who can write to the repository (#706). */
+  authors: optional(strings),
   /** The fingerprint of the command that reads one task. Without it, only the queue is read (#665). */
   task: optional(string),
   /** The fingerprint of the command that may move cards. Without it, none moves (#547). */
@@ -218,5 +220,7 @@ export const trackerFields = {
   url: string,
   /** Who had it when it was taken. A queue that does not say it leaves it out. */
   assignees: optional(strings),
+  /** The account that opened it. Whoever takes it with nobody there asks whether it is trusted (#706). */
+  author: optional(string),
 }
 export const trackerItem = object(trackerFields)

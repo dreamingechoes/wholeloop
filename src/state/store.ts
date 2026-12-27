@@ -391,6 +391,7 @@ const REPOSITORY_STATES = [
   'rollouts',
   'learning',
   'checks',
+  'accepted',
 ] as const
 type RepositoryState = (typeof REPOSITORY_STATES)[number]
 

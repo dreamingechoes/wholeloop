@@ -66,6 +66,7 @@ export function measuredChange(days = 'D+1', success = '') {
         const code = await cli(args, { ...io, clock: { now: () => now, async sleep() {} } })
         return { code, out: io.stdout.join('\n'), err: io.stderr.join('\n') }
       }
+      await done(invoke(['config', 'set', 'queue-authors', 'anyone', '--user']))
       await done(invoke(['pr', SLUG]))
       await done(invoke(['release', SLUG]))
       await done(invoke(['config', 'set', 'worktrees', 'on']))

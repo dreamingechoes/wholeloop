@@ -117,6 +117,7 @@ An invented project, with your settings. Nothing of yours is changed.
   The plan leaves out something that the task asks for   stopped, nothing published
   The task is closed during the build                    stopped, nothing published
   The grant is revoked during a turn                     stopped, nothing published
+  Somebody that you do not trust writes the task         not started, and you would be told
   The answer to the draft is lost                        one draft
   The task asks for more after the draft                 it stayed a draft
   It is given to somebody else before the merge          stopped, nothing merged
@@ -138,7 +139,7 @@ Your own commands, only to read:
 Your own commands that change something, as they would run. None of them ran:
   flag.search  flags set search --percent 50 --only-from 10
 
-16 of 16 as it should. 30 s, no model used.
+17 of 17 as it should. 30 s, no model used.
 ```
 
 - **What is yours:** the settings that say how much is asked of a change and what stays with you, the angles that you wrote,
@@ -155,7 +156,7 @@ Your own commands that change something, as they would run. None of them ran:
 When something is not as it should, the exit code is 1, and it says what was expected, what happened and which point to leave
 out of the grant until it is corrected. A command of yours that gives no answer counts as well.
 
-The result is kept with the grant, the settings and the version that it is about. `wl policy show` says `Tried today, 16 of 16
+The result is kept with the grant, the settings and the version that it is about. `wl policy show` says `Tried today, 17 of 17
 as it should`, or which of the three changed since then. Dates, tokens, time and runs do not count as a change of the grant.
 
 A team can ask for it. With this setting, a grant that goes further than a draft is refused until a trial of the same grant,
@@ -904,6 +905,7 @@ again before it opens or updates the draft, before it marks it ready, and at the
 | It has the same number and its link is of another place, as a task of another project has | Stops and shows both links. The project can be in the path, in a parameter or after the `#`. A link that only has another title, or its parameters in another order, is the same one |
 | Somebody has it now who did not have it before, unless `queue-assigned` is `take` | Stops and names that person |
 | Its acceptance criteria, or how it is measured, changed | Stops and shows the difference |
+| Who opened it [does not count](#say-whose-tasks-count) now, or the text that you accepted changed | Stops and says who opened it |
 | Another part of its text changed | Goes on, and the pull request has a note |
 | It cannot be read now | Opens the draft with a note. It is not marked ready or merged, and the next pass tries again |
 
@@ -973,6 +975,44 @@ and worktree remain for the person. A merged item needs a new tracker item.
 If a token or time limit stops a run, the report breaks down recorded turns by
 step, including refusals. Review the limit with `wl policy grant` or open an
 already committed build with `wl pr <slug>` from your own terminal.
+
+### Say whose tasks count
+
+The text of a task decides what is built. It can also have a command, as in `checked by command "…"`, that `wl` runs on
+this computer. So with nobody there, the factory only starts the tasks of people that you trust. A label is not enough,
+because on most hosts whoever opened a task can change its text afterwards.
+
+```sh
+wl config set queue-authors ada,grace
+```
+
+| Value of `queue-authors` | Whose tasks the factory starts |
+| --- | --- |
+| `writers` | The accounts that can write to the repository. The code host says which ones. This is the default |
+| Names, separated by commas | Those accounts, as the tracker names them |
+| `anyone` | Every task of the queue |
+
+- **Another tracker needs a value.** The code host cannot say who writes there, so `wl policy grant` asks for one first. For
+  a Markdown list of the repository it is `anyone`, because whoever writes in it can already write in the project. Choose
+  names when customers can open tasks with a form or an e-mail.
+- **A policy keeps the value that it was given with.** You read it before you say yes, and a wider one needs a new grant.
+- **A team can set it with `--shared`.** Your own value then only makes it stricter.
+- **It is looked at again** [before others see the work](#look-at-the-task-again-before-others-see-the-work).
+- **Only the factory asks.** A task that you start yourself goes on, and its plan names whoever opened it when that account
+  cannot write. The tasks that `wl` makes of signals, routines and goals have their own rules.
+
+The tasks of other people wait, and you hear about each one once:
+
+```text
+$ wl factory next
+1. 41  Collapse repeated spaces: first in its column
+Not now:
+  57  Show the price twice: opened by example-visitor, who cannot write to this repository
+  Next: read it, and accept its text as it is now with wl factory accept 57.
+```
+
+`wl factory accept 57` shows the text and the commands that it would run, and asks you. It counts for that text only. When
+the text changes, the task waits again. When the host does not say who can write, the task waits and the next pass asks.
 
 ### Choose which task goes first
 
