@@ -90,7 +90,7 @@ export function mergeConditions(
   const least = Math.min(...review.angles.map(({ minimum }) => minimum))
   const checks = rules.checks.length
     ? `${rules.checks.length === 1 ? 'the check' : `the ${rules.checks.length} checks`} that the repository requires, passed on the exact commit`
-    : 'every check of the pull request, at least one, passed on the exact commit'
+    : 'every check of the pull request, at least one, the same in two passes'
   return [
     `wl merges into ${branch} with nobody there, up to ${many(limit, 'change')} a day.`,
     `  It needs   ${checks}`,

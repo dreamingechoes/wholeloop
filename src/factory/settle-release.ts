@@ -10,6 +10,7 @@ import type { RunState } from '../state/project.js'
 import { findRun, listRuns } from '../state/runs.js'
 import { appendEvent } from '../state/store.js'
 import { takenByFactory } from './escalation.js'
+import { lastLook } from './last-look.js'
 import { hostWords } from './merge.js'
 import type { Notice } from './tell.js'
 import type { Factory } from './work.js'
@@ -66,6 +67,11 @@ export async function releasePass(place: Place, grant: Policy, now: number) {
       if (state === 'absent' && now - Date.parse(merge.at) >= NONE_MS)
         left(`The code host reported no deployment of ${short}, so nobody knows whether it is out.`)
       if (state !== 'completed') continue
+      const refused = lastLook(place, grant, 'release')
+      if (refused) {
+        notes.push(`${run.slug} was not released. ${refused}.`)
+        continue
+      }
       // A pass that was interrupted decided it already, and only its record is missing.
       if (!run.laterDecisions?.some(({ point }) => point === 'release'))
         appendEvent(store, run.id, root, {

@@ -18,6 +18,7 @@ import type { RunState } from '../state/project.js'
 import { findRun, listRuns } from '../state/runs.js'
 import { appendEvent, readRepositoryState, writeRepositoryState } from '../state/store.js'
 import { takenByFactory } from './escalation.js'
+import { lastLook } from './last-look.js'
 import type { Notice } from './tell.js'
 import { cause, type Factory } from './work.js'
 
@@ -133,7 +134,10 @@ async function follow({ root, store, io, notes }: Place, grant: Policy, slug: st
   const run = findRun(store, root, slug)
   if (!run?.learned?.policy || run.learned.decision === 'keep' || run.nextTask?.url) return []
   try {
-    const { url, note } = await sendNextTask({ root, store }, slug, io.env, now, grant)
+    const { url, note } = await sendNextTask({ root, store }, slug, io.env, now, {
+      ...(grant.task ? { task: grant.task } : {}),
+      look: () => lastLook({ root, store }, grant, 'task'),
+    })
     if (note) notes.push(`${slug}: ${note}`)
     return [`The next task of ${slug} is ${url}.`]
   } catch (error) {

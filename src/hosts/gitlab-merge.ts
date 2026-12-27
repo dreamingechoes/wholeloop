@@ -1,4 +1,5 @@
 // Merging on GitLab (#646). The host names the rule that stops a merge request, so nothing is guessed.
+import { CliError, EXIT } from '../cli/errors.js'
 import type { CodeHost, MergeMethod, MergeStanding } from './types.js'
 
 interface Api {
@@ -55,6 +56,13 @@ export function gitlabMerge({
   return {
     mergeRules() {
       const project = api<Project>('')
+      // Somebody who can only look gets a project without its settings, which is not the same as none.
+      if (project.only_allow_merge_if_pipeline_succeeds === undefined)
+        throw new CliError(
+          'The rules of the project could not be read: GitLab does not show them to this account.',
+          EXIT.refused,
+          'sign in with an account that can merge, and try again.',
+        )
       const { merge_method: method = 'merge', squash_option: squash = 'default_off' } = project
       const plain: MergeMethod = method === 'ff' ? 'rebase' : 'merge'
       const methods: MergeMethod[] = [

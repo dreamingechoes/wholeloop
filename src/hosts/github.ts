@@ -370,6 +370,23 @@ interface CheckPage {
   check_runs: { status: string; conclusion: string | null; name: string }[]
 }
 const CHECK_OK = new Set(['success', 'neutral', 'skipped'])
+interface RunPage {
+  workflow_runs?: { status: string | null; name?: string | null }[]
+}
+
+/** The workflows that began and have not listed their checks yet, which the list of checks cannot say. */
+function startedRuns(read: () => RunPage[]): string[] {
+  try {
+    return read()
+      .flatMap((page) => page.workflow_runs ?? [])
+      .filter(({ status }) => status !== 'completed')
+      .map(({ name }) => name ?? 'a workflow')
+  } catch (error) {
+    // An account can see the checks of a commit and not the workflows. The checks still count then.
+    if (/HTTP 40[34]/.test(String((error as { stderr?: unknown })?.stderr ?? ''))) return []
+    throw error
+  }
+}
 
 function readDeployment(
   root: string,
@@ -389,14 +406,14 @@ function readDeployment(
     if (!target) return result('unknown')
     const { repo, hostname } = target
     const endpoint = `repos/${repo}/commits/${encodeURIComponent(commit)}`
-    const page = <T>(path: string): T[] => {
+    const page = <T>(path: string, from = endpoint): T[] => {
       const remaining = deadline - Date.now()
       if (remaining <= 0) throw new Error('Deployment wait reached its deadline')
       return JSON.parse(
         gh(
           root,
           env,
-          ['api', `${endpoint}/${path}`, '--hostname', hostname, '--paginate', '--slurp'],
+          ['api', `${from}/${path}`, '--hostname', hostname, '--paginate', '--slurp'],
           Math.min(8000, remaining),
         ),
       ) as T[]
@@ -408,6 +425,10 @@ function readDeployment(
       ...checks.filter(({ status }) => status !== 'completed').map(({ name }) => name),
     ]
     if (pending.length) return result('pending', pending)
+    const started = startedRuns(() =>
+      page<RunPage>(`actions/runs?head_sha=${commit}`, `repos/${repo}`),
+    )
+    if (started.length) return result('pending', started)
     const failed = [
       ...statuses
         .filter(({ state }) => state === 'failure' || state === 'error')

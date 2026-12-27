@@ -521,6 +521,8 @@ export const eventSchema = union(
   }),
   event('policy.reverting', { url: string, number: number, head: string }),
   event('policy.not-reverted', { reason: string }),
+  // Written before the host is asked, so that whoever comes after an interruption looks first (#705).
+  event('policy.revert-merging', { url: string, head: string }),
   event('policy.reverted', { commit: string }),
   event('policy.merge-over', { by: oneOf('pipeline', 'person') }),
   // The release that follows is recorded by pr.merged, which does not say who decided it (#647).

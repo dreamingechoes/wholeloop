@@ -1,10 +1,12 @@
 // The factory reads what the person granted, as it was then, and starts none of it.
+
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { chooseItems } from '../../src/factory/choose.js'
 import { storedPolicy } from '../../src/policy/policy.js'
 import { signalsPass } from '../../src/signals/pass.js'
+import { saveFactory } from '../../src/state/factory.js'
 import { reported, signalled } from './fixture.js'
 
 const MINUTE = 60_000
@@ -23,6 +25,7 @@ async function granted() {
     const notes: string[] = []
     const policy = storedPolicy(f.store, f.repo)
     if (!policy) throw new Error('no policy')
+    saveFactory(f.store, f.repo, { phase: 'running', started: new Date().toISOString() })
     await signalsPass(f.place, policy, f.env, f.time.now, notes)
     return notes
   }

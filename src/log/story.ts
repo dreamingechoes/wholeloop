@@ -486,6 +486,10 @@ const TELL: Tell = {
     text: `The merge could not be taken back: ${reason}`,
     matters: true,
   }),
+  'policy.revert-merging': ({ url, head }) => ({
+    text: `Asked for the merge that takes it back: ${url}, ${commitName(head)}`,
+    matters: true,
+  }),
   'policy.reverted': ({ commit }) => ({
     text: `The merge was taken back as ${commitName(commit)}`,
     matters: true,

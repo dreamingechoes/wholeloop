@@ -419,6 +419,7 @@ export const RUN_SETTINGS: readonly string[] = [
   'factory-fallback',
   'merge-method',
   'merge-wait',
+  'merge-watch',
   'expose-wait',
   'expose-interval',
   'policy-person',
@@ -862,6 +863,11 @@ export const SETTINGS = {
     help: 'the minutes that the pipeline of the default branch can take after a merge of the policy, before you are told',
     parse: wholeNumber('merge-wait', 1),
   },
+  'merge-watch': {
+    default: 60,
+    help: 'the minutes that a merge of the policy is still looked at after the checks of the default branch passed, because a host can list another one later, or 0',
+    parse: wholeNumber('merge-watch', 0),
+  },
   'expose-wait': {
     default: 24,
     help: 'the hours that each step of a rollout lasts at least when a policy takes them, which a grant keeps as they were',
@@ -1130,6 +1136,7 @@ export const SETTING_MOMENTS: readonly { title: string; keys: readonly SettingKe
       'factory-fallback',
       'merge-method',
       'merge-wait',
+      'merge-watch',
       'expose-wait',
       'expose-interval',
       'policy-person',

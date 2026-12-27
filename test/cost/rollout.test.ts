@@ -146,6 +146,7 @@ const DURING_ROLLOUT: { [T in RunEvent['type']]: StepKind | null } = {
   'policy.merge-checked': 'release',
   'policy.reverting': 'release',
   'policy.not-reverted': 'release',
+  'policy.revert-merging': 'release',
   'policy.reverted': 'release',
   'policy.merge-over': 'release',
   'policy.released': 'release',

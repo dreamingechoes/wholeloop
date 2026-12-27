@@ -5,6 +5,7 @@ import { CliError, EXIT } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { printJson } from '../cli/output.js'
 import type { Rehearsal, RehearsedSituation } from '../contracts/rehearsal.js'
+import { factoryPreference } from '../factory/settings.js'
 import type { MergeRules } from '../hosts/types.js'
 import { proposedPolicy } from '../policy/grant.js'
 import { lastTrial } from '../policy/isolation.js'
@@ -107,7 +108,8 @@ export async function rehearse(args: string[], io: Io, root: string, store: stri
   const points = reachOf(policy, root, store, io.env)
     .points.filter(({ delegated }) => delegated)
     .map(({ point }) => point as Point)
-  const grant: Grant = { policy, points }
+  const looksOnce = Number(factoryPreference(root, store, 'merge-watch')) === 0
+  const grant: Grant = { policy, points, looksOnce }
   const say = json ? () => {} : io.out
   say('An invented project, with your settings. Nothing of yours is changed.\n')
   const { situations, seconds } = await playAll(

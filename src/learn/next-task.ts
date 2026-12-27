@@ -7,11 +7,18 @@ import { printJson } from '../cli/output.js'
 import { cardNames } from '../factory/move.js'
 import { planFile } from '../plan/document.js'
 import { parseSpec } from '../plan/spec.js'
-import type { Policy } from '../policy/policy.js'
 import { record } from '../seen/record.js'
 import { seeTask } from '../seen/task.js'
 import { type ActionSeen, unusual } from '../seen/words.js'
-import { destinationOf, digestOf, PUBLIC, queueTask, sending } from '../signals/send.js'
+import {
+  type BySelf,
+  destinationOf,
+  digestOf,
+  PUBLIC,
+  queueTask,
+  requireLook,
+  sending,
+} from '../signals/send.js'
 import { ownTask, type Place } from '../signals/sources.js'
 import type { RunState } from '../state/project.js'
 import { findRun } from '../state/runs.js'
@@ -94,7 +101,7 @@ export async function sendNextTask(
   env: NodeJS.ProcessEnv,
   now: number,
   /** The policy that sends it, when no person does. */
-  grant?: Pick<Policy, 'task'>,
+  by?: BySelf,
 ): Promise<{ url: string; note: string | null; seen?: ActionSeen }> {
   const { root, store } = place
   return sending(place, `after ${slug}`, async () => {
@@ -106,9 +113,12 @@ export async function sendNextTask(
     const mark = before?.mark ?? randomBytes(8).toString('hex')
     const task = { mark, title: text.title, to: destination.name }
     if (!before?.mark) appendEvent(store, run.id, root, { type: 'learn.next-task', task })
+    const found = before?.mark
+      ? destination.find(mark, Math.min(now, Date.parse(before.at)) - HOUR)
+      : null
+    if (!found) requireLook(by)
     const url =
-      (before?.mark ? destination.find(mark, Math.min(now, Date.parse(before.at)) - HOUR) : null) ??
-      (await destination.create(text, { mark, name: `${run.id}:${sentBackBy(run)}` }))
+      found ?? (await destination.create(text, { mark, name: `${run.id}:${sentBackBy(run)}` }))
     // Kept before it moves to the queue, because a task that exists is never made twice.
     appendEvent(store, run.id, root, { type: 'learn.next-task', task: { ...task, url } })
     const note = await queueTask(
@@ -119,11 +129,16 @@ export async function sendNextTask(
         unbound: 'It is not in the queue.',
         failed: 'Move it there yourself.',
       },
+      by,
     )
     if (note)
       appendEvent(store, run.id, root, { type: 'learn.next-task', task: { ...task, url, note } })
     const card = note ? undefined : cardNames(root, store).queued
-    const seen = await seeTask({ root, store, env, grant }, { url, title: text.title, card }, false)
+    const seen = await seeTask(
+      { root, store, env, grant: by },
+      { url, title: text.title, card },
+      false,
+    )
     record({ root, store, run: run.id }, seen)
     return { url, note, seen }
   })

@@ -1,5 +1,6 @@
 // What the factory does with the sources of a grant in one pass. It reads only a command that the
 // person could see when they granted the policy, with the rules that it had then (#551).
+import { lastLook } from '../factory/last-look.js'
 import type { Policy } from '../policy/policy.js'
 import { sendDeserving } from './send.js'
 import {
@@ -19,7 +20,7 @@ export const grantedSources = (place: Place): NonNullable<Policy['signals']> =>
 
 export async function signalsPass(
   place: Place,
-  { signals = [], task }: Pick<Policy, 'signals' | 'task'>,
+  { id, signals = [], task }: Pick<Policy, 'id' | 'signals' | 'task'>,
   env: NodeJS.ProcessEnv,
   now: number,
   notes: string[],
@@ -48,7 +49,10 @@ export async function signalsPass(
         const problem = await readSource(place, source, env, now)
         if (problem) return note(problem)
         if (creates)
-          await sendDeserving(place, source, env, now, notes, { ...(task ? { task } : {}) })
+          await sendDeserving(place, source, env, now, notes, {
+            ...(task ? { task } : {}),
+            look: () => lastLook(place, { id }, 'task'),
+          })
       }),
     )
   } catch {

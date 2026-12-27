@@ -4,9 +4,12 @@ import { agreedLines } from '../plan/proposal.js'
 import { endpoint } from '../run/command.js'
 import { lastSeen, lostAnswer, notLookedAt, record } from '../seen/record.js'
 import { runCommand } from '../shared/process.js'
+import type { RunState } from '../state/project.js'
 import { findRun, listRuns } from '../state/runs.js'
 import { appendEvent, readRun, takeRepositoryTask } from '../state/store.js'
 import { onTracker } from './claims.js'
+import { takenByFactory } from './escalation.js'
+import { lastLook } from './last-look.js'
 import { cause, type Factory } from './work.js'
 
 /** How many times one comment may be sent. */
@@ -20,7 +23,8 @@ const sendsOf = (store: string, run: string) =>
     event.type === 'factory.commented' && event.state === 'attempted' ? [Date.parse(event.at)] : [],
   )
 
-async function send({ root, store, io, authorized }: Factory, slug: string) {
+async function send(factory: Factory, slug: string) {
+  const { root, store, io, authorized } = factory
   const run = findRun(store, root, slug)
   // A proposal is not an item of the tracker, so there is nothing to comment on.
   if (!run || !onTracker(run) || run.trackerComment === 'sent') return
@@ -34,6 +38,7 @@ async function send({ root, store, io, authorized }: Factory, slug: string) {
   // One that was lost before this grant is old news on the task by now.
   const again = comment.repeatable && (sends.at(-1) ?? 0) >= Date.parse(current.grantedAt)
   if (sends.length && !(again && sends.length < SENDS)) return
+  if (lastLook(factory, current, 'comment')) return
   const next = run.factoryStop?.next ?? run.headless?.stop?.next ?? 'Review the recorded run.'
   // Reserve the attempt before sending it, so that an interruption still counts.
   appendEvent(store, run.id, root, { type: 'factory.commented', state: 'attempted' })
@@ -92,13 +97,26 @@ function lostComment({ root, store }: Factory, id: string, since: string) {
   }
 }
 
-/** Send again each comment whose answer was lost, when its command can tell that it is there. */
+/** The work ended while the factory was stopped, so its comment was left for later (#705). */
+function leftComment(store: string, run: RunState, since: string): boolean {
+  if (run.trackerComment || !takenByFactory(run)) return false
+  if (!(run.factoryStop ?? run.headless?.stop) || run.updatedAt < since) return false
+  return readRun(store, run.id).some(
+    ({ type, at }) =>
+      (type === 'headless.stopped' || type === 'factory.stopped') &&
+      Date.parse(at) >= Date.parse(since),
+  )
+}
+
+/** Send what was left, and again each comment whose answer was lost when its command can tell that it is there. */
 export async function repeatComments(factory: Factory) {
   const { root, store, authorized, notes } = factory
   try {
     const { current, comment } = authorized()
     if (!current.comment || !comment) return
-    for (const { id, slug, trackerComment } of listRuns(store, { repo: root })) {
+    for (const run of listRuns(store, { repo: root })) {
+      const { id, slug, trackerComment } = run
+      if (leftComment(store, run, current.grantedAt)) await finishComment(factory, slug)
       if (!trackerComment || trackerComment === 'sent') continue
       if (comment.repeatable) await finishComment(factory, slug)
       lostComment(factory, id, current.grantedAt)

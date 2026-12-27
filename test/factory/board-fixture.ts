@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { expect } from 'vitest'
 import { run } from '../../src/cli/run.js'
 import { moveCards } from '../../src/factory/move.js'
+import { saveFactory } from '../../src/state/factory.js'
 import { findRun } from '../../src/state/runs.js'
 import { appendEvent, writeUserConfig } from '../../src/state/store.js'
 import { isolatedClientEnv, memoryIo } from '../helpers/io.js'
@@ -78,10 +79,11 @@ export async function recorded(settings: Record<string, string> = { 'queue-state
     const code = await run(args, own)
     return { code, out: [...own.stdout, ...own.stderr].join('\n') }
   }
+  saveFactory(store, root, { phase: 'running', started: '2027-01-05T08:00:00.000Z' })
   type Event = Parameters<typeof appendEvent>[3]
   const add = (slug: string, event: object) => appendEvent(store, slug, root, event as Event)
   return {
-    ...{ add, board, notes, root, store, wl },
+    ...{ add, board, io, notes, root, store, wl, project: root },
     run: (slug: string) => findRun(store, root, slug),
     take: (slug: string, more: object = {}) =>
       add(slug, {
@@ -92,6 +94,9 @@ export async function recorded(settings: Record<string, string> = { 'queue-state
     stop: (slug: string, reason = 'person') =>
       add(slug, { type: 'headless.stopped', stop: { reason, message: 'Why?', next: 'Say.' } }),
     move: (slug?: string) => moveCards({ root, store, io, notes }, slug),
+    /** The factory that moves them is at work, or somebody stopped it. */
+    phase: (phase: 'running' | 'stopped') =>
+      saveFactory(store, root, { phase, started: '2027-01-05T08:00:00.000Z' }),
     card: (slug: string) => findRun(store, root, slug)?.card,
     async grant(command = board.command) {
       await wl('config', 'bind', 'tasks.move', 'command', command, '--user')

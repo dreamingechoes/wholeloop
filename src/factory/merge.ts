@@ -19,7 +19,7 @@ import {
   mergesAlone,
   mergesToday,
 } from '../policy/later.js'
-import { activePolicy, type Policy, policyForRun } from '../policy/policy.js'
+import { type Policy, policyForRun } from '../policy/policy.js'
 import { feedbackFor, readPrStatus } from '../pr/status.js'
 import { pullRequestStop, SETTLES_MS } from '../run/pull-request.js'
 import { lostAnswer, onHost, record } from '../seen/record.js'
@@ -29,7 +29,9 @@ import type { RunState } from '../state/project.js'
 import { findRun, listRuns } from '../state/runs.js'
 import { appendEvent, readRun } from '../state/store.js'
 import { openRuns, standing } from './escalation.js'
+import { lastLook } from './last-look.js'
 import type { Pulls } from './pulls.js'
+import { unsettledChecks } from './settled.js'
 import { taskNow } from './task-now.js'
 import { cause, type Factory } from './work.js'
 
@@ -73,8 +75,32 @@ export const mergeComment = ({ id, evidence }: LaterDecision, branch: string) =>
     'No person read this change before its merge.',
   ].join('\n')
 
-/** Records a merge that the host confirms. Returns false while it does not say the commit. */
-export function recordMerge({ root, store, io, usage, notes }: Place, run: RunState): boolean {
+/** Tells a merge in its pull request. One that was interrupted can have told it already. */
+function tellMerge(place: Place, run: RunState, url: string, branch: string, again: boolean) {
+  const { root, io, notes } = place
+  const decision = run.laterDecisions?.find(({ point }) => point === 'merge')
+  if (!decision) return
+  const host = hostFor(root, io.env, url)
+  const text = mergeComment(decision, branch)
+  try {
+    const [first = text] = text.split('\n')
+    if (again && host.reviewComments(host.reviewPull(url)).some(({ body }) => body.includes(first)))
+      return
+    const refused = lastLook(place, undefined, 'merge comment')
+    if (refused) notes.push(`${run.slug}: the merge was not told in ${url}. ${refused}.`)
+    else host.comment(url, { text })
+  } catch (error) {
+    // Without knowing whether it is there, it is not written again.
+    notes.push(`${run.slug}: the merge was not told in ${url}: ${hostWords(error)}`)
+  }
+}
+
+/**
+ * Records a merge that the host confirms. Returns false while it does not say the commit. `again` is one
+ * that an earlier pass asked for.
+ */
+export function recordMerge(place: Place, run: RunState, again = false): boolean {
+  const { root, store, io, usage, notes } = place
   const { policyMerge: merge, pr } = run
   if (!merge || !pr) return false
   const host = hostFor(root, io.env, pr.url)
@@ -97,14 +123,8 @@ export function recordMerge({ root, store, io, usage, notes }: Place, run: RunSt
     )
     return true
   }
-  const decision = run.laterDecisions?.find(({ point }) => point === 'merge')
-  // Before the record, because the next pass would not come back for it. Twice is better than never.
-  if (decision)
-    try {
-      host.comment(pr.url, { text: mergeComment(decision, merge.branch) })
-    } catch (error) {
-      notes.push(`${run.slug}: the merge was not told in ${pr.url}: ${hostWords(error)}`)
-    }
+  // Before the record, because the next pass would not come back for it.
+  tellMerge(place, run, pr.url, merge.branch, again)
   fetchBranch(root, merge.branch)
   const commit = view.mergeCommit.oid
   // A queue can merge others in between, so the parent says more than what was read before.
@@ -208,6 +228,10 @@ export function judge(
   // A queue checks the result of the merge by itself, so nothing has to be brought in before.
   if (!rules.queue && (place.gate === 'behind' || !contains(root, base, commit)))
     return { is: 'behind' }
+  const early = unsettledChecks(context, host, rules, {
+    ...{ url: pr.url, head: commit, checks: counting },
+  })
+  if (early) return { is: 'waits', why: early }
   const passed = counting.filter(({ bucket }) => bucket === 'pass').map(({ name }) => name)
   return {
     is: 'ready',
@@ -254,9 +278,11 @@ function perform(
   const host = hostFor(root, io.env, pr.url)
   const rules = host.mergeRules(branch)
   const method = mergeMethodFor(root, store, rules)
-  // The person can take the grant away while the host was answering.
-  const current = activePolicy(store, root)
-  if (current.id !== grant.id || !mergesAlone(current, root, store)) return null
+  const refused = lastLook(place, grant, 'merge')
+  if (refused) {
+    place.notes.push(`${slug} was not merged. ${refused}.`)
+    return null
+  }
   appendEvent(store, run.id, root, {
     type: 'policy.merging',
     ...{ url: pr.url, number: pr.number, branch, head, base, method, policy },
@@ -298,7 +324,7 @@ export function settleMerges(place: Place): { waiting: boolean; stopped: RunStat
     const merge = run.policyMerge
     if (!unsettled(merge) || run.merge || run.phase === 'dropped') continue
     try {
-      if (recordMerge(place, run)) continue
+      if (recordMerge(place, run, true)) continue
       const { state, queued, head } = hostFor(root, io.env, merge.url).mergeStanding(merge.url)
       if (state === 'OPEN' && queued && head === merge.head) {
         found.waiting = true
