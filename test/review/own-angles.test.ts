@@ -56,7 +56,7 @@ describe('the file of an angle', () => {
   })
 
   it('reads every example of the guide', () => {
-    const guide = readFileSync('docs/extending.md', 'utf8')
+    const guide = readFileSync('docs/extending/angle.md', 'utf8')
     const texts = [...guide.matchAll(/```markdown\n(---\nname: [\s\S]*?)```/g)].map(
       ([, text]) => text ?? '',
     )

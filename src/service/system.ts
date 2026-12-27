@@ -45,7 +45,7 @@ export function servicesOf(system: System, env: NodeJS.ProcessEnv, cwd: string):
     throw new CliError(
       `This system has no ${program}, which starts the services of a person.`,
       EXIT.refused,
-      'keep wl factory --watch --stay alive with another tool, as docs/autonomy.md shows.',
+      'keep wl factory --watch --stay alive with another tool, as docs/guides/factory.md shows.',
     )
 
   if (system === 'launchd') {

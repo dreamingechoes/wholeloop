@@ -1,9 +1,13 @@
 // Build the command reference from the CLI's actual help and keep the two interface blocks and
 // local documentation links checkable without a documentation-site dependency.
 import { execFileSync } from 'node:child_process'
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { anchorOf, documentPages, missingPages, pageDocument, pageProblems } from './pages.mjs'
+
+const COMMANDS = 'docs/reference/commands.md'
+const INTERFACES = 'docs/extending/interfaces.md'
 
 export function commandDocument(commands, moments) {
   return [
@@ -37,7 +41,7 @@ function block(text, name, language, content) {
   const end = `<!-- end: ${name} -->`
   const a = text.indexOf(start)
   const b = text.indexOf(end, a + start.length)
-  if (a < 0 || b < 0) throw new Error(`Missing generated ${name} block in docs/extending.md`)
+  if (a < 0 || b < 0) throw new Error(`Missing generated ${name} block in ${INTERFACES}`)
   return `${text.slice(0, a)}${start}\n\n\`\`\`${language}\n${content.trimEnd()}\n\`\`\`\n\n${text.slice(b)}`
 }
 
@@ -63,12 +67,7 @@ function anchors(text) {
   for (const line of proseLines(text)) {
     const title = /^ {0,3}#{1,6}\s+(.+?)\s*#*\s*$/.exec(line)?.[1]
     if (!title) continue
-    const slug = title
-      .toLowerCase()
-      .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-      .replace(/<[^>]+>/g, '')
-      .replace(/[^\p{L}\p{N}\p{M}\s_-]/gu, '')
-      .replace(/\s+/g, '-')
+    const slug = anchorOf(title)
     let name = slug
     for (let count = 1; names.has(name); count++) name = `${slug}-${count}`
     names.add(name)
@@ -106,12 +105,11 @@ export function brokenLinks(root, file, text) {
   return result
 }
 
+/** What has links to the pages, and the pages. */
 function documents(root) {
   return [
-    'README.md',
-    ...readdirSync(join(root, 'docs'), { recursive: true })
-      .filter((file) => file.endsWith('.md'))
-      .map((file) => join('docs', file)),
+    ...['README.md', 'adapters/README.md'].filter((file) => existsSync(join(root, file))),
+    ...documentPages(root),
   ]
 }
 
@@ -121,7 +119,7 @@ const read = (root, path) => readFileSync(join(root, path), 'utf8')
 export function undocumentedSettings(root, keys) {
   const named = new Set(
     documents(root)
-      .filter((file) => file !== join('docs', 'commands.md'))
+      .filter((file) => file !== COMMANDS)
       .flatMap((file) => proseLines(read(root, file)))
       .flatMap((line) => line.match(/`[^`]+`/g) ?? [])
       .flatMap((code) => code.split(/[^\w.-]+/)),
@@ -133,10 +131,9 @@ export function undocumentedSettings(root, keys) {
 
 export function documentationProblems(root, commands, moments) {
   const problems = []
-  const actual = read(root, 'docs/commands.md')
-  if (actual !== commandDocument(commands, moments))
-    problems.push('docs/commands.md is stale; run npm run docs.')
-  const extension = read(root, 'docs/extending.md')
+  const expected = pageDocument(root, COMMANDS, commandDocument(commands, moments))
+  if (read(root, COMMANDS) !== expected) problems.push(`${COMMANDS} is stale; run npm run docs.`)
+  const extension = read(root, INTERFACES)
   if (
     extension !==
     extensionDocument(
@@ -145,9 +142,14 @@ export function documentationProblems(root, commands, moments) {
       read(root, 'schemas/recipe@1.json'),
     )
   )
-    problems.push('docs/extending.md interfaces are stale; run npm run docs.')
+    problems.push(`${INTERFACES} is stale; run npm run docs.`)
   return [
     ...problems,
+    ...pageProblems(root, [COMMANDS, INTERFACES]),
+    ...missingPages(
+      root,
+      ['src', 'adapters', 'skills', 'guides'].filter((folder) => existsSync(join(root, folder))),
+    ),
     ...documents(root).flatMap((file) => brokenLinks(root, file, read(root, file))),
   ]
 }
@@ -189,14 +191,13 @@ function cliCommands(root) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const root = fileURLToPath(new URL('..', import.meta.url))
-  const extension = read(root, 'docs/extending.md')
-  writeFileSync(join(root, 'docs/commands.md'), commandDocument(...cliCommands(root)))
-  writeFileSync(
-    join(root, 'docs/extending.md'),
-    extensionDocument(
-      extension,
-      read(root, 'src/install/adapter.ts'),
-      read(root, 'schemas/recipe@1.json'),
-    ),
+  const interfaces = extensionDocument(
+    read(root, INTERFACES),
+    read(root, 'src/install/adapter.ts'),
+    read(root, 'schemas/recipe@1.json'),
   )
+  writeFileSync(join(root, COMMANDS), commandDocument(...cliCommands(root)))
+  writeFileSync(join(root, INTERFACES), interfaces)
+  for (const path of documentPages(root))
+    writeFileSync(join(root, path), pageDocument(root, path, read(root, path)))
 }

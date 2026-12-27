@@ -1,0 +1,80 @@
+# Add a source of research
+
+Let a research ask a place that is neither the repository nor the web.
+
+## Bind it
+
+A [research](../steps/research.md#researching-a-question) reads the repository and the web. Bind any other place
+where answers are, once, with what it is for:
+
+```sh
+wl config bind research.decisions tool documents.search --about "Product decisions and meeting notes"
+wl config bind research.support person "Ask the support team" --about "What customers complain about"
+wl config bind research.usage command "node bin/usage.mjs" --about "Weekly use of each feature"
+```
+
+Confluence and Notion have [a recipe](recipe.md#every-part-of-the-work).
+
+`--about` is what the agent reads to choose where to look, so say what the place knows. Add `--user`
+for a place that only you use. The agent writes each query, so the binding takes no arguments.
+
+- **A tool** is called by the client, with its own sign-in and permissions.
+- **A person** is asked by the agent, as one of its questions.
+- **A command** is run by `wl`, which puts the query in `WHOLELOOP_RESEARCH_QUERY`. The query never
+  becomes part of the command, so nothing in it can run.
+
+This command answers from a file that a report writes each week:
+
+```js
+#!/usr/bin/env node
+// Prints the features whose name matches the query, with how many people used them this week.
+import { readFileSync } from 'node:fs'
+
+const words = (process.env.WHOLELOOP_RESEARCH_QUERY ?? '').toLowerCase().split(/\W+/).filter(Boolean)
+const { week, features } = JSON.parse(readFileSync('reports/usage.json', 'utf8'))
+const found = features.filter(({ name }) => words.some((word) => name.toLowerCase().includes(word)))
+console.log(`Week of ${week}`)
+for (const { name, people } of found) console.log(`${name}: ${people} people`)
+if (!found.length) console.log('No feature has a name like that.')
+```
+
+Print only what helps to answer, because the research pays for every line that it reads. `wl` keeps the
+first 20,000 characters and records none of them. When the command fails, it only says how it ended,
+since the output can hold what the place answered. A failure never stops the research: it goes to
+Unknowns.
+
+## A tool in a turn that `wl` starts
+
+Your own session reaches every tool that you connected. A turn that `wl` starts gets none of them, or exactly the one that
+you bound:
+
+```console
+$ wl doctor opencode
+✓ tool documents.search  a turn of wl can use its server, and no other tool.
+✗ tool numbers.query     numbers asks somebody to sign in, and nobody can in a turn of wl. Sign in once in OpenCode, then try again.
+```
+
+- **The connection stays with the client.** `wl` names a server that you already configured. It never reads, copies or
+  stores a key, and it changes no file of the client.
+- **Everything else is refused**, also another tool of the same server and one that your own settings allow.
+- **It is asked first.** Before a turn, the client starts its connections and says how they are, without calling a model.
+  `wl` tells apart a server that is not declared, one that fails, one that asks somebody to sign in and a tool that the
+  server does not have.
+
+| Client | How a turn is limited | What cannot be reached |
+| --- | --- | --- |
+| Claude Code | It gets the file that declares the server, one allowed tool and none of your settings | Connectors of your account, and servers declared for one project only outside `.mcp.json` |
+| Codex | The server offers one tool, and every other server, app and plugin is off | Servers with a dot in the name of any of them, and the ones of an app or a plugin |
+| OpenCode | Everything is denied except that tool | Nothing more. It does not list its tools, so a wrong name shows in the turn |
+
+`npm run measure:tool` repeats this with the clients that you have, a local server and a stand-in for the model, so it
+needs no account.
+
+`wl discover finish` compares the findings with the records of the client. A client module gives them
+with `toolsUsed`. Without it, the brief says that its sources were not checked.
+
+<!-- navigation: npm run docs writes it -->
+
+---
+
+[← Tell the person about a run](notifications.md) · [All the pages](../README.md) · [Write an angle →](angle.md)

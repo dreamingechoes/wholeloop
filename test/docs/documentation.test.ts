@@ -8,6 +8,7 @@ import {
   documentationProblems,
   extensionDocument,
 } from '../../scripts/documentation.mjs'
+import { INDEX, pageDocument } from '../../scripts/pages.mjs'
 import { COMMANDS, MOMENTS } from '../../src/cli/commands.js'
 import { tempDir } from '../helpers/temp.js'
 
@@ -18,7 +19,7 @@ it('keeps the published documentation and every local link current', () => {
 
 it('reports stale commands and interfaces and missing relative anchors', () => {
   const root = tempDir()
-  for (const dir of ['docs', 'schemas', 'src/install'])
+  for (const dir of ['docs/reference', 'docs/extending', 'schemas', 'src/install'])
     mkdirSync(join(root, dir), { recursive: true })
   const commands = { sample: { summary: 'A sample command', usage: ['wl sample'] } }
   const moments = [{ title: 'Try it', commands: ['sample'] }]
@@ -28,26 +29,33 @@ it('reports stale commands and interfaces and missing relative anchors', () => {
   const recipe = '{"type":"object"}\n'
   writeFileSync(join(root, 'src/install/adapter.ts'), adapter)
   writeFileSync(join(root, 'schemas/recipe@1.json'), recipe)
-  writeFileSync(join(root, 'docs/commands.md'), commandDocument(commands, moments))
-  writeFileSync(join(root, 'docs/extending.md'), extensionDocument(template, adapter, recipe))
-  writeFileSync(join(root, 'docs/philosophy.md'), '# Glossary\n\n## Run\n\n## Run\n')
+  writeFileSync(
+    join(root, INDEX),
+    '# Pages\n\n## Every page\n\n- [Concepts](concepts.md)\n- [Commands](reference/commands.md)\n- [Interfaces](extending/interfaces.md)\n',
+  )
+  const page = (path: string, text: string) =>
+    writeFileSync(join(root, path), pageDocument(root, path, text))
+  page('docs/reference/commands.md', commandDocument(commands, moments))
+  page('docs/extending/interfaces.md', extensionDocument(template, adapter, recipe))
+  page('docs/concepts.md', '# Glossary\n\n## Run\n\n## Run\n')
   const readme =
-    '[Run](docs/philosophy.md#run)\n[Duplicate](docs/philosophy.md#run-1)\n```md\n[Example](missing.md)\n```\n'
+    '[Run](docs/concepts.md#run)\n[Duplicate](docs/concepts.md#run-1)\n```md\n[Example](missing.md)\n```\n'
   writeFileSync(join(root, 'README.md'), readme)
   expect(documentationProblems(root, commands, moments)).toEqual([])
-  expect(
-    brokenLinks(root, 'README.md', '[X](docs/philosophy.md#missing)\n[Y](missing.md)'),
-  ).toEqual(['README.md: docs/philosophy.md#missing', 'README.md: missing.md'])
+  expect(brokenLinks(root, 'README.md', '[X](docs/concepts.md#missing)\n[Y](missing.md)')).toEqual([
+    'README.md: docs/concepts.md#missing',
+    'README.md: missing.md',
+  ])
   writeFileSync(join(root, 'src/install/adapter.ts'), `${adapter}export interface New {}\n`)
   expect(documentationProblems(root, commands, moments)).toEqual([
-    'docs/extending.md interfaces are stale; run npm run docs.',
+    'docs/extending/interfaces.md is stale; run npm run docs.',
   ])
   writeFileSync(join(root, 'src/install/adapter.ts'), adapter)
   writeFileSync(join(root, 'schemas/recipe@1.json'), '{"type":"string"}\n')
   expect(documentationProblems(root, commands, moments)).toEqual([
-    'docs/extending.md interfaces are stale; run npm run docs.',
+    'docs/extending/interfaces.md is stale; run npm run docs.',
   ])
-  writeFileSync(join(root, 'README.md'), `${readme}[Unknown](docs/philosophy.md#missing)\n`)
+  writeFileSync(join(root, 'README.md'), `${readme}[Unknown](docs/concepts.md#missing)\n`)
   expect(
     documentationProblems(
       root,
@@ -55,8 +63,8 @@ it('reports stale commands and interfaces and missing relative anchors', () => {
       [{ title: 'Try it', commands: ['sample', 'another'] }],
     ),
   ).toEqual([
-    'docs/commands.md is stale; run npm run docs.',
-    'docs/extending.md interfaces are stale; run npm run docs.',
-    'README.md: docs/philosophy.md#missing',
+    'docs/reference/commands.md is stale; run npm run docs.',
+    'docs/extending/interfaces.md is stale; run npm run docs.',
+    'README.md: docs/concepts.md#missing',
   ])
 })

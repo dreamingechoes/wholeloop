@@ -10,7 +10,7 @@ checks, and open a pull request. The `wl` command runs checks, records results a
 exactly what passed. The skills work with Claude Code, Codex and OpenCode.
 
 The full loop also covers discovery, framing, release and learning from the outcome. Every
-phase can be used on its own. See the [philosophy and concepts](docs/philosophy.md) for the design.
+phase can be used on its own. See the [concepts](docs/concepts.md) for the design.
 
 ## See it work
 
@@ -73,16 +73,16 @@ currently requires GitHub.
 
 In the project where you work, open your client and invoke its plan skill with an idea:
 `/wl-plan Collapse repeated spaces in titles` in Claude Code, `$wl-plan …` in Codex or
-`@wl-plan …` in OpenCode. The agent prepares a [spec](docs/philosophy.md#spec)
+`@wl-plan …` in OpenCode. The agent prepares a [spec](docs/concepts.md#spec)
 with acceptance criteria. Read it and approve it when it expresses the change you want.
 
-Follow the build command the plan prints. The agent implements the change in its own [worktree](docs/philosophy.md#worktree),
+Follow the build command the plan prints. The agent implements the change in its own [worktree](docs/concepts.md#worktree),
 runs the project's checks, and asks for approval where your settings require it. A passing
 check records the exact tree that can be committed. Once the draft pull request opens, review
 it with the review skill in a fresh session and decide when to merge.
 
 For fixes and features, at least one new test must fail without the change. The
-[`test-sensitivity`](docs/loop.md#settings) setting relaxes or skips that trial.
+[`test-sensitivity`](docs/reference/settings.md#every-setting) setting relaxes or skips that trial.
 
 When the repository sets `app-start`, a criterion can be checked by app command: `wl` starts the
 change on a local port, runs the command against it with `WHOLELOOP_APP_URL`, and stops it. A
@@ -95,30 +95,30 @@ reopen a bounded follow-up under your approvals or policy, and stops for questio
 
 `wl review run <target>` reviews a change from several angles at the same time, each with its own question and, when you
 choose it, its own client and model. A second reviewer tries to refute what they find, and `wl` counts the score.
-With `review-minimum`, a build is [held back until every angle reaches it](docs/loop.md#hold-a-build-back-until-its-review-is-good-enough).
+With `review-minimum`, a build is [held back until every angle reaches it](docs/steps/review.md#hold-a-build-back-until-its-review-is-good-enough).
 
-No step needs the ones before it. A research can end in its brief, `wl pr start <branch>` [proposes a branch that you wrote](docs/loop.md#proposing-a-branch-that-you-wrote),
-and `wl learn start` [measures a change that shipped without `wl`](docs/loop.md#measuring-a-change-that-was-not-built-with-wl).
+No step needs the ones before it. A research can end in its brief, `wl pr start <branch>` [proposes a branch that you wrote](docs/steps/pull-request.md#proposing-a-branch-that-you-wrote),
+and `wl learn start` [measures a change that shipped without `wl`](docs/steps/learn.md#measuring-a-change-that-was-not-built-with-wl).
 
-Before you let `wl` decide alone, `wl policy rehearse` [tries the grant in an invented project](docs/autonomy.md#try-a-grant-before-giving-it) with your settings: a task that is closed halfway, a computer that stops during a merge, a flag that somebody else moved.
+Before you let `wl` decide alone, `wl policy rehearse` [tries the grant in an invented project](docs/guides/policy.md#try-a-grant-before-giving-it) with your settings: a task that is closed halfway, a computer that stops during a merge, a flag that somebody else moved.
 
-When one change is not enough, `wl goal start` agrees [a result with its number](docs/loop.md#working-towards-a-goal), such as a page under 200 KB, and `wl` measures how far it is.
+When one change is not enough, `wl goal start` agrees [a result with its number](docs/guides/goals.md#agree-a-goal), such as a page under 200 KB, and `wl` measures how far it is.
 
 The [getting started guide](docs/getting-started.md#your-first-change) walks through every step.
 Run `wl status` to see what needs you, `wl log` to see what happened since you last looked, or `wl next` for the next step.
 On its own, `wl` prints what waits for you and the next command.
 
 `wl view` in a terminal, `/wl-view` in Claude Code, `$wl-view` in Codex or `@wl-view` in OpenCode opens all of it in your browser: what needs you in every project, how each change goes, and whether the
-released ones helped. It is one file on your machine, which [reads the records and sends nothing](docs/loop.md#seeing-all-the-work-in-a-page).
+released ones helped. It is one file on your machine, which [reads the records and sends nothing](docs/guides/follow-the-work.md#seeing-all-the-work-in-a-page).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/view-dark.png">
   <img src="docs/images/view.png" alt="The page of wl view with invented projects: on the left, four pieces of work that need the person, and on the right one of them, with its question, its five phases and its numbers before and after">
 </picture>
 
-`wl view <slug> --to proof.html` writes [the proof of one change](docs/loop.md#sending-the-proof-of-a-change) for somebody who does not have your records: what was asked, how each criterion is proven, what the review said and who decided each step.
+`wl view <slug> --to proof.html` writes [the proof of one change](docs/guides/proof.md#write-it) for somebody who does not have your records: what was asked, how each criterion is proven, what the review said and who decided each step.
 Only what fails without the change is called proven, and the paths, names and addresses of your machine stay out.
-Whoever receives it runs `wl view --verify proof.html` in their own clone to see whether [it speaks of the files that they have](docs/loop.md#checking-a-proof-that-you-received).
+Whoever receives it runs `wl view --verify proof.html` in their own clone to see whether [it speaks of the files that they have](docs/guides/proof.md#checking-a-proof-that-you-received).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/proof-dark.png">
@@ -129,12 +129,10 @@ In your own terminal, `wl` uses colour, lines of its width, and a line that says
 
 ## Documentation
 
-- [Getting started](docs/getting-started.md) — installation, client permissions and a first change.
-- [Philosophy and concepts](docs/philosophy.md) — principles and glossary.
-- [The loop](docs/loop.md) — each phase, approvals, checks, release and learning, with settings.
-- [Autonomy](docs/autonomy.md) — policies, endpoints, answering stops and queued work.
-- [Extending](docs/extending.md) — client adapters, recipes and repository steps.
-- [Command reference](docs/commands.md) — every command and usage form, generated from the CLI.
+- [Getting started](docs/getting-started.md): install it, prepare a project and make a first change.
+- [Every page](docs/README.md): the steps, a guide for each task, the reference and how to extend it.
+- [Concepts](docs/concepts.md): the principles, and what each word means here.
+- [Commands](docs/reference/commands.md) and [settings](docs/reference/settings.md): what each one takes.
 
 ## Status and development
 

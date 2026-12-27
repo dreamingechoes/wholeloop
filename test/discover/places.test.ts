@@ -373,7 +373,7 @@ it.each([
 
 it('runs the example of the extension guide', async () => {
   const f = await project()
-  const guide = readFileSync('docs/extending.md', 'utf8')
+  const guide = readFileSync('docs/extending/research-source.md', 'utf8')
   const [, code = ''] = /```js\n(#![^\n]+\n\/\/ Prints the features[\s\S]+?)```/.exec(guide) ?? []
   const root = join(dirname(f.file), '..', '..', '..')
   mkdirSync(join(root, 'reports'))

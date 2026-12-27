@@ -12,15 +12,13 @@ import { committedBuild, SLUG, SPEC } from '../helpers/flow.js'
 import { isolatedClientEnv, memoryIo } from '../helpers/io.js'
 import { tempDir, tempRepo } from '../helpers/temp.js'
 
-const whole = readFileSync(new URL('../../docs/extending.md', import.meta.url), 'utf8')
-// Its examples are taken by their order from here, so one in an earlier section moves none of them.
-const guide = whole.slice(whole.indexOf('\n## A metrics recipe\n'))
-const example = (language: string, index = 0) => {
-  const snippets = [
-    ...guide.matchAll(new RegExp(`^\x60\x60\x60${language}\\n([\\s\\S]*?)^\x60\x60\x60$`, 'gm')),
-  ]
-  const code = snippets[index]?.[1]
-  if (!code) throw new Error(`The guide is missing its ${language} example.`)
+/** The first example of a page in one language. */
+const example = (page: string, language: string) => {
+  const guide = readFileSync(new URL(`../../docs/extending/${page}.md`, import.meta.url), 'utf8')
+  const code = new RegExp(`^\x60\x60\x60${language}\\n([\\s\\S]*?)^\x60\x60\x60$`, 'm').exec(
+    guide,
+  )?.[1]
+  if (!code) throw new Error(`${page} is missing its ${language} example.`)
   return code
 }
 
@@ -44,7 +42,9 @@ function fixture(files: Record<string, string> = {}) {
 }
 
 it('loads and applies the guide recipe from the fixture repository', async () => {
-  const f = fixture({ '.wholeloop/recipes/example-metrics/recipe.json': example('json') })
+  const f = fixture({
+    '.wholeloop/recipes/example-metrics/recipe.json': example('metrics-and-flags', 'json'),
+  })
   writeFileSync(join(f.bin, 'example-metrics'), '#!/bin/sh\nprintf "7\\n"\n', { mode: 0o755 })
   const detected = await f.invoke(['config', 'detect', '--json'])
   expect(detected.code, detected.err).toBe(0)
@@ -66,7 +66,7 @@ it('loads and applies the guide recipe from the fixture repository', async () =>
 it('declares, installs and checks the guide module without a client binary', async () => {
   const f = fixture()
   const file = join(f.home, 'example-client.mjs')
-  writeFileSync(file, example('js'))
+  writeFileSync(file, example('client', 'js'))
   const configured = await f.invoke(['config', 'set', 'client.example-client', file, '--json'])
   expect(configured.code, configured.err).toBe(0)
   expect(JSON.parse(configured.out).settings).toContainEqual(
@@ -76,7 +76,7 @@ it('declares, installs and checks the guide module without a client binary', asy
   const installed = await f.invoke(['install', 'example-client', '--scope', 'project'])
   expect(installed.code, installed.err).toBe(0)
   mkdirSync(join(f.repo, '.example-client'), { recursive: true })
-  writeFileSync(join(f.repo, '.example-client', 'settings.json'), example('json', 1))
+  writeFileSync(join(f.repo, '.example-client', 'settings.json'), example('client', 'json'))
   const doctor = await f.invoke(['doctor', 'example-client', '--json'], {
     EXAMPLE_CLIENT_SESSION_ID: 'fixture-session',
   })
@@ -114,7 +114,7 @@ it.each([
 ] as const)('reports a failing module check: %s', async (name, before, after) => {
   const f = fixture()
   const file = join(f.home, 'example-client.mjs')
-  writeFileSync(file, example('js').replace(before, after))
+  writeFileSync(file, example('client', 'js').replace(before, after))
   expect((await f.invoke(['config', 'set', 'client.example-client', file])).code).toBe(0)
   const doctor = await f.invoke(['doctor', 'example-client', '--json'])
   expect(doctor.code, doctor.err).toBe(1)
@@ -163,7 +163,7 @@ it('records the guide repository skill draft with its own evidence label', async
 `
   const f = await committedBuild({
     spec,
-    files: { '.agents/skills/reader-notes/SKILL.md': example('md') },
+    files: { '.agents/skills/reader-notes/SKILL.md': example('project-tools', 'md') },
   })
   const invoke = async (args: string[], extra: NodeJS.ProcessEnv = {}) => {
     const io = f.io(extra)

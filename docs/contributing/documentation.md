@@ -1,0 +1,189 @@
+# Write documentation
+
+How these pages are written, so that a new one reads like the rest.
+
+<!-- contents: npm run docs writes them -->
+- [Where a page goes](#where-a-page-goes)
+- [How to write it](#how-to-write-it)
+- [Examples](#examples)
+- [A list, a table or a diagram](#a-list-a-table-or-a-diagram)
+- [A step](#a-step)
+- [A guide](#a-guide)
+- [A reference](#a-reference)
+<!-- end of the contents -->
+
+## Where a page goes
+
+| It answers | Folder | Example |
+| --- | --- | --- |
+| What a step does, and how to use it | `steps/` | [Plan a change](../steps/plan.md) |
+| How to get one thing done | `guides/` | [Take tasks from a tracker](../guides/queue.md) |
+| What exactly something takes, prints or decides | `reference/` | [Settings](../reference/settings.md) |
+| How to connect or add something | `extending/` | [Write a recipe](../extending/recipe.md) |
+
+A rule that nobody needs in order to use a step goes to the reference. One that is only true inside the
+code goes to a comment there.
+
+Add the page to [the index](../README.md), under **Every page**, with one line. Its place there is its
+place in the order of reading. Then run:
+
+```sh
+npm run docs
+```
+
+It writes the links at the end of each page, the contents of the long ones and the generated reference.
+
+## How to write it
+
+- **Start with what the reader gets.** The first line says it, before any detail.
+- **Write to one person**, as "you", in the present, with short sentences and common words.
+- **Say one thing in each paragraph.** When it holds several rules, it is a list or a table.
+- **Name things as [the concepts](../concepts.md) do**, and always in the same way.
+- **Say what happens when it goes wrong**, with the message that appears and what to do.
+- **Link instead of repeating.** A rule that is written twice is soon two rules.
+
+The gate looks at what can be counted:
+
+| What | Limit |
+| --- | --- |
+| A page, without what `npm run docs` writes in it | 300 lines |
+| A paragraph, or an item of a list. Tables and code do not count | 80 words |
+| A page that is not in the index | None |
+| A link or an anchor that does not exist | None |
+
+## Examples
+
+- **Run every example of a terminal** before you write it, and copy what it printed. Shorten a path or an
+  id with `…`, and leave out what does not matter here.
+- **Show the command and its answer together**, in a block of `text` where the command starts with `$`.
+  A block that somebody copies is `sh`, and has only commands.
+- **Say which client an example is from**, and that the words of a model change from one time to another.
+- **Invent the project.** Use a list of tasks, a shop or a newsletter. Never use a real person, company or address.
+
+## A list, a table or a diagram
+
+| Use | When |
+| --- | --- |
+| Numbered steps | The order matters |
+| A list | The parts have no order, and each one needs a sentence |
+| A table | Every row answers the same questions |
+| A diagram | The reader has to see what goes back, waits or splits |
+
+Diagrams are written in Mermaid, inside the page. Each one shows one idea, with a dozen boxes at most. The
+same shape always means the same:
+
+| Shape | Meaning |
+| --- | --- |
+| Rounded box | A model works |
+| Box | `wl` does or checks something |
+| Hexagon | A person decides |
+| Cylinder | Something that is kept |
+
+Colours are only for the phases, and the text says the same without them:
+
+| Phase | Colour | Class |
+| --- | --- | --- |
+| Research, frame and plan | Blue | `think` |
+| Build and review | Violet | `make` |
+| Pull request and release | Green | `ship` |
+| Learn | Amber | `learn` |
+
+```mermaid
+flowchart LR
+  plan(Write the spec):::think --> approve{{You approve it}}
+  approve --> build(Build it):::make
+  build --> check[wl runs the checks]
+  check -- failed --> build
+  check -- passed --> store[(The record)]
+  classDef think fill:#dbeafe,stroke:#1d4ed8,color:#0b1f4d
+  classDef make fill:#ede9fe,stroke:#6d28d9,color:#2a1065
+  classDef ship fill:#dcfce7,stroke:#15803d,color:#052e16
+  classDef learn fill:#fef3c7,stroke:#b45309,color:#451a03
+```
+
+Copy those four `classDef` lines, so that a page looks like the rest in the light theme and in the dark one.
+
+## A step
+
+```markdown
+# <What you do, as an order>
+
+<One line: what you get.>
+
+## At a glance
+
+| | |
+| --- | --- |
+| Command | `wl …` |
+| Skill | `/wl-…` in Claude Code, `$wl-…` in Codex, `@wl-…` in OpenCode |
+| Reads | |
+| Leaves | |
+| You decide | |
+
+## When to use it
+
+<When it helps, and when another step is better.>
+
+## How it works
+
+<A diagram, and at most seven numbered steps.>
+
+## Example
+
+<One in a client and one in a terminal, with what is printed.>
+
+## Options that matter
+
+<A table with the few that change the result, and a link to all of them.>
+
+## What can go wrong
+
+| Message | What to do |
+| --- | --- |
+```
+
+## A guide
+
+```markdown
+# <The task, as an order>
+
+<One line: what you will have at the end.>
+
+## Before you start
+
+<What has to be ready, with its link.>
+
+## <Each part of the task>
+
+<The command, what it prints and what it means.>
+
+## What can go wrong
+
+| Message | What to do |
+| --- | --- |
+
+## Next
+
+<One or two links, for what usually follows.>
+```
+
+## A reference
+
+```markdown
+# <The name of the thing>
+
+<One line: what it has, and for whom.>
+
+## <Each group, by what it decides>
+
+| Name | Values | Without it | Who can set it |
+| --- | --- | --- | --- |
+
+<An example under the table, when a value is not obvious.>
+```
+
+<!-- navigation: npm run docs writes it -->
+
+---
+
+[← Interface reference](../extending/interfaces.md) · [All the pages](../README.md)

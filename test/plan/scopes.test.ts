@@ -235,7 +235,7 @@ it('accepts the example of the guide', async () => {
   const [scopes, rollout] = [...guide.matchAll(/```markdown\n([\s\S]*?)\n```/g)].map(
     (match) => match[1] ?? '',
   )
-  expect(readFileSync('docs/loop.md', 'utf8')).toContain(scopes)
+  expect(readFileSync('docs/guides/initiatives.md', 'utf8')).toContain(scopes)
   const { wl, write } = await scoped()
   write(PRD.replace(ROLLOUT, () => rollout ?? '').replace(`${SCOPES}\n\n${SLICES}`, scopes ?? ''))
   const { code, err } = await wl('plan', 'approve', NAME)

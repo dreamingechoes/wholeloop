@@ -5,7 +5,7 @@ The core and the shared skills use one client-neutral interface. To add a bundle
 those fixtures without edits to shared tests, and checks that client names stay out of `src/`
 and `skills/`.
 
-To load a personal client module without rebuilding wholeloop, follow the [extension guide](../docs/extending.md#a-client-module). The same interface applies.
+To load a personal client module without rebuilding wholeloop, follow the [extension guide](../docs/extending/client.md#a-client-module). The same interface applies.
 
 ## The interface, field by field
 

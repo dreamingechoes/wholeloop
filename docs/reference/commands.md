@@ -6,6 +6,16 @@ Use `wl --help` for the command list, `wl <command> --help` for its usage, and `
 
 From a client, use the skill of a step. For example, `wl view` in a terminal is `/wl-view` in Claude Code, `$wl-view` in Codex and `@wl-view` in OpenCode.
 
+<!-- contents: npm run docs writes them -->
+- [Get ready](#get-ready)
+- [Follow the work](#follow-the-work)
+- [Take a change to its pull request](#take-a-change-to-its-pull-request)
+- [Reach a result with several changes](#reach-a-result-with-several-changes)
+- [Release and learn](#release-and-learn)
+- [Let it work alone](#let-it-work-alone)
+- [Settings](#settings)
+<!-- end of the contents -->
+
 ## Get ready
 
 ### wl tour
@@ -421,3 +431,9 @@ Link the recorded work of a repository again after moving it
 ```text
 wl repo moved <old-path> [--json]
 ```
+
+<!-- navigation: npm run docs writes it -->
+
+---
+
+[← Rules and templates](../guides/rules-and-templates.md) · [All the pages](../README.md) · [Settings →](settings.md)

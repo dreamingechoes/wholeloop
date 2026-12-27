@@ -8,7 +8,7 @@ import { tempDir } from '../helpers/temp.js'
 
 // The script needs jq, which the gate does not require.
 it.skipIf(!findOnPath('jq', process.env))('posts the question as one JSON string', async () => {
-  const guide = readFileSync('docs/extending.md', 'utf8')
+  const guide = readFileSync('docs/extending/notifications.md', 'utf8')
   const script = /```sh\n(#!\/bin\/sh\nset -eu\n: "\$\{NOTIFY_WEBHOOK_URL[\s\S]+?)```/.exec(
     guide,
   )?.[1]

@@ -1,8 +1,16 @@
 # Getting started
 
-Install `wl`, add the [skills](philosophy.md#skill) to your [coding client](philosophy.md#client),
-and use both in a [target repository](philosophy.md#target-repository).
-See the [concepts](philosophy.md#glossary) for the terms used throughout this guide.
+Install `wl`, add the [skills](concepts.md#skill) to your [coding client](concepts.md#client),
+and use both in a [target repository](concepts.md#target-repository).
+See the [concepts](concepts.md#glossary) for the terms used throughout this guide.
+
+<!-- contents: npm run docs writes them -->
+- [Install from source](#install-from-source)
+- [See one change first](#see-one-change-first)
+- [Get a repository ready](#get-a-repository-ready)
+- [Your first change](#your-first-change)
+- [Permissions](#permissions)
+<!-- end of the contents -->
 
 ## Install from source
 
@@ -23,11 +31,13 @@ wl --version
 wl tour                                        # an invented change, from its idea to its result
 ```
 
-It takes less than a minute and needs only Node.js and Git. A script plays the model and another one the
-code host, and it says so. The commands, the checks, the commit, the records and the page are the ones
-of any other work, so you see `wl` refuse a change that was reported as done and was not. You approve the
-[spec](philosophy.md#spec) with a key. With `--alone`, or without a terminal, a
-[policy](autonomy.md) decides and each decision says so.
+It takes less than a minute and needs only Node.js and Git. A script plays the model and another one
+the code host, and it says so.
+
+The commands, the checks, the commit, the records and the page are the ones of any other work, so
+you see `wl` refuse a change that was reported as done and was not. You approve the
+[spec](concepts.md#spec) with a key. With `--alone`, or without a terminal, a
+[policy](guides/policy.md) decides and each decision says so.
 
 Everything is in a temporary folder with records of its own, and nothing of yours is read or changed. The
 folder is removed at the end, unless you add `--keep`.
@@ -65,28 +75,32 @@ The project can use any language and any tools. `wl` needs one thing from it: a 
 when a change is right. It asks only what the repository does not say:
 
 - **Which command proves a change**, and what has to run before it. `wl` reads your pipelines, task
-  runners, documents and scripts as text, runs none of them, and offers what it finds with its file. A command
-  that needs a secret, a service or a variable of the code host is left out. When the project already
-  declares its checks in a way that `wl` knows, it does not ask. Write `none` to go on without one, and then
-  nothing can be built until you declare it.
-- **How you want to work.** Alone means a [policy](philosophy.md#policy). You read its limits and the day
+  runners, documents and scripts as text, runs none of them, and offers what it finds with its file.
+  A command that needs a secret, a service or a variable of the code host is left out.
+
+  When the project already declares its checks in a way that `wl` knows, it does not ask. Write
+  `none` to go on without one, and then nothing can be built until you declare it.
+- **How you want to work.** Alone means a [policy](concepts.md#policy). You read its limits and the day
   it ends before you give it, and it is only for this repository. Your `approvals` here become `none`, because a
   decision that is kept for you is also kept from a policy.
 - **Which clients can work in this project.** `wl` starts no other here, whatever your other projects use.
   One can do everything, or you say who plans, who builds the easy, the normal and the hard
-  [tasks](autonomy.md), and who reviews, each with its model, as in `codex:<model>`.
+  [tasks](guides/policy.md), and who reviews, each with its model, as in `codex:<model>`.
 - **Where the tasks are**, when you have a tracker that `wl` can read.
 - **Which other tools `wl` should read**, when it finds signs of one.
 
 Then it shows everything that it will write, and writes it when you answer `y`. The next repository
 proposes the same answers, so Enter is enough. A setting that a team shares goes before yours.
 
-**From your client.** The skill `wl-setup` asks the same questions there, with the same recommendations, and
-shows what the answers write before you accept them: `/wl-setup` in Claude Code, `$wl-setup` in Codex or
-`@wl-setup` in OpenCode. One thing has to happen first in a terminal, and only once: `wl install
-<claude|codex|opencode>`, because the client cannot have the skill before. It then works in every
-repository. To work alone, `wl` needs your answer in the session after it showed you the limits. If it cannot
-find one, it writes nothing and asks you to run `wl setup` yourself.
+**From your client.** The skill `wl-setup` asks the same questions there, with the same
+recommendations, and shows what the answers write before you accept them: `/wl-setup` in Claude
+Code, `$wl-setup` in Codex or `@wl-setup` in OpenCode.
+
+One thing has to happen first in a terminal, and only once: `wl install <claude|codex|opencode>`,
+because the client cannot have the skill before. It then works in every repository. To work alone,
+`wl` needs your answer in the session after it showed you the limits.
+
+If it cannot find one, it writes nothing and asks you to run `wl setup` yourself.
 
 `wl setup --page` prints all of it without asking, with the command that applies it, and so does `wl setup`
 where there is nobody to ask:
@@ -109,13 +123,13 @@ file that it writes outside the repository. It never replaces a value that is al
 
 When the trial cannot find a program or a file that your command names, it says which one and asks for the
 command again. When the checks pass, it also says whether `wl` can read which tests ran, and how to teach it:
-see [the evidence of a test in any stack](loop.md#the-evidence-of-a-test-in-any-stack).
+see [the evidence of a test in any stack](reference/evidence.md#the-evidence-of-a-test-in-any-stack).
 
-The trial runs the setup and the [checks](philosophy.md#check) in a disposable
-[worktree](philosophy.md#worktree) of the main branch. When a failure names a file that Git ignores,
+The trial runs the setup and the [checks](concepts.md#check) in a disposable
+[worktree](concepts.md#worktree) of the main branch. When a failure names a file that Git ignores,
 such as `.env`, it proposes the link that a build needs.
 
-Add the [permission rule](philosophy.md#permission-rule) that the command prints, and restart the
+Add the [permission rule](concepts.md#permission-rule) that the command prints, and restart the
 client. `wl install <claude|codex|opencode>` adds one more client, and `--scope project` installs the
 skills for one repository. See the [Codex sandbox settings](../adapters/codex/README.md#sandbox-permissions)
 and [OpenCode permissions](../adapters/opencode/README.md#sandbox-permissions) for what each one asks.
@@ -128,13 +142,13 @@ helper to collapse repeated spaces.
 
 1. Invoke the plan skill with your idea, for example `/wl-plan Collapse repeated spaces in titles`
    in Claude Code, `$wl-plan Collapse repeated spaces in titles` in Codex, or
-   `@wl-plan Collapse repeated spaces in titles` in OpenCode. The agent chooses a [slug](philosophy.md#slug)
-   and writes a [spec](philosophy.md#spec) with [acceptance criteria](philosophy.md#acceptance-criterion).
+   `@wl-plan Collapse repeated spaces in titles` in OpenCode. The agent chooses a [slug](concepts.md#slug)
+   and writes a [spec](concepts.md#spec) with [acceptance criteria](concepts.md#acceptance-criterion).
 2. Review the document and answer its questions in the client. The agent runs `wl plan check` to
    show what you approve, and `wl plan approve <slug>` records your approval. If the document
    changes, review the new version before approving it.
 3. Follow the build command printed by the plan. The change runs in a separate
-   [worktree](philosophy.md#worktree). The agent runs `wl check --for <slug>` against the
+   [worktree](concepts.md#worktree). The agent runs `wl check --for <slug>` against the
    repository's own checks; the passing result is recorded for the exact tree.
 4. Review the result when your settings ask you to. The agent runs `wl build commit <slug> --message "fix(titles): collapse spaces"` with
    the repository's commit convention and opens a draft pull request with `wl pr <slug>`.
@@ -147,9 +161,9 @@ in Codex, `@wl-view` in OpenCode or `wl view` in a terminal. Add a slug to start
 Its buttons copy commands, which you can run in your terminal or paste in your client.
 
 You can run `wl status`, `wl next` or `wl --help` from your own terminal at any point. The
-[loop guide](loop.md) explains the complete sequence including release and learn. See
-[autonomy](autonomy.md) for what a personal policy can delegate and [commands](commands.md) for
-usage details.
+[steps](README.md#the-steps) go on with the release and with what the change did. A
+[policy](guides/policy.md) says what can be decided without you, and the [command
+reference](reference/commands.md) has every form.
 
 ### In your own terminal
 
@@ -174,19 +188,8 @@ a code-execution tool, a check script, a subagent, a web API or another `wl` cal
 framing and planning edit only the file for their step, inside the repository. Review and learn
 read the repository without editing files.
 
-## Development
+<!-- navigation: npm run docs writes it -->
 
-```sh
-npm run check   # lint, typecheck, build and tests; ends with CHECK PASS or CHECK FAIL
-```
+---
 
-`npm ci` installs a `pre-push` hook that runs the same check. See [AGENTS.md](../AGENTS.md) for conventions.
-See [measurement](../measure/README.md) for running a milestone smoke test on the fixture project,
-selecting a model and reading the report.
-
-Run `npm run docs` after changing command usage or the documented extension interfaces. The gate
-checks the generated sections and relative links.
-
-## License
-
-MIT
+[All the pages](README.md) · [Concepts →](concepts.md)

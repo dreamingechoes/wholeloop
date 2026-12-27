@@ -70,7 +70,7 @@ function placeOf(root: string, store: string, io: Io, platform: NodeJS.Platform)
     throw new CliError(
       `wl knows no way to install a service on ${platform}.`,
       EXIT.refused,
-      'keep wl factory --watch --stay alive with another tool, as docs/autonomy.md shows.',
+      'keep wl factory --watch --stay alive with another tool, as docs/guides/factory.md shows.',
     )
   const home = io.env.HOME || homedir()
   const places = serviceNames(system, root).map((name) => {

@@ -301,7 +301,7 @@ describe('several in one project', () => {
 describe('a convention that somebody adds', () => {
   const [, example = ''] =
     /<!-- example: convention -->\n\n```json\n([\s\S]*?)```/.exec(
-      readFileSync('docs/extending.md', 'utf8'),
+      readFileSync('docs/extending/convention.md', 'utf8'),
     ) ?? []
   const ZED = {
     'zed.project': 'lint = true\n',
