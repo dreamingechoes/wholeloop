@@ -55,6 +55,7 @@ function linear({ body, headers, url }: Asked): Answer {
                   description: 'Its text',
                   priority: 1,
                   assignee: { name: 'Ada' },
+                  creator: { email: 'grace@example.com' },
                   labels: { nodes: [{ name: 'Bug' }] },
                 }),
               ],
@@ -115,6 +116,7 @@ function jira({ body, headers, url, method }: Asked): Answer {
               priority: { name: 'Highest' },
               issuetype: { name: 'Bug' },
               assignee: { displayName: 'Ada' },
+              creator: { emailAddress: 'grace@example.com', accountId: 'one' },
             }),
           ],
         },
@@ -223,6 +225,7 @@ const SERVICES: Record<string, Service> = {
       {
         ...{ id: 'ENG-1', title: 'Task 1', body: 'Its text', createdAt: day, position: 0 },
         ...{ url: 'https://linear.app/example/issue/ENG-1', priority: 1, type: 'fix' },
+        author: 'grace@example.com',
         ...{ assignees: ['Ada'], blockedBy: [] },
       },
       {
@@ -246,6 +249,7 @@ const SERVICES: Record<string, Service> = {
       {
         ...{ id: 'ABC-1', title: 'Task 1', body: 'Its text', createdAt: day, position: 0 },
         ...{ url: 'https://example.atlassian.net/browse/ABC-1', priority: 1, type: 'fix' },
+        author: 'grace@example.com',
         ...{ assignees: ['Ada'], blockedBy: [] },
       },
       {
@@ -349,6 +353,7 @@ SERVICES[`linear-issues, ${ONE}`] = {
     const issue = {
       ...{ identifier: 'ENG-1', title: 'Task 1', description: 'Its text' },
       ...{ url: 'https://linear.app/example/issue/ENG-1', assignee: { name: 'Ada' } },
+      creator: { email: 'grace@example.com' },
       state: { type: 'canceled', name: 'Canceled' },
     }
     return { json: { data: { issue } } }
@@ -357,6 +362,7 @@ SERVICES[`linear-issues, ${ONE}`] = {
   prints: {
     ...{ id: 'ENG-1', title: 'Task 1', body: 'Its text', state: 'closed', assignees: ['Ada'] },
     card: 'Canceled',
+    author: 'grace@example.com',
     url: 'https://linear.app/example/issue/ENG-1',
   },
 }
@@ -375,12 +381,17 @@ SERVICES[`jira-issues, ${ONE}`] = {
     if (url.pathname.endsWith('/myself')) return { json: { accountId: 'ada' } }
     if (url.pathname !== '/rest/api/2/issue/ABC-1') return { status: 404, json: {} }
     return {
-      json: jiraIssue(1, { status: { name: 'Doing', statusCategory: { key: 'indeterminate' } } }),
+      json: jiraIssue(1, {
+        status: { name: 'Doing', statusCategory: { key: 'indeterminate' } },
+        // An account can hide its address.
+        creator: { accountId: 'one' },
+      }),
     }
   },
   pages: 'It is one task.',
   prints: {
     ...{ id: 'ABC-1', title: 'Task 1', body: '', state: 'open', assignees: [], card: 'Doing' },
+    author: 'one',
     url: 'https://example.atlassian.net/browse/ABC-1',
   },
 }

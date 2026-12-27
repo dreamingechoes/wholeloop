@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/factory-accept@1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "wholeloop/factory-accept@1"
+    },
+    "id": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string"
+    },
+    "body": {
+      "type": "string"
+    },
+    "url": {
+      "type": "string"
+    },
+    "author": {
+      "type": "string"
+    },
+    "commands": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "accepted": {
+      "type": "boolean"
+    }
+  },
+  "required": ["schema", "id", "title", "body", "url", "commands", "accepted"],
+  "additionalProperties": false
+}

@@ -10,6 +10,7 @@ import { jsonEntries } from '../shared/json-entries.js'
 import { runCommand } from '../shared/process.js'
 import { oneLine } from '../shared/text.js'
 import type { RunState } from '../state/project.js'
+import { trustOf } from './authors.js'
 import { queueRules } from './choose.js'
 import { isFor, onTracker } from './claims.js'
 import type { Task } from './order.js'
@@ -180,6 +181,8 @@ export function compareTask(
   { item, state }: { item: Task; state: 'open' | 'closed' },
   /** Whether a task with somebody assigned is taken too. */
   taken: boolean,
+  /** Why nobody trusts who opened it now. */
+  stranger?: string,
 ): Change {
   const people = before.assignees
   // A queue that never said who has a task cannot tell a new person from an old one.
@@ -190,6 +193,7 @@ export function compareTask(
   const elsewhere =
     before.id === item.id && before.url && item.url && !sameLink(item.id, before.url, item.url)
   const stops = [
+    ...(stranger ? [`${stranger.charAt(0).toUpperCase()}${stranger.slice(1)}.`] : []),
     ...(elsewhere
       ? [`The tracker answers with ${item.url}, and the task was taken from ${before.url}.`]
       : []),
@@ -233,7 +237,15 @@ export async function taskNow(
       note: `Its task ${tracker.id} is not in the queue now, and nothing here can say whether it is still open.`,
     }
   const { assigned } = queueRules(place.root, place.store)
-  const { stops, note, task } = compareTask(tracker, seen, assigned)
+  // What wl found or proposed by itself has its own rules, and its task was made by wl.
+  const own = run.signal || run.maintenance || run.goalOf
+  // Whoever opened a task does not change, so a command that leaves them out here says nothing new.
+  const { author = tracker.author } = seen.item
+  const trust = own ? null : trustOf(place, { ...seen.item, ...(author ? { author } : {}) }, grant)
+  if (trust?.is === 'unknown')
+    return { is: 'unread', note: `Its task ${tracker.id} was read, and ${trust.why}.` }
+  const stranger = trust?.is === 'stranger' && !trust.before ? trust.why : undefined
+  const { stops, note, task } = compareTask(tracker, seen, assigned, stranger)
   if (!task) return { is: 'same', ...(note ? { note } : {}) }
   // Whoever reads the pull request has not heard that decision.
   if (run.tasksAccepted?.includes(task))

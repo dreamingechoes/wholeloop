@@ -19,6 +19,8 @@ const issue = (number: number, labels: string[] = [], blockedBy: object[] = []) 
   createdAt: `2027-01-0${number}T08:00:00Z`,
   labels: labels.map((name) => ({ name })),
   assignees: number === 1 ? [{ login: 'ada' }] : [],
+  // Whoever closed their account has no name.
+  author: number === 3 ? null : { login: 'grace' },
   blockedBy: { nodes: blockedBy },
 })
 const blocker = (number: number, state = 'OPEN', url = `${REPOSITORY}/issues/${number}`) => ({
@@ -96,6 +98,7 @@ const read = (id: 1 | 2 | 3, turn: object = {}) => ({
   createdAt: `2027-01-0${id}T08:00:00.000Z`,
   blockedBy: [],
   assignees: id === 1 ? ['ada'] : [],
+  ...(id === 3 ? {} : { author: 'grace' }),
   ...TURNS[id],
   ...turn,
 })
@@ -352,7 +355,10 @@ it('reads one task with every recipe of GitHub and of a list, also when it is cl
     const f = board({}, { issue: one })
     await f.apply(name, ...values.flatMap((value) => ['--value', value]))
     expect(await f.one('1'), name).toMatchObject({
-      ...{ state: 'closed', item: { id: '1', title: 'Task 1', assignees: ['ada'] } },
+      ...{
+        state: 'closed',
+        item: { id: '1', title: 'Task 1', assignees: ['ada'], author: 'grace' },
+      },
     })
     expect(f.asked().slice(0, 3), name).toEqual(['issue', 'view', '1'])
     // It says where the card is, in a column of a project or in the labels that stand for one.

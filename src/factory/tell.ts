@@ -8,12 +8,12 @@ import { storedPolicy } from '../policy/policy.js'
 import { unsent } from '../rollout/state.js'
 import { count } from '../shared/count.js'
 import { withoutSecrets } from '../shared/secrets.js'
-import { andList } from '../shared/text.js'
+import { andList, oneLine } from '../shared/text.js'
 import { attentionOf } from '../state/attention.js'
 import { readNotices, type StoredNotice, saveNotices } from '../state/notices.js'
 import { listRuns } from '../state/runs.js'
 import { readRun } from '../state/store.js'
-import type { AwaitedMerge } from './choose.js'
+import type { AwaitedMerge, Left } from './choose.js'
 import { duration, openRuns, standing, takenByFactory } from './escalation.js'
 import { isQuiet, NOTICE_KINDS, type NoticeKind } from './notice-rules.js'
 import { type About, SENDS, sendAbout, sendParked, type Told } from './notify.js'
@@ -102,6 +102,29 @@ export function reviewNotices(
       url,
     }
   })
+}
+
+/** The tasks that wait for somebody to read them, because of who opened them (#706). */
+export const authorNotices = (left: readonly Left[], policy: string): Notice[] => {
+  const queue = left.find(({ author }) => author === 'queue')
+  return [
+    ...(queue
+      ? [
+          {
+            key: `authors ${policy}`,
+            text: `The factory takes no new task of this queue. Task ${queue.id}: ${queue.reason}.`,
+            next: queue.next ?? '',
+          },
+        ]
+      : []),
+    ...left
+      .filter(({ author }) => author === 'task')
+      .map(({ id, title, reason, next = '' }) => ({
+        key: `author ${id}`,
+        text: `Left ${id} ${oneLine(title, 80)}: ${reason}.`,
+        next,
+      })),
+  ]
 }
 
 /** Why the factory starts nothing else for a goal, so that nobody waits for it (#606). */

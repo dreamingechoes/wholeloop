@@ -25,6 +25,12 @@ export interface Project {
 }
 export type Recorded = Extract<RunEvent, { type: 'check.recorded' }>
 
+/**
+ * Nobody saves a file in the same instant in which wl starts or ends something, and the times of files are
+ * not exact: Linux can keep one that is behind the clock.
+ */
+const anInstant = () => delay(30)
+
 export async function building({ checks, files = {}, config = {}, criterion, reserved }: Project) {
   const repo = tempRepo({
     '.wholeloop/config.json': JSON.stringify({
@@ -73,6 +79,7 @@ export async function building({ checks, files = {}, config = {}, criterion, res
   }
   await ready('plan', 'approve', SLUG)
   await ready('build', 'start', SLUG)
+  await anInstant()
   const work = join(repo, state().worktree ?? '')
   return {
     ...{ repo, store, folder, work, env, wl, ready, state },
@@ -81,9 +88,10 @@ export async function building({ checks, files = {}, config = {}, criterion, res
       writeFileSync(join(work, name), text)
     },
     async check() {
-      // Nobody saves a file and starts the checks in the same instant, and the times of files are not exact.
-      await delay(30)
-      return wl('check', '--for', SLUG)
+      await anInstant()
+      const checked = await wl('check', '--for', SLUG)
+      await anInstant()
+      return checked
     },
     commit: () => wl('build', 'commit', SLUG, '--message', 'fix(words): add another word'),
     committed: (name: string) => sh(work, 'git', ['show', `HEAD:${name}`]),

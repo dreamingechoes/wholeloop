@@ -77,6 +77,12 @@
               },
               "reason": {
                 "type": "string"
+              },
+              "next": {
+                "type": "string"
+              },
+              "author": {
+                "enum": ["task", "queue"]
               }
             },
             "required": ["id", "title", "reason"],
@@ -185,6 +191,12 @@
                   },
                   "reason": {
                     "type": "string"
+                  },
+                  "next": {
+                    "type": "string"
+                  },
+                  "author": {
+                    "enum": ["task", "queue"]
                   }
                 },
                 "required": ["id", "title", "reason"],
@@ -528,6 +540,12 @@
                 },
                 "queue": {
                   "type": "string"
+                },
+                "authors": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
                 },
                 "task": {
                   "type": "string"
@@ -2272,6 +2290,9 @@
                 "items": {
                   "type": "string"
                 }
+              },
+              "author": {
+                "type": "string"
               }
             },
             "required": ["id", "title", "body", "url"],

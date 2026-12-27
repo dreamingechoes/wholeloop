@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { run as cli } from '../../src/cli/run.js'
+import { acceptText } from '../../src/factory/authors.js'
 import { taskBindings } from '../../src/factory/queue.js'
 import {
   compareTask,
@@ -154,10 +155,12 @@ async function tracker(given: { item?: boolean } = { item: true }) {
       `cat ${store}/$WHOLELOOP_TASK_ID.json && echo $WHOLELOOP_TASK_URL >> ${store}/asked`,
     )
   write('queue', [task()])
+  const authors = memoryIo(root, env)
+  expect(await cli(['config', 'set', 'queue-authors', 'anyone', '--user'], authors)).toBe(0)
   const place = { root, store, env }
   const grant = () =>
     ({
-      queue: taskBindings(root, store).fingerprint,
+      ...{ queue: taskBindings(root, store).fingerprint, authors: ['anyone'] },
       task: itemBinding(root, store)?.fingerprint,
     }) as Policy
   const run = (extra: object = {}) =>
@@ -248,4 +251,48 @@ it('opens a draft of a task that cannot be read, and never marks it ready', asyn
     ...{ reason: 'endpoint', waiting: true },
     message: 'Its task T-1 could not be read again. Its pull request stays a draft until then.',
   })
+})
+
+it('stops when who opened it is no longer trusted, and goes on with the text that a person accepts', async () => {
+  const t = await tracker()
+  const by = (author: string, more: object = {}) =>
+    t.write('T-1', { ...task(more), state: 'open', author })
+  const set = async (value: string) =>
+    expect(
+      await cli(['config', 'set', 'queue-authors', value, '--user'], memoryIo(t.root, t.env)),
+    ).toBe(0)
+  const grant = { ...t.grant(), authors: ['ada,visitor'] }
+  await set('ada,visitor')
+  by('visitor')
+  expect(await taskNow(t.place, t.run(), grant)).toEqual({ is: 'same' })
+  await set('ada')
+  expect(await taskNow(t.place, t.run(), grant)).toMatchObject({
+    is: 'changed',
+    message:
+      'Its task T-1 changed after the factory took it. Opened by visitor, who is not in queue-authors.',
+  })
+  expect((await taskStop(t.place, t.run(), grant, false)).stop?.reason).toBe('person')
+  // The command of one task can leave out who opened it, and the queue had said it.
+  t.write('T-1', { ...task(), state: 'open' })
+  const taken = t.run({ tracker: { ...task(), author: 'visitor' } })
+  expect(await taskNow(t.place, taken, grant)).toMatchObject({ is: 'changed' })
+  expect(await taskNow(t.place, t.run({ tracker: { ...task(), author: 'ada' } }), grant)).toEqual({
+    is: 'same',
+  })
+  by('visitor')
+  // What wl made by itself was never of somebody else.
+  expect(await taskNow(t.place, t.run({ maintenance: { routine: 'updates' } }), grant)).toEqual({
+    is: 'same',
+  })
+  acceptText(t.place, task())
+  expect(await taskNow(t.place, t.run(), grant)).toEqual({ is: 'same' })
+  by('visitor', { body: 'Another text.' })
+  expect(await taskNow(t.place, t.run(), grant)).toMatchObject({ is: 'changed' })
+})
+
+it('goes on with what a policy of before the setting began', async () => {
+  const t = await tracker()
+  t.write('T-1', { ...task(), state: 'open' })
+  const { authors: _, ...before } = t.grant()
+  expect(await taskNow(t.place, t.run(), before)).toEqual({ is: 'same' })
 })

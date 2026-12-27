@@ -4,6 +4,7 @@ import { parse } from '../cli/args.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
 import type { Io } from '../cli/io.js'
 import { LATER_POINTS, POLICY_ENDPOINTS, POLICY_POINTS } from '../contracts/policy.js'
+import { chosenAuthors, requireAuthors, WRITERS } from '../factory/authors.js'
 import { moveBinding } from '../factory/move.js'
 import { taskBindings } from '../factory/queue.js'
 import { itemBinding } from '../factory/task-now.js'
@@ -464,7 +465,9 @@ export function proposedPolicy(
   ])
   const now = new Date()
   const expiry = positiveNumber(values.expires ?? '7', 'expires', 30)
-  const { fingerprint: queue } = taskBindings(root, store)
+  const { queue: tasks, fingerprint: queue } = taskBindings(root, store)
+  if (tasks) requireAuthors({ root, store, env: io.env }, tasks.source)
+  const authors = chosenAuthors(root, store)
   const task = itemBinding(root, store)?.fingerprint
   const maintain = routines(values.maintain, root, store)
   const signals = signalsFrom(values.signals, kinds, root, store)
@@ -497,7 +500,7 @@ export function proposedPolicy(
     runs,
     comment: values.comment === true,
     variables: turnEnv(root, store),
-    ...(queue ? { queue } : {}),
+    ...(queue ? { queue, authors: authors.length ? authors : [WRITERS] } : {}),
     // Also without a queue, because wl looks at the tasks that it makes and at the cards that it moves.
     ...(task ? { task } : {}),
     ...(move ? { move } : {}),

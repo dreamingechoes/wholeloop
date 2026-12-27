@@ -17,6 +17,7 @@ import {
 } from '../check/config.js'
 import { CliError, EXIT, usageError } from '../cli/errors.js'
 import type { SetupChoice, SetupQuestion, SetupReport } from '../contracts/setup.js'
+import { chosenAuthors, requireAuthors, WRITERS } from '../factory/authors.js'
 import type { ClientAdapter } from '../install/adapter.js'
 import {
   clientFiles,
@@ -42,7 +43,7 @@ import {
 import { aloneLines, MINIMUM } from './alone.js'
 import { checkName } from './commands.js'
 import { headlessClient, type Look } from './look.js'
-import { isWork, PART_NAMES, PARTS, type Part, WORK, type Work } from './questions.js'
+import { AUTHORS, isWork, PART_NAMES, PARTS, type Part, WORK, type Work } from './questions.js'
 
 type Name =
   | SetupChoice['name']
@@ -169,6 +170,13 @@ function answersOf(given: Picks['choices'], last: SetupAnswers): SetupAnswers | 
   if (!Object.keys(answers).length) return null
   if (!answers.client) return { ...last, ...answers }
   return { ...(last.work ? { work: last.work } : {}), ...answers }
+}
+
+/** The authors that the policy would have, with the ones that this setup writes. */
+function authorsOf(settings: readonly Write[], root: string, store: string): string[] {
+  const written = settings.flatMap(({ key, value }) => (key === 'queue-authors' ? [value] : []))
+  const chosen = written.length ? written : chosenAuthors(root, store)
+  return chosen.length ? chosen : [WRITERS]
 }
 
 /** What the choices of the page, with the ones given instead, would write. */
@@ -316,14 +324,24 @@ export function planSetup(look: Look, picks: Picks, shared: boolean, again = fal
         EXIT.refused,
         'run wl config detect for matching recipes.',
       )
+    const entries = picks.values.get(name) ?? []
+    const isAuthors = (entry: string) => entry.startsWith(`${AUTHORS}=`)
     const result = withRecipe(
       configs[own] ?? layers[own],
       resolveBindings(root, storeRoot(env)),
       name,
-      { bindings: filled(name, recipe, picks.values.get(name) ?? []) },
+      {
+        bindings: filled(
+          name,
+          recipe,
+          entries.filter((entry) => !isAuthors(entry)),
+        ),
+      },
     )
     if (!result.added.length || !result.config) continue
     configs[own] = result.config
+    const authors = entries.find(isAuthors)?.slice(AUTHORS.length + 1)
+    if (authors) set('queue-authors', authors, own)
     recipes.push(name)
     variables.push(...missingVariables(recipe, env).map((one) => ({ recipe: name, ...one })))
   }
@@ -335,6 +353,23 @@ export function planSetup(look: Look, picks: Picks, shared: boolean, again = fal
   ]
   let policy: string[] | null = null
   if (work === 'alone') {
+    const tasks =
+      wanted
+        .flatMap((name) => recipeFor(root, storeRoot(env), name)?.bindings ?? [])
+        .find(({ point }) => point === 'tasks.queue') ??
+      resolveBindings(root, storeRoot(env)).find(({ point }) => point === 'tasks.queue')
+    // Before the first write, because the policy that comes at the end would be refused.
+    const asking = wanted.find((name) =>
+      recipeFor(root, storeRoot(env), name)?.bindings.some(({ point }) => point === 'tasks.queue'),
+    )
+    if (tasks && !settings.some(({ key }) => key === 'queue-authors'))
+      requireAuthors(
+        { root, store: storeRoot(env), env },
+        tasks.source,
+        asking
+          ? `add ${asking}.${AUTHORS}=<names|anyone> to the choices.`
+          : 'run wl config set queue-authors <names|anyone>, and set it up again.',
+      )
     const agreed = [
       layers.shared,
       { ...readUserConfig(storeRoot(env)), ...layers.project },
@@ -346,7 +381,7 @@ export function planSetup(look: Look, picks: Picks, shared: boolean, again = fal
     if (!agreed.length) set('review-minimum', String(MINIMUM), 'project')
     policy = aloneLines(
       Math.max(...agreed, agreed.length ? 1 : MINIMUM),
-      bound.includes('tasks.queue'),
+      bound.includes('tasks.queue') ? authorsOf(settings, root, storeRoot(env)) : null,
     )
   }
   return {

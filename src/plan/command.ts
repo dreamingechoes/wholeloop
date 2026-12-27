@@ -384,7 +384,7 @@ export async function startPlan(
       }
     : issue === null
       ? null
-      : readIssue(root, io.env, issue)
+      : readIssue(root, io.env, issue, { asksAuthor: true })
   const issueFile = read && 'text' in read ? join(dirname(file), 'issue.md') : null
   if (read && 'text' in read && issueFile) {
     writeFileSync(issueFile, read.text)

@@ -64,6 +64,7 @@ export async function person() {
     ...(['flag.search', mark('read', 'search', '10%'), '--change'] as const),
     `echo "change {flag} {percent} {from}" >> "${marks}"`,
   )
+  await set('set', 'queue-authors', 'an-owner')
   await set('set', 'review-minimum', '8')
   await set('set', 'review-angles', 'correctness,tests')
   /** Whatever runs the tests, this is a terminal of the person. */

@@ -69,17 +69,18 @@ function personOf(raw: unknown) {
  */
 function turnFields(entry: Record<string, unknown>, key: string, problems: string[]) {
   const given = Object.fromEntries(
-    ['priority', 'position', 'createdAt', 'type', 'blockedBy', 'assignees'].flatMap((name) =>
-      entry[name] === undefined || entry[name] === null || entry[name] === ''
-        ? []
-        : [[name, entry[name]]],
+    ['priority', 'position', 'createdAt', 'type', 'blockedBy', 'assignees', 'author'].flatMap(
+      (name) =>
+        entry[name] === undefined || entry[name] === null || entry[name] === ''
+          ? []
+          : [[name, entry[name]]],
     ),
   )
   const wrong = (name: string, needs: string) => {
     problems.push(`Item ${key}: its ${name} is not ${needs}, so it does not count.`)
     return {}
   }
-  const { priority, position, createdAt, type, blockedBy, assignees } = given
+  const { priority, position, createdAt, type, blockedBy, assignees, author } = given
   const text = (value: unknown): value is string => typeof value === 'string'
   const number = (value: unknown): value is number =>
     typeof value === 'number' && Number.isFinite(value)
@@ -111,6 +112,11 @@ function turnFields(entry: Record<string, unknown>, key: string, problems: strin
       : Array.isArray(assignees) && people.every(Boolean)
         ? { assignees: people }
         : wrong('assignees', 'a list of names')),
+    ...(author === undefined
+      ? {}
+      : personOf(author)
+        ? { author: personOf(author) }
+        : wrong('author', 'the name of an account')),
     ...(blockedBy === undefined
       ? {}
       : {

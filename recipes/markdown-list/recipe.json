@@ -1,5 +1,5 @@
 {
-  "note": "Each line with an open box is a task, and the indented lines under it are its text. Type, Priority and After can have a line there. Order them with wl config set queue-order priority,position.",
+  "note": "Each line with an open box is a task, and the indented lines under it are its text. Type, Priority and After can have a line there. Order them with wl config set queue-order priority,position. Whoever writes in it can write in the project, so its queue-authors is anyone.",
   "values": {
     "file": "the path of the list in the repository"
   },

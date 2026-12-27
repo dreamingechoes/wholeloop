@@ -2,11 +2,11 @@
   "bindings": {
     "tasks.queue": {
       "channel": "command",
-      "source": "gh issue list --state open --label wl-autonomous --limit 100 --json number,title,body,url,assignees"
+      "source": "gh issue list --state open --label wl-autonomous --limit 100 --json number,title,body,url,assignees,author"
     },
     "tasks.item": {
       "channel": "command",
-      "source": "gh issue view \"$WHOLELOOP_TASK_ID\" --json number,title,body,url,state,assignees,labels --jq '. + {card: [.labels[].name]}'"
+      "source": "gh issue view \"$WHOLELOOP_TASK_ID\" --json number,title,body,url,state,assignees,author,labels --jq '. + {card: [.labels[].name]}'"
     },
     "tasks.comment": {
       "channel": "command",

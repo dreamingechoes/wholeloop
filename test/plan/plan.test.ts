@@ -172,7 +172,7 @@ describe('wl plan start', () => {
     const [runId] = readdirRuns(store)
     expect(readRunFile(store, runId ?? '', 'issue.md')).toBe(text)
     expect(readFileSync(gh.log, 'utf8')).toContain(
-      '["issue","view","2","--json","number,title,body,labels,url"]',
+      '["issue","view","2","--json","number,title,body,labels,url,author"]',
     )
   })
 

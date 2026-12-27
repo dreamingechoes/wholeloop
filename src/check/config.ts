@@ -410,6 +410,7 @@ export const RUN_SETTINGS: readonly string[] = [
   'queue-incomplete',
   'queue-states',
   'queue-assigned',
+  'queue-authors',
   'queue-signals',
   'queue-goals',
   'factory-interval',
@@ -795,6 +796,17 @@ export const SETTINGS = {
         ? { value }
         : { problem: `queue-assigned must be one of ${ASSIGNED.join(', ')}.` },
   },
+  'queue-authors': {
+    default: 'writers',
+    help: 'whose tasks the factory starts with nobody there: writers, which are the accounts that can write to the repository, names of accounts separated by commas, or anyone; every layer counts, so nobody can take away what the repository asks for',
+    parse: (value: string): Parsed => {
+      const names = value.split(',').map((name) => name.trim())
+      return names.some((name) => !name) ||
+        (names.length > 1 && names.some((name) => ['writers', 'anyone'].includes(name)))
+        ? { problem: 'queue-authors takes writers, anyone, or names of accounts.' }
+        : { value: [...new Set(names)].join(',') }
+    },
+  },
   'queue-signals': {
     default: 'after',
     help: `when the factory starts the corrections of signals: ${QUEUE_SIGNALS.join(', ')}; urgent puts before the queue only what the rule signals.<source>.urgent chooses`,
@@ -1118,6 +1130,7 @@ export const SETTING_MOMENTS: readonly { title: string; keys: readonly SettingKe
       'queue-incomplete',
       'queue-states',
       'queue-assigned',
+      'queue-authors',
       'queue-signals',
       'queue-goals',
     ],

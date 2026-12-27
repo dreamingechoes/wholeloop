@@ -54,6 +54,7 @@ function linear(board: Board) {
               ...{ identifier, title: TASK?.title, description: TASK?.body, priority: 0 },
               ...{ url: `https://linear.app/example/issue/${identifier}`, sortOrder: index },
               ...{ createdAt: '2027-01-04T08:00:00Z', assignee: null, labels: { nodes: [] } },
+              creator: { email: 'ada@example.com' },
               inverseRelations: {
                 nodes: index
                   ? []
@@ -108,6 +109,7 @@ function jira(board: Board) {
                   description: TASK?.body,
                   priority: null,
                   assignee: null,
+                  creator: { emailAddress: 'ada@example.com' },
                 },
                 ...{ issuetype: { name: 'Task' }, created: '2027-01-04T08:00:00.000+0000' },
                 issuelinks: index
@@ -132,11 +134,11 @@ function jira(board: Board) {
 
 const TRACKERS = {
   'linear-issues': {
-    ...{ answer: linear, values: { team: 'ENG', state: 'Ready' } },
+    ...{ answer: linear, values: { team: 'ENG', state: 'Ready', authors: 'ada@example.com' } },
     env: { LINEAR_API_KEY: SECRET },
   },
   'jira-issues': {
-    ...{ answer: jira, values: { project: 'ENG', status: 'Ready' } },
+    ...{ answer: jira, values: { project: 'ENG', status: 'Ready', authors: 'ada@example.com' } },
     env: {
       ...{ JIRA_URL: 'https://example.atlassian.net', JIRA_EMAIL: 'ada@example.com' },
       JIRA_API_TOKEN: SECRET,

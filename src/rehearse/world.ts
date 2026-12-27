@@ -44,7 +44,9 @@ export interface Received {
 }
 
 export type Change = 'create' | 'ready' | 'merge'
-type TaskChange = { state?: string; body?: string; assignees?: string[] }
+type TaskChange = { state?: string; body?: string; assignees?: string[]; author?: string }
+/** An account that the invented code host does not let write, and that no setting names. */
+export const STRANGER = 'a-visitor'
 
 export interface World extends Invented {
   policy: Policy
@@ -158,11 +160,18 @@ export function openWorld(folder: string, { grant, carried, cli, env: own }: Giv
   const queued = states?.[1]?.trim() ?? 'Ready'
   const takesAssigned =
     (carried.person['queue-assigned'] ?? carried.shared['queue-assigned']) === 'take'
+  // Where only some names count, the task is of one that every layer has.
+  const layers = [carried.shared, carried.person].map((layer) => layer['queue-authors'])
+  const named = [...(grant.authors ?? []), ...layers]
+    .filter((rule) => rule && rule !== 'writers' && rule !== 'anyone')
+    .map((rule) => String(rule).split(','))
+  const trusted =
+    named[0]?.find((name) => named.every((names) => names.includes(name))) ?? 'an-owner'
   write('board.json', { queued })
   const { slug: _slug, ...task } = TASK
   write('task.json', {
     ...{ ...task, body: `Type: ${kind}\n\n${TASK.body}` },
-    ...{ state: 'open', assignees: [], card: queued },
+    ...{ state: 'open', assignees: [], card: queued, author: trusted },
   })
   write('numbers.json', {})
   write('flag.json', { percent: 0 })

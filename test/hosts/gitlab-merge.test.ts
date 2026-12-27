@@ -98,6 +98,7 @@ it('merges a change on GitLab with nobody there', async () => {
     jobs: [{ id: 1, name: 'tests', stage: 'test', status: 'success', allow_failure: false }],
     merging: { status: 'mergeable', project: { squash_option: 'always' } },
   })
+  await f.scripted('config', 'set', 'queue-authors', 'maintainer', '--user')
   await f.scripted(
     ...['policy', 'grant', '--review', 'angles', '--runs', '4', '--hours', '1,2'],
     ...['--paths', 'titles.js,titles.test.js', ...MERGE],

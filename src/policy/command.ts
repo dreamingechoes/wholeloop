@@ -11,6 +11,7 @@ import { printJson } from '../cli/output.js'
 import { POLICY_POINTS } from '../contracts/policy.js'
 import { enoughFor, enoughLine } from '../cost/forecast.js'
 import { readSamples } from '../cost/samples.js'
+import { authorsLine } from '../factory/authors.js'
 import { queueRules } from '../factory/choose.js'
 import { cardNames, moveProblem } from '../factory/move.js'
 import { itemProblem } from '../factory/task-now.js'
@@ -132,6 +133,7 @@ function show(
         ...(variables ? variableLines(variables) : []),
         ...(enough ? [enoughLine(enough)] : []),
         standingLine(rehearsal, io.clock?.now() ?? Date.now()),
+        ...authorsLine(policy),
         `Tracker comments: ${policy.comment ? 'one per item' : 'off'}.`,
         ...[itemProblem(policy, root, store) ?? []].flat(),
         ...moveLines(policy, root, store),
@@ -295,6 +297,7 @@ const givenLines = (policy: Policy, io: Io, root: string, store: string) => {
     `Kinds: ${policy.kinds.join(', ')}. Paths: ${policy.paths.join(', ')}. Forbidden: ${policy.forbid.join(', ') || 'none declared'}.`,
     `For each change: ${policy.attempts} attempts, ${policy.maxDiff} changed lines, ${policy.tokens.run} output tokens and ${policy.seconds.run}s.`,
     `For each day: ${policy.runs} runs, ${policy.tokens.day} output tokens and ${policy.seconds.day}s.`,
+    ...authorsLine(policy),
     ...reviewLines(policy, root, store, io.env),
     ...checkChangeLines(policy),
     ...reservedLines(policy, { root, store, env: io.env }),

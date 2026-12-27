@@ -2,6 +2,7 @@
 // and the skill of a client ask the same, so neither has a question or a recommendation of its own.
 import { DEFAULT_TEST_PATHS } from '../check/config.js'
 import type { SetupChoice, SetupProjectQuestion, SetupQuestion } from '../contracts/setup.js'
+import { readsCodeHost } from '../factory/authors.js'
 import { englishList } from '../install/client.js'
 import { recipeCatalog } from '../integrations/recipes.js'
 import type { SetupAnswers } from '../state/store.js'
@@ -13,6 +14,10 @@ export const isWork = (value: string | undefined): value is Work =>
   WORK.some((known) => known === value)
 
 const QUEUE = 'tasks.queue'
+/** Asked with the values of a recipe whose accounts the code host does not know (#706). */
+export const AUTHORS = 'authors'
+const AUTHORS_HELP =
+  'whose tasks wl starts with nobody there: names of accounts separated by commas, or anyone'
 
 export interface Open {
   /** Nobody chose here when wl waits for the person, and no policy is in force. */
@@ -131,10 +136,20 @@ const client = ({ clients, last }: Open): SetupQuestion => ({
 })
 
 /** The recipes that read a queue, each with what it needs to know. */
-export function trackerRecipes(root: string, store: string) {
+export function trackerRecipes(root: string, store: string, env: NodeJS.ProcessEnv) {
   return [...recipeCatalog(root, store).loaded]
     .filter(([, { bindings }]) => bindings.some(({ point }) => point === QUEUE))
-    .map(([name, { values, note }]) => ({ name, values, note }))
+    .map(([name, { values, note, bindings }]) => ({
+      ...{ name, note },
+      values: {
+        ...values,
+        ...(bindings.some(
+          ({ point, source }) => point === QUEUE && !readsCodeHost(root, env, source),
+        )
+          ? { [AUTHORS]: AUTHORS_HELP }
+          : {}),
+      },
+    }))
     .sort((a, b) => a.name.localeCompare(b.name))
 }
 

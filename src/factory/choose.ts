@@ -15,6 +15,7 @@ import { signalNamed } from '../signals/text.js'
 import type { RunState } from '../state/project.js'
 import { findRun, listRuns } from '../state/runs.js'
 import { readUserConfig } from '../state/store.js'
+import { type Asking, type Trust, trustOf } from './authors.js'
 import { claimOf, type HostReading, isFor, onTracker, requestState } from './claims.js'
 import {
   circles,
@@ -100,6 +101,20 @@ function incompleteProblem(body: string, incomplete: Incomplete, earlier?: RunSt
     : undefined
 }
 
+/** What the person can do about a task that waits because of who opened it. */
+const strangerNext = (id: string, trust: Trust): Pick<Left, 'next' | 'author'> =>
+  trust.is !== 'stranger'
+    ? {}
+    : trust.elsewhere
+      ? {
+          author: 'queue',
+          next: 'say whose tasks count with wl config set queue-authors <names|anyone>, and grant the policy again.',
+        }
+      : {
+          author: 'task',
+          next: `read it, and accept its text as it is now with wl factory accept ${id}.`,
+        }
+
 export function chooseItems({
   queue,
   grant,
@@ -109,7 +124,7 @@ export function chooseItems({
   queue: readonly Queued[]
   /** Without one, the kinds of work are not judged. */
   grant?: Policy
-  reading: HostReading
+  reading: HostReading & Pick<Asking, 'authors'>
   notes: string[]
 }): Choice {
   const { root, store } = reading
@@ -237,9 +252,19 @@ export function chooseItems({
       choice.left.push({ id, title, reason })
       continue
     }
+    // Last, because it can ask the code host, and what waits for something else has not to be read yet.
+    const trust = trustOf(reading, item, grant)
+    if (trust.is !== 'trusted') {
+      choice.left.push({ id, title, reason: trust.why, ...strangerNext(id, trust) })
+      continue
+    }
     const done = [...new Set(item.blockedBy ?? [])]
     choice.free.push({
-      item: { id, title, body, url, ...(item.assignees ? { assignees: item.assignees } : {}) },
+      item: {
+        ...{ id, title, body, url },
+        ...(item.assignees ? { assignees: item.assignees } : {}),
+        ...(item.author ? { author: item.author } : {}),
+      },
       why: [
         whyFirst(item, queue, rules),
         ...(done.length ? [`what it waited for is done: ${done.join(', ')}`] : []),
@@ -272,6 +297,9 @@ function awaited(
 }
 
 export const leftLine = ({ id, title, reason }: Left) => `  ${id}  ${oneLine(title, 80)}: ${reason}`
+const nextLines = (left: readonly Left[]) => [
+  ...new Set(left.flatMap(({ next }) => (next ? [`  Next: ${next}`] : []))),
+]
 
 /** Queue items go after the work that is already open and before what the factory finds by itself. */
 export function beforeOwnWork<T>(
@@ -286,7 +314,10 @@ export function beforeOwnWork<T>(
 
 /** What a person reads of the queue, without the items that can start. */
 export function queueLines({ left = [], merges = [] }: Partial<Pick<Choice, 'left' | 'merges'>>) {
-  return [...(left.length ? ['Not now:', ...left.map(leftLine)] : []), ...mergeLines(merges)]
+  return [
+    ...(left.length ? ['Not now:', ...left.map(leftLine), ...nextLines(left)] : []),
+    ...mergeLines(merges),
+  ]
 }
 
 export const mergeLines = (merges: readonly AwaitedMerge[]) =>

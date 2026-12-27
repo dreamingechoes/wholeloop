@@ -14,6 +14,9 @@ import {
 import { resolve } from 'node:path'
 import { runInNewContext } from 'node:vm'
 
+/** Who opened a task that says nothing of it: somebody who can write to the repository. */
+const MAINTAINER = { login: 'maintainer' }
+
 /** Ends an answer from anywhere inside it, as the end of a process would. */
 class Exit {
   constructor(code) {
@@ -151,9 +154,9 @@ async function reply({ args, env, cwd }, { print, complain, exit }) {
       const queue = JSON.parse(readFileSync(tasks, 'utf8'))
       print(
         JSON.stringify(
-          queue.filter(
-            ({ labels, state }) => state !== 'CLOSED' && labels.includes(flags('--label')),
-          ),
+          queue
+            .filter(({ labels, state }) => state !== 'CLOSED' && labels.includes(flags('--label')))
+            .map((item) => ({ author: MAINTAINER, ...item })),
         ),
       )
       exit(0)
@@ -164,7 +167,10 @@ async function reply({ args, env, cwd }, { print, complain, exit }) {
       )
       if (!item) exit(1)
       print(
-        JSON.stringify({ state: 'OPEN', ...item, labels: item.labels.map((name) => ({ name })) }),
+        JSON.stringify({
+          ...{ state: 'OPEN', author: MAINTAINER, ...item },
+          labels: item.labels.map((name) => ({ name })),
+        }),
       )
       exit(0)
     }
@@ -329,7 +335,8 @@ async function reply({ args, env, cwd }, { print, complain, exit }) {
     }
     const account = /\/collaborators\/([^/]+)\/permission$/.exec(args[1])?.[1]
     if (account) {
-      const writes = (feedback?.writers ?? ['reviewer']).includes(account)
+      if (feedback?.writersUnread) exit(1)
+      const writes = ['maintainer', ...(feedback?.writers ?? ['reviewer'])].includes(account)
       print(JSON.stringify({ permission: writes ? 'write' : 'read' }))
       exit(0)
     }

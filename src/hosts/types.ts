@@ -55,6 +55,8 @@ export interface HostIssue {
   body?: string
   url?: string
   labels?: { name: string }[]
+  /** The account that opened it. */
+  author?: string
 }
 
 export type DeploymentState = 'pending' | 'failed' | 'completed' | 'absent' | 'unknown'
@@ -140,7 +142,7 @@ export interface CodeHost {
   pullRef(number: number): string
   reviewComments(pull: HostPull): HostComment[]
   observe(url: string): Observed
-  /** Whether an account can write to the repository. Bots and unknown accounts cannot. */
+  /** Whether an account can write to the repository of a change request or an issue. Bots and unknown accounts cannot. */
   canWrite(account: string, url: string): boolean
   /** The names of the checks that failed on a commit, or none when the host has no answer. */
   failedChecks(commit: string, url: string): string[]

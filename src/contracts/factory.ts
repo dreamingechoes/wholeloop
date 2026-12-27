@@ -68,7 +68,15 @@ export const escalation = object({
   ),
 })
 /** What stays in the queue, and why. */
-export const leftItem = object({ id: string, title: string, reason: string })
+export const leftItem = object({
+  id: string,
+  title: string,
+  reason: string,
+  /** What the person can do about it. Without it, it goes on by itself. */
+  next: optional(string),
+  /** It waits because of who opened it, or because nobody can say it of any task of this queue (#706). */
+  author: optional(oneOf('task', 'queue')),
+})
 /** A pull request that queued work waits for, with the items that its merge lets go on. */
 export const awaitedMerge = object({ url: string, frees: strings })
 /** Why the factory takes nothing new although there is work, and what solves it (#549). */
@@ -222,6 +230,16 @@ export const factoryReport = object({
   warning: optional(string),
 })
 /** The queue as the next pass would take it. Reading it changes nothing. */
+/** A task that a person reads before the factory takes it, with the commands that it would run (#706). */
+export const factoryAccept = object({
+  id: string,
+  title: string,
+  body: string,
+  url: string,
+  author: optional(string),
+  commands: strings,
+  accepted: boolean,
+})
 export const factoryNext = object({
   order: strings,
   next: array(object({ ...trackerFields, why: string, requeuedFrom: optional(runLink) })),

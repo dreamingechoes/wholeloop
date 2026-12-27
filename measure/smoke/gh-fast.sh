@@ -4,6 +4,7 @@ set -euo pipefail
 folder=${0%/*}
 case "${1:-}:${2:-}" in
   auth:*) exit 0 ;;
+  api:*/collaborators/maintainer/permission) printf '%s\n' '{"permission":"write"}'; exit 0 ;;
   repo:view) printf '%s\n' '{"url":"https://github.com/example/fixture"}'; exit 0 ;;
 esac
 # Every pass of a factory reads the queue. When all of it has the only label asked for, the answer is
@@ -11,8 +12,10 @@ esac
 if [[ ${1:-}:${2:-} == issue:list && -z ${WL_SMOKE_TASK_SIGNAL:-} && -f ${WL_SMOKE_TASKS:-} ]]; then
   queue=$(<"$WL_SMOKE_TASKS")
   others=${queue//'"labels":["wl-autonomous"]'/}
-  if [[ $* == *'--label wl-autonomous'* && $others != *'"labels"'* ]]; then
-    printf '%s\n' "$queue"; exit 0
+  if [[ $* == *'--label wl-autonomous'* && $others != *'"labels"'* && $queue != *'"author"'* ]]; then
+    # Without another author, a task is of somebody who can write.
+    labels='"labels":[' author='"author":{"login":"maintainer"},"labels":['
+    printf '%s\n' "${queue//"$labels"/$author}"; exit 0
   fi
 fi
 # Without any pull request there is none to list.

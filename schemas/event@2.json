@@ -2794,6 +2794,9 @@
               "items": {
                 "type": "string"
               }
+            },
+            "author": {
+              "type": "string"
             }
           },
           "required": ["id", "title", "body", "url"],
@@ -6948,6 +6951,12 @@
               },
               "reason": {
                 "type": "string"
+              },
+              "next": {
+                "type": "string"
+              },
+              "author": {
+                "enum": ["task", "queue"]
               }
             },
             "required": ["id", "title", "reason"],

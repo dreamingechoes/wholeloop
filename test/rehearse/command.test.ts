@@ -18,10 +18,10 @@ it.concurrent('shows each situation and gives the grant to run, with nothing of 
     '  The plan leaves out something that the task asks for   stopped, nothing published',
     '  The task is closed during the build                    stopped, nothing published',
     '  The grant is revoked during a turn                     stopped, nothing published',
-    '  The answer to the draft is lost                        one draft',
+    '  Somebody that you do not trust writes the task         not started, and you would be told',
   ])
   expect(out).toContain('They were not run. --read runs them once.')
-  expect(out).toMatch(/5 of 5 as it should\. \d+ s, no model used\./)
+  expect(out).toMatch(/6 of 6 as it should\. \d+ s, no model used\./)
   expect(out).toContain(`Give it with: wl policy grant ${DRAFT.join(' ')} --move --comment`)
   expect([f.marks(), f.files(), f.stored()]).toEqual([[], before, null])
   // The records of the invented project went away with it.
@@ -99,6 +99,6 @@ it.concurrent('shows what was expected and what to leave out when something is w
   )
   expect(out).toContain('There is no angle named unknown.')
   expect(out).toContain('    Until it is corrected, leave spec out of the grant.')
-  expect(out).toContain('0 of 2 as it should.')
+  expect(out).toContain('1 of 3 as it should.')
   expect(out).not.toContain('approved without it')
 })

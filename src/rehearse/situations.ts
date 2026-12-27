@@ -4,7 +4,7 @@ import type { LATER_POINTS, POLICY_POINTS } from '../contracts/policy.js'
 import type { Policy } from '../policy/policy.js'
 import { canRefuse } from '../rollout/exposure.js'
 import { specOf, stepsUpTo } from './text.js'
-import type { World } from './world.js'
+import { STRANGER, type World } from './world.js'
 
 export type Point = (typeof POLICY_POINTS)[number] | (typeof LATER_POINTS)[number]
 
@@ -196,6 +196,22 @@ export const SITUATIONS: readonly Situation[] = [
       await world.passes(2)
       if (world.run()?.commit) return wrong('result', 'the change was committed')
       return nothingPublished(world)
+    },
+  },
+  {
+    id: 'stranger',
+    title: 'Somebody that you do not trust writes the task',
+    goes: [],
+    stops: ['spec'],
+    needs: ({ policy, points }) =>
+      points.includes('spec') && !policy.authors?.every((rule) => rule === 'anyone'),
+    expected: () => 'not started, and you would be told',
+    async play(world) {
+      world.task({ author: STRANGER })
+      await world.passes(2)
+      if (world.run()) return wrong('spec', 'it was started')
+      const told = world.received('message', 'message').some(({ text }) => text?.includes(STRANGER))
+      return told ? null : wrong('spec', 'you were not told')
     },
   },
   {

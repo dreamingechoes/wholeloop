@@ -196,6 +196,12 @@
             "queue": {
               "type": "string"
             },
+            "authors": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
             "task": {
               "type": "string"
             },

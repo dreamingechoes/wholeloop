@@ -208,12 +208,51 @@ it('keeps the page without a terminal and with --page, and gives the questions a
 it('answers again after an answer that cannot apply, or when the person changes their mind', async () => {
   const f = terminal(['claude', 'codex'])
   const repo = project({ ...bare, 'TODO.md': '- [ ] Trim the titles\n' })
-  const list = await f.talk(repo, '1', '1', '1', 'markdown-list', '', '2', '1', '1', 'none', 'c')
+  const list = await f.talk(
+    repo,
+    '1',
+    '1',
+    '1',
+    'markdown-list',
+    '',
+    '',
+    '2',
+    '1',
+    '1',
+    'none',
+    'c',
+  )
   expect(list.out).toContain('markdown-list needs file')
   expect(list.out.match(/1 of 3/g)).toHaveLength(3)
   expect(list.code).toBe(1)
   writeFileSync(join(repo, 'notes.md'), 'Another file changes nothing here.\n')
   expect(f.settings(repo)).toBeNull()
+})
+
+it('asks whose tasks count in a list that the code host does not have, before it works alone', async () => {
+  const f = terminal(['claude'])
+  const repo = project({ ...bare, 'TODO.md': '- [ ] Trim the titles\n' })
+  const { code, questions } = await f.look(repo)
+  const needs = (name: string) =>
+    questions
+      .find(({ name }: { name: string }) => name === 'tasks')
+      ?.options.find(({ value }: { value: string }) => value === name)
+      ?.needs?.map(({ name }: { name: string }) => name) ?? []
+  expect([needs('markdown-list'), needs('github-issues')]).toEqual([['file', 'authors'], []])
+  const before = f.everything(repo)
+  const chosen = ['work=alone', 'tasks=markdown-list', 'markdown-list.file=TODO.md']
+  const refused = await f.call(repo, ['--apply', code, ...chosen, '--preview'])
+  expect(refused.code).toBe(3)
+  expect(refused.err).toContain('wl cannot know whose tasks count')
+  expect(refused.err).toContain('Next: add markdown-list.authors=<names|anyone> to the choices.')
+  expect(f.everything(repo)).toEqual(before)
+  const answers = [...chosen, 'markdown-list.authors=anyone']
+  const shown = await f.call(repo, ['--apply', code, ...answers, '--preview', '--json'])
+  expect(shown.code, shown.err).toBe(0)
+  expect(JSON.parse(shown.out).preview.policy.join('\n')).toContain('those of anybody')
+  const done = await f.call(repo, ['--apply', code, ...answers])
+  expect(done.code, done.err).toBe(0)
+  expect(f.settings(repo)).toMatchObject({ 'queue-authors': 'anyone' })
 })
 
 it('names a missing key by its variable, and never says or keeps a value', async () => {

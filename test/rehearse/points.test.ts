@@ -24,17 +24,17 @@ it.each([
   [
     'a grant that ends at a draft',
     everything({ ...NO_LATER, until: 'draft', points: ['spec', 'result'] }),
-    ['whole', 'less-than-asked', 'closed', 'revoked', 'draft-unanswered'],
+    ['whole', 'less-than-asked', 'closed', 'revoked', 'stranger', 'draft-unanswered'],
   ],
   [
     'a queue that nobody can ask for one task',
     everything({ ...NO_LATER, until: 'draft', points: ['spec', 'result'], task: undefined }),
-    ['whole', 'less-than-asked', 'revoked', 'draft-unanswered'],
+    ['whole', 'less-than-asked', 'revoked', 'stranger', 'draft-unanswered'],
   ],
   [
     'only the plan',
     everything({ ...NO_LATER, until: 'planned', points: ['spec'], review: undefined }),
-    ['whole', 'less-than-asked'],
+    ['whole', 'less-than-asked', 'stranger'],
   ],
   [
     'what comes after a merge of the person',
