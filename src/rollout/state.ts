@@ -38,16 +38,6 @@ export function unsent({ steps, sent }: Pick<RolloutState, 'steps' | 'sent'>) {
     : []
 }
 
-export function stepNumbers(plan: Rollout, percent: number | null) {
-  if (percent === null) return { step: null, next: null }
-  const exact = plan.steps.findIndex(({ exposure }) => exposure === percent)
-  if (exact < 0 && percent !== 0) return { step: null, next: null }
-  return {
-    step: exact < 0 ? null : exact + 1,
-    next: exact + 1 < plan.steps.length ? exact + 2 : null,
-  }
-}
-
 export function rolloutDue(state: RolloutState, next: number | null): RolloutState['due'] {
   if (state.pending) return 'apply'
   if (state.exposure.percent === null) return 'observe'

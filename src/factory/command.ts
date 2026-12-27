@@ -57,7 +57,8 @@ import {
   reviewNotices,
   tellNotices,
 } from './tell.js'
-import { WATCH, watchFactory } from './watch.js'
+import { watchFactory } from './watch.js'
+import { WATCH } from './watch-state.js'
 import {
   advance,
   awaitsIntegration,

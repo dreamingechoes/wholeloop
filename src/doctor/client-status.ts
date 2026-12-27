@@ -4,10 +4,10 @@ import { join } from 'node:path'
 import type { resolveSession } from '../agent/session.js'
 import { researchBudget } from '../check/chosen.js'
 import { readConfig } from '../check/config.js'
-import { planPrompt } from '../run/turn.js'
+import type { AdapterContext, ClientAdapter, SessionEntry } from '../install/adapter.js'
+import { SKILLS } from '../install/skills.js'
+import { planPrompt } from '../run/turn-prompt.js'
 import { count } from '../shared/count.js'
-import type { AdapterContext, ClientAdapter, SessionEntry } from './adapter.js'
-import { SKILLS } from './skills.js'
 
 // A broken config is wl check's to report; the budget falls back to its default here.
 function readRoot(root: string | null) {

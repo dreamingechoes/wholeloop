@@ -1,0 +1,36 @@
+{
+  "files": {
+    "src/check/config-command.ts": 631,
+    "src/contracts/events.ts": 668,
+    "src/hosts/github.ts": 726,
+    "src/log/story.ts": 668,
+    "src/view/page/page.css": 991
+  },
+  "functions": {
+    "src/build/attempts.ts checkForBuild": 279,
+    "src/build/sensitivity.ts verifySensitivity": 173,
+    "src/check/config-command.ts show": 179,
+    "src/check/config-command.ts set": 155,
+    "src/factory/choose.ts chooseItems": 165,
+    "src/factory/command.ts intake": 240,
+    "src/factory/pause.ts openIntake": 218,
+    "src/factory/stay.ts stayFactory": 192,
+    "src/hosts/github-merge.ts githubMerge": 180,
+    "src/hosts/github.ts github": 188,
+    "src/learn/checkpoint.ts runCheckpoint": 280,
+    "src/plan/budget.ts planCheck": 214,
+    "src/plan/reserve-command.ts reservePlan": 198,
+    "src/policy/grant.ts proposedPolicy": 193,
+    "src/pr/body.ts pullRequestBody": 184,
+    "src/rehearse/world.ts openWorld": 249,
+    "src/release/release.ts release": 221,
+    "src/review/run-angles.ts runAngles": 199,
+    "src/run/guard.ts guardHeadless": 159,
+    "src/run/recovery.ts settleRun": 158,
+    "src/run/reserve.ts writeReserved": 171,
+    "src/setup/apply.ts planSetup": 219,
+    "src/status/command.ts run": 161,
+    "src/status/next.ts actionLevels": 213,
+    "src/view/read.ts readView": 160
+  }
+}

@@ -27,7 +27,8 @@ import {
   stop,
   unableText,
 } from './stops.js'
-import type { Reply, takeTurn } from './turn.js'
+import type { takeTurn } from './turn.js'
+import type { Reply } from './turn-request.js'
 
 export type Result = Awaited<ReturnType<typeof takeTurn>> | Awaited<ReturnType<typeof publish>>
 

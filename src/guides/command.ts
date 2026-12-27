@@ -6,13 +6,10 @@ import { CliError, EXIT, usageError } from '../shared/errors.js'
 import { repoRoot } from '../shared/git.js'
 import type { Io } from '../shared/io.js'
 import { printJson } from '../shared/output.js'
-import { didYouMean } from '../shared/suggest.js'
 import { storeRoot } from '../state/location.js'
 import { guideRules, knownClients, splitPattern } from './choose.js'
 import {
   BUILT_IN,
-  brokenGuide,
-  brokenGuides,
   GUIDE_STEPS,
   GUIDES_FOLDER,
   type GuideStep,
@@ -24,31 +21,10 @@ import {
   readGuides,
   STANDARD,
 } from './files.js'
+import { guideProblems, missing } from './problems.js'
 import { rulesOf } from './rules.js'
 
 const USAGE = 'wl guides [<name> <step>] [--json]'
-
-/** Every name that a setting can use, with the ones that come with wl first. */
-const namesOf = ({ repository, user }: Guides) => [
-  ...new Set([...Object.keys(BUILT_IN), ...repository.keys(), ...user.keys()]),
-]
-
-const missing = (guides: Guides, name: string) =>
-  guideNamed(guides, name) || Object.hasOwn(BUILT_IN, name)
-    ? undefined
-    : `There is no guide named ${name}. ${didYouMean(name, namesOf(guides)) ?? `The guides are ${namesOf(guides).join(', ')}.`}`
-
-/** What stops a step now or later: the files, and the rules that name a guide that is not there. */
-export function guideProblems(root: string | null, store: string, env: NodeJS.ProcessEnv) {
-  const guides = readGuides(root, env)
-  return [
-    ...brokenGuides(guides).map((one) => ({ ...one, line: brokenGuide(one) })),
-    ...guideRules(root, store).flatMap(({ name, pattern, from }) => {
-      const problem = missing(guides, name)
-      return problem ? [{ file: from, problem, line: `${pattern} in ${from}: ${problem}` }] : []
-    }),
-  ]
-}
 
 /** Refuses a setting that would stop the next step, while the person can still correct it. */
 export function requireGuides(

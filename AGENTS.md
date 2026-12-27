@@ -41,6 +41,8 @@ repository's own checks, commit exactly what passed, open a pull request. Read i
 ## Code
 
 - TypeScript strict, ESM, Node >= 22.13. No runtime dependencies without a reason in the commit body.
+- A file of `src` or `adapters` has at most 600 lines and a function at most 150, comments included. The
+  gate checks it. What was longer is in `scripts/sizes.json`, and can only become smaller.
 - Small modules with one responsibility. Keep I/O (filesystem, processes, git, gh) at the edges, in
   `src/shared/` helpers or a command's entry point, so the logic stays pure and testable.
 - Every module starts with a one- or two-line comment saying why it exists. Comments explain

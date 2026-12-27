@@ -10,11 +10,12 @@ import { readMetrics } from '../metrics/read.js'
 import { readOutcome } from '../outcome/document.js'
 import { initiativeComplete } from '../plan/initiative.js'
 import { baselineProblem, readPrdFields } from '../plan/prd-fields.js'
+import { derivedExit, stepNumbers } from '../plan/rollout-steps.js'
 import { keptPoints, laterProof } from '../policy/later.js'
 import type { Policy } from '../policy/policy.js'
 import { releasePlan } from '../release/launch.js'
 import { writeReleaseSection } from '../release/sections.js'
-import { criteriaFor, derivedExit, preventsWidening } from '../rollout/criteria.js'
+import { criteriaFor, preventsWidening } from '../rollout/criteria.js'
 import { flagChange, readExposure } from '../rollout/exposure.js'
 import { messagesFor } from '../rollout/messages.js'
 import { ROLLOUT_NOTES, rolloutNotes } from '../rollout/notes.js'
@@ -23,7 +24,6 @@ import {
   type RolloutState,
   rolloutDue,
   rolloutPersonPeriod,
-  stepNumbers,
   wentBack,
 } from '../rollout/state.js'
 import { windowHours } from '../rollout/window.js'

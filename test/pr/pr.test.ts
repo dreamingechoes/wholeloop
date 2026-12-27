@@ -199,7 +199,7 @@ describe('wl pr', () => {
       '--note',
       'Both widths and themes checked.',
     ]
-    await refusedElsewhere('pr/open 1', section, io(existing()))
+    await refusedElsewhere('pr/publication 1', section, io(existing()))
     const refused = io({ ...existing(), ...session })
     expect(await run(section, refused)).toBe(3)
     expect(refused.stderr.join('')).toContain('The person has not answered')
