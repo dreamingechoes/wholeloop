@@ -72,7 +72,7 @@ It ends at draft, on 2026-12-14. Points: spec, result.
 Kinds: fix. Paths: all. Forbidden: none declared.
 For each change: 3 attempts, 300 changed lines, 24000 output tokens and 3600s.
 For each day: 4 runs, 64000 output tokens and 14400s.
-Tasks that it starts: those of anybody.
+Tasks that it starts: those of ada.
 A review by angles counts for result: 4 angles, minimum 8.
 Nobody reads a change before its draft. Merging it is yours.
 A change that alters how it is checked waits for you. --check-changes lets the policy accept it.
@@ -94,7 +94,7 @@ Variables of a turn and its checks: GIT_CONFIG_GLOBAL, GIT_CONFIG_NOSYSTEM, HOME
 TMPDIR, WHOLELOOP_HOME, WHOLELOOP_LAST_READ_MS, WHOLELOOP_PROJECTS, WHOLELOOP_WORKSPACE.
 Not enough to say how many items a day this is for: 0 ended, and it takes 5.
 Not tried yet. See it act in an invented project with wl policy rehearse.
-Tasks that it starts: those of anybody.
+Tasks that it starts: those of ada.
 Tracker comments: off.
 ```
 
@@ -147,7 +147,7 @@ environment.
 Variables of a turn and its checks: GIT_CONFIG_GLOBAL, GIT_CONFIG_NOSYSTEM, HOME, LANG, PATH,
 TMPDIR, WHOLELOOP_HOME, WHOLELOOP_LAST_READ_MS, WHOLELOOP_PROJECTS, WHOLELOOP_WORKSPACE.
 Not tried yet. See it act in an invented project with wl policy rehearse.
-Tasks that it starts: those of anybody.
+Tasks that it starts: those of ada.
 Tracker comments: off.
 ```
 
@@ -184,7 +184,7 @@ environment.
 Variables of a turn and its checks: GIT_CONFIG_GLOBAL, GIT_CONFIG_NOSYSTEM, HOME, LANG, PATH,
 TMPDIR, WHOLELOOP_HOME, WHOLELOOP_LAST_READ_MS, WHOLELOOP_PROJECTS, WHOLELOOP_WORKSPACE.
 Not tried yet. See it act in an invented project with wl policy rehearse.
-Tasks that it starts: those of anybody.
+Tasks that it starts: those of ada.
 Tracker comments: off.
 ```
 
@@ -209,7 +209,7 @@ It ends at draft, on 2026-12-21. Points: spec, result.
 Kinds: fix. Paths: all. Forbidden: none declared.
 For each change: 3 attempts, 300 changed lines, 24000 output tokens and 3600s.
 For each day: 4 runs, 64000 output tokens and 14400s.
-Tasks that it starts: those of anybody.
+Tasks that it starts: those of ada.
 A review by angles counts for result: 4 angles, minimum 8.
 Nobody reads a change before its draft. Merging it is yours.
 A change that alters how it is checked waits for you. --check-changes lets the policy accept it.
@@ -230,7 +230,7 @@ environment.
 Variables of a turn and its checks: GIT_CONFIG_GLOBAL, GIT_CONFIG_NOSYSTEM, HOME, LANG, PATH,
 TMPDIR, WHOLELOOP_HOME, WHOLELOOP_LAST_READ_MS, WHOLELOOP_PROJECTS, WHOLELOOP_WORKSPACE.
 Not tried yet. See it act in an invented project with wl policy rehearse.
-Tasks that it starts: those of anybody.
+Tasks that it starts: those of ada.
 Tracker comments: off.
 ```
 

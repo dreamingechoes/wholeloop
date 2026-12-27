@@ -77,7 +77,7 @@ export const CONFIG_OPTIONS: Explained = {
   '<point>': 'What it is for, such as metric.signups, flag.new-search or tasks.queue.',
   '<channel>': 'command, tool, repository-skill, person or none.',
   replace: 'Change the command of a check that already exists.',
-  user: 'For you, in every repository. Without it, for you in this one.',
+  user: 'For you, in every repository. Without it, for you in this one, or in .wholeloop/config.json when the repository has it.',
   shared: 'For everyone who works here, once .wholeloop/config.json is committed.',
   all: 'All the settings, also the ones that keep their default.',
   for: 'The build that needs them. Without it, the one of this folder.',

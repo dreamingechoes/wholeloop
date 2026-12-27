@@ -263,7 +263,7 @@ describe('the examples of the reference', () => {
     f.write('queue.json', JSON.stringify(project.QUEUE))
     f.write('change.json', JSON.stringify(project.changeOf(slug, project.TASK.title)))
     await bind(f, 'tasks.queue', `cat ${join(f.bin, 'queue.json')}`)
-    await f.wl('wl config set queue-authors anyone --user')
+    await f.wl('wl config set queue-authors ada --user')
     await f.wl(`wl config set client.${MODEL} ${join(f.bin, 'client.mjs')} --user`)
     await f.wl(`wl config set run-client ${MODEL} --user`)
     await f.wl('wl config set review-minimum 8 --user')

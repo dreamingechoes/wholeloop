@@ -49,7 +49,7 @@ wl config set <setting> <value> [--user | --shared] [--json]
 | Option | What it does |
 | --- | --- |
 | `<setting>` | Its name, such as approvals. An angle or a source has its own: review.security.model. |
-| `--user` | For you, in every repository. Without it, for you in this one. |
+| `--user` | For you, in every repository. Without it, for you in this one, or in .wholeloop/config.json when the repository has it. |
 | `--shared` | For everyone who works here, once .wholeloop/config.json is committed. |
 | `--json` | Print one object for a script. |
 
@@ -150,7 +150,7 @@ wl config bind <point> <channel> ["<source>"] [--args '<json>'] [--value '<path|
 | `--change "<template>"` | The text that wl prepares to change a flag, for you to run. |
 | `--about "<what for>"` | What a source of research knows, for whoever chooses where to look. |
 | `--repeatable` | The command can run again without doing things twice, so wl can retry it. |
-| `--user` | For you, in every repository. Without it, for you in this one. |
+| `--user` | For you, in every repository. Without it, for you in this one, or in .wholeloop/config.json when the repository has it. |
 | `--shared` | For everyone who works here, once .wholeloop/config.json is committed. |
 | `--json` | Print one object for a script. |
 
@@ -183,7 +183,7 @@ wl config apply <recipe> [--value <name>=<text>]... [--user | --shared] [--json]
 | --- | --- |
 | `<recipe>` | Its name, one of the ones that wl config detect lists. |
 | `--value <name>=<text>` | What the recipe asks for, such as a project or a label. Once for each. |
-| `--user` | For you, in every repository. Without it, for you in this one. |
+| `--user` | For you, in every repository. Without it, for you in this one, or in .wholeloop/config.json when the repository has it. |
 | `--shared` | For everyone who works here, once .wholeloop/config.json is committed. |
 | `--json` | Print one object for a script. |
 

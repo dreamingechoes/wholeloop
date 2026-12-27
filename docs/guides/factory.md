@@ -61,7 +61,7 @@ flowchart TB
 wl factory --watch
 ```
 
-It makes a pass every five minutes until the policy ends, with one task at a time. `wl config set factory-parallel 2` allows
+It makes a pass every five minutes, with one task at a time, until the policy ends. `wl config set factory-parallel 2` allows
 two.
 
 `Ctrl-C` and `wl factory stop` end it when the active work finishes. It also ends when the limits of the day are spent. With
