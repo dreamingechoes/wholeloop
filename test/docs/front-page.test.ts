@@ -15,11 +15,14 @@ import {
   SITE,
 } from '../../scripts/front-page.mjs'
 import { pack } from '../../scripts/pack.mjs'
+import { anchorOf } from '../../scripts/pages.mjs'
 import { eventually } from '../helpers/crash.js'
 import { run, tempDir, tempRepo } from '../helpers/temp.js'
 
 const git = (root: string, ...args: string[]) => run(root, 'git', args)
 const README = readFileSync('README.md', 'utf8')
+/** The page without its blocks of code, where a line can look like a title. */
+const TEXT = README.replace(/^```[\s\S]*?^```$/gm, '')
 /** What the next commit has. Its new files are not in any commit while somebody still writes them. */
 const FILES = execFileSync(
   'git',
@@ -31,32 +34,48 @@ const FILES = execFileSync(
 const TAG = `v${JSON.parse(readFileSync('package.json', 'utf8')).version}`
 
 describe('the README', () => {
-  it('is read in a minute', () => expect(limitProblems(README)).toEqual([]))
+  it('is inside its limits', () => expect(limitProblems(README)).toEqual([]))
 
   it('has its parts in their order', () =>
-    expect([...README.matchAll(/^## (.+)$/gm)].map(([, title]) => title)).toEqual([
+    expect([...TEXT.matchAll(/^## (.+)$/gm)].map(([, title]) => title)).toEqual([
+      'Table of contents',
+      'Why wholeloop',
+      'How it works',
       'The loop',
-      'Try it',
-      'Why you can trust the result',
-      'How much it decides alone',
+      'One change, step by step',
+      'Three ways to use it',
+      'Get started',
+      'Principles',
       'What it works with',
-      'Where to go next',
+      'Documentation',
     ]))
+
+  it('has every part in its table of contents, and each step of its example', () => {
+    const listed = [...README.matchAll(/^ *- \[(.+)\]\(#(.+)\)$/gm)]
+    const titles = [...TEXT.matchAll(/^##+ (.+)$/gm)]
+      .map(([, title = '']) => title)
+      .filter((title) => title !== 'Table of contents')
+    const inside = titles.filter(
+      (title) => !/^[1-5]\. (Install|Get your|Try it|Make a|See where)/.test(title),
+    )
+    expect(listed.map(([, title]) => title)).toEqual(inside)
+    for (const [, title = '', anchor] of listed) expect(anchor).toBe(anchorOf(title))
+  })
 
   it('says what each image shows, and each image has one version with its own background', () => {
     const images = [...README.matchAll(/!\[([^\]]*)\]\((docs\/images\/[^)]+)\)/g)]
     expect(images.map(([, , file]) => file)).toEqual([
-      'docs/images/tour.svg',
       'docs/images/loop.svg',
-      'docs/images/trust.svg',
-      'docs/images/who-decides.svg',
+      'docs/images/ways.svg',
+      'docs/images/view.svg',
     ])
     for (const [, says = '', file = ''] of images) {
       expect(says.length, file).toBeGreaterThan(60)
       const image = readFileSync(file, 'utf8')
       expect(image, file).not.toContain('prefers-color-scheme')
       expect(image, file).toMatch(/<title>[^<]+<\/title>\s*<desc>[^<]+<\/desc>/)
-      expect(image, file).toMatch(/<rect [^>]*fill="#/)
+      // The recording of the page of wl view is made of pictures, which have their own background.
+      if (!image.includes('<image')) expect(image, file).toMatch(/<rect [^>]*fill="#/)
       expect(statSync(file).size, file).toBeLessThan(1_000_000)
     }
   })
@@ -70,7 +89,7 @@ describe('the README', () => {
     expect(packed).toContain('package/skills/wl-plan/SKILL.md')
     expect(packed).not.toMatch(/maintain-|\.agents|\.claude/)
     const named = filesOfPage(page, TAG)
-    expect(named).toContain('docs/images/tour.svg')
+    expect(named).toContain('docs/images/loop.svg')
     expect(named).toContain('docs/getting-started.md')
     expect(named.filter((name) => !existsSync(name))).toEqual([])
   })
@@ -112,7 +131,7 @@ describe('a page that npm would not show well', () => {
       '<picture><source srcset="https://example.com/a.png"></picture>',
       'has a picture',
     ],
-    ['a relative address', '![a](docs/images/tour.svg)', 'relative address docs/images/tour.svg'],
+    ['a relative address', '![a](docs/images/loop.svg)', 'relative address docs/images/loop.svg'],
   ])('is found by %s', (_, added, problem) => {
     const { page } = packedReadme(README, TAG, FILES)
     expect(pageProblems(page)).toEqual([])
@@ -120,8 +139,8 @@ describe('a page that npm would not show well', () => {
   })
 
   it.each([
-    ['its length', `${'a\n\n'.repeat(80)}`, 'has 159 lines'],
-    ['a long paragraph', `Some ${'words '.repeat(50)}`, 'over 50 words'],
+    ['its length', `${'a\n\n'.repeat(180)}`, 'has 359 lines'],
+    ['a long paragraph', `Some ${'words '.repeat(80)}`, 'over 80 words'],
   ])('is found by %s', (_, text, problem) =>
     expect(limitProblems(text)).toEqual([expect.stringContaining(problem)]),
   )

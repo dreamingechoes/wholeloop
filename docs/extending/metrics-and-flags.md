@@ -1,8 +1,13 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [Extending](../pages.md#extending) › **Connect metrics and flags**
+
 # Connect metrics and flags
 
 Read the numbers of a change, and move its flag, with the tools that you use.
 
 <!-- contents: npm run docs writes them -->
+## Table of contents
+
 - [A metrics recipe](#a-metrics-recipe)
 - [Walk through an exposure recipe](#walk-through-an-exposure-recipe)
 - [Change a flag only from where it was read](#change-a-flag-only-from-where-it-was-read)
@@ -137,4 +142,4 @@ command without `{from}` works as well, and nobody can refuse there.
 
 ---
 
-[← Connect a tracker](tracker.md) · [All the pages](../README.md) · [Create a board →](board.md)
+[← Connect a tracker](tracker.md) · [All the pages](../pages.md) · [Create a board →](board.md)

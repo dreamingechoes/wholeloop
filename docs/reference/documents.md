@@ -1,3 +1,6 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [Reference](../pages.md#reference) › **Formats of the documents**
+
 # Formats of the documents
 
 What `wl` reads in a spec, a PRD, a brief, a problem and a goal, for whoever writes one by hand.
@@ -7,6 +10,8 @@ of your team can add sections and change their order, and keep the ones that `wl
 one in force.
 
 <!-- contents: npm run docs writes them -->
+## Table of contents
+
 - [A brief](#a-brief)
 - [A problem](#a-problem)
 - [A spec](#a-spec)
@@ -195,4 +200,4 @@ An attempt at a goal is a spec with one more section, `## Expected gain`, that s
 
 ---
 
-[← How a criterion is proven](evidence.md) · [All the pages](../README.md) · [What counts as your decision →](decisions.md)
+[← How a criterion is proven](evidence.md) · [All the pages](../pages.md) · [What counts as your decision →](decisions.md)

@@ -1,6 +1,21 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [Guides](../pages.md#guides) › **Follow the work**
+
 # Follow the work
 
 You will know at any moment what needs you, what happened and what comes next.
+
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [Before you start](#before-you-start)
+- [See what needs you](#see-what-needs-you)
+- [See what comes next](#see-what-comes-next)
+- [See what happened](#see-what-happened)
+- [See all of it in a page](#see-all-of-it-in-a-page)
+- [What can go wrong](#what-can-go-wrong)
+- [Next](#next)
+<!-- end of the contents -->
 
 ## Before you start
 
@@ -117,4 +132,4 @@ Page: file://~/.local/share/wholeloop/view/index.html
 
 ---
 
-[← Learn from a change](../steps/learn.md) · [All the pages](../README.md) · [Split an initiative →](initiatives.md)
+[← Learn from a change](../steps/learn.md) · [All the pages](../pages.md) · [Split an initiative →](initiatives.md)

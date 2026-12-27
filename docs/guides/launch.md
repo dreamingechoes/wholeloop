@@ -1,6 +1,19 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [Guides](../pages.md#guides) › **Follow a launch**
+
 # Follow a launch
 
 You will see the numbers and the new errors of a change between one decision and the next, where your team already looks.
+
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [Before you start](#before-you-start)
+- [Put the numbers on a board](#put-the-numbers-on-a-board)
+- [See the new errors](#see-the-new-errors)
+- [What can go wrong](#what-can-go-wrong)
+- [Next](#next)
+<!-- end of the contents -->
 
 ## Before you start
 
@@ -62,4 +75,4 @@ limit that has to hold.
 
 ---
 
-[← Send the proof of a change](proof.md) · [All the pages](../README.md) · [Know what a step costs →](costs.md)
+[← Send the proof of a change](proof.md) · [All the pages](../pages.md) · [Know what a step costs →](costs.md)

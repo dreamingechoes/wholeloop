@@ -1,8 +1,13 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../../README.md) › [Documentation](../../README.md) › [Reference](../../pages.md#reference) › [Commands](../commands.md) › **wl signals**
+
 # wl signals
 
 See what goes wrong in your product, and make tasks of it.
 
 <!-- contents: npm run docs writes them -->
+## Table of contents
+
 - [wl signals](#wl-signals)
 - [wl signals --explain](#wl-signals---explain)
 - [wl signals show](#wl-signals-show)
@@ -137,4 +142,4 @@ Left out E-412 of app-errors. No task will be made of it.
 
 ---
 
-[← wl maintain](maintain.md) · [All the pages](../../README.md) · [wl config →](config.md)
+[← wl maintain](maintain.md) · [All the pages](../../pages.md) · [wl config →](config.md)

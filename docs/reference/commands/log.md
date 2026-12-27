@@ -1,3 +1,6 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../../README.md) › [Documentation](../../README.md) › [Reference](../../pages.md#reference) › [Commands](../commands.md) › **wl log**
+
 # wl log
 
 Tell what happened since you last looked, or the story of one item.
@@ -49,4 +52,4 @@ clear-dates
 
 ---
 
-[← wl view](view.md) · [All the pages](../../README.md) · [wl open →](open.md)
+[← wl view](view.md) · [All the pages](../../pages.md) · [wl open →](open.md)

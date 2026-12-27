@@ -1,8 +1,13 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [Guides](../pages.md#guides) › **Keep the factory running**
+
 # Keep the factory running
 
 You will have work taken, built and corrected all the time, also after a restart, and you will hear only when it needs you.
 
 <!-- contents: npm run docs writes them -->
+## Table of contents
+
 - [Before you start](#before-you-start)
 - [Make one pass](#make-one-pass)
 - [Keep it watching](#keep-it-watching)
@@ -139,4 +144,4 @@ causes](../reference/factory.md#what-makes-it-wait) are in the reference.
 
 ---
 
-[← Release with nobody there](release-alone.md) · [All the pages](../README.md) · [Turn what goes wrong into tasks →](signals.md)
+[← Release with nobody there](release-alone.md) · [All the pages](../pages.md) · [Turn what goes wrong into tasks →](signals.md)

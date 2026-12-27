@@ -1,8 +1,13 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [The steps](../README.md#the-steps) › **Build a change**
+
 # Build a change
 
 You get a commit on its own branch with exactly the files that passed every check and every criterion.
 
 <!-- contents: npm run docs writes them -->
+## Table of contents
+
 - [At a glance](#at-a-glance)
 - [When to use it, and when not to](#when-to-use-it-and-when-not-to)
 - [How it works](#how-it-works)
@@ -136,4 +141,4 @@ An interrupted build goes on with the same `wl build start <slug>`.
 
 ---
 
-[← Plan a change](plan.md) · [All the pages](../README.md) · [Review a change →](review.md)
+[← Plan a change](plan.md) · [All the pages](../pages.md) · [Review a change →](review.md)

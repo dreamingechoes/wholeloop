@@ -1,6 +1,22 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [Reference](../pages.md#reference) › **Commands**
+
 # Commands
 
 Every command has a page with its forms, its options and an example. `wl <command> --help` has the same in the terminal.
+
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [Get ready](#get-ready)
+- [Follow the work](#follow-the-work)
+- [Take a change to its pull request](#take-a-change-to-its-pull-request)
+- [Reach a result with several changes](#reach-a-result-with-several-changes)
+- [Release and learn](#release-and-learn)
+- [Let it work alone](#let-it-work-alone)
+- [Settings](#settings)
+- [What all of them share](#what-all-of-them-share)
+<!-- end of the contents -->
 
 ## Get ready
 
@@ -100,4 +116,4 @@ From a client, use [the skill of the step](skills.md): the model runs these comm
 
 ---
 
-[← Rules and templates](../guides/rules-and-templates.md) · [All the pages](../README.md) · [wl tour →](commands/tour.md)
+[← Rules and templates](../guides/rules-and-templates.md) · [All the pages](../pages.md) · [wl tour →](commands/tour.md)

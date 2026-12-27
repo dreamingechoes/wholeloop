@@ -1,6 +1,17 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../../README.md) › [Documentation](../../README.md) › [Reference](../../pages.md#reference) › [Commands](../commands.md) › **wl cost**
+
 # wl cost
 
 Report what each step of a run cost, from the client session files.
+
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [wl cost](#wl-cost)
+- [wl cost --by](#wl-cost---by)
+- [How it ends](#how-it-ends)
+<!-- end of the contents -->
 
 ## wl cost
 
@@ -64,4 +75,4 @@ Too little evidence, with fewer than 5 builds: normal with local-model with its 
 
 ---
 
-[← wl open](open.md) · [All the pages](../../README.md) · [wl discover →](discover.md)
+[← wl open](open.md) · [All the pages](../../pages.md) · [wl discover →](discover.md)

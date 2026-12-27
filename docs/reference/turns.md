@@ -1,9 +1,22 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [Reference](../pages.md#reference) › **What a turn may do**
+
 # What a turn may do
 
 What a model can run, read and receive in a turn that `wl` starts with nobody there.
 
 A headless turn does one step, such as a plan or a build. `wl` reads its own records afterwards to know what happened, and
 never what the turn says about itself. The pull request, the merge and the release need no model: `wl` does them.
+
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [Which commands it can run](#which-commands-it-can-run)
+- [Which variables it receives](#which-variables-it-receives)
+- [What it can reach](#what-it-can-reach)
+- [What a text from outside can do](#what-a-text-from-outside-can-do)
+- [What it costs](#what-it-costs)
+<!-- end of the contents -->
 
 ## Which commands it can run
 
@@ -66,4 +79,4 @@ allowed. When its records cannot be read, the cost is unknown and no more work s
 
 ---
 
-[← How a result is measured](measures.md) · [All the pages](../README.md) · [What the factory does →](factory.md)
+[← How a result is measured](measures.md) · [All the pages](../pages.md) · [What the factory does →](factory.md)

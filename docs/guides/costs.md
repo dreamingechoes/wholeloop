@@ -1,6 +1,20 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [Guides](../pages.md#guides) › **Know what a step costs**
+
 # Know what a step costs
 
 You will see the time and the tokens of each step, and what the next one usually takes.
+
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [Before you start](#before-you-start)
+- [See what a change cost](#see-what-a-change-cost)
+- [Know it before](#know-it-before)
+- [Set a limit](#set-a-limit)
+- [What can go wrong](#what-can-go-wrong)
+- [Next](#next)
+<!-- end of the contents -->
 
 ## Before you start
 
@@ -58,4 +72,4 @@ and for each day that nothing goes over. See [the settings of budgets](../refere
 
 ---
 
-[← Follow a launch](launch.md) · [All the pages](../README.md) · [Learn from what repeats →](lessons.md)
+[← Follow a launch](launch.md) · [All the pages](../pages.md) · [Learn from what repeats →](lessons.md)

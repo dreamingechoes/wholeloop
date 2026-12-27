@@ -1,7 +1,21 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [Guides](../pages.md#guides) › **Release with nobody there**
+
 # Release with nobody there
 
 You will have a merged change reach more people step by step, go back by itself when a number is bad, and end with a
 decision.
+
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [Before you start](#before-you-start)
+- [Give people the change](#give-people-the-change)
+- [Decide on its numbers](#decide-on-its-numbers)
+- [Keep some of it with a person](#keep-some-of-it-with-a-person)
+- [What can go wrong](#what-can-go-wrong)
+- [Next](#next)
+<!-- end of the contents -->
 
 ## Before you start
 
@@ -71,4 +85,4 @@ wl config set policy-person release,expose --shared
 
 ---
 
-[← Merge with nobody there](merge-alone.md) · [All the pages](../README.md) · [Keep the factory running →](factory.md)
+[← Merge with nobody there](merge-alone.md) · [All the pages](../pages.md) · [Keep the factory running →](factory.md)

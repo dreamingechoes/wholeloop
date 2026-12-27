@@ -1,6 +1,17 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [Reference](../pages.md#reference) › **Files**
+
 # Files
 
 Where the records, the settings and the working files are, and who can reach them.
+
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [Where everything lives](#where-everything-lives)
+- [What is kept to save time](#what-is-kept-to-save-time)
+- [What a client can reach](#what-a-client-can-reach)
+<!-- end of the contents -->
 
 ## Where everything lives
 
@@ -60,4 +71,4 @@ to its own worktree and working files only, whatever your settings allow.
 
 ---
 
-[← What the factory does](factory.md) · [All the pages](../README.md) · [JSON contracts →](contracts.md)
+[← What the factory does](factory.md) · [All the pages](../pages.md) · [JSON contracts →](contracts.md)

@@ -1,8 +1,13 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [Extending](../pages.md#extending) › **Connect a tracker**
+
 # Connect a tracker
 
 Read tasks from the place where your team writes them, and answer there.
 
 <!-- contents: npm run docs writes them -->
+## Table of contents
+
 - [Walk through the tracker recipe](#walk-through-the-tracker-recipe)
 - [Read tasks from another place](#read-tasks-from-another-place)
 - [Read one task again](#read-one-task-again)
@@ -227,4 +232,4 @@ tool can have `{task-key}`, `{task-file}` and `{task-body}` in its arguments.
 
 ---
 
-[← Connect the tools of a project](project-tools.md) · [All the pages](../README.md) · [Connect metrics and flags →](metrics-and-flags.md)
+[← Connect the tools of a project](project-tools.md) · [All the pages](../pages.md) · [Connect metrics and flags →](metrics-and-flags.md)

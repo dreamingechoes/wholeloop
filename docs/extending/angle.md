@@ -1,3 +1,6 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [Extending](../pages.md#extending) › **Write an angle**
+
 # Write an angle
 
 Add a question of your own to the reviews.
@@ -90,4 +93,4 @@ Does the spec say what happens with each piece of personal data that it touches?
 
 ---
 
-[← Add a source of research](research-source.md) · [All the pages](../README.md) · [Write a guide →](guide.md)
+[← Add a source of research](research-source.md) · [All the pages](../pages.md) · [Write a guide →](guide.md)

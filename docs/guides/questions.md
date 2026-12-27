@@ -1,6 +1,19 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [Guides](../pages.md#guides) › **When nobody will answer**
+
 # When nobody will answer
 
 You will have said beforehand what happens with a question, and with a task that does not say when it is done.
+
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [Before you start](#before-you-start)
+- [Let the model settle a question](#let-the-model-settle-a-question)
+- [Say what a task without criteria needs](#say-what-a-task-without-criteria-needs)
+- [What can go wrong](#what-can-go-wrong)
+- [Next](#next)
+<!-- end of the contents -->
 
 ## Before you start
 
@@ -75,4 +88,4 @@ who proposed them and who accepted them. `wl` never edits the text of a task.
 
 ---
 
-[← Let a change go on alone](run-alone.md) · [All the pages](../README.md) · [Limit what a turn can reach →](isolation.md)
+[← Let a change go on alone](run-alone.md) · [All the pages](../pages.md) · [Limit what a turn can reach →](isolation.md)

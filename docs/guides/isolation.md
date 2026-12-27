@@ -1,6 +1,19 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [Guides](../pages.md#guides) › **Limit what a turn can reach**
+
 # Limit what a turn can reach
 
 You will know which variables, files and addresses a model can use when you are not there, and close the ones that you want.
+
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [Before you start](#before-you-start)
+- [Give a variable to the checks](#give-a-variable-to-the-checks)
+- [Require walls that hold](#require-walls-that-hold)
+- [What can go wrong](#what-can-go-wrong)
+- [Next](#next)
+<!-- end of the contents -->
 
 ## Before you start
 
@@ -65,4 +78,4 @@ closed today. It does not prove that the program that makes the walls has no def
 
 ---
 
-[← When nobody will answer](questions.md) · [All the pages](../README.md) · [Take tasks from a tracker →](queue.md)
+[← When nobody will answer](questions.md) · [All the pages](../pages.md) · [Take tasks from a tracker →](queue.md)

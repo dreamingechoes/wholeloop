@@ -1,3 +1,6 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../../README.md) › [Documentation](../../README.md) › [Reference](../../pages.md#reference) › [Commands](../commands.md) › **wl check**
+
 # wl check
 
 Run the repository's own checks and summarise failures.
@@ -38,4 +41,4 @@ PASS (1 checks, 0.3s)
 
 ---
 
-[← wl build](build.md) · [All the pages](../../README.md) · [wl confirm →](confirm.md)
+[← wl build](build.md) · [All the pages](../../pages.md) · [wl confirm →](confirm.md)

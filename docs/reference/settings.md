@@ -1,9 +1,21 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [Reference](../pages.md#reference) › **Settings**
+
 # Settings
 
 What can be changed, who it applies to and what happens without it.
 
 Every setting has a value from the start, so a repository changes only what it needs.
 [`wl setup`](../getting-started.md#get-a-repository-ready) proposes the few that it usually does.
+
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [Find a setting](#find-a-setting)
+- [Change a setting](#change-a-setting)
+- [Who a setting applies to](#who-a-setting-applies-to)
+- [What is not a setting](#what-is-not-a-setting)
+<!-- end of the contents -->
 
 ## Find a setting
 
@@ -61,4 +73,4 @@ These are always so, and no file changes them:
 
 ---
 
-[← Skills](skills.md) · [All the pages](../README.md) · [Settings of approvals and budgets →](settings/approvals.md)
+[← Skills](skills.md) · [All the pages](../pages.md) · [Settings of approvals and budgets →](settings/approvals.md)

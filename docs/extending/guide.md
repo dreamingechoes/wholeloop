@@ -1,3 +1,6 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [Extending](../pages.md#extending) › **Write a guide**
+
 # Write a guide
 
 Say how your team plans or builds, for the models that work in it.
@@ -58,4 +61,4 @@ wl config set guides "local/*=short-own" --user
 
 ---
 
-[← Write an angle](angle.md) · [All the pages](../README.md) · [Write a maintenance routine →](routine.md)
+[← Write an angle](angle.md) · [All the pages](../pages.md) · [Write a maintenance routine →](routine.md)

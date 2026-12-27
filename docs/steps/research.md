@@ -1,6 +1,20 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [The steps](../README.md#the-steps) › **Research a question**
+
 # Research a question
 
 You get a brief of one page: what is known, where each fact comes from, and what nobody knows yet.
+
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [At a glance](#at-a-glance)
+- [When to use it, and when not to](#when-to-use-it-and-when-not-to)
+- [How it works](#how-it-works)
+- [Example](#example)
+- [Options that matter](#options-that-matter)
+- [What can go wrong](#what-can-go-wrong)
+<!-- end of the contents -->
 
 ## At a glance
 
@@ -99,4 +113,4 @@ A finished brief can start a [frame](frame.md) or a [plan](plan.md) with `--from
 
 ---
 
-[← Concepts](../concepts.md) · [All the pages](../README.md) · [Frame a problem →](frame.md)
+[← Concepts](../concepts.md) · [All the pages](../pages.md) · [Frame a problem →](frame.md)

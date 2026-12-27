@@ -1,3 +1,6 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [Reference](../pages.md#reference) › **Checks**
+
 # Checks
 
 Which commands prove a change, how they are found and what happens when one cannot run.
@@ -78,4 +81,4 @@ the manifest.
 
 ---
 
-[← Settings of places and appearance](settings/places.md) · [All the pages](../README.md) · [How a criterion is proven →](evidence.md)
+[← Settings of places and appearance](settings/places.md) · [All the pages](../pages.md) · [How a criterion is proven →](evidence.md)

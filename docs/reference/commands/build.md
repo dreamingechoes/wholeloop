@@ -1,8 +1,13 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../../README.md) › [Documentation](../../README.md) › [Reference](../../pages.md#reference) › [Commands](../commands.md) › **wl build**
+
 # wl build
 
 Start, finish or commit the build of an approved spec.
 
 <!-- contents: npm run docs writes them -->
+## Table of contents
+
 - [wl build start](#wl-build-start)
 - [wl build finish](#wl-build-finish)
 - [wl build commit](#wl-build-commit)
@@ -191,4 +196,4 @@ wl build remove <slug> <path>... [--keep] [--json]
 
 ---
 
-[← wl plan](plan.md) · [All the pages](../../README.md) · [wl check →](check.md)
+[← wl plan](plan.md) · [All the pages](../../pages.md) · [wl check →](check.md)

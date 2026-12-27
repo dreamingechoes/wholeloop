@@ -1,3 +1,6 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../../README.md) › [Documentation](../../README.md) › [Reference](../../pages.md#reference) › [Settings](../settings.md) › **Settings of the checks**
+
 # Settings of the checks
 
 How a build is prepared, which files are tests and how `wl` reads what they print.
@@ -7,6 +10,15 @@ all of yours, with `--user`. *Only you* is about you, and no repository can deci
 
 The checks themselves are not a setting. `wl` finds them, or you declare them with
 [`wl config add-check`](../checks.md).
+
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [Prepare a build](#prepare-a-build)
+- [Read the tests](#read-the-tests)
+- [Start the app](#start-the-app)
+- [An example](#an-example)
+<!-- end of the contents -->
 
 ## Prepare a build
 
@@ -60,4 +72,4 @@ wl config set app-timeout 120
 
 ---
 
-[← Settings of research, plans and goals](plans.md) · [All the pages](../../README.md) · [Settings of the reviews →](reviews.md)
+[← Settings of research, plans and goals](plans.md) · [All the pages](../../pages.md) · [Settings of the reviews →](reviews.md)

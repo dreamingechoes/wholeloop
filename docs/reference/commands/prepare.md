@@ -1,3 +1,6 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../../README.md) › [Documentation](../../README.md) › [Reference](../../pages.md#reference) › [Commands](../commands.md) › **wl prepare**
+
 # wl prepare
 
 Hand preparation to a repository skill and record its local draft.
@@ -37,4 +40,4 @@ wl prepare clear-dates comms.customers.
 
 ---
 
-[← wl review](review.md) · [All the pages](../../README.md) · [wl pr →](pr.md)
+[← wl review](review.md) · [All the pages](../../pages.md) · [wl pr →](pr.md)

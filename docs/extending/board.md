@@ -1,3 +1,6 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [Extending](../pages.md#extending) › **Create a board**
+
 # Create a board
 
 Draw the numbers of a launch in your own analytics tool.
@@ -91,4 +94,4 @@ has the same key or address. If yours always creates a new one, use a command.
 
 ---
 
-[← Connect metrics and flags](metrics-and-flags.md) · [All the pages](../README.md) · [Read errors and signals →](errors-and-signals.md)
+[← Connect metrics and flags](metrics-and-flags.md) · [All the pages](../pages.md) · [Read errors and signals →](errors-and-signals.md)

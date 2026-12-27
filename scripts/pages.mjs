@@ -4,13 +4,25 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, posix } from 'node:path'
 
 export const INDEX = 'docs/README.md'
+/** Every page in the order of reading. The index only leads to the ones that people look for first. */
+export const LIST = 'docs/pages.md'
 const COMMANDS = 'docs/reference/commands.md'
 const LINES = 300
 const WORDS = 80
-/** From here on, a reader cannot see on one screen what a page has. */
-const LONG = 120
 const COMMAND = 'run npm run docs.'
 const CONTENTS = ['<!-- contents: npm run docs writes them -->', '<!-- end of the contents -->']
+const TRAIL = '<!-- trail: npm run docs writes it -->'
+const REFERENCE = ['Reference', `${LIST}#reference`]
+/** Where a page is, by its folder. The first one that fits is the closest. */
+const PLACES = [
+  ['docs/steps/', [['The steps', `${INDEX}#the-steps`]]],
+  ['docs/guides/', [['Guides', `${LIST}#guides`]]],
+  ['docs/reference/commands/', [REFERENCE, ['Commands', COMMANDS]]],
+  ['docs/reference/settings/', [REFERENCE, ['Settings', 'docs/reference/settings.md']]],
+  ['docs/reference/', [REFERENCE]],
+  ['docs/extending/', [['Extending', `${LIST}#extending`]]],
+  ['docs/contributing/', [['Contributing', `${LIST}#contributing`]]],
+]
 const NAVIGATION = '<!-- navigation: npm run docs writes it -->'
 
 const read = (root, path) => readFileSync(join(root, path), 'utf8')
@@ -45,17 +57,19 @@ function commandPages(root) {
   )
 }
 
-/** The pages in the order in which the index lists them, which is also the order of reading. */
+/** The pages in the order in which the list has them, which is also the order of reading. */
 export function pagesOf(root) {
-  const index = read(root, INDEX).split('## Every page')[1] ?? ''
-  return [...index.matchAll(/^- \[([^\]]+)\]\(([^)#\s]+)\)/gm)].flatMap(([, title, path]) => {
-    const page = posix.join('docs', path)
-    return [{ title, path: page }, ...(page === COMMANDS ? commandPages(root) : [])]
-  })
+  return [...read(root, LIST).matchAll(/^- \[([^\]]+)\]\(([^)#\s]+)\)/gm)].flatMap(
+    ([, title, path]) => {
+      const page = posix.join('docs', path)
+      return [{ title, path: page }, ...(page === COMMANDS ? commandPages(root) : [])]
+    },
+  )
 }
 
 /** A page without what the command writes in it. */
-function written(text) {
+function written(given) {
+  const text = given.startsWith(TRAIL) ? given.slice(given.indexOf('\n\n') + 2) : given
   const [start, end] = CONTENTS
   const from = text.indexOf(start)
   const to = text.indexOf(end)
@@ -66,17 +80,30 @@ function written(text) {
 
 function contentsOf(text) {
   const lines = text.split('\n')
-  if (lines.length <= LONG) return null
   const isText = prose(lines)
   const titles = lines.flatMap((line, index) =>
     isText[index] ? (/^## (.+)$/.exec(line)?.[1] ?? []) : [],
   )
-  if (titles.length < 3) return null
+  if (titles.length < 2) return null
   const [start, end] = CONTENTS
-  return [start, ...titles.map((title) => `- [${title}](#${anchorOf(title)})`), end].join('\n')
+  return [
+    start,
+    '## Table of contents',
+    '',
+    ...titles.map((title) => `- [${title}](#${anchorOf(title)})`),
+    end,
+  ].join('\n')
 }
 
-/** A page as it should be: with its contents when it is long, and the way to its neighbours. */
+/** Where the page is, from the front page of the repository down to itself. */
+function trailOf(path, title, link) {
+  const parts = PLACES.find(([folder]) => path.startsWith(folder))?.[1] ?? []
+  const above = [['wholeloop', 'README.md'], ['Documentation', INDEX], ...parts]
+  const steps = above.filter(([, to]) => to !== path).map(([name, to]) => link(to, name))
+  return `${TRAIL}\n${[...steps, `**${title}**`].join(' › ')}`
+}
+
+/** A page as it should be: with the place where it is, its contents and the way to its neighbours. */
 export function pageDocument(root, path, text) {
   const pages = pagesOf(root)
   const place = pages.findIndex((page) => page.path === path)
@@ -84,16 +111,18 @@ export function pageDocument(root, path, text) {
   const contents = contentsOf(body)
   // They go after what the page says about itself, so that a reader knows first whether it is the right one.
   if (contents) body = body.replace(/\n## /, `\n${contents}\n\n## `)
-  if (place < 0) return body
   const link = (to, name) => `[${name}](${posix.relative(posix.dirname(path), to)})`
+  const own = { [INDEX]: 'Documentation', [LIST]: 'All the pages' }[path]
+  if (own) return `${trailOf(path, own, link)}\n\n${body}`
+  if (place < 0) return body
   const before = pages[place - 1]
   const after = pages[place + 1]
   const steps = [
     ...(before ? [link(before.path, `← ${before.title}`)] : []),
-    link(INDEX, 'All the pages'),
+    link(LIST, 'All the pages'),
     ...(after ? [link(after.path, `${after.title} →`)] : []),
   ]
-  return `${body}\n${NAVIGATION}\n\n---\n\n${steps.join(' · ')}\n`
+  return `${trailOf(path, pages[place].title, link)}\n\n${body}\n${NAVIGATION}\n\n---\n\n${steps.join(' · ')}\n`
 }
 
 /** The paragraphs, each item of a list as one, with the line where they start. */
@@ -131,8 +160,8 @@ export function pageProblems(root, generated) {
   return documentPages(root).flatMap((path) => {
     const text = read(root, path)
     const problems = []
-    if (path !== INDEX && !listed.has(path))
-      problems.push(`${path} is not in ${INDEX}. Add it under Every page, with one line.`)
+    if (path !== INDEX && path !== LIST && !listed.has(path))
+      problems.push(`${path} is not in ${LIST}. Add it to its part, with one line.`)
     if (pageDocument(root, path, text) !== text)
       problems.push(`The links or the contents of ${path} are old; ${COMMAND}`)
     if (generated.includes(path)) return problems

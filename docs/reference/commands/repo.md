@@ -1,3 +1,6 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../../README.md) › [Documentation](../../README.md) › [Reference](../../pages.md#reference) › [Commands](../commands.md) › **wl repo**
+
 # wl repo
 
 Link the recorded work of a repository again after moving it.
@@ -34,4 +37,4 @@ Linked 1 recorded piece of work and the settings of ~/old/dates to ~/code/dates.
 
 ---
 
-[← wl template](template.md) · [All the pages](../../README.md) · [Skills →](../skills.md)
+[← wl template](template.md) · [All the pages](../../pages.md) · [Skills →](../skills.md)

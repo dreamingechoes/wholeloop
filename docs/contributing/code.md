@@ -1,8 +1,13 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [Contributing](../pages.md#contributing) › **Find your way in the code**
+
 # Find your way in the code
 
 Where each decision is made, so that you can change one without reading everything around it.
 
 <!-- contents: npm run docs writes them -->
+## Table of contents
+
 - [The layers](#the-layers)
 - [What happens in a command](#what-happens-in-a-command)
 - [Where each decision is made](#where-each-decision-is-made)
@@ -136,4 +141,4 @@ exists when something simpler looks possible.
 
 ---
 
-[← Interface reference](../extending/interfaces.md) · [All the pages](../README.md) · [Write documentation →](documentation.md)
+[← Interface reference](../extending/interfaces.md) · [All the pages](../pages.md) · [Write documentation →](documentation.md)

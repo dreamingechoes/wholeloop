@@ -3,7 +3,14 @@
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { INDEX, missingPages, pageDocument, pageProblems, pagesOf } from '../../scripts/pages.mjs'
+import {
+  INDEX,
+  LIST,
+  missingPages,
+  pageDocument,
+  pageProblems,
+  pagesOf,
+} from '../../scripts/pages.mjs'
 import { tempDir } from '../helpers/temp.js'
 
 const TITLES = { 'start.md': 'Start', 'steps/plan.md': 'Plan', 'steps/build.md': 'Build' }
@@ -16,7 +23,10 @@ function pages(texts: Record<string, string> = {}, generated: string[] = []) {
     writeFileSync(join(root, path), text)
   }
   const list = Object.entries(TITLES).map(([path, title]) => `- [${title}](${path}): a line.`)
-  write(INDEX, `# Pages\n\n## Every page\n\n${list.join('\n')}\n`)
+  const top = (path: string, text: string) => write(path, pageDocument(root, path, text))
+  write(LIST, `# Pages\n\n${list.join('\n')}\n`)
+  top(LIST, readFileSync(join(root, LIST), 'utf8'))
+  top(INDEX, '# Start here\n')
   for (const [path, title] of Object.entries(TITLES))
     write(
       `docs/${path}`,
@@ -37,13 +47,13 @@ describe('the order of the pages', () => {
       'docs/steps/build.md',
     ])
     expect(text('start.md')).toMatch(
-      /\n\[All the pages\]\(README\.md\) · \[Plan →\]\(steps\/plan\.md\)\n$/,
+      /\n\[All the pages\]\(pages\.md\) · \[Plan →\]\(steps\/plan\.md\)\n$/,
     )
     expect(text('steps/plan.md')).toContain(
-      '[← Start](../start.md) · [All the pages](../README.md) · [Build →](build.md)',
+      '[← Start](../start.md) · [All the pages](../pages.md) · [Build →](build.md)',
     )
     expect(text('steps/build.md')).toMatch(
-      /\[← Plan\]\(plan\.md\) · \[All the pages\]\(\.\.\/README\.md\)\n$/,
+      /\[← Plan\]\(plan\.md\) · \[All the pages\]\(\.\.\/pages\.md\)\n$/,
     )
     expect(problems()).toEqual([])
   })
@@ -52,7 +62,7 @@ describe('the order of the pages', () => {
     const { write, problems } = pages()
     write('docs/guides/lost.md', '# Lost\n')
     expect(problems()).toEqual([
-      'docs/guides/lost.md is not in docs/README.md. Add it under Every page, with one line.',
+      'docs/guides/lost.md is not in docs/pages.md. Add it to its part, with one line.',
     ])
   })
 
@@ -60,18 +70,62 @@ describe('the order of the pages', () => {
     const { root, write, text, problems } = pages()
     const before = text('start.md')
     write(
-      INDEX,
-      readFileSync(join(root, INDEX), 'utf8').replace('- [Plan](steps/plan.md): a line.\n', ''),
+      LIST,
+      readFileSync(join(root, LIST), 'utf8').replace('- [Plan](steps/plan.md): a line.\n', ''),
     )
     expect(problems()).toEqual([
       'The links or the contents of docs/start.md are old; run npm run docs.',
       'The links or the contents of docs/steps/build.md are old; run npm run docs.',
-      'docs/steps/plan.md is not in docs/README.md. Add it under Every page, with one line.',
+      'docs/steps/plan.md is not in docs/pages.md. Add it to its part, with one line.',
       'The links or the contents of docs/steps/plan.md are old; run npm run docs.',
     ])
     const again = pageDocument(root, 'docs/start.md', before)
     expect(again).toBe(before.replace('[Plan →](steps/plan.md)', '[Build →](steps/build.md)'))
     expect(pageDocument(root, 'docs/start.md', again)).toBe(again)
+  })
+})
+
+describe('the place of a page', () => {
+  const start = '<!-- trail: npm run docs writes it -->\n'
+  const root = '[wholeloop](../../README.md) › [Documentation](../README.md)'
+  it('is at its top, from the front page of the repository', () => {
+    const { text } = pages()
+    expect(text('README.md')).toBe(
+      `${start}[wholeloop](../README.md) › **Documentation**\n\n# Start here\n`,
+    )
+    expect(text('pages.md')).toMatch(/^<!-- .+ -->\n.+ › \*\*All the pages\*\*\n\n# Pages\n/)
+    expect(text('start.md')).toContain(' › [Documentation](README.md) › **Start**\n\n# Start\n')
+    expect(text('steps/plan.md').startsWith(`${start}${root} › [The steps](`)).toBe(true)
+  })
+
+  it.each([
+    ['docs/guides/a.md', '[Guides](../pages.md#guides) › **A**'],
+    ['docs/reference/a.md', '[Reference](../pages.md#reference) › **A**'],
+    ['docs/extending/a.md', '[Extending](../pages.md#extending) › **A**'],
+    ['docs/reference/settings/a.md', '› [Settings](../settings.md) › **A**'],
+    ['docs/reference/commands/a.md', '› [Commands](../commands.md) › **A**'],
+    // The page that a part leads to does not lead to itself.
+    ['docs/reference/settings.md', '[Reference](../pages.md#reference) › **A**'],
+  ])('has the part of %s', (path, end) => {
+    const { root: folder, write } = pages()
+    write(LIST, `# Pages\n\n- [A](${path.replace('docs/', '')}): a line.\n`)
+    const line = pageDocument(folder, path, '# A\n').split('\n')[1]
+    expect(line?.endsWith(end), line).toBe(true)
+  })
+
+  it.each([
+    ['its place', /^<!-- trail[\s\S]*?\n\n/],
+    ['its table of contents', /<!-- contents[\s\S]*?<!-- end of the contents -->\n\n/],
+    ['its neighbours', /\n<!-- navigation[\s\S]*$/],
+  ])('and a page without %s fails', (_, part) => {
+    const { root: folder, text, problems } = pages({ 'steps/plan.md': '# Plan\n\n## A\n\n## B\n' })
+    expect(problems()).toEqual([])
+    const whole = text('steps/plan.md')
+    expect(whole).toMatch(part)
+    writeFileSync(join(folder, 'docs/steps/plan.md'), whole.replace(part, ''))
+    expect(problems()).toEqual([
+      'The links or the contents of docs/steps/plan.md are old; run npm run docs.',
+    ])
   })
 })
 
@@ -108,7 +162,7 @@ describe('the size of a page', () => {
     expect(problems()).toEqual(
       count
         ? [
-            `docs/steps/plan.md:3 has a paragraph of ${count} words, and the limit is 80. Split it, or write a list or a table.`,
+            `docs/steps/plan.md:6 has a paragraph of ${count} words, and the limit is 80. Split it, or write a list or a table.`,
           ]
         : [],
     )
@@ -117,17 +171,17 @@ describe('the size of a page', () => {
 
 describe('the contents of a page', () => {
   const long = `# Plan\n\nWhat you get.\n\n## First: \`wl plan\`\n\n${lines(120).join('\n')}\n\`\`\`md\n## Not a heading\n\`\`\`\n\n## Second\n\n## Third\n`
-  it('come after its first lines when it is long', () => {
+  it('come after its first lines', () => {
     const { text, problems } = pages({ 'steps/plan.md': long })
     expect(text('steps/plan.md')).toContain(
-      'What you get.\n\n<!-- contents: npm run docs writes them -->\n- [First: `wl plan`](#first-wl-plan)\n- [Second](#second)\n- [Third](#third)\n<!-- end of the contents -->\n\n## First',
+      'What you get.\n\n<!-- contents: npm run docs writes them -->\n## Table of contents\n\n- [First: `wl plan`](#first-wl-plan)\n- [Second](#second)\n- [Third](#third)\n<!-- end of the contents -->\n\n## First',
     )
     expect(problems()).toEqual([])
   })
 
-  it('go away when it is short again, and fail while they are old', () => {
+  it('go away when it has one part, and fail while they are old', () => {
     const { root, text, problems } = pages({ 'steps/plan.md': long })
-    const short = text('steps/plan.md').replace(/A line\.\n\n/g, '')
+    const short = text('steps/plan.md').replace(/\n## Second\n\n## Third\n/, '')
     expect(pageDocument(root, 'docs/steps/plan.md', short)).not.toContain('contents')
     writeFileSync(
       join(root, 'docs/steps/plan.md'),

@@ -95,10 +95,10 @@ export function filesOfPage(page, tag) {
   return found
 }
 
-const LINES = 150
-const WORDS = 50
+const LINES = 350
+const WORDS = 80
 
-/** The front page is read in a minute, and each case that somebody adds to it makes that less true. */
+/** The front page has one complete example. Each other case that somebody adds makes it harder to finish. */
 export function limitProblems(text) {
   const lines = text.trimEnd().split('\n').length
   const long = withoutCode(text)

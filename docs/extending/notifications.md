@@ -1,3 +1,6 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [Extending](../pages.md#extending) › **Tell the person about a run**
+
 # Tell the person about a run
 
 Hear from a run that stopped in the place that you already look at.
@@ -54,4 +57,4 @@ The question then leaves your machine, so choose a destination that may receive 
 
 ---
 
-[← Read errors and signals](errors-and-signals.md) · [All the pages](../README.md) · [Add a source of research →](research-source.md)
+[← Read errors and signals](errors-and-signals.md) · [All the pages](../pages.md) · [Add a source of research →](research-source.md)

@@ -1,8 +1,23 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [Reference](../pages.md#reference) › **What the factory does**
+
 # What the factory does
 
 What `wl factory` looks at in each pass, what a merge needs, and what makes it wait.
 
 [Keep the factory running](../guides/factory.md) says how to use it.
+
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [The order of a pass](#the-order-of-a-pass)
+- [What an open pull request gets](#what-an-open-pull-request-gets)
+- [When it reads a task again](#when-it-reads-a-task-again)
+- [What a merge needs](#what-a-merge-needs)
+- [After a merge](#after-a-merge)
+- [What makes it wait](#what-makes-it-wait)
+- [The last look](#the-last-look)
+<!-- end of the contents -->
 
 ## The order of a pass
 
@@ -110,4 +125,4 @@ After it, [it looks at the effect](../guides/away.md#see-that-each-action-had-it
 
 ---
 
-[← What a turn may do](turns.md) · [All the pages](../README.md) · [Files →](files.md)
+[← What a turn may do](turns.md) · [All the pages](../pages.md) · [Files →](files.md)

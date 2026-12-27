@@ -1,8 +1,13 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../../README.md) › [Documentation](../../README.md) › [Reference](../../pages.md#reference) › [Commands](../commands.md) › **wl goal**
+
 # wl goal
 
 Agree a result with its number, and see how far it is.
 
 <!-- contents: npm run docs writes them -->
+## Table of contents
+
 - [wl goal start](#wl-goal-start)
 - [wl goal check](#wl-goal-check)
 - [wl goal approve](#wl-goal-approve)
@@ -141,4 +146,4 @@ wl goal <slug> --allow <attempt> [--json]
 
 ---
 
-[← wl drop](drop.md) · [All the pages](../../README.md) · [wl release →](release.md)
+[← wl drop](drop.md) · [All the pages](../../pages.md) · [wl release →](release.md)

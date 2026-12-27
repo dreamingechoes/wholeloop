@@ -1,3 +1,6 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [Extending](../pages.md#extending) › **Add a code host**
+
 # Add a code host
 
 Use wl with a code host that is not GitHub or GitLab.
@@ -27,4 +30,4 @@ call. Include a plan-to-learn flow and test its refusal paths.
 
 ---
 
-[← Add a client](client.md) · [All the pages](../README.md) · [Interface reference →](interfaces.md)
+[← Add a client](client.md) · [All the pages](../pages.md) · [Interface reference →](interfaces.md)

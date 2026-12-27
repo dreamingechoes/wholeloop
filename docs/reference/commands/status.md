@@ -1,6 +1,17 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../../README.md) › [Documentation](../../README.md) › [Reference](../../pages.md#reference) › [Commands](../commands.md) › **wl status**
+
 # wl status
 
 Show where each piece of work is.
+
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [wl status](#wl-status)
+- [wl status <slug>](#wl-status-)
+- [How it ends](#how-it-ends)
+<!-- end of the contents -->
 
 ## wl status
 
@@ -60,4 +71,4 @@ Checked by the person: An invoice is easy to read — checked by the person (met
 
 ---
 
-[← wl next](next.md) · [All the pages](../../README.md) · [wl view →](view.md)
+[← wl next](next.md) · [All the pages](../../pages.md) · [wl view →](view.md)

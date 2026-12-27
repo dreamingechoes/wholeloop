@@ -1,9 +1,22 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../../README.md) › [Documentation](../../README.md) › [Reference](../../pages.md#reference) › [Settings](../settings.md) › **Settings of research, plans and goals**
+
 # Settings of research, plans and goals
 
 Where a research looks, which templates a document follows and when a goal ends.
 
 **Who** says who can set each one. *This repository* is the team, or you in one repository. *Anyone* adds you in
 all of yours, with `--user`. *Only you* is about you, and no repository can decide it.
+
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [Research](#research)
+- [Templates](#templates)
+- [Goals](#goals)
+- [After the release](#after-the-release)
+- [An example](#an-example)
+<!-- end of the contents -->
 
 ## Research
 
@@ -57,4 +70,4 @@ at what the project serves today.
 
 ---
 
-[← Settings of approvals and budgets](approvals.md) · [All the pages](../../README.md) · [Settings of the checks →](checks.md)
+[← Settings of approvals and budgets](approvals.md) · [All the pages](../../pages.md) · [Settings of the checks →](checks.md)

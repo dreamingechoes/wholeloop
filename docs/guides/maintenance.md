@@ -1,6 +1,19 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [Guides](../pages.md#guides) › **Let routines propose maintenance**
+
 # Let routines propose maintenance
 
 You will have the small work that nobody asks for, such as old dependencies, proposed on its day.
+
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [Before you start](#before-you-start)
+- [See what it proposes](#see-what-it-proposes)
+- [Let the factory start them](#let-the-factory-start-them)
+- [What can go wrong](#what-can-go-wrong)
+- [Next](#next)
+<!-- end of the contents -->
 
 ## Before you start
 
@@ -61,4 +74,4 @@ in a draft. If the command of the routine changes, the factory stops using it un
 
 ---
 
-[← Turn what goes wrong into tasks](signals.md) · [All the pages](../README.md) · [Answer a run →](answer.md)
+[← Turn what goes wrong into tasks](signals.md) · [All the pages](../pages.md) · [Answer a run →](answer.md)

@@ -1,3 +1,6 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [Reference](../pages.md#reference) › **JSON contracts**
+
 # JSON contracts
 
 What a script can read from wl, and how it changes between versions.
@@ -26,4 +29,4 @@ their declarations and compares them with committed versions.
 
 ---
 
-[← Files](files.md) · [All the pages](../README.md) · [Write a recipe →](../extending/recipe.md)
+[← Files](files.md) · [All the pages](../pages.md) · [Write a recipe →](../extending/recipe.md)

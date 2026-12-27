@@ -1,6 +1,20 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [Guides](../pages.md#guides) › **Turn what goes wrong into tasks**
+
 # Turn what goes wrong into tasks
 
 You will have errors, alerts and complaints become tasks when they deserve it, and corrected if you allow it.
+
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [Before you start](#before-you-start)
+- [Connect a source, and say what deserves a task](#connect-a-source-and-say-what-deserves-a-task)
+- [Choose what happens next](#choose-what-happens-next)
+- [Let the factory correct them](#let-the-factory-correct-them)
+- [What can go wrong](#what-can-go-wrong)
+- [Next](#next)
+<!-- end of the contents -->
 
 ## Before you start
 
@@ -81,4 +95,4 @@ do](../reference/turns.md#what-a-text-from-outside-can-do) is little, but read t
 
 ---
 
-[← Keep the factory running](factory.md) · [All the pages](../README.md) · [Let routines propose maintenance →](maintenance.md)
+[← Keep the factory running](factory.md) · [All the pages](../pages.md) · [Let routines propose maintenance →](maintenance.md)

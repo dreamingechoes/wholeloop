@@ -1,6 +1,17 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../../README.md) › [Documentation](../../README.md) › [Reference](../../pages.md#reference) › [Commands](../commands.md) › **wl run**
+
 # wl run
 
 Advance a run under the repository’s policy.
+
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [wl run](#wl-run)
+- [wl run --idea](#wl-run---idea)
+- [How it ends](#how-it-ends)
+<!-- end of the contents -->
 
 ## wl run
 
@@ -66,4 +77,4 @@ wl run --idea "<text>" --type <kind> [--client <id>] [--model <id>] [--guide <na
 
 ---
 
-[← wl policy](policy.md) · [All the pages](../../README.md) · [wl factory →](factory.md)
+[← wl policy](policy.md) · [All the pages](../../pages.md) · [wl factory →](factory.md)

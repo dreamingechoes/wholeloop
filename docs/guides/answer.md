@@ -1,6 +1,20 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [Guides](../pages.md#guides) › **Answer a run**
+
 # Answer a run
 
 You will have a run that stopped going on with your answer.
+
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [Before you start](#before-you-start)
+- [See what it asks](#see-what-it-asks)
+- [Answer](#answer)
+- [Choose the right answer](#choose-the-right-answer)
+- [What can go wrong](#what-can-go-wrong)
+- [Next](#next)
+<!-- end of the contents -->
 
 ## Before you start
 
@@ -65,4 +79,4 @@ wl run invoices-show-month-as-number --reply "Yes, with its whole name"
 
 ---
 
-[← Let routines propose maintenance](maintenance.md) · [All the pages](../README.md) · [Know what happened while you were away →](away.md)
+[← Let routines propose maintenance](maintenance.md) · [All the pages](../pages.md) · [Know what happened while you were away →](away.md)

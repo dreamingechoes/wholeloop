@@ -1,3 +1,6 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../../README.md) › [Documentation](../../README.md) › [Reference](../../pages.md#reference) › [Commands](../commands.md) › **wl confirm**
+
 # wl confirm
 
 Record a check the person made.
@@ -36,4 +39,4 @@ Checked by the person: An invoice is easy to read — checked by the person (met
 
 ---
 
-[← wl check](check.md) · [All the pages](../../README.md) · [wl review →](review.md)
+[← wl check](check.md) · [All the pages](../../pages.md) · [wl review →](review.md)

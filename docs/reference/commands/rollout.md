@@ -1,6 +1,17 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../../README.md) › [Documentation](../../README.md) › [Reference](../../pages.md#reference) › [Commands](../commands.md) › **wl rollout**
+
 # wl rollout
 
 Read flag exposure and prepare the next rollout step.
+
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [wl rollout](#wl-rollout)
+- [wl rollout start](#wl-rollout-start)
+- [How it ends](#how-it-ends)
+<!-- end of the contents -->
 
 ## wl rollout
 
@@ -60,4 +71,4 @@ wl rollout start <slug> --change <pull request|commit> | --since <date> "<what i
 
 ---
 
-[← wl release](release.md) · [All the pages](../../README.md) · [wl learn →](learn.md)
+[← wl release](release.md) · [All the pages](../../pages.md) · [wl learn →](learn.md)

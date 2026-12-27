@@ -1,9 +1,23 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../../README.md) › [Documentation](../../README.md) › [Reference](../../pages.md#reference) › [Settings](../settings.md) › **Settings of the factory**
+
 # Settings of the factory
 
 Which task goes first, what happens when something fails and what you hear about it.
 
 **Who** says who can set each one. *This repository* is the team, or you in one repository. *Anyone* adds you in
 all of yours, with `--user`. *Only you* is about you, and no repository can decide it.
+
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [The queue](#the-queue)
+- [The factory](#the-factory)
+- [Merge and release](#merge-and-release)
+- [Signals](#signals)
+- [What you hear](#what-you-hear)
+- [An example](#an-example)
+<!-- end of the contents -->
 
 ## The queue
 
@@ -78,4 +92,4 @@ wl config set notify-quiet 22:00-08:00 --user
 
 ---
 
-[← Settings of the models](models.md) · [All the pages](../../README.md) · [Settings of places and appearance →](places.md)
+[← Settings of the models](models.md) · [All the pages](../../pages.md) · [Settings of places and appearance →](places.md)

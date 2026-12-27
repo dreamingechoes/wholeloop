@@ -1,6 +1,21 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [Guides](../pages.md#guides) › **Rules and templates**
+
 # Rules and templates
 
 You will have every change follow the rules that your repository already has, and look the way your team wants.
+
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [Before you start](#before-you-start)
+- [See which rules it found](#see-which-rules-it-found)
+- [Say something that `wl` understands](#say-something-that-wl-understands)
+- [Use your own templates](#use-your-own-templates)
+- [What the pull request says](#what-the-pull-request-says)
+- [What can go wrong](#what-can-go-wrong)
+- [Next](#next)
+<!-- end of the contents -->
 
 ## Before you start
 
@@ -93,4 +108,4 @@ come the criteria with their evidence, the checks and the review, each one in th
 
 ---
 
-[← Checks that the builder does not see](reserved-checks.md) · [All the pages](../README.md) · [Commands →](../reference/commands.md)
+[← Checks that the builder does not see](reserved-checks.md) · [All the pages](../pages.md) · [Commands →](../reference/commands.md)

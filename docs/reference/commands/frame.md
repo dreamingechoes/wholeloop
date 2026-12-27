@@ -1,6 +1,18 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../../README.md) › [Documentation](../../README.md) › [Reference](../../pages.md#reference) › [Commands](../commands.md) › **wl frame**
+
 # wl frame
 
 Frame a problem, and record whether to go ahead, hold or drop it.
+
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [wl frame start](#wl-frame-start)
+- [wl frame decide](#wl-frame-decide)
+- [wl frame decide --against](#wl-frame-decide---against)
+- [How it ends](#how-it-ends)
+<!-- end of the contents -->
 
 ## wl frame start
 
@@ -77,4 +89,4 @@ wl frame decide <slug> --against go|hold|drop [--json]
 
 ---
 
-[← wl discover](discover.md) · [All the pages](../../README.md) · [wl plan →](plan.md)
+[← wl discover](discover.md) · [All the pages](../../pages.md) · [wl plan →](plan.md)

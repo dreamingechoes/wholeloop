@@ -1,8 +1,13 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../../README.md) › [Documentation](../../README.md) › [Reference](../../pages.md#reference) › [Commands](../commands.md) › **wl discover**
+
 # wl discover
 
 Research a question into a sourced brief, within a token budget.
 
 <!-- contents: npm run docs writes them -->
+## Table of contents
+
 - [wl discover start](#wl-discover-start)
 - [wl discover angle](#wl-discover-angle)
 - [wl discover run](#wl-discover-run)
@@ -180,4 +185,4 @@ wl discover result <slug> <finding|answer> <supported|unsupported|unchecked>
 
 ---
 
-[← wl cost](cost.md) · [All the pages](../../README.md) · [wl frame →](frame.md)
+[← wl cost](cost.md) · [All the pages](../../pages.md) · [wl frame →](frame.md)

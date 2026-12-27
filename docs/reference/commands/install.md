@@ -1,3 +1,6 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../../README.md) › [Documentation](../../README.md) › [Reference](../../pages.md#reference) › [Commands](../commands.md) › **wl install**
+
 # wl install
 
 Install the skills into a coding agent.
@@ -41,4 +44,4 @@ Restart Claude Code, then try: /wl-plan <idea>
 
 ---
 
-[← wl doctor](doctor.md) · [All the pages](../../README.md) · [wl uninstall →](uninstall.md)
+[← wl doctor](doctor.md) · [All the pages](../../pages.md) · [wl uninstall →](uninstall.md)

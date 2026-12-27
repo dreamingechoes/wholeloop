@@ -1,3 +1,6 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [Extending](../pages.md#extending) › **Write a convention**
+
 # Write a convention
 
 Teach wl the checks of a tool or a language with one file.
@@ -50,4 +53,4 @@ project in `test/check/conventions.test.ts`.
 
 ---
 
-[← Write a maintenance routine](routine.md) · [All the pages](../README.md) · [Run in another environment →](environments.md)
+[← Write a maintenance routine](routine.md) · [All the pages](../pages.md) · [Run in another environment →](environments.md)

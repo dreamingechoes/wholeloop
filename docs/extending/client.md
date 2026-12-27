@@ -1,6 +1,16 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [Extending](../pages.md#extending) › **Add a client**
+
 # Add a client
 
 Use wl from a client that does not come with it.
+
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [Walk through the Claude Code adapter](#walk-through-the-claude-code-adapter)
+- [A client module](#a-client-module)
+<!-- end of the contents -->
 
 ## Walk through the Claude Code adapter
 
@@ -94,4 +104,4 @@ opening a clone must never load its code as an adapter.
 
 ---
 
-[← Run in another environment](environments.md) · [All the pages](../README.md) · [Add a code host →](code-host.md)
+[← Run in another environment](environments.md) · [All the pages](../pages.md) · [Add a code host →](code-host.md)

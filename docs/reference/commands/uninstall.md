@@ -1,3 +1,6 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../../README.md) › [Documentation](../../README.md) › [Reference](../../pages.md#reference) › [Commands](../commands.md) › **wl uninstall**
+
 # wl uninstall
 
 Remove the skills that wl install wrote.
@@ -36,4 +39,4 @@ Remove it by hand if you do not want it.
 
 ---
 
-[← wl install](install.md) · [All the pages](../../README.md) · [wl next →](next.md)
+[← wl install](install.md) · [All the pages](../../pages.md) · [wl next →](next.md)

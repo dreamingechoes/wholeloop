@@ -1,8 +1,13 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../../README.md) › [Documentation](../../README.md) › [Reference](../../pages.md#reference) › [Commands](../commands.md) › **wl review**
+
 # wl review
 
 Review a pull request or branch, and record what it finds.
 
 <!-- contents: npm run docs writes them -->
+## Table of contents
+
 - [wl review run](#wl-review-run)
 - [wl review show](#wl-review-show)
 - [wl review angles](#wl-review-angles)
@@ -158,4 +163,4 @@ wl review finish <id> [--post] [--json]
 
 ---
 
-[← wl confirm](confirm.md) · [All the pages](../../README.md) · [wl prepare →](prepare.md)
+[← wl confirm](confirm.md) · [All the pages](../../pages.md) · [wl prepare →](prepare.md)

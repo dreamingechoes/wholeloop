@@ -1,8 +1,13 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../README.md) › [Documentation](README.md) › **Concepts**
+
 # Concepts
 
 How a change goes through wholeloop, what never changes on the way, and what each word means in these pages.
 
 <!-- contents: npm run docs writes them -->
+## Table of contents
+
 - [The loop](#the-loop)
 - [Inside a step](#inside-a-step)
 - [What never changes](#what-never-changes)
@@ -183,4 +188,4 @@ Where a value comes from: observed, declared by a person, or prepared by a skill
 
 ---
 
-[← Getting started](getting-started.md) · [All the pages](README.md) · [Research a question →](steps/research.md)
+[← Philosophy](philosophy.md) · [All the pages](pages.md) · [Research a question →](steps/research.md)

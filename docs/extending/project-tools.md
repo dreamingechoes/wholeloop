@@ -1,6 +1,16 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [Extending](../pages.md#extending) › **Connect the tools of a project**
+
 # Connect the tools of a project
 
 Hand a step to a skill, a command or a tool that the project already has.
+
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [Connecting project tools](#connecting-project-tools)
+- [A step prepared by a repository skill](#a-step-prepared-by-a-repository-skill)
+<!-- end of the contents -->
 
 ## Connecting project tools
 
@@ -103,4 +113,4 @@ draft needs another record, and delivery remains the person's step.
 
 ---
 
-[← Write a recipe](recipe.md) · [All the pages](../README.md) · [Connect a tracker →](tracker.md)
+[← Write a recipe](recipe.md) · [All the pages](../pages.md) · [Connect a tracker →](tracker.md)

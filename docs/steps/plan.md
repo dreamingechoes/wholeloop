@@ -1,6 +1,20 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../README.md) › [Documentation](../README.md) › [The steps](../README.md#the-steps) › **Plan a change**
+
 # Plan a change
 
 You get a short spec with criteria that can be checked, and nothing is built until you approve it.
+
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [At a glance](#at-a-glance)
+- [When to use it, and when not to](#when-to-use-it-and-when-not-to)
+- [How it works](#how-it-works)
+- [Example](#example)
+- [Options that matter](#options-that-matter)
+- [What can go wrong](#what-can-go-wrong)
+<!-- end of the contents -->
 
 ## At a glance
 
@@ -120,4 +134,4 @@ All of them: [`wl plan`](../reference/commands/plan.md) and [the settings of pla
 
 ---
 
-[← Frame a problem](frame.md) · [All the pages](../README.md) · [Build a change →](build.md)
+[← Frame a problem](frame.md) · [All the pages](../pages.md) · [Build a change →](build.md)

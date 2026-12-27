@@ -1,3 +1,6 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../../README.md) › [Documentation](../../README.md) › [Reference](../../pages.md#reference) › [Commands](../commands.md) › **wl rules**
+
 # wl rules
 
 Show the repository's guidance, templates, ownership and skills.
@@ -35,4 +38,4 @@ guidance: .wholeloop/config.json · settings
 
 ---
 
-[← wl guides](guides.md) · [All the pages](../../README.md) · [wl template →](template.md)
+[← wl guides](guides.md) · [All the pages](../../pages.md) · [wl template →](template.md)

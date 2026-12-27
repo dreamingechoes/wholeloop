@@ -1,8 +1,13 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../../README.md) › [Documentation](../../README.md) › [Reference](../../pages.md#reference) › [Commands](../commands.md) › **wl learn**
+
 # wl learn
 
 Check whether a released change succeeded, and record the decision.
 
 <!-- contents: npm run docs writes them -->
+## Table of contents
+
 - [wl learn](#wl-learn)
 - [wl learn start](#wl-learn-start)
 - [wl learn --against](#wl-learn---against)
@@ -202,4 +207,4 @@ wl learn <slug> --next-task [--create] [--json]
 
 ---
 
-[← wl rollout](rollout.md) · [All the pages](../../README.md) · [wl lessons →](lessons.md)
+[← wl rollout](rollout.md) · [All the pages](../../pages.md) · [wl lessons →](lessons.md)
