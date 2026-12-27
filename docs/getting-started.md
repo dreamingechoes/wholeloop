@@ -62,7 +62,7 @@ command that ends with 0 when a change is right.
 | It asks | What your answer decides |
 | --- | --- |
 | Which command proves that a change works | The [checks](concepts.md#check) that every change has to pass. It offers the ones that it finds, each with its file |
-| What has to run first in a new copy | How a [worktree](concepts.md#worktree) is prepared, such as installing the packages |
+| What has to run first in a new copy | How a [worktree](glossary.md#t-to-z) is prepared, such as installing the packages |
 | How you want to work | With you on the spec and on the result, with you only on the spec, or alone within the limits of a [policy](concepts.md#policy) |
 | Which clients can work here | `wl` starts no other in this project. [Each step can have its own](guides/models.md) |
 | Who does what | One client and its default model for everything, or [others for some steps](guides/models.md) |
@@ -82,7 +82,7 @@ wl setup --try
 That runs your checks in a copy of the main branch, and says what is missing when they cannot run.
 
 At the end, `wl setup` puts [the skills](reference/skills.md) in your client and prints a [permission
-rule](concepts.md#permission-rule). Add it to the file that it names, next to what is there, and restart the client. It lets
+rule](glossary.md#g-to-p). Add it to the file that it names, next to what is there, and restart the client. It lets
 the client run `wl` without asking you each time.
 
 You can answer the same questions in your client, with `/wl-setup` in Claude Code, `$wl-setup` in Codex or `@wl-setup` in
@@ -115,6 +115,7 @@ browser.
 
 ## Next
 
+- [Your first change](stories/first-change.md), followed from an empty terminal to its pull request
 - [Every step](README.md#the-steps), one page each
 - [Give a policy and try it first](guides/policy.md), to have some of it done without you
 

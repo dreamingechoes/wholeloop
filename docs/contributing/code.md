@@ -72,7 +72,7 @@ first ones to read, and not all that there are.
 | Whether a review is good enough | [`standingOf`](../../src/review/gate.ts) | [gate](../../test/review/gate.test.ts), [angles](../../test/review/angles.test.ts) |
 | Whether the result is accepted, and by whom | [`accept`](../../src/build/commit.ts) | [build-commit](../../test/build/build-commit.test.ts) |
 
-### What can happen with nobody there
+### What can happen without a person
 
 | Decision | Where | Tests |
 | --- | --- | --- |
@@ -141,4 +141,4 @@ exists when something simpler looks possible.
 
 ---
 
-[← Interface reference](../extending/interfaces.md) · [All the pages](../pages.md) · [Write documentation →](documentation.md)
+[← Add a code host](../extending/code-host.md) · [All the pages](../pages.md) · [Write documentation →](documentation.md)

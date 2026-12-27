@@ -3,37 +3,46 @@
 
 # Run in another environment
 
-Run the checks of a project, or the turns of a model, in a container or on another machine.
+> **In short.** The checks of a project, and the turns that `wl` starts, can run in a container or on another machine.
+> You give one command that takes them there.
 
 <!-- contents: npm run docs writes them -->
 ## Table of contents
 
+- [When you want it](#when-you-want-it)
 - [Project commands in another environment](#project-commands-in-another-environment)
 - [Turns in another environment](#turns-in-another-environment)
+- [Situations that you will meet](#situations-that-you-will-meet)
+- [Questions](#questions)
 <!-- end of the contents -->
+
+## When you want it
+
+The checks need a system that is not yours, such as another version or another operating system. Or you want a model
+that works alone to see only its folder.
+
+They are two different things, and you can have one without the other, except that a turn in an environment also needs
+one for the checks.
 
 ## Project commands in another environment
 
-The `run.project` point chooses the environment for the repository's checks, setup,
-criterion commands, formatter and sensitivity trial. The trial uses the same binding with
-its own disposable worktree. Without a binding (or with channel `none`), the commands run
-locally. Git, pull request operations and metric readers remain on the host. The turns of a client
-have [a point of their own](#turns-in-another-environment).
-A person's binding takes precedence over the repository's binding.
+The `run.project` point chooses the environment for the repository's checks, setup, criterion commands, formatter and
+sensitivity trial. The trial uses the same binding with its own disposable worktree. Without a binding (or with channel
+`none`), the commands run locally. Git, pull request operations and metric readers remain on the host. The turns of a
+client have [a point of their own](#turns-in-another-environment). A person's binding takes precedence over the
+repository's binding.
 
-A command binding gives the wrapper the same environment as a local command, with the command in
-`WHOLELOOP_COMMAND` and the actual checkout in `WHOLELOOP_WORKTREE`. `WHOLELOOP_PURPOSE` is `setup`
-for the command that installs the dependencies, `identify` to print the id of its image or nothing,
-and `command` for any other.
+The command that takes them there is a *wrapper*. It gets the same environment as a local command, with the command to
+run in `WHOLELOOP_COMMAND` and the actual checkout in `WHOLELOOP_WORKTREE`. `WHOLELOOP_PURPOSE` is `setup` for the
+command that installs the dependencies, `identify` to print the id of its image or nothing, and `command` for any other.
 
 It starts in the checkout where the binding was selected, so a repository wrapper script remains the
 same even in the detached trial. The wrapper must use `WHOLELOOP_WORKTREE` for the project command.
 It returns the command's output and exit status.
 
-If it cannot start the environment, it writes a reason to the host file named by
-`WHOLELOOP_WRAPPER_ERROR` before exiting. This separates an unavailable environment from a command
-that fails with any exit code, including 125 or
-255. The error stops the attempt without recording a failed check or spending an attempt.
+If it cannot start the environment, it writes a reason to the host file named by `WHOLELOOP_WRAPPER_ERROR` before
+exiting. This separates an unavailable environment from a command that fails with any exit code, including 125 or 255.
+The error stops the attempt without recording a failed check or spending an attempt.
 
 ### Container
 
@@ -146,15 +155,17 @@ can, and reach any address. The `run.agent` point runs each of those turns somew
 | Network | The addresses that the wrapper lets through. `wl` names the ones of the client |
 | Records, policy and queue | Nothing. `wl` inside is a small script that asks the real one outside |
 
-**The loop is the same.** `wl` outside answers each call, and only the ones of the step that the turn has. Commits, checks
-and the pull request are still its work.
+**The loop is the same.** `wl` outside answers each call, and only the ones of the step that the turn has. Commits,
+checks and the pull request are still its work.
 
 - **The checks need an environment too.** They run the code that the turn wrote, so `wl` starts nothing until
   `run.project` is bound.
 - **The commit hooks do not run**, because their code can be part of the change. The pull request says so.
-- **A credential in the Git configuration of the repository stops the run**, because the turn would read it. Keep it in a
+- **A credential in the Git configuration of the repository stops the run**, because the turn would read it. Keep it in
+  a
   credential helper.
-- **An environment that does not start costs no attempt.** The run waits and tries again, and the factory takes nothing new.
+- **An environment that does not start costs no attempt.** The run waits and tries again, and the factory takes nothing
+  new.
 - **Nothing stays.** What a turn left running is removed when it ends, and by the next start if `wl` was killed.
 - **Its home stays in your records**, so the next turn goes on with the conversation and its usage can be read.
 - `wl run`, `wl log` and the pull request name the environment, and `wl doctor --all` shows it.
@@ -171,9 +182,9 @@ $ wl config apply container-docker
 $ wl config apply agent-docker --value image=team/agents:3 --value hosts=none
 ```
 
-The image is yours, and Docker has to have it already. It needs the client that you use, Git and Node.js. Each turn has its
-own container, without capabilities, with your user and with a network that has no way out. A second container lets only
-the named addresses through.
+The image is yours, and Docker has to have it already. It needs the client that you use, Git and Node.js. Each turn has
+its own container, without capabilities, with your user and with a network that has no way out. A second container lets
+only the named addresses through.
 
 - **A model of your own hardware** needs its address in `hosts`, separated by commas:
   `hosts=host.docker.internal:11434`. The settings of the client in the repository have to use that same address.
@@ -183,9 +194,9 @@ the named addresses through.
 - **Codex runs without its own sandbox there**, because it cannot start one inside a container. The container takes its
   place.
 
-`npm run measure:agent -- --image <image>` takes each client through a whole change in real containers. It also cuts turns
-in the middle, and tries to read the records and to reach another address. A stand-in answers for the model, so it needs
-no account.
+`npm run measure:agent -- --image <image>` takes each client through a whole change in real containers. It also cuts
+turns in the middle, and tries to read the records and to reach another address. A stand-in answers for the model, so it
+needs no account.
 
 ### Your own wrapper
 
@@ -204,7 +215,8 @@ A command binding receives everything in variables. Lists have one item in each 
 
 Set `WHOLELOOP_SANDBOX=outer` for the command when a client cannot start its own sandbox there.
 
-This one needs no container. It uses `bubblewrap`, which most Linux distributions have, and it does not limit the network:
+This one needs no container. It uses `bubblewrap`, which most Linux distributions have, and it does not limit the
+network:
 
 ```sh
 # .wholeloop/run-agent.sh: runs a turn that sees only its own folders.
@@ -227,8 +239,27 @@ exec bwrap --unshare-all --share-net --die-with-parent --proc /proc --dev /dev -
   --ro-bind /etc /etc "$@"
 ```
 
-Bind it with `wl config bind run.agent command "sh .wholeloop/run-agent.sh"`. It starts where the binding was chosen, so a
-change cannot bring its own version of the script.
+Bind it with `wl config bind run.agent command "sh .wholeloop/run-agent.sh"`. It starts where the binding was chosen, so
+a change cannot bring its own version of the script.
+
+## Situations that you will meet
+
+**It works here and fails in the container.** Nearly always something is installed only in your computer. The setup has
+to put it inside the folder of the change.
+
+**The checks need a database.** Start it in the wrapper, or let the container reach the one that you have. The checks
+have no network in the recipe, so this needs a wrapper of yours.
+
+**It is slow.** Each command starts a container. Keep the image ready, with the tools inside.
+
+## Questions
+
+**Do I need Docker?** No. Any program that runs a command somewhere else will do. There is an example without
+containers.
+
+**Does my own session run there?** No. Only the checks, and the turns that `wl` starts.
+
+**Related:** [Limit what a turn can reach](../guides/isolation.md) · [What a turn may do](../reference/turns.md)
 
 <!-- navigation: npm run docs writes it -->
 

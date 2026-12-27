@@ -22,7 +22,15 @@ Read these three in order:
 
 1. [**Getting started**](getting-started.md): install it, get a project ready and make a first change.
 2. [**Philosophy**](philosophy.md): why there is a harness, and what we believe.
-3. [**Concepts**](concepts.md): how a change goes through it, and what each word means.
+3. [**Concepts**](concepts.md): how a change goes through it, and the ten words that you need.
+
+Or begin with a story, and follow it from the start to the end:
+
+| Story | What you see |
+| --- | --- |
+| [Your first change](stories/first-change.md) | From an empty terminal to a pull request, in the three clients |
+| [A large idea](stories/large-idea.md) | From a problem to three small changes, and one result |
+| [A first night of the factory](stories/first-night.md) | The tasks, the policy, the night and the morning |
 
 ## The steps
 
@@ -47,12 +55,13 @@ in OpenCode.
 
 | I want to… | Start here |
 | --- | --- |
-| See all my work in one page | [Follow the work](guides/follow-the-work.md) |
+| See all my work in one page | [See all your work in a page](guides/view.md) |
 | Reach a number with several changes | [Work towards a goal](guides/goals.md) |
-| Let it work alone | [Give a policy and try it first](guides/policy.md) |
+| Hand over one change, and come back later | [Run one change from a terminal](guides/run-alone.md) |
+| Say what may be decided without me | [Give a policy and try it first](guides/policy.md) |
 | Give it the tasks of my tracker | [Take tasks from a tracker](guides/queue.md) |
 | Have several readers look at a change | [Review from several angles](guides/angles.md) |
-| Know why it stopped | [Answer a run](guides/answer.md) |
+| Know why it stopped | [Answer what it asks](guides/answer.md) |
 
 [All the guides](pages.md#guides) has the rest.
 
@@ -63,6 +72,7 @@ in OpenCode.
 | [Commands](reference/commands.md) | A page for each one, with its options and an example |
 | [Skills](reference/skills.md) | What you can ask your client for |
 | [Settings](reference/settings.md) | Everything that you can change |
+| [Glossary](glossary.md) | What each word means |
 | [All the reference](pages.md#reference) | Evidence, decisions, formats, files and JSON |
 
 ## Make it fit

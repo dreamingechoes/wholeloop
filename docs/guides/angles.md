@@ -3,22 +3,28 @@
 
 # Review from several angles
 
-You will have one reader for each question about a change, a score that `wl` counts, and a build that waits until it is good
-enough.
+> **In short.** Instead of one reader, a change has several. Each one answers a single question, such as whether it is
+> safe, and gives a score that `wl` counts. You can say which score a change needs before it is committed.
 
 <!-- contents: npm run docs writes them -->
 ## Table of contents
 
-- [Before you start](#before-you-start)
+- [When you want it](#when-you-want-it)
 - [Review a change once](#review-a-change-once)
 - [Hold a build back until it is good enough](#hold-a-build-back-until-it-is-good-enough)
 - [Review a spec](#review-a-spec)
-- [With nobody there](#with-nobody-there)
-- [What can go wrong](#what-can-go-wrong)
-- [Next](#next)
+- [In a terminal, or as a factory](#in-a-terminal-or-as-a-factory)
+- [Situations that you will meet](#situations-that-you-will-meet)
+- [Questions](#questions)
 <!-- end of the contents -->
 
-## Before you start
+## When you want it
+
+A single reader who looks for everything finds the first thing and relaxes. Somebody who only asks *can this leak data?*
+goes on until there is an answer.
+
+**Use it** for money, for permissions, for data, and for anything that no person will read before its merge. **Do not
+use it** for the text of a button.
 
 - One reader is enough for many small changes, with [the review of a session](../steps/review.md).
 - Several cost more. In [our measurement](../reference/reviews.md#what-it-costs), four angles used almost four times the
@@ -41,9 +47,10 @@ Passed on the files that passed the checks.
 …
 ```
 
-Each reader has one question: correctness, security, guidelines or tests. They work at the same time and only read. Then a
-second reader tries to refute what is serious or important, and here it refuted one. An angle starts at 10, and `wl` takes 5
-for each serious problem and 2 for each important one. [How a review is scored](../reference/reviews.md) has the details.
+Each reader has one question: correctness, security, guidelines or tests. They work at the same time and only read. Then
+a second reader tries to refute what is serious or important, and here it refuted one. An angle starts at 10, and `wl`
+takes 5 for each serious problem and 2 for each important one. [How a review is scored](../reference/reviews.md) has the
+details.
 
 It takes a change, a branch or a pull request, and publishes nothing.
 
@@ -88,8 +95,8 @@ When the rounds end, the work waits for you. `wl review show <slug>` has what is
 | Take it with what is open | `wl review accept <slug> --note "<why>"` |
 | Leave it | `wl drop <slug> "<why>"` |
 
-After the first two, go on with `wl run <slug>`, or with `/wl-build <slug>` in your client. Only you can accept, and the pull
-request shows what was open with your reason.
+After the first two, go on with `wl run <slug>`, or with `/wl-build <slug>` in your client. Only you can accept, and the
+pull request shows what was open with your reason.
 
 ## Review a spec
 
@@ -109,11 +116,11 @@ approve it. A review is advice here.
 …
 ```
 
-With `plan-minimum`, the spec cannot be approved until that exact text reaches it. The agent corrects what is right. When
-only you can decide something, `wl` writes it under Open questions, and the agent never answers it to raise the score. To
-take a spec with what is open, use `wl plan approve <slug> --accept "<why>"`.
+With `plan-minimum`, the spec cannot be approved until that exact text reaches it. The agent corrects what is right.
+When only you can decide something, `wl` writes it under Open questions, and the agent never answers it to raise the
+score. To take a spec with what is open, use `wl plan approve <slug> --accept "<why>"`.
 
-## With nobody there
+## In a terminal, or as a factory
 
 With a minimum, `wl run` and the [factory](factory.md) go round by themselves, for the plan and for the build. Each
 correction is an attempt of the [policy](policy.md), and every turn counts towards its limits. A build that does not get
@@ -129,9 +136,27 @@ Without a minimum, a run can still have its build read once, as advice, before t
 
 A model or a policy can never lower a minimum or accept what is open.
 
-## What can go wrong
+## Situations that you will meet
 
-| Message | What to do |
+**It always finds something small and never ends.** Something minor does not lower the score. If a question is never
+satisfied, read its findings: perhaps the rule that it follows is not one that you want.
+
+**Two readers say the opposite.** The build has to answer both, and says why it chose one. If you know which one is
+right, write it in the rules of the repository, and both will read it.
+
+**A finding is wrong.** The build answers it with a reason, and another reader looks at that reason. If they insist, you
+decide: `wl review accept` takes the change as it is, with your words.
+
+**You only want this once.** `wl review run <slug>` does it for one change, whatever your settings say.
+
+## Questions
+
+**Is a 10 a promise that there are no problems?** No. It says that this reader, with this question, found none.
+
+**Can the model that builds give itself a good score?** No. The readers only read, they are other sessions, and `wl`
+counts. You can also give them [another model](models.md).
+
+| When it says | Do this |
 | --- | --- |
 | `The review of … already used …` | Its rounds are over. Choose one of [the three ways](#hold-a-build-back-until-it-is-good-enough) |
 | `The files of … are not the ones that were reviewed.` | Run the checks and the review again, and then accept |
@@ -139,10 +164,8 @@ A model or a policy can never lower a minimum or accept what is open.
 | `The plan of … has not passed its check as it is now.` | Run `wl plan check <slug>`, then review it |
 | `The review of … asks the angles that its build started with.` | Leave out `--angles`. A build cannot change its own questions |
 
-## Next
-
-- [Checks that the builder does not see](reserved-checks.md)
-- [Merge with nobody there](merge-alone.md), which needs a minimum
+**Related:** [Review a change](../steps/review.md) · [How a review is scored](../reference/reviews.md) ·
+[Write an angle](../extending/angle.md) · [Its settings](../reference/settings/reviews.md)
 
 <!-- navigation: npm run docs writes it -->
 

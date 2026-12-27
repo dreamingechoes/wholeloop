@@ -42,7 +42,7 @@
     "pack": "node scripts/pack.mjs",
     "prepublishOnly": "node scripts/pack.mjs --refuse",
     "record": "npm run build --silent && node scripts/record.mjs",
-    "docs:examples": "WHOLELOOP_WRITE_EXAMPLES=yes vitest run test/docs/examples.test.ts && npm run docs",
+    "docs:examples": "WHOLELOOP_WRITE_EXAMPLES=yes vitest run test/docs/examples.test.ts test/docs/stories.test.ts && npm run docs",
     "docs": "npm run build --silent && node scripts/documentation.mjs",
     "prepare": "node scripts/install-hooks.mjs",
     "measure": "node scripts/measure.mjs measure/run.ts",

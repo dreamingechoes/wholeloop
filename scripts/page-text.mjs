@@ -12,7 +12,9 @@ const STEP = [
   'Make it yours',
   'Questions',
 ]
-const GUIDE = ['Before you start', 'What can go wrong', 'Next']
+const GUIDE = ['When you want it', 'Situations that you will meet', 'Questions']
+/** How a page begins, so that a reader knows in a moment whether it is the right one. */
+const IN_SHORT = '> **In short.**'
 /** Where a step says how it is called. The three names are different, and a reader knows only one. */
 const CLIENTS = '| Claude Code | Codex | OpenCode |'
 /** More boxes than this are two ideas. */
@@ -26,10 +28,11 @@ const pagesIn = (root, folder) =>
     .sort()
     .map((file) => posix.join(folder, file))
 const withMessages = (root) => [...pagesIn(root, 'docs/steps'), ...pagesIn(root, 'docs/guides')]
-const COMMANDS = 'docs/reference/commands'
 const withExamples = (root) => [
   ...withMessages(root),
-  ...(existsSync(join(root, COMMANDS)) ? pagesIn(root, COMMANDS) : []),
+  ...['docs/stories', 'docs/reference/commands'].flatMap((folder) =>
+    existsSync(join(root, folder)) ? pagesIn(root, folder) : [],
+  ),
 ]
 /** The text of one part. What a command prints can have headings too, and they end nothing. */
 const partOf = (text, title) => {
@@ -63,13 +66,15 @@ export function partProblems(root) {
   const steps = pagesIn(root, 'docs/steps').flatMap((path) => {
     const how = partOf(read(root, path), 'Do it')
     return [
-      ...missingParts(root, path, STEP, '> **In short.**'),
+      ...missingParts(root, path, STEP, IN_SHORT),
       ...(how.includes(CLIENTS) ? [] : [`${path} does not say how to call it in each client.`]),
     ]
   })
   return [
     ...steps,
-    ...pagesIn(root, 'docs/guides').flatMap((path) => missingParts(root, path, GUIDE, 'You will')),
+    ...['docs/guides', 'docs/extending'].flatMap((folder) =>
+      pagesIn(root, folder).flatMap((path) => missingParts(root, path, GUIDE, IN_SHORT)),
+    ),
   ]
 }
 
@@ -89,10 +94,11 @@ export function shownExamples(root) {
 }
 
 /** The examples that show something else than what the command printed. A gap is written as “…”. */
-export function exampleProblems(root, recorded, byHand = {}) {
+export function exampleProblems(root, recorded, byHand = {}, inStories = recorded) {
   return shownExamples(root).flatMap(({ path, command, output }) => {
     if (Object.hasOwn(byHand, command)) return []
-    const printed = recorded[command]
+    // A story has a project of its own, so the same command can say something else there.
+    const printed = (path.startsWith('docs/stories/') ? inStories : recorded)[command]
     if (printed === undefined) return [`${path}: nobody ran ${command}.`]
     let rest = oneSpace(printed)
     for (const piece of output.split(GAP).map(oneSpace).filter(Boolean)) {
@@ -104,12 +110,12 @@ export function exampleProblems(root, recorded, byHand = {}) {
   })
 }
 
-/** The messages of “Questions” or “What can go wrong” that wl does not have. A part that changes is written as “…”. */
+/** The messages of “Questions” that wl does not have. A part that changes is written as “…”. */
 export function messageProblems(root, code) {
   const known = oneSpace(code).replaceAll("\\'", "'")
   return withMessages(root).flatMap((path) => {
     const text = read(root, path)
-    const part = partOf(text, 'Questions') || partOf(text, 'What can go wrong')
+    const part = partOf(text, 'Questions')
     const messages = [...part.matchAll(/^\| `([^`]+)` \|/gm)].map(([, message]) => message)
     if (!messages.length) return [`${path} names no message of wl.`]
     return messages

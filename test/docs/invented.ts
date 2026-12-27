@@ -1,0 +1,234 @@
+// The invented projects where the examples of the documentation run (#715), and what their commands print.
+// No model takes part: a script plays it.
+import { mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
+import { delimiter, dirname, join, resolve } from 'node:path'
+import { afterEach, beforeAll, beforeEach, expect, vi } from 'vitest'
+import { writeExecutable } from '../../measure/smoke/executable.js'
+import { shownExamples } from '../../scripts/page-text.mjs'
+import { look } from '../../src/cli/look.js'
+import { run } from '../../src/cli/run.js'
+import { program } from '../../src/shared/program.js'
+import { standIn } from '../../src/shared/stand-ins.js'
+import { withLocationEnv } from '../../src/state/location.js'
+import { findRun } from '../../src/state/runs.js'
+import { inventProject } from '../../src/tour/invented.js'
+import { specPath } from '../../src/workspace/paths.js'
+import { memoryIo } from '../helpers/io.js'
+import { tempDir } from '../helpers/temp.js'
+import { withoutColour } from '../helpers/terminal.js'
+import * as project from './examples-project.js'
+
+const WRITE = process.env.WHOLELOOP_WRITE_EXAMPLES === 'yes'
+const COLUMNS = 100
+/** Without a zone it is the hour of this machine, so a text with the hour is the same in every one. */
+const NOW = '2026-12-07T09:00:00'
+export const MINUTE = 60_000
+
+const STORIES = 'docs/stories/'
+/** The commands that the pages show with their output. A story has the ones of its own project. */
+export function shownIn(which: 'stories' | 'reference'): string[] {
+  const lines = shownExamples(process.cwd())
+    .filter(({ path }) => path.startsWith(STORIES) === (which === 'stories'))
+    .map(({ command }) => command)
+  return [...new Set(lines)].filter((line) => !Object.hasOwn(project.BY_HAND, line)).sort()
+}
+
+/** What each line printed first, in the test file that runs now. */
+let printed: Record<string, string> = {}
+/** Every line has its output, and it is the one that is kept in the file. */
+export function expectKept(file: string, lines: readonly string[]) {
+  expect(lines.filter((line) => printed[line] === undefined)).toEqual([])
+  const now = Object.fromEntries(lines.map((line) => [line, printed[line]]))
+  if (WRITE) writeFileSync(file, `${JSON.stringify(now, null, 2)}\n`)
+  expect(now, 'Run npm run docs:examples when the change is meant.').toEqual(
+    JSON.parse(readFileSync(file, 'utf8')),
+  )
+}
+
+/**
+ * Every case starts at the same moment, and each file with nothing printed: two files of one worker
+ * share this module, and the same line says something else in each.
+ */
+export function atTheSameMoment() {
+  beforeAll(() => {
+    printed = {}
+  })
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(NOW) })
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+}
+
+/** The programs that wl needs, and nothing else of this machine. */
+const TOOLS = ['git', 'sh', 'ps', 'env', 'cat', 'rm', 'mkdir', 'dirname', 'sed', 'true', 'grep']
+const MODEL = 'local-model'
+/** Every program that an example starts lives in the same moment. */
+const CLOCK = `import { readFileSync } from 'node:fs'
+const now = Number(readFileSync(new URL('./now', import.meta.url), 'utf8'))
+const Real = Date
+globalThis.Date = class extends Real {
+  constructor(...given) {
+    if (given.length) super(...given)
+    else super(now)
+  }
+  static now() { return now }
+}
+`
+/** Asks instead of working, while there is a question, and finds what the scene says in a review. */
+const ASKS = `import { existsSync, readFileSync, appendFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+const at = (name) => new URL(name, import.meta.url)
+const { WHOLELOOP_HEADLESS_STEP, WHOLELOOP_HEADLESS_CHECK, WHOLELOOP_HEADLESS } = process.env
+if (WHOLELOOP_HEADLESS_STEP === 'angle' && existsSync(at('found.json'))) {
+  const does = WHOLELOOP_HEADLESS_CHECK.endsWith('/refute') ? 'verdict' : 'finding'
+  for (const line of JSON.parse(readFileSync(at('found.json'), 'utf8'))[WHOLELOOP_HEADLESS_CHECK] ?? []) {
+    const words = [...line.matchAll(/"([^"]*)"|(\\S+)/g)].map((match) => match[1] ?? match[2])
+    const { status, stderr } = spawnSync('wl', ['review', does, WHOLELOOP_HEADLESS, ...words], { encoding: 'utf8' })
+    if (status) appendFileSync(at('model.log'), line + stderr)
+  }
+}
+if (existsSync(at('question')) && process.argv[2] !== '--version') {
+  const session = 'plan-question'
+  const usage = { input: 1200, cacheRead: 0, cacheWrite: 0, output: 640 }
+  appendFileSync(at('session-' + session + '.jsonl'), JSON.stringify({ at: new Date().toISOString(), role: 'agent', message: 'one', model: 'small', usage }) + '\\n')
+  console.log(JSON.stringify({ session, message: readFileSync(at('question'), 'utf8') }))
+} else {
+  // A session that goes on after an answer still knows who approves. This script has no memory.
+  if (process.argv[2] === 'plan-question') process.argv[3] += ' --by policy'
+  await import('./model.mjs')
+}
+`
+
+export function invented(files: Readonly<Record<string, string>> = project.FILES) {
+  const folder = realpathSync(tempDir())
+  const bin = join(folder, 'bin')
+  const clock = ['--import', join(bin, 'clock.mjs')]
+  const own = inventProject(folder, { PATH: process.env.PATH }, files, clock)
+  const tools = join(folder, 'tools')
+  mkdirSync(tools)
+  symlinkSync(process.execPath, join(tools, 'node'))
+  // The one beside Node.js, because a version manager puts a script with needs of its own on the PATH.
+  symlinkSync(join(dirname(process.execPath), 'npm'), join(tools, 'npm'))
+  for (const name of TOOLS) symlinkSync(program(name, process.env), join(tools, name))
+  const write = (name: string, text: string) => writeFileSync(join(bin, name), text)
+  write('clock.mjs', CLOCK)
+  write('asks.mjs', ASKS)
+  write(
+    'model.mjs',
+    standIn('model.mjs')
+      .replace('input: 1,', 'input: 9000,')
+      .replace('output: 1 ', 'output: 1400 '),
+  )
+  write('client.mjs', standIn('client.mjs').replaceAll('rehearsed-model', MODEL))
+  const timed = (name: string, file: string) =>
+    writeExecutable(
+      join(bin, name),
+      `#!/bin/sh\nexec node --import ${bin}/clock.mjs ${file} "$@"\n`,
+    )
+  timed('wl', resolve('dist/wl.mjs'))
+  timed(MODEL, join(bin, 'asks.mjs'))
+  writeExecutable(join(bin, 'claude'), '#!/bin/sh\necho 2.1.0\n')
+  const env = { ...own.env, PATH: `${bin}${delimiter}${tools}` }
+
+  /** Moves the clock of this process and of the ones that it starts, which record sessions with it. */
+  const pass = (ms: number) => {
+    vi.setSystemTime(Date.now() + ms)
+    write('now', String(Date.now()))
+  }
+
+  /** The same words in every machine and on every day. */
+  const steady = (text: string) =>
+    text
+      .replaceAll(realpathSync(own.root), '~/code/dates')
+      .replaceAll(join(folder, 'home'), '~')
+      .replaceAll(join(folder, 'projects'), '~/.wholeloop/projects')
+      .replaceAll(join(folder, 'store'), '~/.local/share/wholeloop')
+      .replace(/\btitles-[0-9a-f]{10}\b/g, 'dates-5b0e7c91d2')
+      .replaceAll('https://code.invalid/tour/titles', 'https://github.com/example/dates')
+      .replace(/T\d\d:\d\d:\d\d(?:\.\d+)?Z/g, 'T09:00:00Z')
+      .replace(/\b(policy|review)-[0-9a-f]{6}\b/g, '$1-4c21d7')
+      .replace(/(\/runs\/[a-z-]+)-[0-9a-f]{6}\b/g, '$1-4c21d7')
+      .replace(/(--apply )[0-9a-f]{6}\b/g, '$17d1f3a')
+      .replace(/\b[0-9a-f]{40}\b/g, '9f2c41b07d6e58a3c1b4f0927ae6d85b3c7f1e02')
+      .replace(/((?:[Cc]ommit|Committed|as|at|for|in|main|passed:) \(?)[0-9a-f]{7}\b/g, '$19f2c41b')
+      .replace(/\b[0-9a-f]{64}\b/g, '7be1c09f'.repeat(8))
+      .replace(/ \d\d:\d\d UTC/g, ' 09:00 UTC')
+      // The time of a check ends its line, and a whole number of seconds has no decimals.
+      .replace(/(?<=^[✓✗].* {2})\d+(?:\.\d+)?s$/gm, '0.3s')
+      .replace(/\b\d+\.\d+s\b/g, '0.3s')
+      .replace(/(?<![.\d])[1-9]\d?s\b/g, '40s')
+      .replace(/^\d+(?:\.\d+)? seconds/gm, '2.1 seconds')
+      // What a policy has spent of its time.
+      .replace(/\b[1-9]\d*(?=\/\d+s\b)/g, '40')
+      .replace(/\(\d+(?:\.\d+)?ms\)/g, '(0.4ms)')
+      // Each version of Node.js explains a test that fails in its own words.
+      .replace(/(✖ failing tests:\n)[\s\S]*?(?=^FAIL )/gm, '$1    …\n')
+
+  return {
+    ...own,
+    ...{ env, bin, write, steady, pass },
+    here: <T>(act: () => T): T => withLocationEnv(env, act),
+    work: (slug: string) => withLocationEnv(env, () => findRun(own.store, own.root, slug)),
+    doc: (slug: string, name: string, text: string) =>
+      withLocationEnv(env, () =>
+        writeFileSync(join(dirname(specPath(own.root, slug)), name), text),
+      ),
+    /** What a person typed. An example of the reference is kept, and the rest only has to end well. */
+    async wl(line: string, code = 0, cwd = own.root) {
+      const args = [...line.matchAll(/"([^"]*)"|(\S+)/g)].map((match) =>
+        (match[1] ?? match[2] ?? '').replace(/^~/, join(folder, 'home')),
+      )
+      pass(7 * MINUTE)
+      const io = memoryIo(cwd, env)
+      const ended = await run(args.slice(1), io)
+      const text = [...io.stdout, ...io.stderr].join('\n')
+      expect(ended, `${line}\n${text}`).toBe(code)
+      const seen = withoutColour(look(steady(text), COLUMNS))
+      // Another scene can need the same command, and a page shows the one of the first.
+      printed[line] ??= seen
+      return text
+    },
+  }
+}
+export type Project = ReturnType<typeof invented>
+
+export const bind = (f: Project, point: string, command: string) =>
+  f.wl(`wl config bind ${point} command "${command}" --user`)
+
+/** Builds an approved change with these files, and leaves its commit. */
+export async function build(f: Project, slug: string, files: Readonly<Record<string, string>>) {
+  await f.wl(`wl build start ${slug}`)
+  const worktree = resolve(f.root, f.work(slug)?.worktree ?? '')
+  const save = (given: Readonly<Record<string, string>>) => {
+    for (const [name, text] of Object.entries(given)) writeFileSync(join(worktree, name), text)
+  }
+  save(files)
+  return save
+}
+
+/** Merges the pull request of a change, as a person does it on the code host. */
+export function merge(f: Project, slug: string) {
+  const { branch, commit } = f.work(slug) ?? {}
+  f.git('merge', '--quiet', '--ff-only', branch ?? '')
+  f.git('push', '--quiet', 'origin', 'main')
+  const mergedAt = new Date().toISOString()
+  f.pull({ state: 'MERGED', mergedAt, mergeCommit: { oid: commit } })
+}
+
+/** A project with a queue, a policy and a script in place of the model. */
+export async function alone(slug: string) {
+  const f = invented()
+  f.write('queue.json', JSON.stringify(project.QUEUE))
+  f.write('change.json', JSON.stringify(project.changeOf(slug, project.TASK.title)))
+  await bind(f, 'tasks.queue', `cat ${join(f.bin, 'queue.json')}`)
+  await f.wl('wl config set queue-authors ada --user')
+  await f.wl(`wl config set client.${MODEL} ${join(f.bin, 'client.mjs')} --user`)
+  await f.wl(`wl config set run-client ${MODEL} --user`)
+  await f.wl('wl config set review-minimum 8 --user')
+  await f.wl('wl policy grant --until draft --points spec,result --review angles')
+  return f
+}
+
+// Each story of docs/stories, in the order in which its page tells it.

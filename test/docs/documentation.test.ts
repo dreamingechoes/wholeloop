@@ -40,7 +40,7 @@ it('reports stale commands and interfaces and missing relative anchors', () => {
   writeFileSync(join(root, 'schemas/recipe@1.json'), recipe)
   writeFileSync(
     join(root, LIST),
-    '# Pages\n\n## Reference\n\n## Extending\n\n- [Concepts](concepts.md)\n- [Commands](reference/commands.md)\n- [Skills](reference/skills.md)\n- [Contracts](reference/contracts.md)\n- [Interfaces](extending/interfaces.md)\n',
+    '# Pages\n\n## Reference\n\n## Extending\n\n- [Concepts](concepts.md)\n- [Commands](reference/commands.md)\n- [Skills](reference/skills.md)\n- [Contracts](reference/contracts.md)\n- [Interfaces](reference/interfaces.md)\n',
   )
   writeFileSync(join(root, 'CONTRIBUTING.md'), '# Contributing\n')
   // The list of commands also has the order of their pages, so it is there before any link is written.
@@ -56,7 +56,7 @@ it('reports stale commands and interfaces and missing relative anchors', () => {
     'docs/reference/commands/sample.md',
     commandPage('sample', commands.sample).replaceAll('…', 'Its text.'),
   )
-  page('docs/extending/interfaces.md', extensionDocument(template, adapter, recipe))
+  page('docs/reference/interfaces.md', extensionDocument(template, adapter, recipe))
   page('docs/concepts.md', '# Glossary\n\n## Run\n\n## Run\n')
   const readme =
     '[Run](docs/concepts.md#run)\n[Duplicate](docs/concepts.md#run-1)\n```md\n[Example](missing.md)\n```\n'
@@ -68,12 +68,12 @@ it('reports stale commands and interfaces and missing relative anchors', () => {
   ])
   writeFileSync(join(root, 'src/install/adapter.ts'), `${adapter}export interface New {}\n`)
   expect(documentationProblems(root, commands, moments)).toEqual([
-    'docs/extending/interfaces.md is stale; run npm run docs.',
+    'docs/reference/interfaces.md is stale; run npm run docs.',
   ])
   writeFileSync(join(root, 'src/install/adapter.ts'), adapter)
   writeFileSync(join(root, 'schemas/recipe@1.json'), '{"type":"string"}\n')
   expect(documentationProblems(root, commands, moments)).toEqual([
-    'docs/extending/interfaces.md is stale; run npm run docs.',
+    'docs/reference/interfaces.md is stale; run npm run docs.',
   ])
   writeFileSync(join(root, 'README.md'), `${readme}[Unknown](docs/concepts.md#missing)\n`)
   expect(
@@ -83,7 +83,7 @@ it('reports stale commands and interfaces and missing relative anchors', () => {
   ).toEqual([
     'docs/reference/commands.md is stale; run npm run docs.',
     'docs/reference/commands/another.md is stale; run npm run docs.',
-    'docs/extending/interfaces.md is stale; run npm run docs.',
+    'docs/reference/interfaces.md is stale; run npm run docs.',
     'README.md: docs/concepts.md#missing',
   ])
 })

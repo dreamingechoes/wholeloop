@@ -9,6 +9,7 @@ Every page, in the order in which they can be read. Each one ends with a link to
 ## Table of contents
 
 - [Start](#start)
+- [Stories](#stories)
 - [Steps](#steps)
 - [Guides](#guides)
 - [Reference](#reference)
@@ -20,7 +21,14 @@ Every page, in the order in which they can be read. Each one ends with a link to
 
 - [Getting started](getting-started.md): install it, prepare a project and make a first change.
 - [Philosophy](philosophy.md): why there is a harness, and what we believe.
-- [Concepts](concepts.md): how a change goes through it, what never changes and what each word means.
+- [Concepts](concepts.md): how a change goes through it, what never changes and ten words.
+- [Glossary](glossary.md): every other word, with the page that explains it.
+
+## Stories
+
+- [Your first change](stories/first-change.md): from an empty terminal to a pull request, in the three clients.
+- [A large idea](stories/large-idea.md): from a problem to three small changes with one result.
+- [A first night of the factory](stories/first-night.md): from the tasks to what you find in the morning.
 
 ## Steps
 
@@ -39,6 +47,7 @@ Every page, in the order in which they can be read. Each one ends with a link to
 ### Beyond one change
 
 - [Follow the work](guides/follow-the-work.md): what needs you, what happened and what comes next.
+- [See all your work in a page](guides/view.md): each part of `wl view`, and how to answer from it.
 - [Work towards a goal](guides/goals.md): reach a number that no single change gives.
 - [Send the proof of a change](guides/proof.md): one page that somebody else can check.
 - [Follow a launch](guides/launch.md): its numbers and its new errors, between two decisions.
@@ -46,22 +55,21 @@ Every page, in the order in which they can be read. Each one ends with a link to
 - [Learn from what repeats](guides/lessons.md): write down what goes wrong again and again.
 - [Stop, drop or clean up](guides/stop.md): end at any step, and leave nothing behind.
 
-### Let it work alone
+### In a terminal, or as a factory
 
 - [Give a policy and try it first](guides/policy.md): say what may be decided without you.
-- [Let a change go on alone](guides/run-alone.md): one change, as far as its policy allows.
-- [When nobody will answer](guides/questions.md): settle questions and missing criteria beforehand.
+- [Run one change from a terminal](guides/run-alone.md): one change, as far as its policy allows.
 - [Limit what a turn can reach](guides/isolation.md): its variables, its files and its network.
 - [Take tasks from a tracker](guides/queue.md): whose tasks count, and which one goes first.
-- [Merge with nobody there](guides/merge-alone.md): from the draft to the default branch.
-- [Release with nobody there](guides/release-alone.md): from the merge to the people who use it.
+- [Let a policy merge](guides/merge-alone.md): from the draft to the default branch.
+- [Let a policy release](guides/release-alone.md): from the merge to the people who use it.
 - [Keep the factory running](guides/factory.md): work that is taken all the time, also after a restart.
 - [Turn what goes wrong into tasks](guides/signals.md): errors, alerts and complaints.
 - [Let routines propose maintenance](guides/maintenance.md): the small work that nobody asks for.
 
 ### When something stops
 
-- [Answer a run](guides/answer.md): give it what it asks for.
+- [Answer what it asks](guides/answer.md): now, or say beforehand what happens.
 - [Know what happened while you were away](guides/away.md): hear from it, and check each action.
 - [Recover after a crash](guides/recover.md): go on where the work was.
 
@@ -95,6 +103,7 @@ Every page, in the order in which they can be read. Each one ends with a link to
 - [What the factory does](reference/factory.md): each pass, each merge and each reason to wait.
 - [Files](reference/files.md): where everything is, and who can reach it.
 - [JSON contracts](reference/contracts.md): what a script can read, and how it changes.
+- [Interface reference](reference/interfaces.md): the types and schemas, from the code.
 
 ## Extending
 
@@ -104,7 +113,7 @@ Every page, in the order in which they can be read. Each one ends with a link to
 - [Connect metrics and flags](extending/metrics-and-flags.md): read numbers, and move a flag.
 - [Create a board](extending/board.md): the numbers of a launch in your analytics tool.
 - [Read errors and signals](extending/errors-and-signals.md): what goes wrong in production.
-- [Tell the person about a run](extending/notifications.md): in the place that you already look at.
+- [Have it tell you somewhere else](extending/notifications.md): in the place that you already look at.
 - [Add a source of research](extending/research-source.md): a place that is neither the repository nor the web.
 - [Write an angle](extending/angle.md): a question of your own for the reviews.
 - [Write a guide](extending/guide.md): how your team plans or builds.
@@ -113,7 +122,6 @@ Every page, in the order in which they can be read. Each one ends with a link to
 - [Run in another environment](extending/environments.md): a container or another machine.
 - [Add a client](extending/client.md): use `wl` from another one.
 - [Add a code host](extending/code-host.md): one that is not GitHub or GitLab.
-- [Interface reference](extending/interfaces.md): the types and schemas, from the code.
 
 ## Contributing
 

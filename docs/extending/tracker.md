@@ -3,30 +3,41 @@
 
 # Connect a tracker
 
-Read tasks from the place where your team writes them, and answer there.
+> **In short.** Any tracker can give tasks to the factory. You write a command that prints them, and others, if you
+> want, to read one again, to move its card and to leave a comment.
 
 <!-- contents: npm run docs writes them -->
 ## Table of contents
 
+- [When you want it](#when-you-want-it)
 - [Walk through the tracker recipe](#walk-through-the-tracker-recipe)
 - [Read tasks from another place](#read-tasks-from-another-place)
 - [Read one task again](#read-one-task-again)
 - [Move the cards of another tracker](#move-the-cards-of-another-tracker)
 - [Send a comment only once](#send-a-comment-only-once)
 - [Publish slices to another tracker](#publish-slices-to-another-tracker)
+- [Situations that you will meet](#situations-that-you-will-meet)
+- [Questions](#questions)
 <!-- end of the contents -->
+
+## When you want it
+
+Your tasks are in a place without a recipe. [The list of recipes](recipe.md#every-part-of-the-work) has the usual ones,
+and applying one takes a minute.
+
+Only the first command is necessary. Write it, look at the result with `wl factory next`, and add the others when you
+miss them.
 
 ## Walk through the tracker recipe
 
 The [GitHub issues recipe](../../recipes/github-issues/recipe.json) detects `gh` on PATH. It declares
 `tasks.queue` as a command returning open labelled issues with the number, title, body, URL, author and who has them.
-The factory reads those fields as the source of the person's intent. The separate `tasks.comment`
+The factory builds what those fields say. The separate `tasks.comment`
 binding takes its arguments from `WHOLELOOP_TASK_ID` and `WHOLELOOP_TASK_COMMENT`, reads the
 comment text from stdin, and can send it only under an explicit comment grant.
 
 `wl config detect` proposes an unbound recipe. `wl config apply github-issues` records the bindings
 when the person chooses them. See the [factory guide](../guides/queue.md#connect-the-place-where-the-tasks-are).
-Experiments with tracker recipes use a fixture CLI and a fixture queue.
 
 ## Read tasks from another place
 
@@ -107,8 +118,8 @@ wherever its card is:
 wl config bind tasks.item command "./scripts/task"
 ```
 
-It gets the `id` of the task in `WHOLELOOP_TASK_ID` and its page in `WHOLELOOP_TASK_URL`, and prints one JSON object with
-the fields of the queue and one more:
+It gets the `id` of the task in `WHOLELOOP_TASK_ID` and its page in `WHOLELOOP_TASK_URL`, and prints one JSON object
+with the fields of the queue and one more:
 
 | Field | Needed | What it says |
 | --- | --- | --- |
@@ -130,11 +141,12 @@ console.log(JSON.stringify({
 '
 ```
 
-Print the text and the link in the same way as the queue does, because `wl` compares both. The command ends with another code than 0
-when the task cannot be read, and with 0 and no output when there is no such task.
+Print the text and the link in the same way as the queue does, because `wl` compares both. The command ends with another
+code than 0 when the task cannot be read, and with 0 and no output when there is no such task.
 
 `wl` also reads the task after it made it or moved its card, to
-[see that it is as it was asked](../guides/away.md#see-that-each-action-had-its-effect). Without `card`, it cannot see where a card is, and says so.
+[see that it is as it was asked](../guides/away.md#see-that-each-action-had-its-effect). Without `card`, it cannot see
+where a card is, and says so.
 
 Every recipe that has a queue brings this command, and a policy keeps the one that you had
 when you granted it.
@@ -193,7 +205,8 @@ example-tracker comment "$WHOLELOOP_TASK_ID" --text "$WHOLELOOP_TASK_COMMENT
 $WHOLELOOP_TASK_KEY"
 ```
 
-Say that it does with `--repeatable`, and grant the policy again. Then a comment whose answer was lost is sent once more:
+Say that it does with `--repeatable`, and grant the policy again. Then a comment whose answer was lost is sent once
+more:
 
 ```text
 wl config bind tasks.comment command "./scripts/comment" --repeatable
@@ -225,8 +238,30 @@ creates issues in the same repository can print their links, and then a slice cl
 With a client tool, a repository skill or a person as the channel, `wl` writes the files, prints where
 they are and records them as prepared, not as created.
 
-The task that follows a decision, after [learning from a change](../steps/learn.md), goes through the same point. There a
-tool can have `{task-key}`, `{task-file}` and `{task-body}` in its arguments.
+The task that follows a decision, after [learning from a change](../steps/learn.md), goes through the same point. There
+a tool can have `{task-key}`, `{task-file}` and `{task-body}` in its arguments.
+
+## Situations that you will meet
+
+**A task appears twice.** Its `id` changes from one time to another. Use the number that the tracker gives, and never
+the place in the list.
+
+**It takes tasks that are not ready.** Let the command print only the ones that are: a column, a label or a state. It is
+easier than explaining it to a model.
+
+**It stops because of the author.** Your tracker is not the one of your code host, so `wl` cannot know who can write.
+Say whose tasks count with [`queue-authors`](../guides/queue.md#say-whose-tasks-count).
+
+**The tracker is slow or fails sometimes.** End with an error. The factory waits, tries again and does nothing in the
+meantime.
+
+## Questions
+
+**In which language do I write it?** In any. `wl` only looks at what it prints and at how it ends.
+
+**Does it need to write in the tracker?** No. Without the commands that move and comment, it only reads.
+
+**Related:** [Take tasks from a tracker](../guides/queue.md) · [Write a recipe](recipe.md)
 
 <!-- navigation: npm run docs writes it -->
 

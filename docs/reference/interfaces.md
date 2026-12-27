@@ -1,5 +1,5 @@
 <!-- trail: npm run docs writes it -->
-[wholeloop](../../README.md) › [Documentation](../README.md) › [Extending](../pages.md#extending) › **Interface reference**
+[wholeloop](../../README.md) › [Documentation](../README.md) › [Reference](../pages.md#reference) › **Interface reference**
 
 # Interface reference
 
@@ -452,4 +452,4 @@ export interface SessionEntry {
 
 ---
 
-[← Add a code host](code-host.md) · [All the pages](../pages.md) · [Find your way in the code →](../contributing/code.md)
+[← JSON contracts](contracts.md) · [All the pages](../pages.md) · [Write a recipe →](../extending/recipe.md)

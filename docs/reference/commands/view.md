@@ -43,7 +43,7 @@ wl view --verify
 | --- | --- | --- |
 | `/wl-view` | `$wl-view` | `@wl-view` |
 
-The skill opens the page in your browser. [See all your work](../../guides/follow-the-work.md) explains each part of it.
+The skill opens the page in your browser. [See all your work in a page](../../guides/view.md) explains each part of it.
 
 ## In a terminal
 
@@ -176,7 +176,7 @@ wl view --verify <file> [--again [--yes]] [--json]
 
 <!-- end: codes -->
 
-**Related:** [See all your work](../../guides/follow-the-work.md) · [Send the proof of a change](../../guides/proof.md)
+**Related:** [See all your work in a page](../../guides/view.md) · [Send the proof of a change](../../guides/proof.md)
 
 <!-- navigation: npm run docs writes it -->
 

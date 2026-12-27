@@ -3,14 +3,25 @@
 
 # Write a recipe
 
-Connect a tool once, so that another project does it with one command.
+> **In short.** A recipe is one file that says how `wl` reads a tool: which commands, which keys it needs and how to
+> know that a project uses it. Write it once, and every other project gets it with one command.
 
 <!-- contents: npm run docs writes them -->
 ## Table of contents
 
+- [When you want it](#when-you-want-it)
 - [The file](#the-file)
 - [Every part of the work](#every-part-of-the-work)
+- [Situations that you will meet](#situations-that-you-will-meet)
+- [Questions](#questions)
 <!-- end of the contents -->
+
+## When you want it
+
+You connected a tool by hand with [a command of your own](project-tools.md), it works, and a second project needs the
+same. Or you want your team to have it without knowing how it is done.
+
+Look first at [the ones that exist](#every-part-of-the-work). If one is close, copy it and change it.
 
 ## The file
 
@@ -49,7 +60,8 @@ everybody who uses the repository:
 }
 ```
 
-- **`bindings`** has the commands. [Tasks](tracker.md#read-tasks-from-another-place), [cards](tracker.md#move-the-cards-of-another-tracker),
+- **`bindings`** has the commands. [Tasks](tracker.md#read-tasks-from-another-place),
+  [cards](tracker.md#move-the-cards-of-another-tracker),
   [errors](errors-and-signals.md#read-new-errors) and the other points say what each one has to print.
 - **`values`** are what the person says once, such as the name of a list. They go into the command as one quoted
   word each, so `--` before them keeps one that starts with a dash from being an option. The name of a point can be
@@ -66,7 +78,8 @@ Four rules keep a recipe honest:
 3. **Never repeat an answer of the service**, also when it fails, because it can hold private data. Say its status.
 4. **Know who you are.** Some services answer without a sign-in, with less. Ask who the account is first.
 
-`tasks.item` reads one task by its id, as [this section](tracker.md#read-one-task-again) explains. Then try it. Both commands only read:
+`tasks.item` reads one task by its id, as [this section](tracker.md#read-one-task-again) explains. Then try it. Both
+commands only read:
 
 ```sh
 wl config apply example-tracker --value list="Ready"
@@ -105,22 +118,46 @@ here, write yours. A part without a recipe that fits you takes any command.
 | Isolation | [agent-docker](../../recipes/agent-docker/recipe.json): a turn of the client runs in a container | `docker` | Needs no account |
 
 Two parts have no recipe, because a command cannot know how your team writes: the
-[documents](project-tools.md#a-step-prepared-by-a-repository-skill) of `prd.import` and `prd.publish`, and the messages of `comms.<audience>`.
+[documents](project-tools.md#a-step-prepared-by-a-repository-skill) of `prd.import` and `prd.publish`, and the messages
+of `comms.<audience>`.
 
 The recipes of a service follow its public documentation:
 
 - **Linear and Jira** order the tasks as their board does. An issue that waits for another one stays in the queue until
   the other is finished.
 - **Sentry** asks `sentry.io` unless `SENTRY_URL` names another address.
-- **Confluence** reads up to five pages that have all the words of the question, and **Notion** up to five whose title fits.
+- **Confluence** reads up to five pages that have all the words of the question, and **Notion** up to five whose title
+  fits.
   Both give the title, the address and the date of each page, so a finding can name its source. They never write.
 - **LaunchDarkly** reads the default rule of the flag. It does not count the people that another rule or a target names.
   `LAUNCHDARKLY_URL` names another address. You run the command of each step, with a token that can write flags, and
   `wl rollout` reads the percentage back.
 - **Slack** hears the work, why it stopped, the next command and the link. Whoever reads the channel reads them too.
 
+## Situations that you will meet
+
+**It works in your terminal and not here.** Usually it is the key: `wl` runs the command with the environment of the
+place where it started. `wl doctor` names the variables that are missing.
+
+**The list is always empty.** Run the command by itself. If it prints an error and ends with 0, `wl` reads it as *there
+is nothing*. That is why the first rule is to end with an error.
+
+**You want to change one that comes with `wl`.** Copy its file to `.wholeloop/recipes/` with the same name. Yours is
+used instead.
+
+## Questions
+
+**Can I share it with others?** Yes. It has no keys in it, only their names. If it is for a tool that many people use,
+[send it to us](../../CONTRIBUTING.md).
+
+**What happens when I change it?** What was applied stays as it was. Apply it again, and give the policy again if there
+is one, because you said yes to another command.
+
+**Related:** [Connect the tools of a project](project-tools.md) · [Connect a tracker](tracker.md) ·
+[`wl config`](../reference/commands/config.md)
+
 <!-- navigation: npm run docs writes it -->
 
 ---
 
-[← JSON contracts](../reference/contracts.md) · [All the pages](../pages.md) · [Connect the tools of a project →](project-tools.md)
+[← Interface reference](../reference/interfaces.md) · [All the pages](../pages.md) · [Connect the tools of a project →](project-tools.md)

@@ -3,31 +3,42 @@
 
 # Connect the tools of a project
 
-Hand a step to a skill, a command or a tool that the project already has.
+> **In short.** `wl` has no service built in. For each thing that it needs from outside, such as a number or a message,
+> you say who gives it: a command, a tool of your client, a skill of your repository or a person.
 
 <!-- contents: npm run docs writes them -->
 ## Table of contents
 
+- [When you want it](#when-you-want-it)
 - [Connecting project tools](#connecting-project-tools)
 - [A step prepared by a repository skill](#a-step-prepared-by-a-repository-skill)
+- [Situations that you will meet](#situations-that-you-will-meet)
+- [Questions](#questions)
 <!-- end of the contents -->
+
+## When you want it
+
+A step says that something is *declared by a person*, and you know a program that has the same answer. Or your team
+already has a way to prepare a document, and you want `wl` to use it.
+
+You can start without any of this. What is not connected is asked to you.
 
 ## Connecting project tools
 
 Run `wl config detect` to see recipes that match configured MCP servers, installed commands or
 dependencies in the project's package, Ruby, Python and Go manifests. `wl doctor` says
-how many fit, and `wl doctor --all` ends with the same suggestions for unbound points. Review the recipe, then run its apply command.
+how many fit, and `wl doctor --all` ends with the same suggestions for unbound points. Review the recipe, then run its
+apply command.
 
 ```sh
 wl config apply http-page-weight
 wl config show
 ```
 
-Applying a recipe records the sources in your settings for the repository, or in
-`.wholeloop/config.json` with `--shared`, and lists what it added or
-kept. Add `--user` to write the per-user layer. Both forms keep existing bindings at their
-destination and keep repository choices. Use `wl config bind <point> <channel> "<source>" --user`
-to change an effective binding for yourself. `wl config show` lists the effective points.
+Applying a recipe records the sources in your settings for the repository, or in `.wholeloop/config.json` with
+`--shared`, and lists what it added or kept. Add `--user` to write the per-user layer. Both forms keep existing bindings
+at their destination and keep repository choices. Use `wl config bind <point> <channel> "<source>" --user` to change an
+effective binding for yourself. `wl config show` lists the effective points.
 
 | Point | What its source needs |
 | --- | --- |
@@ -58,8 +69,7 @@ To add a recipe, put `recipe.json` under `.wholeloop/recipes/<name>/` in the rep
 `recipes/<name>/` in the per-user store. Repository recipes win over personal recipes, which
 win over the bundle. Existing repository-level `recipes/<name>/recipe.json` files remain a fallback
 within the repository layer. `wl config detect` and `wl doctor` report the source and reject invalid
-recipes. Follow the [metrics recipe](metrics-and-flags.md#a-metrics-recipe), [client module](client.md#a-client-module) and
-[repository step](#a-step-prepared-by-a-repository-skill) exercises above.
+recipes. [Write a recipe](recipe.md) has a complete one.
 
 A recipe names under `variables` each variable of the environment that its commands read, and says what
 it is. `wl setup` names the ones that are missing, and never shows or keeps a value.
@@ -96,8 +106,8 @@ Bind the point to the skill:
 wl config bind comms.readers repository-skill reader-notes --user
 ```
 
-Omit `--user` to share the binding in the repository. For a change whose approved Launch section names the `readers` audience, release or rollout
-prints the skill, its artifact path and the command to record it. For example, for
+Omit `--user` to share the binding in the repository. For a change whose approved Launch section names the `readers`
+audience, release or rollout prints the skill, its artifact path and the command to record it. For example, for
 `improve-titles` without a rollout:
 
 ```sh
@@ -108,6 +118,27 @@ Read the named skill, save its draft at the printed path, then repeat the comman
 checks the binding, locates the skill in the repository, reads the nonempty draft and records
 its hash and snapshot. The evidence label is **prepared by repository skill**. A changed
 draft needs another record, and delivery remains the person's step.
+
+## Situations that you will meet
+
+**No recipe fits.** `wl config bind` takes any command that prints the answer. It can be a line of three words or a
+script in your language.
+
+**It is connected for the team, and you use another tool.** Bind yours with `--user`. It is used only for you.
+
+**A command stopped working.** The step that needs it says so and asks you meanwhile. Run the same command by hand, in
+the folder of the repository, to see what it answers.
+
+## Questions
+
+**Where do I put the key?** In the environment, or where your system keeps passwords. Never in the command, because the
+settings of a team are in the repository.
+
+**Can a model change what is connected?** Not in a turn that `wl` starts. And when a command changes, a policy that used
+it has to be given again.
+
+**Related:** [Write a recipe](recipe.md) · [Connect metrics and flags](metrics-and-flags.md) ·
+[`wl config`](../reference/commands/config.md)
 
 <!-- navigation: npm run docs writes it -->
 

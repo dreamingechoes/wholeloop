@@ -1,25 +1,33 @@
 <!-- trail: npm run docs writes it -->
-[wholeloop](../../README.md) › [Documentation](../README.md) › [Guides](../pages.md#guides) › **Release with nobody there**
+[wholeloop](../../README.md) › [Documentation](../README.md) › [Guides](../pages.md#guides) › **Let a policy release**
 
-# Release with nobody there
+# Let a policy release
 
-You will have a merged change reach more people step by step, go back by itself when a number is bad, and end with a
-decision.
+> **In short.** A merged change reaches more people step by step. When a number is bad it goes back by itself, and at
+> the end the numbers decide whether it stays.
 
 <!-- contents: npm run docs writes them -->
 ## Table of contents
 
-- [Before you start](#before-you-start)
+- [When you want it](#when-you-want-it)
 - [Give people the change](#give-people-the-change)
 - [Decide on its numbers](#decide-on-its-numbers)
 - [Keep some of it with a person](#keep-some-of-it-with-a-person)
-- [What can go wrong](#what-can-go-wrong)
-- [Next](#next)
+- [Situations that you will meet](#situations-that-you-will-meet)
+- [Questions](#questions)
 <!-- end of the contents -->
 
-## Before you start
+## When you want it
 
-- [Merging with nobody there](merge-alone.md), or merging yourself: leave `merge` out and the policy goes on after you.
+You have a flag, numbers that a program can read, and somebody who opens the dashboard each morning to say *yes, a bit
+more*. A rule can say that.
+
+**Do it yourself** when what matters cannot be counted, or when only a few people would notice a problem. Then nobody
+would see it on time.
+
+You need:
+
+- [A policy that merges](merge-alone.md), or merging yourself: leave `merge` out and the policy goes on after you.
 - A [rollout](../reference/documents.md#a-rollout) in the plan, with a guardrail in each step.
 - The commands that [read and change your flag](../extending/metrics-and-flags.md).
 
@@ -41,8 +49,8 @@ percentage that you write. Here the step to 100 stays with you.
 | There is no data, or a person has to look | Stays where it is, and tells you once |
 | Somebody else moved the flag | Leaves it there, and tells you once |
 
-A step lasts `expose-wait` hours at least, or as long as the window of its numbers. After it went back, only you widen it
-again. Messages to people are written and never sent.
+A step lasts `expose-wait` hours at least, or as long as the window of its numbers. After it went back, only you widen
+it again. Messages to people are written and never sent.
 
 ## Decide on its numbers
 
@@ -60,7 +68,8 @@ It is a rule, and no model takes part:
 | A number is missing, or a person has to look | It is yours |
 
 With `--follow-ups`, iterate and remove become a task with the numbers in it. `--iterations` says how many in a row, two
-without it. `wl learn <slug> --decision <keep|iterate|remove> --note "<why>"` replaces the decision with yours at any moment.
+without it. `wl learn <slug> --decision <keep|iterate|remove> --note "<why>"` replaces the decision with yours at any
+moment.
 
 ## Keep some of it with a person
 
@@ -68,21 +77,40 @@ without it. `wl learn <slug> --decision <keep|iterate|remove> --note "<why>"` re
 wl config set policy-person release,expose --shared
 ```
 
-## What can go wrong
+## Situations that you will meet
 
-| Message | What to do |
+**It stays at 25% and does not go on.** A number is missing, or it is not there yet. `wl rollout <slug>` says which one.
+It never goes on because it could not read something.
+
+**It went back at three in the morning.** That is what it is for. Nothing else is taken until you look. Correct it, and
+then widen it yourself: after a step back, the policy does not widen again.
+
+**A person moved the flag meanwhile.** `wl` leaves it where it is and tells you. Say whether that number is right.
+
+**The numbers say iterate, and you think that it was bad luck.** `wl learn <slug> --decision keep --note "<why>"` puts
+your decision in its place.
+
+## Questions
+
+**Will it write to our customers?** Never. It prepares the messages, and you send them.
+
+**What is the smallest thing that I can give?** `release` alone. It only records the merge once the deployment ended
+well.
+
+**Can a model decide that the change helped?** No. It is a rule about numbers. When a number is missing or a person has
+to look, it is yours.
+
+| When it says | Do this |
 | --- | --- |
 | `No command reads … here.` | Bind the flag, then grant it again |
 | `No command changes … here.` | Add `--change "<command>"` to that binding |
 | `The policy took … back to …` | Look at the numbers with `wl rollout <slug>`. After you correct it, `wl factory start` |
 
-## Next
-
-- [Follow a launch](launch.md)
-- [Learn from a change](../steps/learn.md)
+**Related:** [Release a change](../steps/release.md) · [Follow a launch](launch.md) ·
+[Learn from a change](../steps/learn.md)
 
 <!-- navigation: npm run docs writes it -->
 
 ---
 
-[← Merge with nobody there](merge-alone.md) · [All the pages](../pages.md) · [Keep the factory running →](factory.md)
+[← Let a policy merge](merge-alone.md) · [All the pages](../pages.md) · [Keep the factory running →](factory.md)

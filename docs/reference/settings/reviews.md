@@ -22,7 +22,7 @@ all of yours, with `--user`. *Only you* is about you, and no repository can deci
 
 | Setting | What it decides | Takes | Default | Who |
 | --- | --- | --- | --- | --- |
-| `run-review` | Whether another model [reviews a build with nobody there](../../guides/angles.md#with-nobody-there): one reader, or one for each question | `on`, `off` or `angles` | `off` | Anyone |
+| `run-review` | Whether another model [reviews a build of `wl run` or of the factory](../../guides/angles.md#in-a-terminal-or-as-a-factory): one reader, or one for each question | `on`, `off` or `angles` | `off` | Anyone |
 | `review-angles` | The [questions of a review](../../guides/angles.md#review-a-change-once). Yours are added to the ones of the team | Names with commas, 8 at most, as in `correctness,security` | `correctness,security,guidelines,tests` | Anyone |
 | `review-minimum` | The score, up to 10, that every question needs [before the commit](../../guides/angles.md#hold-a-build-back-until-it-is-good-enough). The highest one counts | A number, as in `8`, or `none` | `none` | Anyone |
 | `review-rounds` | How many times that review runs before it stops for you | A whole number, as in `4` | `3` | Anyone |

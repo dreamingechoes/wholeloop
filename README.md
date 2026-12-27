@@ -293,7 +293,7 @@ It asks, writes the plan and tells you what comes next. [Getting started](docs/g
 wl view
 ```
 
-It opens a page with the work of all your projects: what needs you first, how each change was proven, what it cost and whether it helped. [Follow the work](docs/guides/follow-the-work.md) explains it. In the terminal, `wl status` says what needs you and `wl next` what to do now.
+It opens a page with the work of all your projects: what needs you first, how each change was proven, what it cost and whether it helped. [See all your work in a page](docs/guides/view.md) explains it. In the terminal, `wl status` says what needs you and `wl next` what to do now.
 
 ![The page of wl view with invented projects: what needs the person, a question about one change, the results and the factory](docs/images/view.svg)
 
@@ -326,12 +326,12 @@ It opens a page with the work of all your projects: what needs you first, how ea
 
 | I want to… | Start here | Then read |
 | --- | --- | --- |
-| Make my first change | [Getting started](docs/getting-started.md) | [Plan a change](docs/steps/plan.md) |
+| Make my first change | [Getting started](docs/getting-started.md) | [Your first change](docs/stories/first-change.md), step by step |
 | Understand the idea | [Philosophy](docs/philosophy.md) | [Concepts](docs/concepts.md) |
 | Know one step well | [The steps](docs/README.md#the-steps) | [Skills](docs/reference/skills.md) |
-| See all my work in one page | [Follow the work](docs/guides/follow-the-work.md) | [Know what a step costs](docs/guides/costs.md) |
+| See all my work in one page | [See all your work in a page](docs/guides/view.md) | [Follow the work](docs/guides/follow-the-work.md) |
 | Look up a command or a setting | [Commands](docs/reference/commands.md) | [Settings](docs/reference/settings.md) |
-| Let it work alone | [Give a policy and try it first](docs/guides/policy.md) | [Keep the factory running](docs/guides/factory.md) |
+| Give it a night of work | [A first night of the factory](docs/stories/first-night.md) | [Give a policy and try it first](docs/guides/policy.md) |
 | Connect the tools of my team | [Write a recipe](docs/extending/recipe.md) | [Connect a tracker](docs/extending/tracker.md) |
 
 [The documentation](docs/README.md) begins there. Plans and decisions are in the

@@ -110,7 +110,7 @@ your folder and check it again.
 [A rehearsal on the preview](../reference/measures.md#a-rehearsal-on-the-preview).
 
 **You want it merged without you.** That needs a permission with its limits, that you give once:
-[Merge without anybody watching](../guides/merge-alone.md).
+[Let a policy merge](../guides/merge-alone.md).
 
 ### A branch that you wrote
 

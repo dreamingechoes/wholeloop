@@ -3,20 +3,24 @@
 
 # Know what a step costs
 
-You will see the time and the tokens of each step, and what the next one usually takes.
+> **In short.** `wl` reads how much time and how many tokens each step used, from what your client writes. It also says
+> what a step like this usually takes, before it starts.
 
 <!-- contents: npm run docs writes them -->
 ## Table of contents
 
-- [Before you start](#before-you-start)
+- [When you want it](#when-you-want-it)
 - [See what a change cost](#see-what-a-change-cost)
 - [Know it before](#know-it-before)
 - [Set a limit](#set-a-limit)
-- [What can go wrong](#what-can-go-wrong)
-- [Next](#next)
+- [Situations that you will meet](#situations-that-you-will-meet)
+- [Questions](#questions)
 <!-- end of the contents -->
 
-## Before you start
+## When you want it
+
+You want to know whether the small model is worth it, why the plan of last week ran out, or whether you have time for a
+build before lunch.
 
 `wl` reads the records that your client keeps. `wl doctor <client>` says whether it can.
 
@@ -50,23 +54,38 @@ Before a step starts, `wl` says what steps like it have cost here:
 Usually: 2 to 6 minutes and 4k to 11k output tokens (14 builds of normal difficulty with opencode example/large)
 ```
 
-It compares the same step, client, model and difficulty, and needs five that ended. With fewer here, it looks at all your
-repositories and says so. It is not a limit, and `wl cost <slug>` shows it afterwards next to what the step cost.
+It compares the same step, client, model and difficulty, and needs five that ended. With fewer here, it looks at all
+your repositories and says so. It is not a limit, and `wl cost <slug>` shows it afterwards next to what the step cost.
 
 ## Set a limit
 
-`plan-budget` and `research-budget` say when a session has to stop exploring. A [policy](policy.md) has limits for each run
-and for each day that nothing goes over. See [the settings of budgets](../reference/settings/approvals.md).
+`plan-budget` and `research-budget` say when a session has to stop exploring. A [policy](policy.md) has limits for each
+run and for each day that nothing goes over. See [the settings of budgets](../reference/settings/approvals.md).
 
-## What can go wrong
+## Situations that you will meet
 
-| Message | What to do |
+**One change cost five times more than the others.** Look at its lines. Many attempts at the checks usually mean a plan
+that was not clear. A long plan usually means an idea with several inside: [divide it](../steps/slice.md).
+
+**It says unknown.** The records of that session are not there any more, or that client does not write that number. `wl`
+says so, and does not guess.
+
+**You want to spend less.** In this order: smaller changes, a smaller model for
+[easy tasks](models.md#choose-the-model-by-how-difficult-the-task-is), fewer readers. Do not begin with the plan. It is
+the cheapest step, and it saves the most expensive one.
+
+## Questions
+
+**Why does it not say euros?** Because they depend on your plan and on the day. The tokens are the same for everybody.
+
+**Is what I write also counted?** The time is the time of the model. What you take to answer does not count.
+
+| When it says | Do this |
 | --- | --- |
 | `Too little evidence, with fewer than …` | Nothing is wrong. Look again after some more |
 
-## Next
-
-- [Choose models](models.md), with what these numbers say
+**Related:** [Choose models](models.md) · [`wl cost`](../reference/commands/cost.md) ·
+[Its limits](../reference/settings/approvals.md#how-much-each-step-can-do)
 
 <!-- navigation: npm run docs writes it -->
 

@@ -4,6 +4,7 @@ export function exampleProblems(
   root: string,
   recorded: Readonly<Record<string, string>>,
   byHand?: Readonly<Record<string, string>>,
+  inStories?: Readonly<Record<string, string>>,
 ): string[]
 export function messageProblems(root: string, code: string): string[]
 export function codeOf(root: string): string

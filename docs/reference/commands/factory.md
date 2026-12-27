@@ -73,18 +73,37 @@ Not now:
 ```text
 $ wl factory
 Factory stopped. Nothing else in the queue can start now.
-- 31 Invoices show the month as a number: none (40s, 640 output tokens).
-  Models: local-model with its default model (plan) 640 output tokens in 1 turn.
+- 31 Invoices show the month as a number: draft (40s, 11200 output tokens).
+  Models: local-model with its default model (plan, build) 5.6k output tokens in 3 turns;
+  local-model with its default model (review) 5.6k output tokens in 4 turns.
+  Review rounds: 1. The last one reached the minimum of 8.
+    Scores of the last one: correctness 10, security 10, guidelines 10, tests 10
   Why now: place 1 in the queue
-  The plan turn ended without the required recorded progress. Next:
-  wl run invoices-show-month-as-number --reply "<answer>"
+  Pull request: https://github.com/example/dates/pull/1 (no checks)
+  spec decided by policy policy-4c21d7. Checked spec
+  7be1c09f7be1c09f7be1c09f7be1c09f7be1c09f7be1c09f7be1c09f7be1c09f for tracker item 31.
+  result decided by policy policy-4c21d7. Review by angles 10, 10, 10, 10, minimum 8. No person read
+  the change. Passing attempt 1 for tree 9f2c41b07d6e58a3c1b4f0927ae6d85b3c7f1e02.
+  Seen afterwards: its pull request.
 Not now:
   32  Show the time of a payment: of kind feature, which is not a kind of work, and the policy
       covers fix
-Total: 40s, 640 output tokens.
+Nothing in the queue can start before a merge. Look first at:
+  https://github.com/example/dates/pull/1, which frees 32
+Total: 40s, 11200 output tokens.
+Models: local-model with its default model (plan, build) 5.6k output tokens in 3 turns; local-model
+with its default model (review) 5.6k output tokens in 4 turns.
 Checking main before anything new starts.
 invoices-show-month-as-number, plan. Usually: not enough to compare yet (no plans with local-model
 and its default model, and it takes 5)
+invoices-show-month-as-number, build. Usually: not enough to compare yet (no builds of normal
+difficulty with local-model and its default model, and it takes 5)
+invoices-show-month-as-number, review from 4 angles, round 1 of 3.
+  correctness  local-model with its default model
+  security     local-model with its default model
+  guidelines   local-model with its default model
+  tests        local-model with its default model
+  second look  local-model with its default model
 ```
 
 **What it did:**

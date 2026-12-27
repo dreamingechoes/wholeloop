@@ -3,23 +3,30 @@
 
 # Turn what goes wrong into tasks
 
-You will have errors, alerts and complaints become tasks when they deserve it, and corrected if you allow it.
+> **In short.** You connect the place that knows what goes wrong, and write a rule for what deserves a task. `wl` makes
+> one task for each failure, and can correct it and look at whether it stopped.
 
 <!-- contents: npm run docs writes them -->
 ## Table of contents
 
-- [Before you start](#before-you-start)
+- [When you want it](#when-you-want-it)
 - [Connect a source, and say what deserves a task](#connect-a-source-and-say-what-deserves-a-task)
 - [Choose what happens next](#choose-what-happens-next)
 - [Let the factory correct them](#let-the-factory-correct-them)
-- [What can go wrong](#what-can-go-wrong)
-- [Next](#next)
+- [Situations that you will meet](#situations-that-you-will-meet)
+- [Questions](#questions)
 <!-- end of the contents -->
 
-## Before you start
+## When you want it
 
-A command that prints what goes wrong as a list. [Read errors and signals](../extending/errors-and-signals.md#write-a-source-of-signals)
-shows how to write one for any service.
+You have an error tracker that nobody opens, or a job that fails some nights. There are too many entries to read, and a
+few of them matter.
+
+A command that prints what goes wrong as a list.
+[Read errors and signals](../extending/errors-and-signals.md#write-a-source-of-signals) shows how to write one for any
+service.
+
+Look at the list for some days before you let it make tasks. That is how you find the rule.
 
 ## Connect a source, and say what deserves a task
 
@@ -38,8 +45,8 @@ $ wl signals --explain E-412
 app-errors: E-412 deserves a task: when is people >= 10, and people is 12.
 ```
 
-A rule compares `count`, `people`, `firstSeen`, `lastSeen`, `id`, `title`, `location`, `url` and `labels`, with `and`, `or`,
-`not` and parentheses.
+A rule compares `count`, `people`, `firstSeen`, `lastSeen`, `id`, `title`, `location`, `url` and `labels`, with `and`,
+`or`, `not` and parentheses.
 
 ## Choose what happens next
 
@@ -49,8 +56,8 @@ A rule compares `count`, `people`, `firstSeen`, `lastSeen`, `id`, `title`, `loca
 | `propose` | Prepares the task. `wl signals send app-errors E-412 --create` sends it |
 | `create` | Sends it, three a day for each source at most |
 
-The task goes to your code host or to your tracker. One failure makes one task, also when it comes back while its task is
-open. Private details stay on your machine unless `signals-details` is `on`.
+The task goes to your code host or to your tracker. One failure makes one task, also when it comes back while its task
+is open. Private details stay on your machine unless `signals-details` is `on`.
 
 To leave one out:
 
@@ -72,24 +79,42 @@ It starts at most three corrections of that source in seven days. Each one:
 2. Ends in a draft, also when the policy goes further for other work. You read every one.
 3. Is followed after its release. If the failure goes on, `wl signals` says so and starts nothing else by itself.
 
-`queue-signals` says whether they go `after` the queue, `before` it, or only the `urgent` ones, with a rule of their own in
-`signals.app-errors.urgent`.
+`queue-signals` says whether they go `after` the queue, `before` it, or only the `urgent` ones, with a rule of their own
+in `signals.app-errors.urgent`.
 
 Anybody who uses your product can write the text of an error. [What such a text can
 do](../reference/turns.md#what-a-text-from-outside-can-do) is little, but read these changes with that in mind.
 
-## What can go wrong
+## Situations that you will meet
 
-| Message | What to do |
+**It makes a task of something that does not matter.** Leave that one out with `wl signals dismiss`, and why. If there
+are many like it, write a rule in `signals.<source>.ignore`.
+
+**The same error comes back.** It is not a new task while the first one is open. If it comes back after its correction
+was released, `wl signals` says that the correction did not work.
+
+**It corrects the wrong thing.** That is why each one ends in a draft. Say in the pull request what the cause is, or
+close it. `wl` does not try the same one again by itself.
+
+**Nobody can reproduce it.** Then nothing is changed, and you are told what is missing. Often it is a line in the log
+that nobody writes yet, and that is a good first change.
+
+## Questions
+
+**Can it correct errors in production while I sleep?** It can prepare the correction. You merge it.
+
+**Does a model read every error?** No. Your rule decides, and it is a comparison of numbers and names. A model only
+takes part when there is something to correct.
+
+| When it says | Do this |
 | --- | --- |
 | `There is no source of signals named ….` | Bind it first. `wl signals` lists the ones that there are |
 | `No source has a signal … in its last reading.` | Read them again with `wl signals` |
 | `… was already started as ….` | Look at that work with `wl status` |
 | `Its command changed after the grant. Review it and grant a policy again.` | Read the command, then grant it again |
 
-## Next
-
-- [Let routines propose maintenance](maintenance.md)
+**Related:** [Read errors and signals](../extending/errors-and-signals.md) · [Follow a launch](launch.md) ·
+[`wl signals`](../reference/commands/signals.md)
 
 <!-- navigation: npm run docs writes it -->
 
