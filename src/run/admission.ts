@@ -237,6 +237,10 @@ function clientsFor(found: Found, plan: Drive['plan'], initial: RunContext): str
 
 export type Admitted = { drive: Drive; before: Before; unread?: CliError }
 
+/**
+ * Everything that has to hold before a run goes on. It answers with a report when something does
+ * not, and nothing was recorded in that case.
+ */
 export function admission(
   slug: string,
   own: Io,

@@ -11,6 +11,10 @@ import type { Queued } from './order.js'
 
 export type { Queued, Task } from './order.js'
 
+/**
+ * The commands that read the queue and write in it, with what identifies both. When that changes,
+ * the grant no longer covers them.
+ */
 export function taskBindings(root: string, store: string) {
   const bindings = resolveBindings(root, store)
   const queue = bindings.find(
@@ -125,6 +129,10 @@ function turnFields(entry: Record<string, unknown>, key: string, problems: strin
   }
 }
 
+/**
+ * The tasks of what a tracker printed. One that is not complete refuses the whole queue, because it
+ * can be the first one. What is wrong in a field that can be missing goes to `problems`.
+ */
 export function parseQueue(text: string, problems: string[] = []): Queued[] {
   const entries = jsonEntries(text)
   if (!entries) return ask('The task queue needs a JSON list or one JSON item per line.')
@@ -168,6 +176,10 @@ export function parseQueue(text: string, problems: string[] = []): Queued[] {
   return [...unique.values()]
 }
 
+/**
+ * Run the command of the queue and read what it prints. Refuses when it fails or when there is too
+ * much, because half a queue looks like a whole one.
+ */
 export async function readQueue(
   root: string,
   env: NodeJS.ProcessEnv,

@@ -36,7 +36,7 @@ export interface HeadlessTraceContext {
   roots: readonly string[]
 }
 
-export interface HeadlessRequest {
+interface HeadlessRequest {
   prompt: string
   session?: string
   model?: string

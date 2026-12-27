@@ -33,6 +33,7 @@ const parts = (section: string) => {
 }
 const nothing = (text: string) => /^none\b|^n\/a\b/i.test(text.trim())
 
+/** The facts of a framed problem, with what is not known as one of them. */
 export function frameEvidence(text: string): Evidence[] {
   const { sections } = parseProblem(text)
   const section = (name: string) => sections.get(name)?.trim() ?? ''

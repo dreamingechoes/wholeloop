@@ -13,7 +13,7 @@ import { withoutSessions } from './guard.js'
 import { clientProblem, environmentProblem, type ProjectProblem } from './project-problem.js'
 import { turnEntries, usedTokens } from './turn-usage.js'
 
-export interface ReaderTurn {
+interface ReaderTurn {
   adapter: ClientAdapter
   model: string | null
   prompt: string
@@ -54,6 +54,11 @@ export interface Read {
 
 const short = (text: string) => text.replace(/\s+/g, ' ').trim().slice(0, 300)
 
+/**
+ * One turn that is not allowed to write files. A client that fails comes back with a `problem`, and
+ * with a `project` when any other turn would fail too. What the reader found is not here: it is
+ * only what it recorded with `wl`.
+ */
 export async function readOnlyTurn(turn: ReaderTurn): Promise<Read> {
   const { adapter, model, work, root, store, limit } = turn
   const env = withoutSessions(turn.env)

@@ -8,18 +8,19 @@ export const BRIEF_SECTIONS = ['Question', 'Answer', 'Findings', 'Unknowns'] as 
 /** The same rule as a frame's evidence: a finding names its source after "Source:" (#242). */
 const SOURCE = /\bsource:\s*\S/i
 
-export interface Brief {
+interface Brief {
   title: string
   sections: Map<string, string>
 }
 
+/** The title and the sections of a brief. It does not say whether it is complete. */
 export function parseBrief(text: string): Brief {
   const { title, sections } = parseSpec(text)
   return { title, sections }
 }
 
 /** The findings, one per list item, with their continuation lines folded in. */
-export const findingItems = evidenceItems
+const findingItems = evidenceItems
 
 const oneLine = (text: string | undefined) => (text ?? '').replace(/\s+/g, ' ').trim()
 
@@ -53,6 +54,8 @@ export function briefCounts(text: string): { findings: number; unknowns: number 
 }
 
 const counted = (number: number, one: string) => `${number} ${number === 1 ? one : `${one}s`}`
+
+/** How much a brief has, in a few words. */
 export const countsText = ({ findings, unknowns }: { findings: number; unknowns: number }) =>
   `${counted(findings, 'finding')}, ${counted(unknowns, 'unknown')}`
 

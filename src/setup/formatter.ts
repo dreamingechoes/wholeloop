@@ -11,6 +11,7 @@ const FORMATTERS: [dependency: string, command: string][] = [
   ['dprint', 'npx dprint fmt'],
 ]
 
+/** The command to propose with its reason, or null when no commit would stop because of it. */
 export function formatterCommand(root: string): { command: string; reason: string } | null {
   let dependencies: Record<string, unknown>
   try {

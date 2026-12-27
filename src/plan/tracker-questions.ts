@@ -42,11 +42,16 @@ const ALONE = /^\s*[-*]\s+(?:\*\*)?Decided without the person:(?:\*\*)?\s*(.+)$/
 /** How a plan writes what it chose with nobody to ask. The pull request lists these lines (#559). */
 export const DECIDED_ALONE = '- Decided without the person: <question> <choice>, because <reason>'
 
+/**
+ * The answers that a model gave to a question of the task, which it has to mark. They are shown to
+ * the person and never count as theirs.
+ */
 export const decidedAlone = (spec: Pick<Spec, 'sections'>): string[] =>
   [...spec.sections.values()].flatMap((body) =>
     body.split('\n').flatMap((line) => ALONE.exec(line)?.[1]?.trim() ?? []),
   )
 
+/** The questions that keep a policy from approving. Empty when there are none. */
 export function openQuestionLines(questions: readonly string[]): string[] {
   if (!questions.length) return []
   return [

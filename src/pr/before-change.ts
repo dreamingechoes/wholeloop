@@ -8,6 +8,11 @@ import { CliError, EXIT } from '../shared/errors.js'
 import { headCommit, treeOf } from '../shared/git.js'
 import { appendEvent, readRun, readRunFile } from '../state/store.js'
 
+/**
+ * How the outcome reads in production before the change, so that later there is something to
+ * compare with. It is asked once for each tree. Refuses when the files are not the ones that were
+ * checked.
+ */
 export async function observeBeforeChange(
   { root, store, run, work }: RunContext,
   tree: string,

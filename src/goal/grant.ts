@@ -18,7 +18,7 @@ export interface Place {
   root: string
   store: string
 }
-export type Granted = NonNullable<Policy['goals']>[number]
+type Granted = NonNullable<Policy['goals']>[number]
 export type GoalUse = Value<typeof goalUse>
 const WEEK = 7 * 86_400_000
 const GRANT_AGAIN = 'Look at it with wl goal, and grant a policy again.'
@@ -47,6 +47,7 @@ const runsFor = ({ root, store }: Place, goal: string) =>
   listRuns(store, { repo: root }).filter(({ goalOf }) => goalOf?.run === goal)
 const attemptsAt = (place: Place, goal: GoalState) => attemptsOf(goal, runsFor(place, goal.id))
 
+/** How much of a granted goal is used, and what keeps the next attempt from starting. */
 export function goalUseOf(
   place: Place,
   { goal: slug, run, agreed, limit }: Granted,
@@ -81,9 +82,11 @@ export function goalUseOf(
   return { ...known, ...(open ? { waiting: open.slug } : {}) }
 }
 
+/** Whether another attempt can start now. */
 export const roomFor = ({ limit, started, waiting, stopped }: GoalUse) =>
   !stopped && !waiting && started < limit
 
+/** How much of its grant a goal has used, in one line. */
 export const goalUseLine = ({ goal, limit, started, waiting, stopped, standing }: GoalUse) =>
   [
     `Goal ${goal}: ${started} of ${limit} attempts started in seven days.`,

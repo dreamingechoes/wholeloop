@@ -20,6 +20,7 @@ import { openWorkFolder, shownPath, workFolder } from '../workspace/paths.js'
 import { type MergedChange, mergedChange } from './change.js'
 import { draftOutcome, notBuilt, outcomePath } from './document.js'
 
+/** How the start from a pull request and the one from a commit are written. */
 export const startUsage = (command: 'learn' | 'rollout') =>
   `wl ${command} start <slug> --change <pull request|commit> | --since <date> "<what it was for>" [--json]`
 
@@ -95,13 +96,17 @@ function sinceDay(text: string, now: number, usage: string): string {
   return text
 }
 
-export const changeLine = (run: RunState, change = 'pull request'): string => {
+const changeLine = (run: RunState, change = 'pull request'): string => {
   const { outside, merge, pr } = run
   if (!merge) return `Change: none with a commit. Since ${outside?.since}, declared by the person.`
   const named = pr?.number ? `${change} ${pr.number}` : `"${outside?.change?.title}"`
   return `Change: ${named}, merged ${merge.at.slice(0, 10)} as ${merge.commit.slice(0, 7)}.`
 }
 
+/**
+ * Follow a change, or go on with it when somebody follows it already. Refuses one that was built
+ * with `wl`, which has its own record.
+ */
 export function startOutcome(command: 'learn' | 'rollout', args: string[], io: Io): number {
   const usage = startUsage(command)
   const { values, positionals } = parse(

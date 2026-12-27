@@ -10,12 +10,14 @@ export const METRIC_USAGE =
 
 export const AGAINST_USAGE = 'wl learn <slug> --against keep|iterate|remove [--json]'
 
+/**
+ * What a person can decide about a released change. `continue` is only for a day that is not the
+ * last one.
+ */
 export const DECISIONS = ['continue', 'keep', 'iterate', 'remove'] as const
 
 /** Continuing only waits for the next reading, so there is nothing to argue against. */
 export const FINAL = ['keep', 'iterate', 'remove'] as const
-
-const TIMEOUT_MS = 10 * 60 * 1000
 
 export interface LearnOptions {
   decision?: string

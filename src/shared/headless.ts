@@ -5,6 +5,11 @@ import { realpathSync } from 'node:fs'
 /** Set in the turns that wl starts itself, with the run they work on. */
 export const HEADLESS = 'WHOLELOOP_HEADLESS'
 
+/**
+ * Run a client until it ends, passes its time or prints the line that stops it. It always answers:
+ * a client that failed comes back with its code and its output, and one that was stopped with an
+ * `error`. Its whole group of processes ends with it.
+ */
 export function runTurn(
   client: string,
   args: string[],

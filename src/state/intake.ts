@@ -30,12 +30,17 @@ const intake = object({
   after: optional(string),
 })
 export type CheckedBase = Value<typeof checkedBase>
-export type Intake = Value<typeof intake>
+type Intake = Value<typeof intake>
 
+/**
+ * What the factory last found out about the project. Empty when nothing is known, so that the
+ * caller looks again.
+ */
 export function readIntake(store: string, root: string): Intake {
   const record = readRepositoryState(store, 'intake', root)
   return matches(intake, record) ? (record as Intake) : {}
 }
 
+/** Write some of it and leave the rest as it is. */
 export const saveIntake = (store: string, root: string, part: Intake) =>
   writeRepositoryState(store, 'intake', root, { ...readIntake(store, root), ...part })

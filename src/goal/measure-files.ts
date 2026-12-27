@@ -11,7 +11,7 @@ import { git } from '../shared/git.js'
 import type { MetricDefinition } from '../state/events.js'
 import type { GoalTerms } from '../state/goals.js'
 
-export type MeasureFiles = NonNullable<GoalTerms['files']>
+type MeasureFiles = NonNullable<GoalTerms['files']>
 
 const idOf = (value: unknown) =>
   createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0, 40)
@@ -102,7 +102,7 @@ function expanded(commands: readonly string[], scripts: Record<string, unknown>)
   return { used, texts }
 }
 
-export function goalFiles(config: Config | null): string[] {
+function goalFiles(config: Config | null): string[] {
   const value = settingValues(config).find(({ key }) => key === 'goal-files')?.value
   return value === undefined || value === 'none' ? [] : String(value).split(',')
 }

@@ -52,6 +52,10 @@ async function agree(proof: Proof, io: Io, given: { yes: boolean; json: boolean 
     })
 }
 
+/**
+ * `wl view <slug> --to`. It writes the file only after the person saw what is in it. A turn of `wl`
+ * cannot use it, because the page has the reserved checks.
+ */
 export async function proofCommand(
   io: Io,
   slug: string,

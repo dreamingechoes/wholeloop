@@ -1,5 +1,10 @@
 // Host output can contain masked or exposed tokens. Both hosts keep the evidence of a failure without
 // the credentials that are easy to recognize.
+
+/**
+ * The text without the credentials that are easy to recognize. Others can stay, so do not publish
+ * it because of this alone.
+ */
 export function hostText(text: string) {
   return text
     .replace(/(Bearer\s+|[?&](?:token|key)=)\S+/gi, '$1<hidden>')

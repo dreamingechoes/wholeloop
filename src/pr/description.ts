@@ -25,6 +25,10 @@ import { pullRequestBody } from './body.js'
 import { SUMMARY } from './summary.js'
 import { fillTemplate, preserveTemplateEdits, type SectionNote } from './template.js'
 
+/**
+ * The description as `wl` wrote it the last time. What is different in the pull request was written
+ * by a person.
+ */
 export const GENERATED_BODY = 'pr-generated.md'
 
 /** The chosen template a description was opened with, so its later refreshes keep that shape. */
@@ -76,6 +80,10 @@ export function buildBody(
   return template ? fillTemplate(template, body, behaviour) : body
 }
 
+/**
+ * Write the description again and send it. The sections of the team that somebody edited stay as
+ * they are.
+ */
 export function refreshBody(
   root: string,
   store: string,

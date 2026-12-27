@@ -38,6 +38,11 @@ import { turnEnv } from './variables.js'
 
 export const GRANT =
   'wl policy grant [--preset overnight|week] [--until planned|built|draft|ready|integrated|merged|released|exposed|learned] [--integration <branch>] [--points <list>] [--kinds <list>] [--paths <list>] [--forbid <list>] [--attempts <n>] [--max-diff <n>] [--runs <n>] [--tokens <run,day>] [--hours <run,day>] [--expires <days>] [--review person|angles] [--check-changes] [--questions person|model] [--criteria person|proposed] [--comment] [--move] [--maintain <routine>=<n>,...] [--signals <source>=<n>,...] [--goals <goal>=<n>,...] [--merges <n>] [--revert] [--expose <flag>=<percent>,...] [--follow-ups] [--iterations <n>] [--isolated] [--reserved] [--preview] [--json]'
+
+/**
+ * The limits that a person accepts by one name. Raising one gives more to whoever uses it next, so
+ * it is as delicate as a grant.
+ */
 export const PRESETS = {
   overnight: {
     attempts: 2,
@@ -71,6 +76,7 @@ const list = (raw: string | undefined, fallback: string[] = []) =>
         ),
       ]
 
+/** A limit from an option. Refuses zero, because a limit of zero would look like none. */
 export function positiveNumber(raw: string, name: string, max = Number.MAX_SAFE_INTEGER): number {
   const value = Number(raw)
   if (!Number.isSafeInteger(value) || value < 1 || value > max)

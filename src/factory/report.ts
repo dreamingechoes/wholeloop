@@ -88,6 +88,10 @@ function readsIn(turns: NonNullable<RunState['headless']>['turns']) {
   return { reads: { count, first: reads[0].first } }
 }
 
+/**
+ * What the factory did, from the runs that it took. A cost that cannot be read is null, and never
+ * zero.
+ */
 export function factoryReportFor(
   root: string,
   store: string,
@@ -158,6 +162,7 @@ export function factoryReportFor(
   }
 }
 
+/** Print it for a script or for a person. */
 export function printFactory(io: Io, report: ReturnType<typeof factoryReportFor>, json?: boolean) {
   if (json) {
     printJson(io, 'wholeloop/factory@1', report)

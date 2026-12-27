@@ -67,6 +67,10 @@ interface Asked {
 
 export type Origins = ReturnType<typeof originsOf>
 
+/**
+ * Everything that a plan takes from earlier work, read and checked. Refuses here, before anything
+ * exists, so that a wrong option leaves nothing to clean.
+ */
 export function originsOf(asked: Asked, io: Io) {
   const { root, store, slug, values, source } = asked
   requireFreeSlug(store, root, slug)

@@ -18,6 +18,10 @@ import { afterPublishing, type Facts } from './next-step.js'
 
 type Asked = Partial<Pick<Facts, 'reply' | 'person' | 'reviewing' | 'now'>>
 
+/**
+ * What is known of the run at this moment. The answers can change after each step, so do not keep
+ * it for the next one.
+ */
 export function factsOf(
   context: RunContext,
   grant: Policy,

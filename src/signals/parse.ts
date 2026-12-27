@@ -17,7 +17,7 @@ const LABEL = 60
 const LABELS = 20
 const DETAILS = 4000
 /** An identifier goes into the commands that wl prints, so it holds nothing that a shell reads. */
-export const SIGNAL_ID = /^\w[\w.:/@+-]{0,99}$/
+const SIGNAL_ID = /^\w[\w.:/@+-]{0,99}$/
 
 const amount = (value: unknown) => {
   const number = typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value

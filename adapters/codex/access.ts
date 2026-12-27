@@ -19,6 +19,10 @@ function table(text: string): { start: number; body: string } | null {
 
 const quoted = (text: string) => [...text.matchAll(/"((?:\\.|[^"\\])*)"|'([^']*)'/g)]
 
+/**
+ * How this client is let into a folder. It changes only the forms that it knows how to change, and
+ * gives the lines for any other.
+ */
 export const access = (settings: FolderAccess['files']): FolderAccess => ({
   files: settings,
   lines: (folder) => [`[${TABLE}]`, `writable_roots = [${JSON.stringify(folder)}]`],

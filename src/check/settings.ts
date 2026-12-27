@@ -68,6 +68,10 @@ const RULE_FIELDS = ['when', 'ignore', 'urgent'] as const
 
 type SignalField = (typeof RULE_FIELDS)[number] | 'per-day'
 
+/**
+ * How many tasks a source can make in a day when nobody said it. A source with a mistake would
+ * otherwise fill the tracker.
+ */
 export const DEFAULT_PER_DAY = 3
 
 /** What one source of failures has of its own, such as signals.app-errors.when (#551). */

@@ -18,6 +18,7 @@ import { queueRules } from './queue-rules.js'
 
 export const NEXT = 'wl factory next [--json]'
 
+/** `wl factory next`. Without a policy it does not judge the kinds of work, and says so. */
 export async function showNext(args: string[], io: Io, root: string, store: string) {
   const { values } = parse(args, { json: { type: 'boolean' } }, NEXT)
   const { queue: binding, fingerprint } = taskBindings(root, store)

@@ -9,7 +9,11 @@ const origin = {
 }
 /** The proposal that a run started from. */
 export const maintenanceOrigin = object(origin)
-/** The same in the state of a run, with the moment it started. */
+
+/**
+ * The proposal that a run started from, as the state of the run keeps it, with the moment it
+ * started.
+ */
 export const maintenanceRun = object({ ...origin, at: string })
 export const proposalFields = {
   id: string,

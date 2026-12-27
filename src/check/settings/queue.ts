@@ -13,12 +13,12 @@ import {
 import { type Parsed, type Setting, wholeNumber } from './setting.js'
 
 /** What happens with a signal that deserves a task (#551). */
-export const SIGNALS_ACTIONS = ['list', 'propose', 'create'] as const
+const SIGNALS_ACTIONS = ['list', 'propose', 'create'] as const
 
 export type SignalsAction = (typeof SIGNALS_ACTIONS)[number]
 
 /** The place of a correction next to the tasks of the queue (#552). */
-export const QUEUE_SIGNALS = ['after', 'before', 'urgent'] as const
+const QUEUE_SIGNALS = ['after', 'before', 'urgent'] as const
 
 export const queueSettings = {
   'signals-action': {

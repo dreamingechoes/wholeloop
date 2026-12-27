@@ -11,6 +11,10 @@ import { DEFAULT_TEST_PATHS } from './settings/checks.js'
 const cased = (text: string) =>
   text.replace(/[A-Z]/g, (letter) => String.fromCharCode(0xe000 + letter.charCodeAt(0)))
 
+/**
+ * Whether a file is a test for this project. The case of the letters does not count, so it is the
+ * same in every file system.
+ */
 export const matchesTestPath = (path: string, patterns: readonly string[]) =>
   patterns.some((pattern) => posix.matchesGlob(cased(path), cased(pattern)))
 
@@ -29,6 +33,10 @@ export function projectFiles(root: string): string[] {
     .filter(Boolean)
 }
 
+/**
+ * The usual patterns that some file of the project follows. Empty when the tests are somewhere
+ * else, and then the project has to say it.
+ */
 export function detectTestPaths(root: string): string[] {
   const paths = projectFiles(root)
   return DEFAULT_TEST_PATHS.split(',').filter((pattern) =>

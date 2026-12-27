@@ -6,6 +6,10 @@ export interface RepositoryAddress {
   origin: string
 }
 
+/**
+ * The host and the project of a remote, or null when it is not one, such as a folder. It keeps no
+ * user nor password that the remote has.
+ */
 export function repositoryAddress(remote: string): RepositoryAddress | null {
   const scp = /^(?:[^@/]+@)?([^:/]+):([\w.-][\w./-]*)$/.exec(remote)
   try {

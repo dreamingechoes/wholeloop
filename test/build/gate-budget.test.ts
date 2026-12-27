@@ -53,7 +53,7 @@ it.each<Case>([
     })
     for (const name of ['check.mjs', 'test-budget.mjs', 'test-environment.mjs'])
       copyFileSync(join('scripts', name), join(repo, 'scripts', name))
-    for (const step of ['build.mjs', 'layers.mjs', 'size.mjs'])
+    for (const step of ['build.mjs', 'layers.mjs', 'size.mjs', 'explained.mjs', 'code-map.mjs'])
       writeFileSync(join(repo, 'scripts', step), '')
     // The runner marks completion, so the real gate can measure either side of the total
     // limit without sleeping for that long in a test of the gate's own policy.

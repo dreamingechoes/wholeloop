@@ -22,13 +22,34 @@ export const string = { type: 'string' } as const
 export const number = { type: 'number' } as const
 export const boolean = { type: 'boolean' } as const
 export const nil = { type: 'null' } as const
+
+/** Exactly this value, for a field that names its own schema or variant. */
 export const literal = <const T extends Scalar>(value: T) => ({ const: value })
+
+/** A value of a closed list. A reader of an earlier version refuses one that is added later. */
 export const oneOf = <const T extends readonly Scalar[]>(...values: T) => ({ enum: values })
+
+/** A list of any length, also empty, where each item follows the same schema. */
 export const array = <const T extends Schema>(items: T) => ({ type: 'array' as const, items })
+
+/**
+ * A value that fits any of several schemas. The first one that fits is enough, so they do not need
+ * to exclude each other.
+ */
 export const union = <const T extends readonly Schema[]>(...anyOf: T) => ({ anyOf })
+
+/**
+ * A field that can be missing. It is only for the fields of `object`, and it does not accept null.
+ */
 export const optional = <const T extends Schema>(schema: T) => [schema] as const
+
+/** The field is always there, and null says that there is no value. */
 export const nullable = <const T extends Schema>(schema: T) => union(schema, nil)
 
+/**
+ * An object with these fields and no others. A field is required unless it is `optional`, so one
+ * that is added to a published contract has to be.
+ */
 export function object<const S extends Shape>(fields: S) {
   const properties: Record<string, Schema> = {}
   const required: string[] = []

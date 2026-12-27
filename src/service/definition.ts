@@ -10,7 +10,7 @@ export type System = 'launchd' | 'systemd'
 export const systemOf = (platform: NodeJS.Platform): System | null =>
   platform === 'darwin' ? 'launchd' : platform === 'linux' ? 'systemd' : null
 
-export interface Definition {
+interface Definition {
   root: string
   /** The shell of the person, as the system records it. */
   shell: string
@@ -96,11 +96,16 @@ WantedBy=default.target
 `
 }
 
+/**
+ * The text of that file. It has no variable of the environment, because a file like this can be
+ * read by others.
+ */
 export function definitionText(system: System, name: string, definition: Definition): string {
   const command = shellCommand(definition)
   return system === 'launchd' ? plist(name, command) : unit(definition.root, command)
 }
 
+/** Where the system looks for the definition of the service. */
 export function definitionFile(system: System, name: string, home: string): string {
   return system === 'launchd'
     ? join(home, 'Library', 'LaunchAgents', `${name}.plist`)

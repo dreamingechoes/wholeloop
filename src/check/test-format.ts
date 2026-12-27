@@ -4,7 +4,7 @@
 import { ANSI } from '../shared/text.js'
 import { TestResults, type TestStatus } from './tests.js'
 
-export type TestLines = { status: TestStatus; pattern: RegExp }[]
+type TestLines = { status: TestStatus; pattern: RegExp }[]
 const KINDS: readonly TestStatus[] = ['failed', 'skipped', 'passed']
 
 const literal = (text: string) =>
@@ -22,6 +22,10 @@ function pattern(line: string): RegExp | null {
   return new RegExp(`^\\s*${source.join('')}\\s*$`)
 }
 
+/**
+ * Read the setting `test-format`, or say what is wrong with it. It needs the line of a test that
+ * passed and the one of a test that failed.
+ */
 export function testLines(value: string): TestLines | { problem: string } {
   const found = new Map<TestStatus, RegExp[]>()
   for (const entry of value.split(';').filter((one) => one.trim())) {
@@ -47,6 +51,7 @@ export function testLines(value: string): TestLines | { problem: string } {
 /** The lines of an output. A tool that rewrites its line, as a progress does, ends each one with a return. */
 export const outputLines = (output: string) => output.replace(ANSI, '').split(/\r\n?|\n/)
 
+/** The tests that those lines name. A line that fits none is left out. */
 export function formatResults(lines: readonly string[], format: TestLines) {
   const results = new TestResults()
   for (const line of lines)

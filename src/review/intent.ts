@@ -5,6 +5,7 @@ import { listRuns } from '../state/runs.js'
 import { readRunFile } from '../state/store.js'
 import { pullIntent, type reviewTarget } from './target.js'
 
+/** What the change is for, and where that was read. */
 export function intentOf(
   root: string,
   store: string,

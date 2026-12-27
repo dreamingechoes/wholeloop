@@ -12,6 +12,10 @@ import { verifyChosenSettings } from './settings-choice.js'
 import type { BuildPlace } from './start-worktree.js'
 import { commitTree } from './tree.js'
 
+/**
+ * Every refusal comes before the first change, so one that is refused leaves the branch and the
+ * files as they were. Refuses with changes that nobody committed.
+ */
 export async function startInCheckout(
   context: RunContext,
   { branch, base, recheck, selected }: BuildPlace,

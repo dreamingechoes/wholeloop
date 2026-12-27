@@ -120,13 +120,13 @@ export interface StepCost {
 }
 
 /** What the sessions hold between two steps that belongs to neither, such as a clean-up turn. */
-export interface Between {
+interface Between {
   turns: number
   outputTokens: number
 }
 
 /** An event of another run in the same repository, with the session it was recorded in. */
-export interface OtherEvent {
+interface OtherEvent {
   at: number
   session: string | null
   step?: string
@@ -210,7 +210,7 @@ function wholeSeconds() {
   }
 }
 
-export function costSteps(
+function costSteps(
   steps: readonly Step[],
   located: readonly Located[],
   others: readonly OtherEvent[] = [],
@@ -301,6 +301,7 @@ export function costSteps(
   return { costs, between }
 }
 
+/** The sum of the steps. When no step could be read, the numbers are unknown and not zero. */
 export function costTotal(costs: readonly StepCost[]) {
   const tokens = noTokens()
   const subagents: Subagents = { threads: new Set(), tokens: noTokens() }
@@ -327,6 +328,7 @@ export function costTotal(costs: readonly StepCost[]) {
   }
 }
 
+/** A time as the reports write it. */
 export function duration(seconds: number): string {
   if (seconds < 60) return `${seconds}s`
   if (seconds < 3600) return `${Math.floor(seconds / 60)}m ${seconds % 60}s`
@@ -340,6 +342,7 @@ function listed(names: readonly string[]): string {
     : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
 }
 
+/** The report as a table, with what it leaves out and why. */
 export function formatCost(
   slug: string,
   costs: readonly StepCost[],
@@ -464,6 +467,10 @@ function withGuides(costs: readonly StepCost[], steps: readonly Step[], run: Run
 
 const stepName = ({ step, number }: StepCost) => (number === undefined ? step : `${step} ${number}`)
 
+/**
+ * The cost of each step of a run. It needs the steps of the other runs too, because one session can
+ * work on several, and what belongs to another one is taken away.
+ */
 export function costReport(
   run: RunState,
   context: AdapterContext,

@@ -172,6 +172,11 @@ function looksOf(refusals: Refusals) {
     : {}
 }
 
+/**
+ * Run one turn and tell what it did from the records, and not from its words. It decides nothing:
+ * whether it changed files, was refused something or failed is for the caller. When its use cannot
+ * be read, it counts as all that was reserved for it, so that no limit is passed unseen.
+ */
 export async function takeTurn(request: TurnRequest, io: Io) {
   const { adapter, model, session, reserved, step, policy, context, review, earlier, guide } =
     request

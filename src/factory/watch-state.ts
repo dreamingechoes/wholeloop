@@ -86,8 +86,14 @@ export interface Watch extends WatchOptions {
 }
 
 const HOUR = 60 * 60_000
+
+/** A moment as the records write it. */
 export const iso = (at: number) => new Date(at).toISOString()
 
+/**
+ * A watch before its first pass. It keeps the queue that the grant named, and each pass refuses
+ * another one.
+ */
 export function openWatch(input: WatchOptions): Watch {
   const { root, store, io, grant, interval, options } = input
   const clock = io.clock ?? systemClock
@@ -127,15 +133,18 @@ export function openWatch(input: WatchOptions): Watch {
   }
 }
 
+/** Write a line for whoever looks at the terminal. With `--json` it says nothing. */
 export function say({ io, options, clock }: Watch, line: string) {
   if (!options.json) io.out(`${iso(clock.now()).slice(0, 16)}Z ${line}`)
 }
 
+/** Add an event to the log of the watch, which is not the one of a run. */
 export const log = (
   { store, id, root, clock }: Watch,
   event: Parameters<typeof appendWatchEvent>[3],
 ) => appendWatchEvent(store, id, root, event, new Date(clock.now()))
 
+/** Write how the watch is now, for the other commands to read. */
 export function publish(watch: Watch, nextPass?: number) {
   const { store, root, started, interval, pass, waiting, paused, empty, notes, waits } = watch
   saveWatch(store, root, {
@@ -154,6 +163,7 @@ export function publish(watch: Watch, nextPass?: number) {
   })
 }
 
+/** Change the cause of the pause, or end it. The same cause keeps the time when it began. */
 export function pause(
   watch: Watch,
   found: Parameters<typeof pausedNow>[0] | undefined,
@@ -170,9 +180,11 @@ export function unanswered({ silence, every }: Watch, what: Silent, now: number)
   return times ? iso(until) : undefined
 }
 
+/** Something answered again, so the wait before asking it goes back to nothing. */
 export const answers = ({ silence }: Watch, what: Silent) => {
   silence[what] = { times: 0, until: 0 }
 }
 
+/** The runs that somebody is leading now. Whoever looks at the records leaves them alone. */
 export const busySlugs = ({ active }: Watch) =>
   new Set([...active.values()].map(({ slug }) => slug))

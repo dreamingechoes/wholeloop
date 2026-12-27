@@ -190,6 +190,10 @@ async function widen(rolling: Rolling, note: string, read: Awaited<ReturnType<ty
   return prepare(rolling, { ...seen, steps }, 'widen', note, target.exposure, next)
 }
 
+/**
+ * Read the flag first and only then act. A flag that is not where the record says stops everything
+ * else, whatever was decided.
+ */
 export async function observeRollout(rolling: Rolling) {
   const { io, context, history, binding, state, decision, note, declared, period } = rolling
   const { run } = context

@@ -6,6 +6,10 @@ interface Heading {
   after: number
 }
 
+/**
+ * The headings of a Markdown text with their place in it. What is in a code block or in a `details`
+ * is not one.
+ */
 export function markdownHeadings(text: string): Heading[] {
   const headings: Heading[] = []
   let fence = ''
@@ -29,6 +33,10 @@ export function markdownHeadings(text: string): Heading[] {
   return headings
 }
 
+/**
+ * The text under a heading, with its own subsections and without the heading. Undefined when there
+ * is none, which is not the same as an empty one.
+ */
 export function markdownSection(text: string, title: string): string | undefined {
   const headings = markdownHeadings(text)
   const index = headings.findIndex((heading) => heading.title.toLowerCase() === title.toLowerCase())

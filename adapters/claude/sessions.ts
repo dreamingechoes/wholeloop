@@ -126,11 +126,15 @@ function sessionFile(projects: string, id: string): string | null {
   return null
 }
 
+/**
+ * The entries of a session with those of its subagents, or null when it is not on this computer.
+ */
 export function readSession(projects: string, id: string): SessionEntry[] | null {
   const file = sessionFile(projects, id)
   return file ? readFiles(file) : null
 }
 
+/** The finished calls of a tool since a moment, with their arguments and what they answered. */
 export function readToolCalls(
   projects: string,
   id: string,
@@ -213,6 +217,10 @@ export const projectFolder = (root: string) => root.replace(/[^a-zA-Z0-9]/g, '-'
 /** Slack around the step, so the entry that ran the command before its event still counts. */
 const SLACK = 60_000
 
+/**
+ * The sessions that worked in a folder during a time, the nearest first. For steps that recorded
+ * none.
+ */
 export function findSessions(projects: string, root: string, from: Date, to: Date): string[] {
   const folder = join(projects, projectFolder(root))
   if (!existsSync(folder)) return []

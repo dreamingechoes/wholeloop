@@ -19,7 +19,7 @@ import { program } from '../shared/program.js'
 import type { RunState } from '../state/run-state.js'
 import { workingTree } from './tree.js'
 
-export interface Update {
+interface Update {
   target: string
   base: string
   conflicts: string[]
@@ -88,7 +88,7 @@ export function mergeBase(root: string, work: string, run: RunState): Update {
  * The conflicting files that still hold a marker line. The session resolves them with its editing
  * tool and never stages them, so git's own index still lists them as unmerged and cannot tell.
  */
-export function unresolved(work: string, conflicts: readonly string[]): string[] {
+function unresolved(work: string, conflicts: readonly string[]): string[] {
   return conflicts.filter((file) => {
     const path = join(work, file)
     if (!existsSync(path)) return false

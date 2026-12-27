@@ -14,6 +14,9 @@ export type KeptCost = Value<typeof keptCost>
 const VERSION = '2'
 const FILE = 'costs.json'
 
+/**
+ * What was read before, or nothing when the file is of another version or broken. It never fails.
+ */
 export function readKeptCosts(store: string): Record<string, KeptCost> {
   try {
     const value: unknown = JSON.parse(readViewFile(store, FILE) ?? 'null')
@@ -23,6 +26,9 @@ export function readKeptCosts(store: string): Record<string, KeptCost> {
   }
 }
 
+/**
+ * Keeps the costs that were worked out, for the next time. A disk that refuses it is not an error.
+ */
 export function saveKeptCosts(store: string, costs: Record<string, KeptCost>): void {
   try {
     writeViewFile(store, FILE, `${JSON.stringify({ version: VERSION, costs })}\n`)

@@ -21,7 +21,7 @@ import { slicePrdLines } from './prd.js'
 import { budgetLine, fromPayload } from './start-shared.js'
 
 /** Everything that a started plan says: where it comes from, its files and what is around it. */
-export interface StartedPlan {
+interface StartedPlan {
   io: Io
   root: string
   slug: string
@@ -31,6 +31,7 @@ export interface StartedPlan {
   around: ReturnType<typeof surroundings>
 }
 
+/** What `wl plan start` found and prepared, for a script. */
 export function startPayload({ io, root, slug, from, plan, around }: StartedPlan) {
   const { aim, slice, prd, workType, issue, file, repairs, earlier } = from
   const { framed, brief, lessons, kept, replaced, adopted } = from
@@ -77,6 +78,10 @@ export function startPayload({ io, root, slug, from, plan, around }: StartedPlan
   }
 }
 
+/**
+ * What `wl plan start` found and prepared, for whoever writes the spec now, in the order in which
+ * they need it.
+ */
 export function startText(started: StartedPlan): string {
   const { io, slug, from, source, plan, around } = started
   const { slice, issue, file, lessons, kept, replaced, workType, framed, aim } = from

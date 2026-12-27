@@ -50,10 +50,18 @@ export function readIssue(
   }
 }
 
+/**
+ * The number of an issue on GitHub when it belongs to this repository, or null. The number of
+ * another repository would close the wrong issue.
+ */
 export function sameRepositoryIssue(remote: string, item: Task): number | null {
   return githubIssueNumber(remote, item)
 }
 
+/**
+ * The number of an issue on the code host of this repository, whichever it is, or null when it
+ * belongs somewhere else.
+ */
 export function trackerIssueNumber(
   root: string,
   env: NodeJS.ProcessEnv,
@@ -62,6 +70,10 @@ export function trackerIssueNumber(
   return hostFor(root, env).issueNumber(item)
 }
 
+/**
+ * The line of a commit or a pull request that names the task. It closes only an issue of this
+ * repository, and any other task is just mentioned.
+ */
 export function trackerReference(root: string, env: NodeJS.ProcessEnv, item: Task | undefined) {
   if (!item) return undefined
   const issue = trackerIssueNumber(root, env, item)

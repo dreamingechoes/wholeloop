@@ -34,7 +34,7 @@ async function taskNamed(io: Io, root: string, store: string, id: string): Promi
 }
 
 /** The commands that the text asks for. The spec keeps each one word for word, and wl runs it. */
-export const commandsIn = (body: string): string[] =>
+const commandsIn = (body: string): string[] =>
   writtenCriteria(body).flatMap((line) =>
     (parseCriterion(line)?.checks ?? []).flatMap((check) =>
       check.kind === 'command' || check.kind === 'app' ? [check.command] : [],
@@ -48,6 +48,10 @@ const plainLines = (text: string) =>
     return `  ${indent}${oneLine(line, 2000)}`.trimEnd()
   })
 
+/**
+ * `wl factory accept`. It shows the text and every command in it, and records which text was read.
+ * Only a person in their own terminal can do it.
+ */
 export async function acceptTask(args: string[], io: Io, root: string, store: string) {
   const { values, positionals } = parse(
     args,

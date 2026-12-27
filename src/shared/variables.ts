@@ -28,6 +28,10 @@ export const CHECK_VARIABLES = 'WHOLELOOP_CHECK_VARIABLES'
 /** A name, or the start of several with a star. */
 export const VARIABLE = /^[A-Za-z_][A-Za-z0-9_]*\*?$/
 
+/**
+ * A test for the names of variables from a list where `*` stands for any ending or beginning. It is
+ * about the whole name.
+ */
 export const matches = (patterns: readonly string[]) => {
   const exact = new Set(patterns.filter((pattern) => !pattern.includes('*')))
   const loose = patterns

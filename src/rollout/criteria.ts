@@ -20,7 +20,10 @@ function comparison(report: MetricReport, target: string) {
   return `${report.value}${report.unit ? ' ' + report.unit : ''}`
 }
 
-// Split only prose connectors. Quoted names and commands can contain either word.
+/**
+ * The parts of a criterion with what checks each one. Words inside a name or a command never
+ * separate them.
+ */
 export function rolloutRules(text: string, measurements: Measurement[] = []) {
   const parts: { text: string; check: SuccessCheck; group: number }[] = []
   const tokens =
@@ -52,6 +55,7 @@ export function rolloutRules(text: string, measurements: Measurement[] = []) {
   return parts
 }
 
+/** Each criterion of the step with whether it holds. Null means that nobody knows it. */
 export function criteriaFor(
   plan: Rollout,
   step: number | null,
@@ -151,6 +155,7 @@ export function criteriaFor(
   return criteria
 }
 
+/** What keeps the change from reaching more people. What is not known counts as a no. */
 export function preventsWidening(criteria: Criterion[]): Criterion[] {
   return criteria.filter(
     ({ kind, met, blocking }) => blocking ?? (kind === 'rollback' ? met !== false : met !== true),

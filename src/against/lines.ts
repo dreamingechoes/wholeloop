@@ -9,6 +9,7 @@ export const labelsOf = (
   numbers: readonly number[],
 ) => [...new Set(numbers.flatMap((number) => evidence[number - 1]?.label ?? []))].join(', ')
 
+/** The case with the facts behind each point, and with what is missing. */
 export function caseLines(own: OpposingCase): string[] {
   const { option, points, settles, dropped, evidence, problem } = own
   const unsaid = leftUnsaid(own)

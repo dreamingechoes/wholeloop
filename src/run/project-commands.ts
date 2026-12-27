@@ -13,6 +13,10 @@ export interface ProjectCommands {
   app?: string
 }
 
+/**
+ * The commands of the project and of the approved spec. It is only used to understand a refusal, so
+ * what cannot be read is left out.
+ */
 export function projectCommands(work: string, approvedSpec?: string): ProjectCommands {
   const checks: string[] = []
   const commands: ProjectCommands = { checks }

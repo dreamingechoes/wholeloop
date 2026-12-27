@@ -14,6 +14,10 @@ import {
 import { dirname, isAbsolute, join, normalize } from 'node:path'
 import type { AccessRecord } from './access.js'
 
+/**
+ * The list of what was installed in a folder. Without it nothing there counts as ours, and
+ * uninstalling removes nothing.
+ */
 export const RECORD = '.wholeloop-install.json'
 
 export interface InstallRecord {
@@ -25,11 +29,16 @@ export interface InstallRecord {
   access?: AccessRecord
 }
 
+/** What identifies the text of a file. */
 export const sha256 = (text: string) => createHash('sha256').update(text).digest('hex')
 
 /** A project's record is shared through Git, so it must not decide about files somewhere else. */
 const inside = (path: string) => !isAbsolute(path) && normalize(path).split(/[\\/]/)[0] !== '..'
 
+/**
+ * What `wl` wrote in a folder, or null. A path that leads out of the folder is ignored, whoever
+ * wrote it there.
+ */
 export function readRecord(dir: string): InstallRecord | null {
   const file = join(dir, RECORD)
   if (!existsSync(file)) return null
@@ -44,12 +53,13 @@ export function readRecord(dir: string): InstallRecord | null {
 const writeRecord = (dir: string, record: InstallRecord) =>
   writeFileSync(join(dir, RECORD), `${JSON.stringify(record, null, 2)}\n`)
 
+/** Remember a permission that was given, so that uninstalling takes it back. */
 export function recordAccess(dir: string, access: AccessRecord): void {
   const record = readRecord(dir)
   if (record) writeRecord(dir, { ...record, access })
 }
 
-export type RecordedFile = InstallRecord['files'][number]
+type RecordedFile = InstallRecord['files'][number]
 
 /** The recorded files still on disk, apart by whether they have the text that wl wrote. */
 export function onDisk(
@@ -80,7 +90,11 @@ export interface InstallResult {
   foreign: string[]
 }
 
-/** files maps a path relative to dir to its content. */
+/**
+ * Writes the given files in a folder, each by its path in it, and takes away what an earlier
+ * version left. A file that somebody edited stays as it is. One that wl did not write refuses the
+ * whole installation, before anything is written.
+ */
 export function installFiles(
   dir: string,
   client: string,
@@ -141,6 +155,10 @@ export function installFiles(
   return { status: record ? 'updated' : 'installed', written, removed, kept, foreign }
 }
 
+/**
+ * Remove what `wl` wrote. A file that somebody edited stays and is named. Null when nothing was
+ * installed.
+ */
 export function uninstallFiles(dir: string): { removed: string[]; kept: string[] } | null {
   const record = readRecord(dir)
   if (!record) return null

@@ -14,6 +14,10 @@ export const PLAN_FILE = 'spec.md'
 /** What a text that passed wl plan check needs next. */
 export type PlanStanding = 'review' | 'correct' | 'question' | 'stopped' | 'passed'
 
+/**
+ * Where the review of this exact text is, or null when the plan needs none. A text that changed
+ * after it passed has to be reviewed again.
+ */
 export function planStanding(state: PlanReviews | undefined, hash: string): PlanStanding | null {
   if (!state?.gate) return null
   const last = state.reviews.at(-1)

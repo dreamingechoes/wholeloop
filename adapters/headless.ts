@@ -4,12 +4,22 @@ import { basename, isAbsolute, normalize, relative, sep } from 'node:path'
 import type { HeadlessTraceContext } from '../src/install/adapter.js'
 
 type Fields = Record<string, unknown>
+
+/**
+ * The value when it is an object, and undefined for anything else, because the output of a client
+ * is not ours to trust.
+ */
 export const object = (value: unknown) =>
   value && typeof value === 'object' && !Array.isArray(value) ? (value as Fields) : undefined
+
+/** The value when it is text, and undefined for anything else. */
 export const string = (value: unknown) => (typeof value === 'string' ? value : undefined)
+
+/** The text of an error in any of the shapes in which the clients give it. */
 export const message = (value: unknown) =>
   string(object(object(value)?.data)?.message) ?? string(object(value)?.message) ?? string(value)
 
+/** Whether an error is about something that the client was not allowed to do. */
 export const permissionRefused = (value: unknown) =>
   /denied|permission|rejected/i.test(message(value) ?? string(object(value)?.name) ?? '')
 
@@ -82,6 +92,10 @@ export function refusedCommand(command: string, context?: HeadlessTraceContext):
   )
 }
 
+/**
+ * Each JSON line of an output. What is not one is skipped, such as the last line of a turn that was
+ * cut.
+ */
 export function* records(output: string) {
   for (const line of output.split('\n')) {
     if (!line.startsWith('{')) continue

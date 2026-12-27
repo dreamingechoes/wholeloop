@@ -8,6 +8,7 @@ const AFTER = {
   absent: 'with no pipeline after it',
 } as const
 
+/** Where that merge is, or null when there is nothing to say. */
 export function mergeWords(merge: Merge | undefined): string | null {
   if (!merge) return null
   const { commit, branch, pipeline, revert, broke, over } = merge

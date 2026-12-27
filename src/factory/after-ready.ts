@@ -18,7 +18,7 @@ type Place = Pick<Factory, 'root' | 'store' | 'io' | 'usage' | 'notes'>
 export const harmPause = (runs: readonly RunState[], store: string, root: string) =>
   brokenPause(runs) ?? rolloutPause(runs, store, root)
 
-export interface AfterReady {
+interface AfterReady {
   due: RunState[]
   parked: RunState[]
   /** What was done, for whoever is watching. */
@@ -28,6 +28,10 @@ export interface AfterReady {
   harm?: ReturnType<typeof harmPause>
 }
 
+/**
+ * Go once through everything that the policy decides after a pull request is ready. Harm in a
+ * rollout stops the merges, and a host that does not answer stops all but the rollouts.
+ */
 export async function lookAfterReady(
   place: Place,
   grant: Policy,

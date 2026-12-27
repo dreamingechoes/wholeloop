@@ -82,6 +82,10 @@ const readLines = (reads: readonly Read[]) =>
     row(point, answered ? `answered, ${detail}` : `NO ANSWER: ${detail}`, widest(reads)),
   )
 
+/**
+ * `wl policy rehearse`. It gives nothing: it says what a grant would do and keeps the result of the
+ * trial. With `--read` it only shows the last one.
+ */
 export async function rehearse(args: string[], io: Io, root: string, store: string) {
   const read = args.includes('--read')
   const json = args.includes('--json')

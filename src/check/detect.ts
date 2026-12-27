@@ -35,6 +35,11 @@ export function formatCommand(root: string): { command: string; source: string }
   return format && { command: format.command, source: format.file }
 }
 
+/**
+ * The checks of the project. The ones in the settings win, and only without them it looks at the
+ * conventions. It throws when a file that it needs is broken, because going on would leave checks
+ * out.
+ */
 export function detectChecks(root: string): Detection {
   const config = readConfig(root)
   const timeoutSeconds = typeof config?.timeoutSeconds === 'number' ? config.timeoutSeconds : null

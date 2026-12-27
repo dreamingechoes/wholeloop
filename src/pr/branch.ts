@@ -105,6 +105,7 @@ function slugFor(
   return given
 }
 
+/** `wl pr start`. It opens nothing. When the checks pass, it leaves a description to complete. */
 export async function startBranch(args: string[], io: Io): Promise<number> {
   const { values, positionals } = parse(
     args,

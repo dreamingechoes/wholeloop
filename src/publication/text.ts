@@ -42,6 +42,10 @@ const answer = (text = '') => (isEmpty(text) || /^N\/A\b/i.test(text.trim()) ? '
 const part = (title: string, text: string | undefined) =>
   answer(text) ? [`## ${title}\n${answer(text)}`] : []
 
+/**
+ * What the milestone says: why the plan exists and when it is reached. The slices are not in it,
+ * because each one is an issue.
+ */
 export function milestoneText({ title, sections }: Spec): PlanText {
   const text = [
     sections.get('Goal') ?? '',
@@ -99,6 +103,10 @@ export function issueShape(
   ].filter(Boolean)
 }
 
+/**
+ * The text of one issue. It is a function of how the others are named, because their numbers exist
+ * only after they are created.
+ */
 export function sliceText(
   spec: Spec,
   initiative: string,

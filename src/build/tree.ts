@@ -18,6 +18,10 @@ import { CONFIG_PATH } from '../check/config.js'
 import { git, headCommit, indexFile, mergeHead } from '../shared/git.js'
 import { program } from '../shared/program.js'
 
+/**
+ * The id of everything that is in the checkout now. Two calls that give the same one saw the same
+ * files. It leaves the index of the person as it was.
+ */
 export const workingTree = (root: string): string =>
   withIndex(root, readIndex(indexFile(root)), (run) => {
     run('add', '--all')
@@ -67,7 +71,7 @@ function withIndex<T>(
 }
 
 /** A working tree as it was, to compare with later. */
-export interface TreeSnapshot {
+interface TreeSnapshot {
   tree: () => string
   /** The working tree now, or null while it is still the same. */
   changed: () => string | null
@@ -97,8 +101,10 @@ export function treeSnapshot(root: string): TreeSnapshot {
   return { tree, changed }
 }
 
-// A checked tree includes the exact settings used. The person's explicit use
-// choice projects only the configuration path back to HEAD for the commit.
+/**
+ * That tree with the settings as the last commit has them. The person can choose to use settings
+ * without committing them, and then the commit differs from what was checked in that file only.
+ */
 export function treeWithoutSettings(root: string, tree: string) {
   const dir = mkdtempSync(join(tmpdir(), 'wl-index-'))
   try {

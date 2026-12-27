@@ -14,7 +14,7 @@ export type Altered = Value<typeof alteredCheck>
 /** One version of the project: a file by its path, or null when it is not there. */
 export type Version = (path: string) => string | null
 
-export interface Compared {
+interface Compared {
   changed: readonly string[]
   before: Version
   after: Version
@@ -287,8 +287,7 @@ export const incomparable = (altered: readonly Altered[]) =>
 /** The tests that passed on the base, by check. A name that several have is there several times. */
 export type RanBefore = Record<string, string[]>
 
-export interface TestsCompared
-  extends Pick<Compared, 'changed' | 'before' | 'after' | 'testPaths'> {
+interface TestsCompared extends Pick<Compared, 'changed' | 'before' | 'after' | 'testPaths'> {
   ran: RanBefore | null
   /** What each check says now, or no names when it cannot be read. */
   now: ReadonlyMap<string, TestResults>
@@ -416,7 +415,11 @@ export function goneTests(compared: TestsCompared): Altered[] {
 }
 
 export const ALTERS = 'This change alters how it is checked:'
+
+/** One thing that a change alters of its own checks, with the checks that it touches. */
 export const alteredLine = ({ path, reason, checks }: Altered) =>
   `${path ? `${path}: ` : ''}${reason}${checks?.length ? ` (${checks.join(', ')})` : ''}`
+
+/** All of them for a terminal, or nothing when the change is judged as before. */
 export const alteredLines = (altered: readonly Altered[] = []) =>
   altered.length ? [ALTERS, ...altered.map((item) => `  ${alteredLine(item)}`)] : []

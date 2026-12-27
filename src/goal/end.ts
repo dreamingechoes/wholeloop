@@ -41,6 +41,7 @@ function end({ root, store, goal }: Named, reason: 'done' | 'dropped', note?: st
   return numberText(goal)
 }
 
+/** End a goal that the person has enough of. Ending it twice keeps the first reason. */
 export function finishGoal(named: Named, note?: string) {
   const { slug, phase, ended } = named.goal
   if (phase === 'proposed')
@@ -54,6 +55,7 @@ export function finishGoal(named: Named, note?: string) {
   return { result: end(named, 'done', note), already: ended?.reason, note: said }
 }
 
+/** End a goal that is not wanted any more. */
 export const dropGoal = (named: Named, reason: string) => ({
   result: end(named, 'dropped', reason),
   reason: named.goal.ended?.reason === 'dropped' ? (named.goal.ended.note ?? reason) : reason,

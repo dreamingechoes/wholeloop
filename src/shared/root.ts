@@ -2,6 +2,10 @@
 import { CliError, EXIT } from './errors.js'
 import { mainRoot, repoRoot } from './git.js'
 
+/**
+ * The main checkout of the repository, also from one of its worktrees, because the work is recorded
+ * there. Refuses outside a repository.
+ */
 export function requireRoot(cwd: string): string {
   // Work is recorded against the repository, so from a build's worktree this is the main checkout.
   const root = mainRoot(cwd)

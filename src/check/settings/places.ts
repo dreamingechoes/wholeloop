@@ -1,7 +1,7 @@
 // The settings that say where the work lives and which templates it follows.
 import type { Parsed, Setting } from './setting.js'
 
-export const WORKTREES = ['on', 'off'] as const
+const WORKTREES = ['on', 'off'] as const
 
 /** Where specs and build checkouts live: the person's own folder or the repository (#460). */
 export const WORKSPACES = ['user', 'repository'] as const

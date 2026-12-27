@@ -86,6 +86,10 @@ function requireAcceptable({ store, run, work }: RunContext): void {
     )
 }
 
+/**
+ * `wl plan reserve`: write, try or accept the checks that the builder will not see. Refuses inside
+ * the session of a client, which could be the one that builds.
+ */
 export async function reservePlan(args: string[], io: Io): Promise<number> {
   const { values, positionals } = parse(
     args,

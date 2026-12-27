@@ -17,6 +17,7 @@ import { outsideGrant } from './start.js'
 
 const DAY = 86_400_000
 
+/** The proposals that can start now. */
 export async function maintenanceWork(
   place: Place,
   policy: Policy,

@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import type { AdapterContext } from '../../src/install/adapter.js'
 import { enabledServers, jsonSettings } from '../mcp-settings.js'
 
+/** Where the client keeps its settings, which the person can move with a variable. */
 export function claudeConfigDir({ env, home }: AdapterContext) {
   return env.CLAUDE_CONFIG_DIR || join(home, '.claude')
 }
@@ -31,6 +32,7 @@ function declared(context: AdapterContext) {
   }
 }
 
+/** The servers that a turn could use here. Only their names leave this file. */
 export function serverNames(context: AdapterContext): string[] {
   const { disabled, places } = declared(context)
   return enabledServers(

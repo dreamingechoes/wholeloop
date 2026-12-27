@@ -12,7 +12,7 @@ import { CliError, EXIT } from '../shared/errors.js'
 export const RESEARCH_FOLDER = angleFolder('research')
 const FIELDS = ['name', 'about', 'source', 'when', 'client', 'model'] as const
 
-export interface StandingAngle extends Written {
+interface StandingAngle extends Written {
   /** The place that it asks, by the name that wl discover start shows. */
   source: string
   /** For which questions, in words that the session judges. Without it, for all of them. */
@@ -20,7 +20,7 @@ export interface StandingAngle extends Written {
 }
 
 /** An angle as its file has it, or why it cannot be used. Pure. */
-export function parseStanding(text: string): StandingAngle | { problem: string } {
+function parseStanding(text: string): StandingAngle | { problem: string } {
   const parsed = parseWritten(text, FIELDS)
   if ('problem' in parsed) return parsed
   const source = parsed.values.get('source')

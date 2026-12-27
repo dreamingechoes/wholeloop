@@ -7,7 +7,7 @@ import { withoutSecrets } from '../../shared/secrets.js'
 import { projectsRoot, storeRoot } from '../../state/location.js'
 import type { Proof } from './report.js'
 
-export type Left = Proof['left']
+type Left = Proof['left']
 type Kind = 'paths' | 'names' | 'addresses'
 
 const WORDS: Record<Kind, string> = {
@@ -51,6 +51,7 @@ function accountName(name: string, email: string): string[] {
   return account.length > 2 && known.includes(account.toLowerCase()) ? [account] : []
 }
 
+/** What says who and where: the folders, the names and the email of this computer. */
 export function ownNames(root: string, worktree: string | null, env: NodeJS.ProcessEnv): Own {
   const name = setting(root, 'user.name')
   const email = setting(root, 'user.email')
@@ -106,6 +107,10 @@ const KEPT = new Set([
   ...['state', 'status', 'step', 'reader', 'at', 'helped', 'limit'],
 ])
 
+/**
+ * Takes those out of each text and counts them. Use one for a whole proof, because the counts are
+ * part of it.
+ */
 export function cleaner(own: Own, env: NodeJS.ProcessEnv) {
   const left = { paths: 0, names: 0, addresses: 0, secrets: 0 }
   const instead = (kind: Kind) => () => {

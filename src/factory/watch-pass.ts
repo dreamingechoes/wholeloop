@@ -169,6 +169,10 @@ async function maintenance(watch: Watch, current: Policy, now: number) {
     pause(watch, (await watch.intake.look(current, now)).paused, now)
 }
 
+/**
+ * Look at everything once and leave in the watch what can start now. An error leaves no work for
+ * this pass, and the next one tries again.
+ */
 export async function openPass(watch: Watch, now: number) {
   const { root, store, io, notes, factory } = watch
   watch.pass += 1

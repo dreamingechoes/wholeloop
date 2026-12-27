@@ -5,6 +5,7 @@ import { wrap } from '../shared/text.js'
 const TYPES = 'feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert'
 const SUBJECT = new RegExp(`^(${TYPES})(\\([\\w./-]+\\))?!?: \\S.*$`)
 
+/** Why a subject cannot be used, or null. */
 export function subjectProblem(subject: string): string | null {
   if (!SUBJECT.test(subject))
     return 'The message must be a Conventional Commit subject, for example "fix(titles): collapse repeated spaces".'
@@ -13,7 +14,7 @@ export function subjectProblem(subject: string): string | null {
   return null
 }
 
-export interface CommitText {
+interface CommitText {
   subject: string
   /** Why the change was made and what was rejected; the spec's goal when none was given. */
   why: string
@@ -35,6 +36,10 @@ export function plain(text: string): string {
   return text.replaceAll('`', "'").trim()
 }
 
+/**
+ * The message of a commit. What it says of the checks comes from the record and never from whoever
+ * wrote the reason.
+ */
 export function commitMessage(text: CommitText): string {
   const checks = [
     `Checks: ${text.checks.join(', ')} passed on attempt ${text.attempt} of ${text.limit}${text.followUp ? ' of this follow-up' : ''}.`,

@@ -11,8 +11,11 @@ import { readUserConfig } from '../state/store.js'
 import type { AdapterContext, ClientAdapter } from './adapter.js'
 
 const ID = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
+
+/** The id in the key of a client module, or null for any other setting. */
 export const clientKey = (key: string) => (key.startsWith('client.') ? key.slice(7) : null)
 
+/** The client modules that a configuration names. It loads none. */
 export function clientDeclarations(config: Config | null) {
   return Object.entries(config ?? {}).flatMap(([key, value]) => {
     const id = clientKey(key)
@@ -20,6 +23,10 @@ export function clientDeclarations(config: Config | null) {
   })
 }
 
+/**
+ * The file of a client module. It throws for one that is not there and for the name of a client
+ * that comes with `wl`.
+ */
 export function clientModulePath(id: string, value: string, cwd: string) {
   if (!ID.test(id)) throw new Error('Use a lowercase client id with letters, digits and dashes.')
   if (Object.hasOwn(BUNDLED_ADAPTERS, id))
@@ -92,7 +99,10 @@ function inside(base: string, file: string) {
   return path !== '' && !isAbsolute(path) && path !== '..' && !path.startsWith(`..${sep}`)
 }
 
-/** These conformance checks need no installed client or live home. */
+/**
+ * Whether a client module keeps the interface of a client. It needs no installed client and touches
+ * no home folder.
+ */
 export function moduleFindings(value: unknown, id: string): Finding[] {
   const finding = (name: string, verify: () => boolean, detail: string): Finding => {
     try {
@@ -166,6 +176,10 @@ export function moduleFindings(value: unknown, id: string): Finding[] {
   return checks
 }
 
+/**
+ * Load the modules that the person declared. This runs their code, so a repository can never name
+ * one.
+ */
 export function loadClientModules(env: NodeJS.ProcessEnv): ClientModules | Promise<ClientModules> {
   const modules: ClientModules = { adapters: {}, reports: [] }
   let config: Config | null

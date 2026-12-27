@@ -102,7 +102,7 @@ export async function readItem(
   return ['', '[]', 'null'].includes(text) ? 'absent' : parseItem(text, task)
 }
 
-export type Seen =
+type Seen =
   | { is: 'known'; item: Task; state: 'open' | 'closed' }
   /** Out of the queue, and nothing here reads a task that is not in it. */
   | { is: 'unlisted' }
@@ -134,7 +134,7 @@ async function look(
   }
 }
 
-export interface Change {
+interface Change {
   /** What the person has to decide. Empty when the work can go on. */
   stops: string[]
   /** What they can want to know, and holds nothing back. */
@@ -208,7 +208,7 @@ export function compareTask(
   return same ? { stops } : { stops, note: 'The text of its task changed after it was taken.' }
 }
 
-export type Answer =
+type Answer =
   /** Nothing keeps the work from going on. */
   | { is: 'same'; note?: string }
   | { is: 'changed'; message: string; next: string; task: string }
@@ -218,6 +218,8 @@ export type Answer =
 
 /** What the person writes to go on with the work as it is. Other words could mean the opposite. */
 export const GO_ON = 'go on'
+
+/** Whether the answer of the person is to keep the work although its task changed. */
 export const goesOn = (text: string) => text.trim().toLowerCase().replace(/[.!]$/, '') === GO_ON
 
 /** What the task of a run says now. Work that is no item of a tracker has nothing to read. */

@@ -126,7 +126,7 @@ export const levelOf = ({ root, store, run }: PlanContext, text: string) =>
     : (plannedLevel(store, root, run, parseSpec(text))?.level ?? 'normal')
 
 /** The next round of this exact text, or the one that a command left without an end. */
-export async function openPlanRound(
+async function openPlanRound(
   context: PlanContext,
   plan: AnglePlan,
   { text, hash }: { text: string; hash: string },
@@ -217,7 +217,7 @@ function textDiff(root: string, path: string, before: string, after: string): vo
  * Records a complete round in its run. The questions for the person go to the text here, because a
  * session that was asked to write them could answer them instead.
  */
-export function recordPlanRound(
+function recordPlanRound(
   { root, store, run }: PlanContext,
   record: ReviewSession,
   { text, hash }: { text: string; hash: string },
@@ -245,7 +245,7 @@ export function recordPlanRound(
   return { round: { ...round, ...asked }, asked: same ? questions : [] }
 }
 
-export type PlanRunner = Pick<AngleRun, 'io' | 'plan'> &
+type PlanRunner = Pick<AngleRun, 'io' | 'plan'> &
   Partial<Pick<AngleRun, 'mayStart' | 'ended'>> & {
     unattended?: boolean
     alone?: boolean

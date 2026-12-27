@@ -14,6 +14,7 @@ import { gitlabReview } from './gitlab-review.js'
 import type { RepositoryAddress } from './remote.js'
 import type { CodeHost, HostIssue } from './types.js'
 
+/** GitLab as a code host, with the parts of the other files. */
 export function gitlab(
   root: string,
   env: NodeJS.ProcessEnv,

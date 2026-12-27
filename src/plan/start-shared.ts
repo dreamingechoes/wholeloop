@@ -48,6 +48,9 @@ export function fromPayload(framed: FramedProblem | null, brief: BriefOrigin | n
   return brief ? { from: { kind: 'brief' as const, ...brief } } : {}
 }
 
+/**
+ * What the plan may cost, and how to see it while it is written. The session cannot know it alone.
+ */
 export const budgetLine = (budget: number, slug: string) =>
   `Budget: ${count(budget)} output tokens; check with wl plan check ${slug}`
 

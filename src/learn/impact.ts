@@ -11,6 +11,10 @@ export type ImpactRow = Value<typeof impactRow>
 export type CheckpointDecision = NonNullable<Checkpoint['decision']>
 export const CHECKPOINT_NOTES = 'Outcome checkpoints'
 
+/**
+ * Each number next to its target and what it was before. One that could not be read keeps its
+ * reason.
+ */
 export function impactRows(reports: MetricReport[], measurements: Measurement[]): ImpactRow[] {
   const planned = new Map(measurements.map(({ metric, kind }) => [metric, kind]))
   const rows = reports.map(
@@ -37,6 +41,7 @@ export function impactRows(reports: MetricReport[], measurements: Measurement[])
   return rows.sort((a, b) => priority(a) - priority(b))
 }
 
+/** The rows as a table, which says for each number who gives it. */
 export function impactTable(rows: ImpactRow[]): string {
   return table(
     ['Metric', 'Kind', 'Baseline', 'Value', 'Change', 'Target', 'Met', 'Evidence'],
@@ -63,6 +68,9 @@ export const notCompared = (rows: readonly ImpactRow[]) =>
     .filter(({ state, baseline }) => state === 'value' && baseline?.value == null)
     .map(({ metric }) => metric)
 
+/**
+ * The numbers that had nothing to be compared with, so that nobody reads them as an improvement.
+ */
 export const notComparedLines = (rows: readonly ImpactRow[]) => {
   const names = notCompared(rows)
   return names.length
@@ -72,6 +80,7 @@ export const notComparedLines = (rows: readonly ImpactRow[]) => {
     : []
 }
 
+/** One day of measuring as it is told, with its decision when it has one. */
 export function checkpointLines(checkpoint: Checkpoint): string[] {
   return [
     `D+${checkpoint.day} · due ${checkpoint.due.slice(0, 10)}`,
@@ -87,6 +96,7 @@ export function checkpointLines(checkpoint: Checkpoint): string[] {
   ]
 }
 
+/** Every day of measuring, as sections of a document. */
 export function checkpointNotes(history: Checkpoint[]): string[] {
   return history.flatMap((checkpoint) => [
     `### D+${checkpoint.day} · ${checkpoint.due.slice(0, 10)}`,

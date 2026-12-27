@@ -379,6 +379,10 @@ function requireMetric(definitions: MetricDefinition[], requested: string): Metr
   return metric
 }
 
+/**
+ * Read the numbers of a change and record each one. How a number is read stays as it was the first
+ * time, or it could not be compared. One that fails is recorded without a value.
+ */
 export async function readMetrics(
   scope: MetricScope,
   options: ReadingOptions,
@@ -507,7 +511,10 @@ export async function readMetrics(
   return reports
 }
 
-// Keep the published metric fields compatible while exposing native tool observations as well.
+/**
+ * The numbers as fields of an answer. Those of a tool have a field of their own, so that whoever
+ * reads the published ones is not surprised.
+ */
 export function metricOutput(reports: readonly MetricReport[]) {
   const metrics = reports.filter(
     (report): report is LegacyMetricReport => report.channel !== 'client-tool',
@@ -524,6 +531,7 @@ export function metricOutput(reports: readonly MetricReport[]) {
 const displayChannel = (channel: MetricReport['channel']) =>
   channel === 'client-tool' ? 'client tool' : channel
 
+/** Each number as a line, with what it was before and whether it reaches its target. */
 export function metricLines(reports: readonly MetricReport[]): string[] {
   return reports.map(
     ({

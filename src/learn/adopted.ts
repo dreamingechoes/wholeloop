@@ -8,9 +8,9 @@ import { findLessons, type Lesson, RECUR } from './lessons.js'
 /** Builds since the merge needed before a verdict means anything. */
 const ENOUGH = 3
 
-export type Verdict = 'early' | 'holding' | 'not-helping'
+type Verdict = 'early' | 'holding' | 'not-helping'
 
-export interface Adopted {
+interface Adopted {
   /** The lesson's id, as --lesson took it. */
   pattern: string
   finding: string

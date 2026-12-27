@@ -13,7 +13,9 @@ import { withFailureOutput } from '../shared/evidence.js'
 import { runCommand } from '../shared/process.js'
 import type { RunEvent } from '../state/events.js'
 
-export type Exposure = Value<typeof exposure>
+type Exposure = Value<typeof exposure>
+
+/** The exposure when nobody can read it. */
 export const unknownExposure = (detail = 'Ask the person for the flag exposure.'): Exposure => ({
   percent: null,
   channel: 'person',
@@ -21,6 +23,7 @@ export const unknownExposure = (detail = 'Ask the person for the flag exposure.'
   detail,
 })
 
+/** A percentage from a text, or null when it is not one between 0 and 100. */
 export function percentOf(text: string | undefined): number | null {
   return percent(text === undefined ? null : metricValue(text))
 }
@@ -35,6 +38,11 @@ function percent(reading: MetricValue | null): number | null {
 }
 
 type ReadScope = { root: string; store: string; run: { id: string } }
+
+/**
+ * How many people have the change now. What a person says is taken only when no command or tool
+ * reads the flag.
+ */
 export async function readExposure(
   scope: ReadScope,
   binding: Binding | undefined,
@@ -104,6 +112,7 @@ export async function readExposure(
 /** A command that knows where the flag was read can refuse to change it from another place (#689). */
 export const canRefuse = (change: string | undefined) => change?.includes('{from}') === true
 
+/** What the person has to do in the flag. It is text and is never run here. */
 export function flagChange(
   flag: string,
   percent: number,

@@ -228,7 +228,11 @@ export const modelReview = object({
   /** The build is addressing the findings, or already did. */
   followUp: optional(oneOf('open', 'done')),
 })
-/** The same for the reports: what is still open, and every answer next to its finding. */
+
+/**
+ * A review of another model as the reports show it: what is still open, and every answer next to
+ * its finding.
+ */
 export const reviewSummary = object({
   reviews: number,
   open: array(reviewFinding),

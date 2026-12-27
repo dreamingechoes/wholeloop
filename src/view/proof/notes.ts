@@ -54,6 +54,7 @@ function places(run: RunState): ProofNote[] {
     : []
 }
 
+/** The notes of a change. What the record cannot say goes to `unknown`. */
 export function notesOf(
   { root, run, spec, text }: { root: string; run: RunState; spec: Spec; text: string },
   /** Null when the repository does not have the commits any more. */

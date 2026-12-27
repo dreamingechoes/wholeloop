@@ -19,6 +19,7 @@ import { findOnPath } from '../shared/path-command.js'
 import { probeWrite, writeRefusal } from '../state/writable.js'
 import type { Checked, Ready } from './lines.js'
 
+/** Whether the store can be written, which it finds out by writing. */
 export function storeFindings(store: string, env: NodeJS.ProcessEnv): Checked[] {
   let refused: CliError | null = null
   try {

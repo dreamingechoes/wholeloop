@@ -77,6 +77,7 @@ export interface Reply {
   at: string
 }
 
+/** Whether an event was recorded because of this very message of the person. */
 export function sameReply(event: RunEvent, reply: Reply | undefined) {
   return Boolean(
     reply &&

@@ -18,6 +18,7 @@ export const GROUPS = [
   ['other', 'Everything else'],
 ] as const
 
+/** Whether this work goes on only when the person does something. */
 export const needsYou = ({ group }: Work) => group === 'waiting' || group === 'stopped'
 
 export const FILTERS = [
@@ -34,6 +35,7 @@ export interface Looking {
   search: string
 }
 
+/** A number with its noun, in singular or plural. */
 export const amount = (value: number, one: string, many = `${one}s`) =>
   `${value} ${value === 1 ? one : many}`
 
@@ -48,9 +50,11 @@ export const found = (work: readonly Work[], { project, search }: Looking) => {
   )
 }
 
+/** What the chosen filter and the search leave. */
 export const shown = (work: readonly Work[], looking: Looking) =>
   found(work, looking).filter(FILTERS.find(({ key }) => key === looking.filter)?.of ?? (() => true))
 
+/** The title of the list, which answers what the person came to ask. */
 export function heading(items: readonly Work[], { filter, search }: Looking): string {
   const count = items.length
   if (search.trim()) return amount(count, 'result')
@@ -77,6 +81,8 @@ export const oldNote = (readAt: string, now: number): string | null =>
 
 const two = (value: number) => `${value}`.padStart(2, '0')
 const MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')
+
+/** The hour where the person is, and not the one of the record. */
 export const clock = (at: string) => {
   const date = new Date(at)
   return `${two(date.getHours())}:${two(date.getMinutes())}`
@@ -89,6 +95,7 @@ export function moment(at: string, readAt: string): string {
   return `${date.getDate()} ${MONTHS[date.getMonth()]}${year}${year ? '' : ` ${clock(at)}`}`
 }
 
+/** Tokens in a few characters, for a column. */
 export function tokensText(tokens: number): string {
   if (tokens < 1000) return `${tokens}`
   const thousands = (tokens / 1000).toFixed(tokens < 100_000 ? 1 : 0)
@@ -97,6 +104,7 @@ export function tokensText(tokens: number): string {
     : `${thousands}k`
 }
 
+/** A time in a few characters, for a column. */
 export function duration(seconds: number): string {
   if (seconds < 60) return `${Math.round(seconds)} s`
   const minutes = Math.round(seconds / 60)
@@ -107,6 +115,8 @@ export function duration(seconds: number): string {
 /** A long unit is said once, next to the name of the metric. */
 const shortUnit = (unit: string | undefined) => unit === '%' || (unit && unit.length <= 3)
 const plain = (value: number) => `${Number(value.toPrecision(5))}`
+
+/** A number with its unit. One that is missing says so and is never a zero. */
 export const valueText = (value: number | null, unit?: string) =>
   value === null
     ? 'not known'
@@ -129,6 +139,7 @@ export const VERDICTS = {
 export const mainMetric = ({ metrics }: Result) =>
   metrics.find(({ kind }) => kind === 'adoption') ?? metrics[0]
 
+/** How many changes helped, only among the ones that have their numbers. */
 export function resultsHeading(results: readonly Result[]): string {
   const known = results.filter(({ helped }) => helped !== 'not known yet')
   if (!known.length)
@@ -153,10 +164,12 @@ const NOW: Record<string, string> = {
   building: 'Building now',
 }
 const sentence = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}`
+
+/** A text that fits, with a mark when something is missing. */
 export const cut = (text: string, most: number) =>
   text.length > most ? `${text.slice(0, most - 1).trimEnd()}…` : text
 
-export interface Point {
+interface Point {
   name: string
   /** What stands above it: its number when it counts, and why it does not when it does not. */
   label: string
@@ -210,6 +223,7 @@ export function heights(points: readonly Point[], target: number | null, height:
   return (value: number) => ((high + room - value) / (high - low + 2 * room)) * height
 }
 
+/** What moved in the last day and what waits, in one sentence. */
 export function factoryHeading(factories: readonly Factory[]): string {
   if (!factories.length) return 'No factory works here'
   const moved = new Set(

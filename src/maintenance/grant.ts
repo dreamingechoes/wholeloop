@@ -7,8 +7,9 @@ import type { RunState } from '../state/run-state.js'
 import { type Place, routinesOf, runsOf, unfinishedRuns } from './routines.js'
 
 const WEEK = 7 * 86_400_000
-export type Use = Value<typeof maintenanceUse>
+type Use = Value<typeof maintenanceUse>
 
+/** How much of a granted routine is used, and what stopped it. */
 export function routineUse(
   place: Place,
   { routine, limit, command }: NonNullable<Policy['maintain']>[number],
@@ -31,8 +32,10 @@ export function routineUse(
   }
 }
 
+/** How many can start now. What nobody has read yet takes a place, so they do not pile up. */
 export const roomIn = ({ limit, started, waiting, stopped }: Use) =>
   stopped ? 0 : Math.max(0, limit - Math.max(started, waiting))
 
+/** How much of the grant of a routine is used, in one line. */
 export const useLine = ({ routine, limit, started, waiting, stopped }: Use) =>
   `Maintenance ${routine}: ${started} of ${limit} started in seven days, ${waiting} of ${limit} unfinished or in a draft.${stopped ? ` ${stopped}` : ''}`

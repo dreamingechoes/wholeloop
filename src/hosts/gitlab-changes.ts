@@ -10,6 +10,10 @@ type Changes = Pick<
   'listOpen' | 'create' | 'editBody' | 'ready' | 'view' | 'merge' | 'closeDraftCommand' | 'comment'
 >
 
+/**
+ * The part of the code host that opens, edits and finds merge requests. Those that come from a fork
+ * are left out.
+ */
 export function gitlabChanges(
   root: string,
   { api, list, numberOf, mrPath, read, repositoryLink }: GitlabApi,

@@ -18,6 +18,10 @@ export const grantedSources = (place: Place): NonNullable<Policy['signals']> =>
     .filter(({ channel, rules }) => channel === 'command' && !rules.problem)
     .map(({ name, fingerprint }) => ({ source: name, command: fingerprint }))
 
+/**
+ * Read each granted source whose time has come, and make its tasks when the settings say so. What
+ * fails is a note.
+ */
 export async function signalsPass(
   place: Place,
   { id, signals = [], task }: Pick<Policy, 'id' | 'signals' | 'task'>,

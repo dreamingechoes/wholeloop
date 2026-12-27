@@ -3,11 +3,12 @@ export interface MetricValue {
   value: number
   unit?: string
 }
-export interface Target extends MetricValue {
+interface Target extends MetricValue {
   // over: strictly more than the limit, the trigger form a rollback rule uses.
   direction: 'at most' | 'at least' | 'down' | 'up' | 'over'
 }
 
+/** A number with its unit from a text, or null. A text with anything else is not a number. */
 export function metricValue(line: string): MetricValue | null {
   const parsed =
     /^([+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?)(?:\s*([%a-z][a-z0-9%/ ._-]*))?$/i.exec(
@@ -24,6 +25,7 @@ const MOMENT =
   /[\s,;(]+(?:at|by|on|from|after|within|during)\s+(?:[\w%+ ]*\bexposure|(?:the )?D\+\d+)\b.*$/i
 const amountOnly = (text: string) => text.trim().replace(MOMENT, '')
 
+/** A target that can be compared, or null when it is in words that are not known. */
 export function parseTarget(text: string): Target | null {
   const relative = baselineLimit(text)
   if (relative) return relative
@@ -40,9 +42,14 @@ export function parseTarget(text: string): Target | null {
 
 type MaybeValue = { value: number | null; unit?: string }
 
+/** A number with its unit, or that there is none. */
 export const amountText = ({ value, unit }: MaybeValue) =>
   value === null ? 'unavailable' : `${value}${unit === '%' ? '%' : unit ? ` ${unit}` : ''}`
 
+/**
+ * How much a number changed, in percent, or null when it cannot be said: another unit, no number or
+ * a start at zero.
+ */
 export function relativeChange(current: MaybeValue, baseline: MaybeValue | null) {
   if (
     current.value === null ||
@@ -56,6 +63,7 @@ export function relativeChange(current: MaybeValue, baseline: MaybeValue | null)
   return Number.isFinite(change) ? change : null
 }
 
+/** Whether a number reaches its target, or null when nobody can tell. Null is not a no. */
 export function meetsTarget(current: MaybeValue, baseline: MaybeValue | null, targetText: string) {
   const target = parseTarget(targetText)
   if (!target || current.value === null) return null
@@ -133,7 +141,10 @@ export function targetLine(
   }
 }
 
-// A cap relative to baseline is different from a target that requires growth.
+/**
+ * A target that is a margin over what there was, or null. "At least 5% over" is not "5% more": the
+ * first one is a limit, and the second asks for growth.
+ */
 export function baselineLimit(text: string): Target | null {
   const amounts = amountOnly(text)
   const over = /^(?:over|above) baseline\s*\(?\+(\d+(?:\.\d+)?)%\)?$/i.exec(amounts)

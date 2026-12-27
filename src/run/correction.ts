@@ -186,6 +186,10 @@ export type Correction =
   | 'reviewed app'
   | 'review'
 
+/**
+ * What a turn is told after its client refused something that needs nobody. It names the command of
+ * `wl` to use instead.
+ */
 export function correctionText(kind: Correction, spec: string, slug: string) {
   const alone = 'Run each wl command on its own.'
   if (kind === 'read')

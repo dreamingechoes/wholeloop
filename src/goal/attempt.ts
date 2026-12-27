@@ -29,6 +29,7 @@ import { editedGoal } from './written.js'
 /** How long the number of the start stays good for another try of the same build. */
 const FRESH_MS = 60 * 60 * 1000
 
+/** The goal that a run is an attempt of, or undefined. */
 export const goalOfRun = (store: string, run: RunState): GoalState | undefined =>
   run.goalOf && listGoals(store, run.repo).find(({ id }) => id === run.goalOf?.run)
 
@@ -49,7 +50,7 @@ const messageOf = (error: unknown) =>
     ? formatError(error)
     : ((error instanceof Error ? error.message : String(error)).split('\n')[0] ?? '')
 
-export type Measured = { measured: GoalMeasured } | { unmeasured: GoalUnmeasured }
+type Measured = { measured: GoalMeasured } | { unmeasured: GoalUnmeasured }
 
 /** What the change did to the measure, which is nobody's to decide but the person's. */
 export function touchedMeasure(
@@ -74,6 +75,10 @@ export function touchedMeasure(
     : null
 }
 
+/**
+ * What the change does to the number, or why nobody knows. Null when there is nothing to measure
+ * before the release. An attempt that edits how the number is read is not measured.
+ */
 export async function measureAttempt(
   context: RunContext,
   goal: GoalState,

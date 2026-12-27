@@ -104,7 +104,7 @@ function pinned(work: string) {
 }
 
 /** What the wrapper of an environment is told, for a turn and for a trial of its limits. */
-export interface Inside {
+interface Inside {
   command: string
   run: string
   turn: string
@@ -115,6 +115,10 @@ export interface Inside {
   hosts: readonly string[]
   failure: string
 }
+
+/**
+ * What the wrapper is told. This is the contract with whoever writes one, so names are only added.
+ */
 export const wrapperVariables = (inside: Inside): NodeJS.ProcessEnv => ({
   WHOLELOOP_PURPOSE: 'turn',
   WHOLELOOP_COMMAND: inside.command,
@@ -160,6 +164,10 @@ export async function endLeftovers(
   for (const name of left) rmSync(join(callsFolder(store), name), { recursive: true, force: true })
 }
 
+/**
+ * Run one turn there and remove what it leaves. An environment that cannot start comes back as
+ * `unavailable`, and the turn does not run here instead.
+ */
 export async function runInEnvironment(turn: EnvironmentTurn): Promise<TurnResult> {
   const { environment, adapter, root, store, id, env } = turn
   requireProjectEnvironment(environment, root, env)

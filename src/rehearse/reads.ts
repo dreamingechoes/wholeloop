@@ -27,7 +27,7 @@ interface Command {
 const LONGEST_MS = 60_000
 const DAY = 24 * 60 * 60_000
 
-/** What only reads, in the order in which it is asked. */
+/** The bound commands of a grant that only read, in the order in which a trial runs them. */
 export function readingCommands(
   { root, store }: Pick<Place, 'root' | 'store'>,
   policy: Policy,

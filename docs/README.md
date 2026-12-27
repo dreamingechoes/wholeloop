@@ -143,4 +143,5 @@ They are in the order in which they can be read. Each one ends with a link to th
 
 ### Contributing
 
+- [Find your way in the code](contributing/code.md): its layers, and where each decision is made.
 - [Write documentation](contributing/documentation.md): how these pages are written, with a template for each kind.

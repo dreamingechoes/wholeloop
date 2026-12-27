@@ -17,9 +17,15 @@ import { skillFiles } from '../install/skills.js'
 import { storeRoot } from '../state/location.js'
 
 const folder = (store: string) => join(store, 'turns')
+
+/** The home of the client in that environment, one for each run. */
 export const homeOf = (store: string, id: string) =>
   join(folder(store), 'homes', id.replace(/[^\w-]/g, '_'))
-/** One folder for the calls of every turn, which stays: see leftOf. */
+
+/**
+ * The one folder with the calls of every turn. It stays when a turn ends, and `leftOf` finds in it
+ * what each turn left.
+ */
 export const callsFolder = (store: string) => join(folder(store), 'calls')
 /**
  * The folders that turns of this work left. Each has a name that is never used again, because a virtual
@@ -33,8 +39,8 @@ const placeOf = (store: string, client: string, session: string) =>
   join(folder(store), 'sessions', `${client}-${session.replace(/[^\w-]/g, '_')}`)
 
 /**
- * The home of these turns, with the skills of now. The turn before could write there, so nothing of what
- * it left is followed, and wl writes no file through a link of it.
+ * The home folder of the turns of an environment, with the skills of now. The turn before could
+ * write there, so nothing that it left is followed, and wl writes no file through a link.
  */
 export function openHome(
   store: string,
@@ -75,6 +81,7 @@ function clear(home: string, path: string) {
   rmSync(join(home, path), { recursive: true, force: true })
 }
 
+/** Remember in which home a conversation is. The first answer stays. */
 export function keepSession(store: string, client: string, session: string, home: string) {
   const place = placeOf(store, client, session)
   if (existsSync(place)) return
@@ -83,7 +90,7 @@ export function keepSession(store: string, client: string, session: string, home
 }
 
 /** Where the client wrote in that environment: its usual folders, in a home of its own. */
-export const contextIn = (
+const contextIn = (
   home: string,
   { root, cwd }: Pick<AdapterContext, 'root' | 'cwd'>,
 ): AdapterContext => ({ home, env: { HOME: home }, root, ...(cwd ? { cwd } : {}), elsewhere: true })

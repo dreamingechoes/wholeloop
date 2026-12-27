@@ -7,9 +7,10 @@ import type { ModelStep } from './choice.js'
 import { pendingReview } from './review.js'
 
 /** The person or another reviewer left findings on the committed tree. */
-export const reviewOpen = (run: RunState) =>
+const reviewOpen = (run: RunState) =>
   Boolean(run.review?.findings.length && run.review.tree === run.committedTree)
 
+/** Whether a commit has to be opened again, for its review or for comments that count. */
 export function needsRework(run: RunState, person: boolean) {
   return Boolean(
     !run.merge &&
@@ -24,6 +25,7 @@ export function needsRework(run: RunState, person: boolean) {
 const unbuilt = (run: RunState) =>
   !run.commit || run.phase === 'building' || run.phase === 'blocked'
 
+/** Whether there is still something to build, for the first time or again. */
 export const building = (run: RunState, person: boolean) => unbuilt(run) || needsRework(run, person)
 
 /** The steps of a run that will still need a model to reach the policy's endpoint. */
@@ -44,6 +46,10 @@ export function modelSteps(
   ]
 }
 
+/**
+ * How far the work is. Something that the build still has to answer takes it back, but a pull
+ * request that is open stays open.
+ */
 export function endpoint(run: RunState): Policy['until'] | 'none' {
   if (run.integrated) return 'integrated'
   // What the host asks for later does not take back the pull request that is there.

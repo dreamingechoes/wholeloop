@@ -7,8 +7,8 @@ import type { RunState } from '../state/run-state.js'
 import { criterionLines, parseCriterion } from './criteria.js'
 import { isEmpty, type Spec } from './spec.js'
 
-export type Agreed = Value<typeof agreedCriteria>
-export interface Proposed {
+type Agreed = Value<typeof agreedCriteria>
+interface Proposed {
   criteria: string[]
   questions: string[]
   /** The readings that the plan chose. A yes accepts them too, so the person sees them. */
@@ -23,6 +23,7 @@ const items = (section: string | undefined) =>
     .map((line) => line.replace(/^\s*(?:[-*+]|\d+[.)])\s*(?:\[[ x]\]\s*)?/i, '').trim())
     .filter((line) => line && !isEmpty(line))
 
+/** The criteria, the questions and the assumptions that a text has now. */
 export const proposedIn = ({ sections }: Pick<Spec, 'sections'>): Proposed => ({
   criteria: criterionLines(sections.get('Acceptance criteria') ?? ''),
   questions: items(sections.get('Open questions')),
@@ -74,6 +75,10 @@ export function unaccepted(events: readonly RunEvent[], spec: Pick<Spec, 'sectio
   return proposal ? proposedIn(spec).criteria.filter((line) => !proposal.accepted.has(line)) : []
 }
 
+/**
+ * Who agreed on each criterion that `wl` proposed. Undefined when the task had its own. It only
+ * counts as the person when they accepted every line of it.
+ */
 export function agreedOn(
   events: readonly RunEvent[],
   spec: Pick<Spec, 'sections'>,
@@ -102,10 +107,11 @@ export const plain = (line: string) => parseCriterion(line)?.text ?? line
 export const agreedField = ({ accepted }: Agreed) =>
   `proposed by wl, because the task had none. ${accepted ? `${WHO[accepted].charAt(0).toUpperCase()}${WHO[accepted].slice(1)}` : 'Nobody accepted them yet'}`
 
+/** How the pull request says who wrote the criteria. */
 export const agreedLine = ({ accepted, lines = [] }: Agreed) =>
   `The task had no acceptance criteria. wl proposed ${lines.length === 1 ? 'one' : lines.length || 'them'}, and ${accepted ? WHO[accepted] : 'nobody accepted them yet'}.`
 
-/** The same with each criterion, and whose words it comes from. */
+/** Who wrote the criteria, with each criterion and whose words it comes from. */
 export const agreedLines = (agreed: Agreed): string[] => [
   agreedLine(agreed),
   ...(agreed.lines ?? []).map(
@@ -131,6 +137,10 @@ export function proposalStop(
   }
 }
 
+/**
+ * How a run ends when the person refused the criteria. It offers to change them or to leave the
+ * work, and never builds with others.
+ */
 export const refusedStop = ({ slug, tracker }: Pick<RunState, 'slug' | 'tracker'>) => ({
   proposal: 'refused' as const,
   message: `You refused the criteria that wl proposed for “${tracker?.title ?? slug}”. Nothing was built.`,

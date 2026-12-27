@@ -37,7 +37,7 @@ function found(root: string, kind: RepositoryRule['kind'], files: string[]): Rep
   return files.flatMap((file) => (repositoryFile(root, file) === null ? [] : [{ kind, file }]))
 }
 
-export function guidanceRules(root: string): RepositoryRule[] {
+function guidanceRules(root: string): RepositoryRule[] {
   const clients = new Map<string, string[]>()
   for (const adapter of Object.values(ADAPTERS))
     for (const file of new Set([...(adapter.guidanceOverrides ?? []), ...adapter.guidanceFiles]))
@@ -63,9 +63,16 @@ function orderedGuidance(root: string, env: NodeJS.ProcessEnv, onlyActive = true
   ]
 }
 
+/**
+ * The first guidance of the repository, which is where a rule that everybody has to see belongs.
+ */
 export const guidanceFile = (root: string, env: NodeJS.ProcessEnv) =>
   orderedGuidance(root, env)[0]?.file ?? null
 
+/**
+ * The skills of the repository itself. The ones that `wl` installed there are left out, unless
+ * somebody changed them.
+ */
 export function repositorySkills(root: string, env: NodeJS.ProcessEnv): RepositoryRule[] {
   const context = { root, env, home: env.HOME || homedir() }
   const files = new Map<string, RepositoryRule>()
@@ -105,7 +112,7 @@ function installedFiles(root: string, dir: string): Map<string, string> {
   }
 }
 
-export function commitSources(root: string): RepositoryRule[] {
+function commitSources(root: string): RepositoryRule[] {
   const config = found(root, 'commit convention', CONVENTIONS).filter(
     ({ file }) =>
       !file.startsWith('package.') ||
@@ -127,6 +134,10 @@ export function commitSources(root: string): RepositoryRule[] {
   return [...config, ...hooks]
 }
 
+/**
+ * The pull request templates that count: the one of the settings, or else those that the code host
+ * would use.
+ */
 export function templates(root: string) {
   // The team's own setting is the only thing that replaces what the code host reads (#468).
   const chosen = localConfig(root, readSharedConfig)?.['pr-template']
@@ -146,6 +157,7 @@ const contributions = (root: string) =>
 const ownership = (root: string) =>
   found(root, 'ownership', ['.github/CODEOWNERS', 'CODEOWNERS', 'docs/CODEOWNERS'])
 
+/** Every document with rules, for `wl rules`. It does not choose between them. */
 export function repositoryRules(root: string, env: NodeJS.ProcessEnv): RepositoryRule[] {
   // The person's own settings are not a document of the repository, so only a shared file counts.
   const config = localConfig(root, readSharedConfig)
@@ -168,6 +180,10 @@ function ruleSources(root: string, env: NodeJS.ProcessEnv, onlyActive = true): R
   return [...guidance, ...contributions(root), ...knowledgeRules(root, guidance)]
 }
 
+/**
+ * The documents whose explicit settings can decide something. An agent of the repository is not
+ * one.
+ */
 export function ruleDocuments(
   root: string,
   env: NodeJS.ProcessEnv,
@@ -185,6 +201,7 @@ function localConfig(root: string, read = readConfig): Config | null {
   }
 }
 
+/** What the documents and the settings decide together, with the ones that lost. */
 export function repositoryPreferences(
   root: string,
   env: NodeJS.ProcessEnv,
@@ -199,6 +216,7 @@ export function repositoryPreferences(
   )
 }
 
+/** Where two sources say different things, with the one that counts and why. */
 export function repositoryConflicts(root: string, env: NodeJS.ProcessEnv, rules: RepositoryRule[]) {
   const { conflicts } = repositoryPreferences(root, env)
   const convention = rules.filter(({ kind }) => kind === 'commit convention')
@@ -242,6 +260,10 @@ export function repositoryConflicts(root: string, env: NodeJS.ProcessEnv, rules:
   ]
 }
 
+/**
+ * The rules to read in this step, for these files. It leaves the rest out, because everything that
+ * is named is read by the model and paid for.
+ */
 export function rulesFor(
   root: string,
   env: NodeJS.ProcessEnv,
@@ -328,8 +350,10 @@ export function rulesFor(
   ]
 }
 
+/** The rules as a field of an answer, which is not there when there are none. */
 export const rulesPayload = (rules: RepositoryRule[]) => (rules.length ? { rules } : {})
 
+/** The rules as the skill shows them, with the ones to read first. */
 export function rulesLines(rules: RepositoryRule[]): string[] {
   if (!rules.length) return []
   const paths = rules.map((rule) => {

@@ -2,6 +2,9 @@
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { isAbsolute, relative, resolve, sep } from 'node:path'
 
+/**
+ * Whether a path is in this folder, by its text. It does not follow links, so resolve them first.
+ */
 export function inside(root: string, file: string): boolean {
   const path = relative(root, file)
   return !isAbsolute(path) && path !== '..' && !path.startsWith(`..${sep}`)
@@ -17,6 +20,8 @@ const DEPENDENCIES = new Set([
   'pods',
   '.pnpm',
 ])
+
+/** Whether a file belongs to something installed, whose rules are not those of the project. */
 export const dependencyPath = (file: string) =>
   file.split(sep).some((part) => DEPENDENCIES.has(part.toLowerCase()))
 
@@ -32,6 +37,7 @@ function ownedPath(root: string, file: string): string | null {
   }
 }
 
+/** The text of a file, or null when it is not there or a link leads out of the repository. */
 export function repositoryFile(root: string, file: string): string | null {
   const path = ownedPath(root, file)
   if (!path) return null
@@ -42,6 +48,7 @@ export function repositoryFile(root: string, file: string): string | null {
   }
 }
 
+/** The names in a folder in a fixed order, or none when it is not there or leads out. */
 export function repositoryEntries(root: string, dir: string): string[] {
   const path = ownedPath(root, dir)
   if (!path) return []

@@ -23,13 +23,17 @@ function wantsPlain(env: NodeJS.ProcessEnv): boolean {
   }
 }
 
+/** Whether the text can have colour and lines that change. */
 export function isRich(args: readonly string[], io: Io): boolean {
   return (
     io.terminal === true && !args.includes('--json') && !wantsPlain(io.env) && isOwnTerminal(io.env)
   )
 }
 
-/** The same Io with colour, width and progress, and what takes the progress away at the end. */
+/**
+ * An Io that adds colour, width and progress to another one, and what takes the progress away at
+ * the end.
+ */
 export function richIo(io: Io): { io: Io; close(): void } {
   const columns = () => Math.max(NARROW, io.columns?.() || COLUMNS)
   const { draw } = io

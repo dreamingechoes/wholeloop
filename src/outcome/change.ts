@@ -14,6 +14,8 @@ export interface MergedChange extends OutsideChange {
 }
 
 const PULL = /^[#!]?(\d{1,6})$/
+
+/** Whether a text names a pull request and not a commit. */
 export const namesPull = (target: string) => PULL.test(target) || webUrl(target) !== null
 
 const refuse = (message: string, next: string) => new CliError(message, EXIT.refused, next)
@@ -77,5 +79,6 @@ function mergedCommit(root: string, target: string): MergedChange {
   return { commit, at: new Date(at).toISOString(), title, body: body.join('\n').trim() }
 }
 
+/** The merge of that change. Refuses one that is not in the default branch. */
 export const mergedChange = (root: string, env: NodeJS.ProcessEnv, target: string): MergedChange =>
   namesPull(target) ? mergedPull(root, env, target) : mergedCommit(root, target)

@@ -4,7 +4,7 @@
 // person configured: every Success command then reaches it unchanged, whatever tool it uses.
 import type { IncomingHttpHeaders } from 'node:http'
 
-export type Access = 'open' | 'protected' | 'unreachable'
+type Access = 'open' | 'protected' | 'unreachable'
 
 /**
  * Whether the preview's root answers without a sign-in: 401 or 403, or a redirect to another

@@ -12,6 +12,10 @@ const STYLES = {
 
 export type Style = keyof typeof STYLES
 
+/**
+ * A text with the colour of its meaning. Whoever calls it already knows that the terminal has
+ * colours.
+ */
 export const styled = (style: Style, text: string) =>
   // Whoever asks has already decided that the text goes to a terminal with colours.
   styleText(STYLES[style], text, { validateStream: false })

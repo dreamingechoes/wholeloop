@@ -82,6 +82,7 @@ export function oldFolders(store: string, root: string): OldFolders | null {
   }
 }
 
+/** Show those folders, or remove them when it is asked for. Refuses while open work uses them. */
 export function cleanOldFolders(
   root: string,
   store: string,

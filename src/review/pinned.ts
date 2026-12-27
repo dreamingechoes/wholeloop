@@ -10,9 +10,10 @@ import type { ReviewSession } from '../state/reviews.js'
 import { checkoutPath, WORK_DIR, worktreePath } from '../workspace/paths.js'
 import type { AngleReview } from './score.js'
 
+/** What every reviewer finds in its folder. The prompts name these files. */
 export const PREPARED = ['description.md', 'change.diff', 'commits.txt'] as const
 /** What is different since the last round, in a review that had one. */
-export const SINCE = 'since.diff'
+const SINCE = 'since.diff'
 /** An angle that waited has a file of its own, since more than one round changed what it reads. */
 export const sinceFile = ({ angle, waits }: Pick<AngleReview, 'angle' | 'waits'>) =>
   waits ? `since-${angle}.diff` : SINCE
@@ -37,6 +38,10 @@ export function pinTree(root: string, tree: string, parent: string): string {
 
 const checkoutOf = (root: string, id: string) => checkoutPath(root, worktreePath(root, id))
 
+/**
+ * Remove the checkout of a review. What a reviewer left in it goes too, and nothing of the person
+ * is there.
+ */
 export function closeCheckout(root: string, id: string): void {
   const dir = checkoutOf(root, id)
   if (!existsSync(dir)) return

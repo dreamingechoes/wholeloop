@@ -32,6 +32,10 @@ const rows = new Map<string, Ancestor | null>()
 /** Called when a command starts, because a process can run more than one. */
 export const forgetAncestors = (): void => rows.clear()
 
+/**
+ * The programs that started this one, the nearest first. It ends early when a process cannot be
+ * read, so not finding a name does not prove that it is not there.
+ */
 export function* ancestorNames(env: NodeJS.ProcessEnv): Generator<string> {
   let pid = process.ppid
   for (let depth = 0; depth < 20 && pid > 0; depth += 1) {

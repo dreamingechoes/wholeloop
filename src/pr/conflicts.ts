@@ -3,6 +3,7 @@
 import { hostFor } from '../hosts/index.js'
 import type { RunState } from '../state/run-state.js'
 
+/** The runs whose conflict is known. One that the host could not answer for is not there. */
 export function conflictingRuns(
   root: string,
   env: NodeJS.ProcessEnv,

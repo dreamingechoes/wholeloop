@@ -27,6 +27,7 @@ const stripComments = (text: string) => text.replace(COMMENTS, '')
 const managed = (text: string) =>
   markdownHeadings(text).find(({ title, level }) => level === 2 && title === 'wholeloop')
 
+/** Move every heading of a text up or down, so that it fits under another one. */
 export function nest(text: string, levels: number): string {
   for (const { start, level } of markdownHeadings(text).reverse()) {
     const next = Math.min(6, Math.max(1, level + levels))
@@ -113,6 +114,10 @@ function recordedBlocks(generated: string, behaviour: string) {
   return { blocks, tail, issue }
 }
 
+/**
+ * The template of the team with each recorded section in its place. What has no place goes at the
+ * end, and nothing is lost.
+ */
 export function fillTemplate(template: string, generated: string, behaviour = ''): string {
   const clean = stripComments(template)
   const headings = markdownHeadings(clean)
@@ -175,6 +180,10 @@ function sectionContent(text: string, title: string, titles: Set<string>): strin
   return text.slice(heading.after, end?.start).trim()
 }
 
+/**
+ * The heading where a note goes, or undefined when it is not there once, or when the note would
+ * break the sections that follow.
+ */
 export function noteSection(template: string, section: string, note: string): string | undefined {
   const matches = markdownHeadings(stripComments(template)).filter(
     ({ title }) => normalize(title) === normalize(section),
@@ -190,6 +199,10 @@ export function noteSection(template: string, section: string, note: string): st
   return heading.title
 }
 
+/**
+ * The new text with the sections that somebody changed since the last time. Without the last text,
+ * anything that is there counts as theirs.
+ */
 export function preserveTemplateEdits(
   template: string,
   generated: string,

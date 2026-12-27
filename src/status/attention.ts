@@ -213,6 +213,7 @@ function standingOf(run: Shown, events: RunEvent[]): Omit<Attention, 'spent'> {
   return other
 }
 
+/** What this work needs, since when, and what it has cost. */
 export function attentionOf(run: Shown, events: RunEvent[]): Attention {
   const spent = spentIn(run)
   return { ...standingOf(run, events), ...(spent ? { spent } : {}) }
@@ -221,6 +222,7 @@ export function attentionOf(run: Shown, events: RunEvent[]): Attention {
 const spentText = ({ turns, seconds, tokens }: NonNullable<Attention['spent']>) =>
   `${duration(seconds)}${tokens === null ? '' : ` and ${count(tokens)} output tokens`} in ${turns} ${turns === 1 ? 'turn' : 'turns'}`
 
+/** What the turns without a person have used, or null when there was none. */
 export function spentLine(run: Pick<RunState, 'headless'>): string | null {
   const spent = spentIn(run)
   return spent ? spentText(spent) : null

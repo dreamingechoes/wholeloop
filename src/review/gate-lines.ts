@@ -16,7 +16,7 @@ const shown = (score: number | null) => (score === null ? '–' : String(score))
 const place = ({ file, line }: { file: string; line: number }) => `${file}:${line}`
 
 /** The score of each angle in every round of this series, with the last one marked when it stayed. */
-export function roundsTable(gate: ReviewGate): string[] {
+function roundsTable(gate: ReviewGate): string[] {
   const series = lastSeries(gate.reviews)
   const last = series.at(-1)
   if (!last?.scores.length) return []
@@ -65,7 +65,7 @@ export function asideLines(aside: readonly Aside[], only?: 'late'): string[] {
 const answered = (review: GateReview, number: number) =>
   review.answers.find(({ finding }) => finding === number)?.reason
 
-export const openLines = (review: GateReview | undefined) =>
+const openLines = (review: GateReview | undefined) =>
   (review?.findings ?? []).flatMap((finding, index) => {
     const answer = review && answered(review, index + 1)
     return [
@@ -87,6 +87,7 @@ export function nextLines(slug: string, gate: ReviewGate, standing: Standing): s
   return []
 }
 
+/** How the review of a build goes, with what is open and what to do. */
 export function gateReport(slug: string, gate: ReviewGate, standing: Standing): string[] {
   const last = gate.reviews.at(-1)
   const minor = last?.aside.filter(({ why }) => why === 'minor').length ?? 0
@@ -133,7 +134,9 @@ export function lateMarkdown(aside: readonly Aside[], of: string): string[] {
   ]
 }
 
-/** The same for a pull request, where the reader has no record to look at. */
+/**
+ * How the review of a build ended, for a pull request, where the reader has no record to look at.
+ */
 export function gateMarkdown(gate: ReviewGate | undefined, tree: string | null): string[] {
   const last = gate?.reviews.at(-1)
   if (!gate || !last) return []

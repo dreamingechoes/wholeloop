@@ -31,7 +31,7 @@ import { REHEARSAL_GAPS } from './runs.js'
 export const followNext = (chain: boolean) =>
   chain ? 'Next: wl next, and follow it now.' : 'Next: wl next'
 
-export type NextKind =
+type NextKind =
   | 'discover'
   | 'frame'
   | 'plan'
@@ -197,7 +197,7 @@ function unfinished(run: RunState, invoke: SkillInvoker, change: string): NextAc
 const oldest = (a: RunState, b: RunState) => a.updatedAt.localeCompare(b.updatedAt)
 
 /** Where a goal is, and whether an attempt for it is still going on. */
-export interface GoalNow {
+interface GoalNow {
   summary: GoalSummary
   busy: boolean
 }
@@ -515,6 +515,7 @@ export function nextAction(
   }
 }
 
+/** What to do next, as a person or a session reads it. */
 export function formatNext(next: Next, chain = false): string {
   const listed = next.elsewhere.filter((action) => action !== next.action)
   return [

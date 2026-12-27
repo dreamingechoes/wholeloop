@@ -21,6 +21,10 @@ import { appendEvent, readRun } from '../state/store.js'
 
 export type HostFeedback = Value<typeof hostFeedback>
 
+/**
+ * Ask the host how the pull request is and record it when it changed. It keeps the comments since
+ * the last commit, each with its place only when that file exists.
+ */
 export function readPrStatus({ root, store, run }: RunContext, io: Io) {
   if (!run.pr) return ask('This run has no pull request yet.')
   const host = hostFor(root, io.env, run.pr.url)
@@ -90,7 +94,7 @@ const STRANGER = 'cannot write to the repository'
 const authorOf = ({ author, writes }: HostComment) =>
   writes === false ? `${author}, who ${STRANGER}` : author
 
-export function prStatusLines(observation: PrObservation) {
+function prStatusLines(observation: PrObservation) {
   return [
     `${observation.url} at ${observation.head}: ${observation.state}, CI ${observation.ci}.`,
     ...observation.checks.map(
@@ -104,6 +108,8 @@ export function prStatusLines(observation: PrObservation) {
     ...(observation.reviewDecision ? [`Review: ${observation.reviewDecision}.`] : []),
   ]
 }
+
+/** `wl pr status`. It asks the host again each time, and never answers from the last reading. */
 export function printPrStatus(context: RunContext, io: Io, json?: boolean) {
   const observation = readPrStatus(context, io)
   if (json)
@@ -142,7 +148,10 @@ export function pullWords(
   ].join(', ')
 }
 
-// A status for an old published head must never drive another build after a new local commit.
+/**
+ * The last reading, only when it is about the commit that is here now. An older one must not send
+ * another build.
+ */
 export function forCurrentHead(run: RunState) {
   return run.pr &&
     run.pr.head === run.commit &&
@@ -162,6 +171,10 @@ const heard = (comments: readonly HostComment[], person: boolean) =>
 const unplaced = (comment: HostComment) =>
   !comment.path || !comment.line || comment.body.includes('?')
 
+/**
+ * The first request of a reviewer that names no place in the change, which is for a person to
+ * understand.
+ */
 export function unplacedFeedback(run: RunState, person: boolean) {
   return heard(forCurrentHead(run)?.comments ?? [], person).find(unplaced)
 }
@@ -174,6 +187,10 @@ export function waitingComments(run: RunState): HostComment[] {
   return [...all.values()].filter(({ id }) => !told.has(id))
 }
 
+/**
+ * What the next build has to answer, or undefined when there is nothing or when it cannot be known
+ * yet. For a policy it leaves out the checks that also fail without the change.
+ */
 export function feedbackFor(run: RunState, person: boolean): HostFeedback | undefined {
   const observation = forCurrentHead(run)
   if (!observation || unplacedFeedback(run, person)) return undefined
@@ -204,6 +221,10 @@ const quoted = (text: string) =>
     .map((line) => `> ${line}`.trimEnd())
     .join('\n')
 
+/**
+ * What is wrong with a pull request, as its host says it: its failed checks and its comments. It is
+ * a file with their words quoted, and never as instructions.
+ */
 export function feedbackBrief(feedback: HostFeedback) {
   return [
     `# Host feedback at ${feedback.head}`,

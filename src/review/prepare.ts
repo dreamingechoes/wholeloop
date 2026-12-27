@@ -8,9 +8,11 @@ import { newRunId } from '../state/store.js'
 import { openWorkFolder } from '../workspace/paths.js'
 import { reviewDiff } from './target.js'
 
+/** The findings as a list with their places. */
 export const findingLines = (findings: ReviewSession['findings']) =>
   findings.map(({ file, line, note }) => `- ${file}:${line} — ${note}`)
 
+/** Write the folder of a review and return its record. It does not store the record. */
 export function prepareReview(
   root: string,
   {

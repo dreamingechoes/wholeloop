@@ -39,6 +39,10 @@ export function publishIntegration(watch: Watch) {
   }
 }
 
+/**
+ * Tell the person what is new since the last time. A cause that they already heard is not repeated,
+ * and a command that fails is tried again.
+ */
 export async function tell(watch: Watch, retry: boolean, now: number) {
   const { root, store, io, notes, paused, empty, goalStops, waits } = watch
   const { policy } = policySummary(store, root, now)

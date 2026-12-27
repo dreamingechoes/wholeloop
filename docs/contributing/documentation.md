@@ -238,4 +238,4 @@ one needs Chrome or Chromium.
 
 ---
 
-[← Interface reference](../extending/interfaces.md) · [All the pages](../README.md)
+[← Find your way in the code](code.md) · [All the pages](../README.md)

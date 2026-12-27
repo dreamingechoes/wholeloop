@@ -20,7 +20,7 @@ export const successIn = (store: string) => (run: RunState) => {
  * Scopes take their own decisions, and checkpoints ask for theirs when they are due. With neither
  * a rollout nor a Success section nothing was measured, so there is nothing to decide.
  */
-export const initiativeDecisionDue = (
+const initiativeDecisionDue = (
   run: RunState,
   runs: readonly RunState[],
   hasSuccess: (run: RunState) => boolean,

@@ -292,6 +292,10 @@ async function beforeStep(drive: Drive, moment: Moment, next: RunStep) {
   return stops(guide) ? guide : null
 }
 
+/**
+ * Everything that comes before a turn. `Again` means that it did something, such as a review, and
+ * that the next step has to be decided again.
+ */
 export async function prepare(
   drive: Drive,
   talk: Talk,

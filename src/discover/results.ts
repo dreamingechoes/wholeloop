@@ -27,6 +27,7 @@ export const uncheckedIn = (check: BriefCheck | undefined) =>
 
 const ORDER = ['unsupported', 'unchecked', 'supported'] as const
 
+/** How many results of each kind there are, from the best to the worst. */
 export const tally = (results: readonly { result: SourceResult }[]) =>
   ORDER.flatMap((result) => {
     const count = results.filter((entry) => entry.result === result).length

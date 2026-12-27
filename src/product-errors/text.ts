@@ -2,6 +2,7 @@
 import { quotedLine } from '../shared/text.js'
 import type { ErrorReport } from './read.js'
 
+/** The command that reads the errors of a change. */
 export const errorsCommand = (slug: string) => `wl learn ${slug} --errors`
 const amount = (value: number, one: string, many: string) => `${value} ${value === 1 ? one : many}`
 /** A place is a path. Anything with a space in it is a text that somebody wrote. */

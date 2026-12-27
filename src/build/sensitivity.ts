@@ -215,6 +215,10 @@ function proofFromTrial(
   return { ...common, status: 'sensitive' }
 }
 
+/**
+ * What that trial proved of a test. When it could not be tried it says why, and never that it is
+ * right.
+ */
 export function sensitivityEvidence(proof: Proof): string {
   const test = `test "${proof.test}"`
   if (proof.status === 'not tried') return `${test} sensitivity not tried: ${proof.reason}`
@@ -225,6 +229,10 @@ export function sensitivityEvidence(proof: Proof): string {
   return `${test} ${proof.base === 'failed' ? 'fails' : 'does not pass'} without the change, passes with it`
 }
 
+/**
+ * What the trial without the change proved of a command that asks the app. When it could not be
+ * tried it says why, and never that it is right.
+ */
 export function appSensitivityEvidence(proof: AppProof): string {
   const command = `app command ${quoted(proof.command)}`
   if (proof.status === 'not tried') return `${command} sensitivity not tried: ${proof.reason}`
@@ -289,6 +297,10 @@ async function appTrial(
   return proofs
 }
 
+/**
+ * Try each new test and each command of the app without the change. A fix or a feature whose test
+ * passes anyway does not meet its criterion, unless the settings only ask to be told.
+ */
 export async function verifySensitivity(
   context: RunContext,
   specText: string,

@@ -6,6 +6,7 @@ import { choiceName } from '../run/choice.js'
 import { count } from '../shared/count.js'
 import type { ResearchAngle } from '../state/research-angles.js'
 
+/** The turns of every reader, which count in the cost of the research. */
 export const readerTurns = (
   angles: readonly ResearchAngle[] | undefined,
 ): Value<typeof checkCost>[] =>
@@ -33,6 +34,7 @@ export function angleCosts(
   return [...rows.values()]
 }
 
+/** What each source cost, for the report. Empty when no reader worked. */
 export const angleCostLines = (
   rows: readonly Value<typeof angleCost>[],
   duration: (seconds: number) => string,

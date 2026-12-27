@@ -35,7 +35,7 @@ function brings(root: string, into: string, commit: string): boolean {
  * The commit that has every attempt so far. Attempts that are only on an integration branch count
  * there, until the default branch has them too, however they were merged.
  */
-export function goalTip(root: string, runs: readonly RunState[]): string {
+function goalTip(root: string, runs: readonly RunState[]): string {
   const { commit } = branchTip(root)
   const branch = runs
     .flatMap(({ integrated, merge }) => (merge ? [] : (integrated ?? [])))
@@ -46,6 +46,10 @@ export function goalTip(root: string, runs: readonly RunState[]): string {
   return tip && brings(root, commit, tip) ? tip : commit
 }
 
+/**
+ * The goal with its last number, and why it could not be read when that happened. It also records
+ * its end.
+ */
 export async function refreshGoal(
   { root, store }: { root: string; store: string },
   found: GoalState,

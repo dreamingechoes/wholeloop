@@ -31,6 +31,10 @@ function refusal(
     : 'No review by angles reached its minimum on the criteria that wl proposed.'
 }
 
+/**
+ * Why a policy cannot accept proposed criteria here, or null. The review of the spec has to be at
+ * least what the person saw when they gave it.
+ */
 export const specGrantProblem = (
   granted: Omit<AngleGrant, 'by'>,
   root: string,

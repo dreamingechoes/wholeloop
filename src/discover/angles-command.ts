@@ -103,6 +103,10 @@ function printAngles(
   return EXIT.ok
 }
 
+/**
+ * `wl discover angle`. It adds one question for one source, changes it or leaves it out with a
+ * reason. Without a name it shows them.
+ */
 export function proposeAngle(args: string[], io: Io): number {
   const { values, positionals } = parse(
     args,
@@ -310,6 +314,10 @@ function report(
   return silent.length ? EXIT.negative : EXIT.ok
 }
 
+/**
+ * `wl discover run`. It starts only the readers whose answer is missing, so it can be run again
+ * after an interruption.
+ */
 export async function runAngles(args: string[], io: Io): Promise<number> {
   const { values, positionals } = parse(
     args,

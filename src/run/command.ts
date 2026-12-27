@@ -33,6 +33,10 @@ import { turnLine } from './turn-line.js'
 const IDEA =
   'wl run --idea "<text>" --type <kind> [--client <id>] [--model <id>] [--guide <name>] [--json]'
 
+/**
+ * What a run did and why it ended. The stop goes last with its next step, because it is what the
+ * person needs.
+ */
 export function reportLines(report: HeadlessReport) {
   return [
     `${report.slug}: ${report.endpoint}.`,

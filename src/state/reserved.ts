@@ -15,6 +15,10 @@ import { dirname, join } from 'node:path'
 export const RESERVED = 'reserved'
 export const RESERVED_RULES = 'reserved.md'
 
+/**
+ * Where the checks that the builder must not see are. Do not write this path in anything that a
+ * turn receives.
+ */
 export const reservedFolder = (store: string, run: string) => join(store, 'runs', run, RESERVED)
 
 /**
@@ -23,6 +27,10 @@ export const reservedFolder = (store: string, run: string) => join(store, 'runs'
  */
 export const draftOf = (run: string) => `${run}/reserved-draft`
 
+/**
+ * Remove the checks that are being written for a plan, before they are kept. The ones that were
+ * approved stay.
+ */
 export const clearDraft = (store: string, run: string): void =>
   rmSync(join(store, 'runs', draftOf(run)), { recursive: true, force: true })
 
@@ -84,9 +92,14 @@ export function reservedFiles(store: string, run: string): ReservedFile[] {
   return found
 }
 
+/**
+ * One file of the reserved checks. It throws when it is missing, because an approved check cannot
+ * disappear in silence.
+ */
 export const readReservedFile = (store: string, run: string, path: string): string =>
   readFileSync(join(reservedFolder(store, run), path), 'utf8')
 
+/** The rules that the reserved checks prove, or null when the plan has none. */
 export function readReservedRules(store: string, run: string): string | null {
   const file = join(reservedFolder(store, run), RESERVED_RULES)
   return existsSync(file) ? readFileSync(file, 'utf8') : null

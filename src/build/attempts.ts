@@ -63,6 +63,10 @@ import { refuseUnresolved } from './update.js'
 /** The run file with what the last failed attempt of a headless build printed. */
 export const LAST_FAILURE = 'last-failure.md'
 
+/**
+ * Prepare the worktree again when its dependencies changed, for `wl check` without a slug. It does
+ * nothing in a folder that is not the one of a build.
+ */
 export async function setupCurrentBuild(io: Io, root: string, work: string): Promise<void> {
   const store = storeRoot(io.env)
   const branch = currentBranch(work)
@@ -172,6 +176,11 @@ function backLines(
   ]
 }
 
+/**
+ * One attempt of a build: the checks, then each criterion, and all of it on the record. What passed
+ * here is the only thing that `wl build commit` accepts. An attempt that could not be measured is
+ * not counted.
+ */
 export async function checkForBuild(
   slug: string,
   flags: CheckFlags & { json?: boolean | undefined },

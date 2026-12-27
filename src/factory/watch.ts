@@ -74,6 +74,10 @@ async function keepWatching(watch: Watch) {
   }
 }
 
+/**
+ * Look, start what fits and wait, until the policy ends or somebody stops it. When it ends, every
+ * run that it started has written down where it is.
+ */
 export async function watchFactory(input: WatchOptions): Promise<number> {
   const { root, store, io, grant, parallel, interval, options } = input
   requireIntake(root, io, grant)

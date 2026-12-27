@@ -40,7 +40,7 @@ type Task = SourceRecord['tasks'][number]
 const HOUR = 60 * 60_000
 const refuse = (message: string, next: string) => new CliError(message, EXIT.refused, next)
 
-export interface Destination {
+interface Destination {
   name: string
   public: boolean
   create(text: SignalText, key: { mark: string; name: string }): Promise<string>
@@ -123,6 +123,11 @@ export function destinationOf(
 export interface BySelf extends Pick<Policy, 'task'> {
   look(): string | null
 }
+
+/**
+ * Refuses when the policy ended or was changed since it was read. Call it just before something
+ * that others see.
+ */
 export const requireLook = (by: BySelf | undefined) => {
   const refused = by?.look()
   if (refused) throw refuse(`${refused}.`, 'see wl policy show.')
@@ -162,6 +167,7 @@ export async function queueTask(
     : `Its task did not move to ${name}${timedOut ? ' in 30 seconds' : ''}. ${texts.failed}`
 }
 
+/** A signal with the text of its task. Refuses one that is already closed. */
 export function textOf(
   place: Place,
   source: Source,
@@ -353,6 +359,7 @@ export async function sendDeserving(
   return sent
 }
 
+/** What identifies a text and where it goes, so that the person agrees to exactly that. */
 export const digestOf = ({ name }: Destination, { title, body }: SignalText) =>
   sha256(JSON.stringify([name, title, body]))
 

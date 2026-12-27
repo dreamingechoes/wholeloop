@@ -27,6 +27,7 @@ import { impactTable } from './impact.js'
 
 const HOUR = 60 * 60_000
 
+/** The decision that asks for more work, or null when nothing has to follow. */
 export const sentBackBy = (run: Pick<RunState, 'learned'>) =>
   run.learned?.decision === 'iterate' || run.learned?.decision === 'remove'
     ? run.learned.decision
@@ -42,7 +43,7 @@ export const leftTaskLine = ({ nextTask, learned }: RunState, decision: string |
 export const followedBy = (body: string): string | null =>
   /^Follows: ([a-z0-9]+(?:-[a-z0-9]+)+)\s*$/m.exec(body)?.[1] ?? null
 
-export function nextTask(store: string, run: RunState): { title: string; body: string } {
+function nextTask(store: string, run: RunState): { title: string; body: string } {
   const decision = sentBackBy(run)
   if (!decision)
     throw new CliError(
@@ -79,7 +80,7 @@ export function nextTask(store: string, run: RunState): { title: string; body: s
 }
 
 /** The task and where it goes, for a person to read or for wl to send. */
-export function proposal(place: Place, run: RunState, env: NodeJS.ProcessEnv) {
+function proposal(place: Place, run: RunState, env: NodeJS.ProcessEnv) {
   const text = nextTask(place.store, run)
   const destination = destinationOf(place, env, 'follow-up')
   if ('none' in destination)

@@ -52,6 +52,10 @@ function onSignals(leave: () => void) {
   }
 }
 
+/**
+ * The watch as a service. Only one can work in a repository. It ends when its process is asked to,
+ * and not when the day or the policy ends.
+ */
 export async function stayFactory(input: StayOptions): Promise<number> {
   const { root, store, options, listen = onSignals, booted = machineStarted() } = input
   const { watch = watchFactory } = input

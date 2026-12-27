@@ -14,6 +14,10 @@ const levels = (round: PlanRound, name: string) =>
     })
     .join(', ')
 
+/**
+ * The findings of a round with their place and, when only the person can decide it, the question
+ * for them.
+ */
 export const findingsOf = (round: Pick<PlanRound, 'findings'>) =>
   round.findings.flatMap(({ level, angle, file, line, note, asks }, index) => [
     `${index + 1}. ${level}, ${angle}: ${file}:${line}`,

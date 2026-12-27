@@ -59,6 +59,7 @@ export function chosenTemplate({ store, run, work }: ReturnType<typeof loadRun>,
   return { template, templateProblem, ownTemplate: choice.source !== 'repository' }
 }
 
+/** Who owns the files of the build, and in which document it says so. They are only suggested. */
 export function reviewersFor(
   { work, run }: ReturnType<typeof loadRun>,
   rules: ReturnType<typeof rulesFor>,

@@ -24,7 +24,7 @@ function windowDays(root: string): number {
   return checkpointDays(String(value ?? 'none'))?.[0] ?? 7
 }
 
-export interface ReleaseReading {
+interface ReleaseReading {
   root: string
   store: string
   env: NodeJS.ProcessEnv
@@ -90,6 +90,7 @@ async function numberFrom(
   }
 }
 
+/** Read every number of the goal, or take the one that the person says. It records nothing. */
 export async function readRelease(
   { measure, guardrails }: GoalTerms,
   reading: ReleaseReading,

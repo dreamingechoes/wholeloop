@@ -69,6 +69,11 @@ function sourceOf(cwd: string): TestSource {
   }
 }
 
+/**
+ * Run these checks one after another and never at once, because two of them can write the same
+ * files. A check that fails does not stop the others unless `bail` says so. It does not reject for
+ * a failure.
+ */
 export async function runChecks(checks: Check[], options: RunOptions): Promise<CheckReport> {
   const started = performance.now()
   // Non-interactive and colourless: no watch modes, no escape codes in the captured output.

@@ -8,6 +8,7 @@ const LEFT = 54
 const TOP = 26
 const HEIGHT = 150
 
+/** The chart of a goal, or nothing before its first number. It is also told in words. */
 export function goalChart(goal: Goal): Child {
   const points = pointsOf(goal)
   const { line, unit, metric } = goal

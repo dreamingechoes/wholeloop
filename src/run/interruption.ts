@@ -25,6 +25,7 @@ export const REVIEWED: readonly string[] = ['headless.reviewed']
 /** The event that shows that a model wrote the reserved checks (#684). */
 export const WRITTEN: readonly string[] = ['reserved.written']
 
+/** The last event of a type, or undefined. */
 export const latest = <T extends RunEvent['type']>(events: readonly RunEvent[], type: T) =>
   events
     .slice()
@@ -58,6 +59,7 @@ export function interruptionOf(
   return { interrupted: interrupted ?? current ?? { at: start.at } }
 }
 
+/** What was cut and how it goes on. */
 export const interruptionLine = ({ at, step, review, reserves }: Interruption, slug: string) =>
   `${reserves ? 'reserved checks' : review ? 'review' : (step ?? 'run')} interrupted at ${at}, which wl run ${slug} or the next watch continues`
 

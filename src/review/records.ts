@@ -6,6 +6,10 @@ import { takeRepositoryTask } from '../state/store.js'
 
 const WAIT_MS = 10_000
 
+/**
+ * Take the file of the reviews, and return how to let it go. Always let it go, also after an error.
+ * Refuses when another one has it for too long.
+ */
 export async function holdReviews(store: string, root: string, wait: boolean) {
   const until = Date.now() + (wait ? WAIT_MS : 0)
   for (;;) {
@@ -16,6 +20,7 @@ export async function holdReviews(store: string, root: string, wait: boolean) {
   }
 }
 
+/** One review by its id, or undefined. */
 export const findReview = (store: string, root: string, id: string) =>
   readReviews(store, root).find((record) => record.id === id)
 

@@ -32,6 +32,7 @@ export function localBranch(state: RepositoryState): 'merged' | 'ahead' | null {
   return state.localBeyond.length ? 'ahead' : 'merged'
 }
 
+/** How to remove what the change left behind, or null when it left nothing. */
 export const repositoryClean = (state: RepositoryState) =>
   state.worktree || localBranch(state) === 'merged'
     ? cleanPrompt(state.slug, state.worktreeUncommitted)

@@ -14,8 +14,10 @@ export function patience(env: NodeJS.ProcessEnv, name: string, ms: number): numb
 // Reading one small file four times a second costs nothing, and a stop is noticed at once.
 const POLL = 250
 
-// Short waits against the wall clock notice a stop request from another process and stay correct
-// after the machine sleeps, which one long timer does not.
+/**
+ * The real clock. Short waits against the wall clock notice a stop request from another process and
+ * stay correct after the machine sleeps, which one long timer does not.
+ */
 export const systemClock: Clock = {
   now: () => Date.now(),
   async sleep(until, wake) {
@@ -30,7 +32,7 @@ export const systemClock: Clock = {
 const MINUTE = 60_000
 const LONGEST_PAUSE = 60 * MINUTE
 
-/** 1, 2, 4, 8 minutes and so on, up to an hour. */
+/** How long to wait after each failure in a row: 1, 2, 4, 8 minutes and so on, up to an hour. */
 export const pauseAfter = (failures: number) =>
   Math.min(LONGEST_PAUSE, 2 ** (failures - 1) * MINUTE)
 

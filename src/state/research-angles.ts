@@ -5,9 +5,10 @@ import type { Value } from '../contracts/schema.js'
 import type { RunEvent } from './events.js'
 
 export type ResearchAngle = Value<typeof researchAngle>
-export type ResearchTurn = Value<typeof researchTurn>
+type ResearchTurn = Value<typeof researchTurn>
 export type FoundFinding = Value<typeof foundFinding>
 
+/** Each one is at least two turns that the person pays for. */
 export const MAX_RESEARCH_ANGLES = 6
 /** A second look costs about as much as the first, and an answer rests on very little. */
 const LOOKED_AGAIN = 2
@@ -21,6 +22,8 @@ export const picked = ({ findings }: Pick<ResearchAngle, 'findings'>) =>
   [...findings.filter(({ matters }) => matters), ...findings.filter(({ matters }) => !matters)]
     .slice(0, LOOKED_AGAIN)
     .sort((a, b) => a.number - b.number)
+
+/** The findings that the brief uses and nobody has checked yet. */
 export const unlooked = (angle: Pick<ResearchAngle, 'findings'>) =>
   picked(angle).filter(({ result }) => !result)
 
@@ -98,6 +101,7 @@ export function withAngle(
     : [...(angles ?? []), proposed]
 }
 
+/** The angles that somebody reads, without the ones that the person skipped. */
 export const asked = (angles: readonly ResearchAngle[] | undefined) =>
   (angles ?? []).filter(({ skipped }) => !skipped)
 
@@ -111,7 +115,12 @@ export const readerTokens = (angles: readonly ResearchAngle[] | undefined) =>
     )
 
 /** How an angle ended, which a brief has to say in words when it is not an answer. */
-export type Outcome = 'findings' | 'nothing' | 'failed' | 'waiting'
+type Outcome = 'findings' | 'nothing' | 'failed' | 'waiting'
+
+/**
+ * How an angle ended. One that was read and found nothing is an answer, and one whose turns failed
+ * is not.
+ */
 export const outcomeOf = ({ read, findings, turns }: ResearchAngle): Outcome =>
   read ? (findings.length ? 'findings' : 'nothing') : turns.length ? 'failed' : 'waiting'
 

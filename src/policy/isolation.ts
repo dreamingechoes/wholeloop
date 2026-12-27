@@ -18,11 +18,16 @@ import { EXIT } from '../shared/errors.js'
 import { readRepositoryState, writeRepositoryState } from '../state/store.js'
 import { DAY, type Policy } from './policy.js'
 
+/**
+ * The last trial of an environment, or null. It can be of another one, so compare it before
+ * trusting it.
+ */
 export function lastTrial(store: string, root: string): Trial | null {
   const value = readRepositoryState(store, 'isolation', root)
   return matches(isolationTrial, value) ? (value as Trial) : null
 }
 
+/** Try the limits of the environment now and keep the result, also when it is bad. */
 export async function tryLimits(place: TrialPlace, now: number): Promise<Trial> {
   const trial = await tryEnvironment(place, now)
   writeRepositoryState(place.store, 'isolation', place.root, trial)
@@ -41,6 +46,7 @@ const NAMES: Record<Line['limit'], string> = {
 const WIDTH = Math.max(...Object.values(NAMES).map((name) => name.length)) + 3
 const row = ({ limit, detail }: Line) => `  ${NAMES[limit].padEnd(WIDTH)}${detail}`
 
+/** What a trial found, first for the turns and then for the checks. */
 export function trialLines(trial: Trial, when = `tried ${trial.at}`): string[] {
   const rows = (where: Line['where']) => trial.lines.filter((line) => line.where === where).map(row)
   return [

@@ -1,3 +1,5 @@
+// Reads the numbers of a goal on one commit, in a checkout of its own (#604). What the goal agreed is
+// what runs there, so a change cannot pass by editing how it is measured.
 import { inCommit } from '../build/commit-checkout.js'
 import { prepareWorktreeLinks } from '../build/worktree.js'
 import { setupCommand } from '../check/chosen.js'
@@ -25,6 +27,7 @@ const READ_TIMEOUT = 10 * 60 * 1000
 /** The numbers that a relative target compares with, which are the first ones that were agreed. */
 export type Baseline = Pick<GoalReading, 'measure' | 'guardrails'> | undefined
 
+/** The first number that was read of a metric, which is the one a relative target compares with. */
 export const baselineFor = (baseline: Baseline, metric: string) =>
   [baseline?.measure, ...(baseline?.guardrails ?? [])].find((known) => known?.metric === metric)
 
@@ -96,7 +99,7 @@ async function readOnce(
   return value ? { value } : { state: 'no data', detail: 'its command printed no number' }
 }
 
-export function readingTimes(root: string): number {
+function readingTimes(root: string): number {
   const value = settingValues(readConfig(root)).find(({ key }) => key === 'goal-readings')?.value
   return Number(value) || 3
 }

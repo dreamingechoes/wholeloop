@@ -36,7 +36,7 @@ function preparedLines({ setup, linked, skipped }: Prepared): string[] {
 }
 
 /** A build that started or that goes on, with everything that its answer says. */
-export interface Started {
+interface Started {
   context: RunContext
   branch: string
   limit: number
@@ -54,6 +54,10 @@ export interface Started {
   guide: PickedGuide | null
 }
 
+/**
+ * Print it. The model that builds reads this first, so it has everything that it cannot find by
+ * itself.
+ */
 export function reportStart(io: Io, json: boolean, started: Started): number {
   const { context } = started
   const facts = factsOf(started, io)

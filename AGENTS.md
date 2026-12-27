@@ -47,6 +47,11 @@ repository's own checks, commit exactly what passed, open a pull request. Read i
   gate checks it. What was longer is in `scripts/sizes.json`, and can only become smaller.
 - Small modules with one responsibility. Keep I/O (filesystem, processes, git, gh) at the edges, in
   `src/shared/` helpers or a command's entry point, so the logic stays pure and testable.
+- `docs/contributing/code.md` says where each decision is made and which tests prove it. Update it with
+  the code: the gate fails when a function of it moves, or when a new file writes on the code host.
+- An exported function or class has a `/** */` comment with what its name and types do not say: what it
+  guarantees, when it refuses or why it exists. An editor shows it alone, so it names nothing that is only
+  clear beside its neighbour. Export only what another file uses. The gate checks both.
 - Every module starts with a one- or two-line comment saying why it exists. Comments explain
   constraints and rejected alternatives, never what the code already says.
 - Every command supports `--json`, printing one object with a `schema` field such as

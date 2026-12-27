@@ -25,6 +25,11 @@ export interface CommandOptions {
   signal?: AbortSignal
 }
 
+/**
+ * Run a command of the project in a shell, with all that it starts, until it ends or passes its
+ * time. It does not reject when the command fails: the code, the end of its output and whether it
+ * was cut are in the answer.
+ */
 export function runCommand(command: string, options: CommandOptions): Promise<CommandResult> {
   const { cwd, env, timeoutMs, killGraceMs = 5000, maxBytes = 2 * 1024 * 1024 } = options
   if (interrupted())

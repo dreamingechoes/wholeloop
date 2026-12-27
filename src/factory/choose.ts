@@ -97,6 +97,10 @@ const strangerNext = (id: string, trust: Trust): Pick<Left, 'next' | 'author'> =
           next: `read it, and accept its text as it is now with wl factory accept ${id}.`,
         }
 
+/**
+ * The tasks that can start, in order, and the reason of each one that cannot. It starts nothing and
+ * changes nothing.
+ */
 export function chooseItems({
   queue,
   grant,
@@ -278,7 +282,7 @@ function awaited(
     .sort((a, b) => b.frees.length - a.frees.length)
 }
 
-export const leftLine = ({ id, title, reason }: Left) => `  ${id}  ${oneLine(title, 80)}: ${reason}`
+const leftLine = ({ id, title, reason }: Left) => `  ${id}  ${oneLine(title, 80)}: ${reason}`
 
 const nextLines = (left: readonly Left[]) => [
   ...new Set(left.flatMap(({ next }) => (next ? [`  Next: ${next}`] : []))),
@@ -303,6 +307,7 @@ export function queueLines({ left = [], merges = [] }: Partial<Pick<Choice, 'lef
   ]
 }
 
+/** The merges that others wait for, so that the person knows which one to look at first. */
 export const mergeLines = (merges: readonly AwaitedMerge[]) =>
   merges.length
     ? [

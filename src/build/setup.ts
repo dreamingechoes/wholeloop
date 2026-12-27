@@ -58,6 +58,10 @@ function fingerprint(dir: string, names: string[]): string {
   return hash.digest('hex')
 }
 
+/**
+ * Run the setup of the project when it is needed, and record it. The same dependencies are not
+ * prepared twice unless `fresh` asks for it. Null when there is nothing to do.
+ */
 export async function prepareBuildSetup(
   { root, store, run, work }: RunContext,
   config: Config | null,

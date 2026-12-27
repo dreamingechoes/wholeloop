@@ -20,6 +20,7 @@ const releaseConditions = (merges: boolean) => [
   '  It leaves  a deployment that failed, or that nobody reported, with you',
 ]
 
+/** The conditions for recording a release, which depend on whether the policy also merges. */
 export const releaseFrom = (merges: boolean): NonNullable<Policy['release']> => ({
   conditions: releaseConditions(merges),
 })
@@ -84,6 +85,10 @@ function grantedFlag(part: string, root: string, store: string, env: NodeJS.Proc
 
 const hours = (amount: number) => `${amount} ${amount === 1 ? 'hour' : 'hours'}`
 
+/**
+ * The flags that a policy may turn on and up to where. Refuses one without its command, because the
+ * grant keeps the command that the person read.
+ */
 export function exposeFrom(
   raw: string | undefined,
   root: string,

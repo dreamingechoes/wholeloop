@@ -331,6 +331,10 @@ function lines(context: Context, items: readonly Item[], published: boolean, pat
 
 type Paths = { slice?: string; path: string }[]
 
+/**
+ * Publish only the text that the person saw and said yes to. Doing it again creates only what is
+ * missing.
+ */
 export async function publishPlan(args: string[], io: Io): Promise<number> {
   const { values, positionals } = parse(
     args,

@@ -12,7 +12,7 @@ import { type Given, openWorld } from './world.js'
 /** Each one starts several processes, so more of them at once make all of them slower. */
 const AT_ONCE = Math.max(1, Math.min(4, Math.floor(availableParallelism() / 2)))
 
-export interface Trial {
+interface Trial {
   grant: Grant
   carried: Carried
   cli: string
@@ -21,6 +21,7 @@ export interface Trial {
 
 const seconds = (since: number) => Math.round((performance.now() - since) / 100) / 10
 
+/** Play one situation and say whether the grant did what it should. */
 export async function playOne(
   folder: string,
   situation: Situation,

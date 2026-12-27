@@ -10,6 +10,7 @@ export const EARLIER_BUILD = 'earlier-build.md'
 /** About 10,000 tokens. The files are in the checkout, so a longer change can be read there. */
 const DIFF_LIMIT = 40_000
 
+/** The text that the next model receives. A long change is cut, and it says so. */
 export function earlierBuild({ store, run, work }: RunContext): string {
   const base = run.commit ?? run.setupCommits.at(-1) ?? run.base ?? 'HEAD'
   const now = workingTree(work)

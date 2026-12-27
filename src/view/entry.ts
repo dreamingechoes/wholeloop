@@ -20,7 +20,7 @@ import { phasesOf } from './phases.js'
 import type { ViewCost, ViewWork } from './report.js'
 import { type Allowed, stoppedParts, tidy } from './stopped.js'
 
-export interface EntryInput {
+interface EntryInput {
   /** As wl status shows it. */
   run: StatusRun
   /** The same work with the phase of its own record, which a missing folder does not change. */
@@ -175,6 +175,7 @@ function questionOf(input: EntryInput): ViewWork['ask'] {
   }
 }
 
+/** One piece of work, for the list and for its own page. */
 export function entryOf(input: EntryInput): ViewWork {
   const { run, state, runs, events, document, attention, next, invoke, request, cost } = input
   const where = describe(run, runs, invoke, request)

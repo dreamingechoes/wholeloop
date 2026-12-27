@@ -38,7 +38,7 @@ const same = (name: string, wanted: string) =>
   name === wanted || (name.length === KEPT && wanted.startsWith(name))
 
 /** The client that started this command, wherever it is among the programs above it. */
-export function clientAbove(env: NodeJS.ProcessEnv): string | undefined {
+function clientAbove(env: NodeJS.ProcessEnv): string | undefined {
   const known = Object.values(ADAPTERS).flatMap(({ processNames }) => processNames)
   const wanted = [...known, ...namedPrograms(env)]
   return [...ancestorNames(env)].find((name) => wanted.some((one) => same(name, one)))
@@ -48,6 +48,10 @@ export function clientAbove(env: NodeJS.ProcessEnv): string | undefined {
 export const isOwnTerminal = (env: NodeJS.ProcessEnv): boolean =>
   !env[HEADLESS] && !resolveSession(env) && !clientAbove(env)
 
+/**
+ * Where this command runs. `nowhere` is not a permission: it means that nobody can say who asked
+ * for it.
+ */
 export function whereFrom({ env, confirm, invented }: Asked): Place {
   if (invented) return { is: 'terminal' }
   const session = detectSession(env)
@@ -57,6 +61,7 @@ export function whereFrom({ env, confirm, invented }: Asked): Place {
   return confirm && !env[HEADLESS] ? { is: 'terminal' } : { is: 'nowhere' }
 }
 
+/** Whether the person can be asked here, which is what the decisions that open something need. */
 export const inOwnTerminal = (io: Asked): boolean => whereFrom(io).is === 'terminal'
 
 export const ASK_NEXT = 'run it in your own terminal, or answer in the session of your client.'

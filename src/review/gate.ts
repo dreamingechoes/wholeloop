@@ -15,7 +15,7 @@ import {
 } from './score.js'
 
 export type Gate = Value<typeof reviewGate>
-export type Round = Value<typeof gateRound>
+type Round = Value<typeof gateRound>
 /** The gate that a build started with, and what happened at it. */
 export type ReviewGate = Value<typeof gateState>
 export type GateReview = ReviewGate['reviews'][number]
@@ -48,7 +48,7 @@ export function gateOf(
   }
 }
 
-export interface Look {
+interface Look {
   /** Without one, the angle reads the whole change. */
   look?: NonNullable<AngleReview['look']>
   findings: AngleFinding[]
@@ -216,6 +216,10 @@ export function roundOf(
 /** What a build whose checks passed needs next. */
 export type Standing = 'review' | 'correct' | 'stopped' | 'passed'
 
+/**
+ * What the build needs now: a review, a correction, the person or nothing. A round counts only for
+ * the files that it read.
+ */
 export function standingOf(
   gate: ReviewGate,
   tree: string,
@@ -237,6 +241,7 @@ export function lastSeries<R extends { round: number }>(reviews: readonly R[]): 
   return reviews.slice(Math.max(0, from))
 }
 
+/** How many times a build was reviewed, in singular or plural. */
 export const roundsText = (used: number) => `${count(used)} ${used === 1 ? 'round' : 'rounds'}`
 
 /** What the person can do with a build that its review does not let through. */
@@ -246,6 +251,7 @@ export const choicesFor = (slug: string, rounds: number) => [
   `wl drop ${slug} "<why>"  drops the work`,
 ]
 
+/** Why the rounds ended without passing, for the person who has to decide. */
 export const stopText = ({
   stopped,
   rounds,

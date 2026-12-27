@@ -8,7 +8,7 @@ const TIMEOUT_MS = 120_000
 /** An answer longer than this costs more to read than it says. */
 const KEPT = 20_000
 
-export interface Answer {
+interface Answer {
   /** Null when the place did not answer. */
   answer: string | null
   cut: boolean
@@ -35,6 +35,7 @@ export function commandOf(places: readonly Place[], name: string, slug: string):
   )
 }
 
+/** What the place answered, or why it did not. A long answer is cut and says so. */
 export async function askCommand(
   command: string,
   query: string,

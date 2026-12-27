@@ -16,8 +16,10 @@ export interface ClientModules {
 
 const current = new AsyncLocalStorage<ClientModules>()
 
+/** What happened when the modules of the person were loaded, for whoever has to tell it. */
 export const clientModules = () => current.getStore()?.reports ?? []
 
+/** Run something with these modules in the list of clients. Outside of it they are not there. */
 export const withClientModules = <T>(modules: ClientModules, run: () => T): T =>
   current.run(modules, run)
 

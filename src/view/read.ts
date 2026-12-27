@@ -30,7 +30,7 @@ import { resultOf } from './results.js'
 import type { Allowed } from './stopped.js'
 
 /** The name of each folder, with the one above it when two projects share a name. */
-export function projectNames(paths: readonly string[]): Map<string, string> {
+function projectNames(paths: readonly string[]): Map<string, string> {
   const names = paths.map((path) => basename(path))
   return new Map(
     paths.map((path, index) => {
@@ -64,6 +64,7 @@ function arranged(runs: readonly StatusRun[], groupOf: (run: StatusRun) => Group
   )
 }
 
+/** The work of every project, for the page and for `wl view --json`. */
 export function readView(env: NodeJS.ProcessEnv, now: number, patience?: number): ViewReport {
   const store = storeRoot(env)
   const events = new Map<string, RunEvent[]>()

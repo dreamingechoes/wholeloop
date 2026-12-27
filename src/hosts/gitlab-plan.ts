@@ -20,6 +20,7 @@ const milestone = (raw: RawItem): HostItem =>
   hostItem({ number: raw.id, title: raw.title, body: raw.description, url: raw.web_url })
 const text = ({ title, body }: HostText) => ({ title, description: body })
 
+/** The milestones and issues of the project. */
 export function gitlabPlan({ api, list }: Api): PlanHost {
   return {
     project() {

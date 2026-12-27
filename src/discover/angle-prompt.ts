@@ -33,7 +33,7 @@ const DATA =
 const LIMITS =
   'Besides that, you can run only the wl commands named here, each on its own. You cannot edit files, run other commands or ask the person.'
 
-export interface PromptParts {
+interface PromptParts {
   slug: string
   /** What the person asked. A reader that only had its own part left out what its source also says. */
   whole: string
@@ -42,6 +42,10 @@ export interface PromptParts {
   again: boolean
 }
 
+/**
+ * What a reader is asked. The words of the person are given as what the answer is for, and not as
+ * its question.
+ */
 export const readerPrompt = (
   { slug, whole, place, again }: PromptParts,
   { question }: Pick<ResearchAngle, 'question'>,
@@ -69,6 +73,7 @@ export const readerPrompt = (
     `Add --missing "<what you looked for and did not find>" when something is left. Finding nothing is a good answer when the source does not say it.`,
   ].join('\n')
 
+/** What the second reader is asked: whether the source really says each finding. */
 export function refuterPrompt({ slug, place, again }: PromptParts, angle: ResearchAngle) {
   const open = unlooked(angle)
   return [

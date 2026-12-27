@@ -17,6 +17,10 @@ import {
 export type Binding = Value<typeof integrationBinding>
 export type ClientToolBinding = Value<typeof clientToolBinding>
 
+/**
+ * Whether `wl` can check the call of this tool by itself. One without its arguments is only a name
+ * for the person.
+ */
 export function isToolBinding(binding: Binding): binding is ClientToolBinding {
   return binding.channel === 'client-tool' && binding.tool !== undefined
 }
@@ -35,15 +39,7 @@ export const FILE_POINTS = [
   'errors.read',
 ] as const
 /** What wl reads of each error. The last three are optional. */
-export const ERROR_FIELDS = [
-  'id',
-  'title',
-  'count',
-  'firstSeen',
-  'people',
-  'location',
-  'url',
-] as const
+const ERROR_FIELDS = ['id', 'title', 'count', 'firstSeen', 'people', 'location', 'url'] as const
 const NAME = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
 const NAMED_POINTS = ['metric', 'flag', 'comms', 'maintenance', 'research', 'signals'] as const
 const POINT = new RegExp(`^(${NAMED_POINTS.join('|')})\\.(.+)$`)
@@ -75,6 +71,10 @@ function researchBinding(
   return { point, channel, source, about: purpose }
 }
 
+/**
+ * A binding with everything that its point needs, or the reason why it is not valid, in words for
+ * the person.
+ */
 export function bindingFor(
   point: string,
   channel: string,
@@ -186,6 +186,10 @@ export function bindingFor(
   }
 }
 
+/**
+ * The bindings of one configuration. It throws when one is not valid, so that a typing mistake is
+ * not taken for none.
+ */
 export function bindingsIn(config: Config | null): Binding[] {
   const bindings = config?.bindings
   if (bindings === undefined) return []
@@ -225,6 +229,7 @@ export function bindingsIn(config: Config | null): Binding[] {
   })
 }
 
+/** The configuration with this binding in the place of the earlier one. It writes nothing. */
 export function withBinding(config: Config | null, { point, ...binding }: Binding): Config {
   return {
     ...config,
@@ -232,6 +237,9 @@ export function withBinding(config: Config | null, { point, ...binding }: Bindin
   }
 }
 
+/**
+ * The binding that counts for each point. The one of the person wins, because the tools are theirs.
+ */
 export function effectiveBindings(store: string, repository: Config | null): Binding[] {
   return [
     ...new Map(
@@ -243,5 +251,9 @@ export function effectiveBindings(store: string, repository: Config | null): Bin
   ].sort((a, b) => a.point.localeCompare(b.point))
 }
 
+/**
+ * The binding that counts for each point of a repository, read from the disk. The one of the person
+ * wins, because the tools are theirs.
+ */
 export const resolveBindings = (root: string, store: string) =>
   effectiveBindings(store, readConfig(root))

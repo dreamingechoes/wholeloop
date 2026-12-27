@@ -33,7 +33,10 @@ export interface Approval {
   reserved?: Value<typeof reservedPlan>
 }
 
-// The request pins the entire file: front matter can change the linked issue or work type.
+/**
+ * What an approval is tied to. It is the whole file, because the front matter can change the issue
+ * or the type of the work too.
+ */
 export const approvalHash = (text: string) => createHash('sha256').update(text).digest('hex')
 
 /** Whether this is the text that the last check read. */
@@ -57,6 +60,10 @@ export function isRequested(
     : !changed
 }
 
+/**
+ * Refuses an approval when the text, or its reserved checks, are not the ones that were shown to
+ * the person.
+ */
 export function requireRequestedPlan(
   events: readonly RunEvent[],
   slug: string,
@@ -78,6 +85,10 @@ const items = (section: string | undefined) =>
     .map((line) => line.replace(/^\s*(?:[-*]|\d+\.)\s*/, '').trim())
     .filter(Boolean)
 
+/**
+ * What the person has to know to approve a plan, taken from its text and never from what a session
+ * says of it.
+ */
 export function approvalOf(text: string, file: string): Approval {
   const spec = parseSpec(text)
   // The spec guide asks for assumptions wherever they arise, mostly in Context, so they are found
@@ -140,6 +151,10 @@ function reservedApproval(reserved: Approval['reserved']): string[] {
   ]
 }
 
+/**
+ * What the person has to know to approve a plan, for a terminal. What the plan does not have takes
+ * no line.
+ */
 export function approvalLines(approval: Approval): string[] {
   const list = (title: string, lines: string[], mark: (index: number) => string) =>
     lines.length ? [`${title}:`, ...lines.map((line, index) => `${mark(index)} ${line}`)] : []

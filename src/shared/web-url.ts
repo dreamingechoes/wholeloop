@@ -1,4 +1,9 @@
 // Deployment URLs may come from a code host and their origins enter a shell command.
+
+/**
+ * An address that can be printed in a command and opened, or null. It refuses one with a user or a
+ * password, and a host with characters that a shell would read.
+ */
 export function webUrl(value: string): URL | null {
   try {
     const url = new URL(value)

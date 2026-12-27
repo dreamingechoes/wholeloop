@@ -9,7 +9,7 @@ import type { SignalStanding } from './sources.js'
 const shut = (text: string) => text.replaceAll('<!--', '<! --').replaceAll('-->', '-- >')
 
 /** Inside a code span nothing is a link, a mention or a mark. */
-export function code(text: string): string {
+function code(text: string): string {
   const inside = shut(text)
   const longest = Math.max(0, ...(inside.match(/`+/g) ?? []).map((run) => run.length))
   const fence = '`'.repeat(longest + 1)
@@ -50,6 +50,10 @@ export interface SignalText {
   body: string
 }
 
+/**
+ * The title and the text of the task. The details can have private data, so they are in it only
+ * when the setting says so.
+ */
 export function signalText(
   source: string,
   item: Signal,

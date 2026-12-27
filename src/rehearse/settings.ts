@@ -39,6 +39,10 @@ export interface Carried {
   angles: Record<string, string>
 }
 
+/**
+ * The settings that the trial takes. It is a closed list, so a new setting stays out until somebody
+ * adds it.
+ */
 export function carriedSettings(root: string, store: string, env: NodeJS.ProcessEnv): Carried {
   const own = (kind: Reviewed) =>
     [...angleFiles(root, env, undefined, kind).angles.values()].filter(

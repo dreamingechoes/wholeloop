@@ -12,8 +12,9 @@ import { buildChoice, type Choices, choiceName, escalates, levelAbove } from './
 export type Move = Value<typeof headlessMove>
 
 /** One failure is normal work. A second one says that the first told the model too little. */
-export const FAILURES = 2
+const FAILURES = 2
 
+/** Whether the settings let a build that fails go to a stronger model. */
 export const escalationOn = (root: string, store: string) =>
   escalates(readConfig(root), readUserConfig(store))
 
@@ -25,7 +26,7 @@ export const buildLevel = (run: Pick<RunState, 'difficulty' | 'headless'>): Leve
  * The attempts that failed in headless build turns since the build began or was reopened. An attempt
  * made in a person's session says nothing about the model of a headless run.
  */
-export function failedAttempts(events: readonly RunEvent[]): number {
+function failedAttempts(events: readonly RunEvent[]): number {
   let building = false
   let failed: (readonly string[])[] = []
   for (const event of events) {

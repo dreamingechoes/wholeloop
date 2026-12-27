@@ -277,7 +277,7 @@ export const specPlan = (
   })
 }
 
-export interface RunAngles {
+interface RunAngles {
   context: RunContext
   policy: Policy
   /** The choices for the change that is about to be reviewed. */

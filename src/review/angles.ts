@@ -74,13 +74,22 @@ export const DEFAULT_ANGLES = 'correctness,security,guidelines,tests'
 export const MAX_ANGLES = 8
 /** The best score there is, so nobody can ask for more. */
 export const MAX_MINIMUM = 10
+
+/**
+ * How many times a build is corrected before the person decides. Each one is a build and a review
+ * that they pay for.
+ */
 export const DEFAULT_ROUNDS = 3
 
-/** One that comes with wl. */
+/** An angle that comes with wl, by its name. */
 export const angleNamed = (name: string): Angle | null =>
   Object.hasOwn(BUILT_IN, name)
     ? { name, about: ABOUT[name] ?? '', question: BUILT_IN[name] ?? '', source: 'built-in' }
     : null
 
+/**
+ * What identifies the text of a question, so that an answer to an older one does not count for a
+ * new one.
+ */
 export const questionHash = ({ question }: Pick<Angle, 'question'>) =>
   createHash('sha256').update(question).digest('hex').slice(0, 16)

@@ -11,6 +11,10 @@ const LOCATION = /[\w@./-]+\.(?:[cm]?[jt]sx?|vue|svelte|py|rb|go|rs|java|kt|swif
 const NOISE = /\bnode:internal\b|\(node:|node_modules\//
 const CONTEXT_LINES = 3
 
+/**
+ * The first lines of a long output that tell why it failed, each one once. When none looks like a
+ * cause, the end of the output.
+ */
 export function relevantLines(output: string, max = 20): string[] {
   const lines = output
     .replace(ANSI, '')

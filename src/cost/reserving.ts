@@ -6,6 +6,10 @@ import { alike, ENOUGH, rangeText, usual } from './forecast.js'
 
 type Turn = NonNullable<RunState['headless']>['turns'][number]
 
+/**
+ * What the reserved checks usually take with these models, or how many changes are missing before
+ * it can say it.
+ */
 export function reservingOutlook(
   runs: readonly RunState[],
   { writer, reader }: ReserveChoices,

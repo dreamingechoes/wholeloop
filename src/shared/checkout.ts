@@ -5,7 +5,7 @@ import { existsSync, lstatSync, readFileSync, realpathSync, type Stats } from 'n
 import { basename, dirname, join, resolve } from 'node:path'
 import { inflateSync } from 'node:zlib'
 
-export interface Checkout {
+interface Checkout {
   checkout: string
   main: string
   /** This checkout's own Git directory, where its index is. */
@@ -43,6 +43,10 @@ const plainConfig = (common: string) =>
       (section) => !/worktree|bare|refstorage/i.test(section.replace(/^\s*bare = false$/m, '')),
     )
 
+/**
+ * Where the checkout of a folder starts, without starting Git. Null means that it is not an
+ * ordinary one, or that Git would refuse it, and never that there is no repository: ask Git then.
+ */
 export function knownCheckout(cwd: string): Checkout | null {
   if (REDIRECTS.some((name) => process.env[name] !== undefined)) return null
   try {

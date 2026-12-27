@@ -231,11 +231,15 @@ export function withoutTaskBoxes(text: string): string {
 }
 
 /** The spec's own section, as the agent wrote it when the work changed the issue's terms (#53). */
-export const DIFFERENCES = 'Differences from the issue'
+const DIFFERENCES = 'Differences from the issue'
 
 /** Beside "What changes", the list of files needs a name that says what it is. */
 export const FILES = 'Changed files'
 
+/**
+ * What the build wrote for the reviewer. Task boxes are taken out, because a box says that
+ * something was checked.
+ */
 export function summaryLines(written: string): string[] {
   const { lead, sections } = parseSummary(withoutTaskBoxes(written))
   return [
@@ -272,6 +276,7 @@ function placeLines(run: RunState): string[] {
   ]
 }
 
+/** The whole description, from what was recorded. */
 export function pullRequestBody({
   spec,
   specText,

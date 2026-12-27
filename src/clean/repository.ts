@@ -6,11 +6,14 @@ import { shellWord } from '../shared/shell.js'
 import type { RunState } from '../state/run-state.js'
 import { checkoutPath, ownsWorktree } from '../workspace/paths.js'
 
+/** Whether a run is over, so that what it left can go. */
 export const canClean = (run: RunState) => Boolean(run.merge) || run.phase === 'dropped'
 
+/** The command that cleans a run. It says that something would be lost when that is so. */
 export const cleanPrompt = (slug: string, uncommitted: readonly string[] = []) =>
   `wl clean ${shellWord(slug)}${uncommitted.length ? ' --discard' : ''}`
 
+/** The arguments that remove a worktree. Without `discard`, Git refuses to lose changes. */
 export const removeWorktreeArgs = (path: string, discard: boolean) => [
   'worktree',
   'remove',
@@ -18,8 +21,14 @@ export const removeWorktreeArgs = (path: string, discard: boolean) => [
   '--',
   path,
 ]
+
+/**
+ * The arguments that remove a branch, also when Git does not see it as merged, which happens after
+ * a squash. The caller knows that it was.
+ */
 export const deleteBranchArgs = (branch: string) => ['branch', '-D', '--', branch]
 
+/** Whether a process is still there. One of another user counts as there. */
 export function preparationRunning(pid: number | undefined): boolean {
   if (!pid || pid < 1) return false
   try {
@@ -30,6 +39,10 @@ export function preparationRunning(pid: number | undefined): boolean {
   }
 }
 
+/**
+ * The worktree of a build with its uncommitted files, or null when it cannot be sure that it is the
+ * one of this build.
+ */
 export function buildWorktree(root: string, run: Pick<RunState, 'slug' | 'worktree' | 'branch'>) {
   const name = run.worktree
   if (!name || !ownsWorktree(root, run.slug, name) || !run.branch) return null

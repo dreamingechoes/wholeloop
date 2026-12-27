@@ -28,6 +28,8 @@ export type Point = Value<typeof policyPoint>
 export type PolicyDecision = Value<typeof policyDecision>
 export const DAY = 86_400_000
 export { HEADLESS }
+
+/** Refuse because only the person can go on. It never returns. */
 export const ask = (message: string): never => {
   throw new CliError(message, EXIT.refused, 'ask the person to decide, or to change the policy.')
 }
@@ -68,12 +70,19 @@ export const personStartsSignal = (): never => {
   )
 }
 
+/**
+ * The last grant, also when it ended or was revoked. Use `activePolicy` to decide something. One of
+ * another repository or that cannot be read is null.
+ */
 export function storedPolicy(store: string, root: string): Policy | null {
   const value = readRepositoryState(store, 'policy', root)
   return matches(policyGrant, value) && (value as Policy).root === root ? (value as Policy) : null
 }
 
-/** What a policy allowed, also when another one took its place. Null for one from before it was kept. */
+/**
+ * What the policy with this id allowed, also when another one took its place. Null for one from
+ * before grants were kept.
+ */
 export function grantNamed(store: string, root: string, id: string): Policy | null {
   const kept = readGrant(store, id)
   if (matches(policyGrant, kept)) return kept as Policy
@@ -81,6 +90,7 @@ export function grantNamed(store: string, root: string, id: string): Policy | nu
   return now?.id === id ? now : null
 }
 
+/** The last grant, whether it counts now, and a warning when it is about to end. */
 export function policySummary(store: string, root: string, now = Date.now()) {
   const policy = storedPolicy(store, root)
   const remaining = policy ? Date.parse(policy.expiresAt) - now : 0
@@ -94,6 +104,7 @@ export function policySummary(store: string, root: string, now = Date.now()) {
   }
 }
 
+/** The grant that counts at this moment, or a refusal that says why there is none. */
 export function activePolicy(store: string, root: string, now = Date.now()): Policy {
   const policy = storedPolicy(store, root)
   if (!policy) return ask('There is no policy for this repository.')
@@ -102,7 +113,7 @@ export function activePolicy(store: string, root: string, now = Date.now()): Pol
   return policy
 }
 
-/** The end of a policy whose last point is each of these. */
+/** How the end of a policy is called when its last point comes after a ready pull request. */
 export const LATER_ENDS = {
   merge: 'merged',
   release: 'released',
@@ -139,6 +150,10 @@ export const policyForRun = (
   }
 }
 
+/**
+ * What each run cost, read from the sessions of the clients. It reads many files, so name the runs
+ * with `selected` when a few are enough.
+ */
 export function projectCosts(
   root: string,
   store: string,
@@ -194,6 +209,10 @@ function median(values: number[]) {
         2
 }
 
+/**
+ * The limits to propose: twice what a change usually costs here, for the cheapest kind that the
+ * policy allows. Null when nothing was measured.
+ */
 export function costDefaults(
   root: string,
   store: string,
@@ -230,6 +249,10 @@ export const activeOn = (run: RunState, date: string) =>
       run.policyDecisions?.some(({ at }) => at.startsWith(date)),
   )
 
+/**
+ * What was used today and what this run used. One turn without a known cost makes the sum null, so
+ * that nobody takes it for less than it was.
+ */
 export function usageFor(
   policy: Policy,
   store: string,
@@ -270,6 +293,7 @@ export function usageFor(
   }
 }
 
+/** The use, or a refusal when a limit was reached. */
 export function applyBudget(policy: Policy, store: string, env: NodeJS.ProcessEnv, run?: RunState) {
   const usage = usageFor(policy, store, env, run)
   const problem = budgetProblem(policy, usage, !run)
@@ -283,6 +307,7 @@ export const budgetRefusal = (message: string) =>
     message,
   )
 
+/** The first limit that was reached, or null. A cost that is not known counts as a limit. */
 export function budgetProblem(
   policy: Pick<Policy, 'runs' | 'tokens' | 'seconds'>,
   { current, day }: ReturnType<typeof usageFor>,
@@ -303,6 +328,10 @@ export function budgetProblem(
   return null
 }
 
+/**
+ * A path of a policy, clean and inside the repository, or null. One that could go out is not
+ * corrected, because it would then mean another folder.
+ */
 export function relativePolicyPath(path: string): string | null {
   if (
     !path ||
@@ -315,6 +344,10 @@ export function relativePolicyPath(path: string): string | null {
   return normalize(path).split(sep).join('/').replace(/\/$/, '') || '.'
 }
 
+/**
+ * What the documents of the repository keep from any policy: who approves and which paths are
+ * closed. A rule that cannot be understood closes everything.
+ */
 export function restrictions(root: string, env: NodeJS.ProcessEnv) {
   const approval = repositoryPreferences(root, env).approvals
   const explicit =
@@ -347,6 +380,9 @@ export function restrictions(root: string, env: NodeJS.ProcessEnv) {
   }
 }
 
+/**
+ * What the documents of the repository keep from the policy, for a person. Empty without a policy.
+ */
 export function restrictionLines(root: string, io: Io) {
   if (!storedPolicy(storeRoot(io.env), root)) return []
   const { approval, documents } = restrictions(root, io.env)
@@ -360,7 +396,10 @@ export function restrictionLines(root: string, io: Io) {
   ]
 }
 
-// A repository's explicit approval rule narrows the personal grant at the named point.
+/**
+ * The document that keeps this point with the person, or null. What a repository asks for is
+ * stronger than the grant of one person.
+ */
 export function approvalRestriction(
   root: string,
   env: NodeJS.ProcessEnv,
@@ -377,6 +416,7 @@ function pointRestriction(approval: ReturnType<typeof restrictions>['approval'],
     : null
 }
 
+/** Which points the policy can decide here in practice, and why it cannot decide the others. */
 export function policyReach(policy: Policy, root: string, env: NodeJS.ProcessEnv) {
   const endpoint = ['planned', 'built', 'draft', 'ready', 'integrated'].indexOf(policy.until)
   const minimum = { spec: 0, result: 1, ready: 3, integrate: 4 }

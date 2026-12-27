@@ -18,6 +18,7 @@ const CHANGES: Record<keyof BoardContent, string> = {
   steps: 'a rollout step was applied',
 }
 
+/** The command that shows the board of a change. */
 export const boardCommandFor = (slug: string) => `wl learn ${slug} --board`
 
 function boundBoard(root: string, store: string): Binding | undefined {
@@ -52,10 +53,12 @@ export function boardStandingOf(scope: MetricScope): BoardStanding | null {
   }
 }
 
+/** The board as a line of the release notes, or none. */
 export const boardNotes = (
   board: Pick<NonNullable<RunState['board']>, 'url' | 'evidence'> | undefined,
 ): string[] => (board?.url ? [`${board.url} (${board.evidence})`] : [])
 
+/** Where the board is, and what it does not show yet. */
 export function boardLines(standing: BoardStanding | null): string[] {
   if (!standing) return []
   const { url, evidence, behind, file, command } = standing

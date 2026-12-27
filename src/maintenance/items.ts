@@ -6,7 +6,7 @@ import { jsonEntries } from '../shared/json-entries.js'
 import { markdownSection } from '../shared/markdown-headings.js'
 import { webUrl } from '../shared/web-url.js'
 
-export type Item = Omit<Value<typeof proposal>, 'foundAt'>
+type Item = Omit<Value<typeof proposal>, 'foundAt'>
 
 /** A package can be called @scope/name, and a version can have a plus sign. */
 const ID = /^[a-z0-9@][a-z0-9@._+/-]*$/i

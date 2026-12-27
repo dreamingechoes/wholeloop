@@ -3,6 +3,10 @@ import type { Slice } from '../state/events.js'
 
 const NAME = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
 
+/**
+ * What a slice says that it covers, or null when some part of the line is not understood. Leaving
+ * that part out in silence would leave work out too.
+ */
 export function parseCoverage(line: string): NonNullable<Slice['covers']> | null {
   const acceptance = new Set<number>()
   const metrics = new Set<string>()

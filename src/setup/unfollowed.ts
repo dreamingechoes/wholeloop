@@ -6,6 +6,10 @@ import { words } from '../build/altered.js'
 import type { Check } from '../check/config.js'
 import { conventionsIn } from '../check/conventions.js'
 
+/**
+ * The first check whose command names no tool and no file that wl knows how to follow, or
+ * undefined.
+ */
 export function unfollowed(root: string, checks: readonly Check[]): Check | undefined {
   const { checks: usual, targets, prepare } = conventionsIn(root)
   const known = new Set(

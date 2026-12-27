@@ -6,6 +6,10 @@ import type { ProofFile } from './report.js'
 const STATUS = { A: 'added', M: 'modified', D: 'deleted', T: 'type changed' } as const
 const NONE = /^0+$/
 
+/**
+ * Each file with its ids before and after. A file that was not there has null, and a binary one has
+ * no lines.
+ */
 export function proofFiles(root: string, from: string, to: string): ProofFile[] {
   const args = ['diff', '--raw', '--numstat', '--no-abbrev', '--no-renames', '-z', from, to]
   const fields = git(root, args).split('\0').filter(Boolean)

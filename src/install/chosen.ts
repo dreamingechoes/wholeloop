@@ -4,6 +4,10 @@ import { clientModules } from '../../adapters/registry.js'
 import { CliError, EXIT, usageError } from '../shared/errors.js'
 import type { AdapterContext, ClientAdapter, Scope } from './adapter.js'
 
+/**
+ * The adapter of a client by its id. Refuses an unknown one, and one whose module failed with what
+ * to look at.
+ */
 export function adapterFor(id: string | undefined, usage: string): ClientAdapter {
   const adapter = id && Object.hasOwn(ADAPTERS, id) ? ADAPTERS[id] : undefined
   const failure = clientModules().find((module) => module.id === id && !module.loaded)
@@ -20,6 +24,7 @@ export function adapterFor(id: string | undefined, usage: string): ClientAdapter
   return adapter
 }
 
+/** Where to install: for the person or for this repository. */
 export function scopeOf(value: string | undefined, ctx: AdapterContext): Scope {
   const scope = (value ?? 'user') as Scope
   if (scope !== 'user' && scope !== 'project')

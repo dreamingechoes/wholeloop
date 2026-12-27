@@ -4,9 +4,11 @@ import { count } from '../shared/count.js'
 import type { ReviewSession } from '../state/reviews.js'
 import { type AngleFinding, type AngleReview, answered, resultOf } from './score.js'
 
+/** The name of what was reviewed, as a person types it. */
 export const nameOf = ({ target }: Pick<ReviewSession, 'target'>) =>
   target.replace(/^(?:run|branch):/, '')
 
+/** The width of a column. */
 export const widest = (names: readonly string[]) => Math.max(0, ...names.map((name) => name.length))
 /** The angles that read only once the others are content, which says why fewer of them start. */
 export const waitingLine = (angles: readonly AngleReview[]): string[] => {
@@ -21,6 +23,7 @@ export const waitingLine = (angles: readonly AngleReview[]): string[] => {
 }
 const place = ({ file, line }: Pick<AngleFinding, 'file' | 'line'>) => `${file}:${line}`
 
+/** Which model answers each question, before anything is spent. */
 export const choiceLines = (
   angles: readonly { angle: string; choice: Choice }[],
   refuter: Choice,
@@ -35,7 +38,7 @@ export const choiceLines = (
 const problemOf = ({ turns }: AngleReview) => turns.filter(({ problem }) => problem).at(-1)?.problem
 
 /** One line for each angle: aligned for a terminal, or a list for Markdown. */
-export function scoreLines(angles: readonly AngleReview[], markdown = false): string[] {
+function scoreLines(angles: readonly AngleReview[], markdown = false): string[] {
   const result = resultOf(angles)
   const width = widest(angles.map(({ angle }) => angle))
   return angles.map((angle, index) => {
@@ -118,6 +121,7 @@ export function allFindings(record: ReviewSession): string[] {
   ])
 }
 
+/** How many turns a review took and what they cost. */
 export function spentLine(record: ReviewSession): string {
   const turns = (record.angles ?? []).flatMap((angle) => angle.turns)
   const known = turns.every(({ tokens }) => tokens !== null)

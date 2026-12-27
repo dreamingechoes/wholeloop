@@ -38,16 +38,15 @@ export const RUN =
 
 export const SHOW = 'wl review show <slug|branch|pull request|id> [--json]'
 
-export const FINDING =
+const FINDING =
   'wl review finding <id> --level <serious|important|minor> --file <path> --line <n> --note "<finding>" [--because "<how this change causes it>"]'
 
-export const VERDICT =
-  'wl review verdict <id> <number> <confirmed|refuted|unsure> --note "<reason>"'
+const VERDICT = 'wl review verdict <id> <number> <confirmed|refuted|unsure> --note "<reason>"'
 
 const FINISH = 'wl review finish <id>'
 
 /** The change of a build: its commit, or the tree that passed the checks before there is one. */
-export function buildUnderReview(io: Io, slug: string): Prepared {
+function buildUnderReview(io: Io, slug: string): Prepared {
   const { root, store, run, work } = loadRun(io, slug, RUN)
   const base = reviewBase(run)
   const spec = readRunFile(store, run.id, 'spec.md')
@@ -109,6 +108,10 @@ function printReview(io: Io, record: ReviewSession, target: string, json: boolea
   return done ? EXIT.ok : EXIT.negative
 }
 
+/**
+ * `wl review run`. Only one can work on the same change. It does again only the parts without an
+ * answer.
+ */
 export async function runReview(args: string[], io: Io): Promise<number> {
   const { values, positionals } = parse(
     args,
@@ -186,6 +189,7 @@ export async function runReview(args: string[], io: Io): Promise<number> {
   }
 }
 
+/** `wl review show`. It reads the last review of that name, and starts none. */
 export function showReview(args: string[], io: Io): number {
   const { values, positionals } = parse(args, { json: { type: 'boolean' } }, SHOW, true)
   const [name] = positionals

@@ -33,6 +33,10 @@ export const DEFAULT_PLAN_ANGLES = PLAN_ANGLE_NAMES.join(',')
 /** A spec is short, so what two rounds do not settle is usually a question for the person. */
 export const DEFAULT_PLAN_ROUNDS = 2
 
+/**
+ * One of the questions that come with `wl`, or null. A file of the repository can have others,
+ * which are read elsewhere.
+ */
 export const planAngleNamed = (name: string): Angle | null =>
   Object.hasOwn(BUILT_IN, name)
     ? { name, about: ABOUT[name] ?? '', question: BUILT_IN[name] ?? '', source: 'built-in' }

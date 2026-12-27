@@ -13,7 +13,7 @@ import type { Queued } from './order.js'
 
 const KEY = 'queue-authors'
 export const WRITERS = 'writers'
-export const ANYONE = 'anyone'
+const ANYONE = 'anyone'
 
 export interface Asking {
   root: string
@@ -203,6 +203,8 @@ interface Accepted {
 }
 /** A task without a page has only its id. */
 const nameOf = ({ id, url }: Pick<Queued, 'id' | 'url'>) => url || id
+
+/** What identifies the text of a task, so that accepting it does not accept the next one. */
 export const textOf = ({ title, body }: Pick<Queued, 'title' | 'body'>) =>
   createHash('sha256')
     .update(JSON.stringify([title.trim(), body]))
@@ -214,6 +216,7 @@ const acceptedIn = ({ root, store }: Pick<Asking, 'root' | 'store'>) =>
 export const isAccepted = (place: Pick<Asking, 'root' | 'store'>, item: Queued): boolean =>
   acceptedIn(place)[nameOf(item)]?.text === textOf(item)
 
+/** Trust this text of this task from now on. The person read it first. */
 export function acceptText({ root, store }: Pick<Asking, 'root' | 'store'>, item: Queued): void {
   const { id, title } = item
   writeRepositoryState(store, STATE, root, {

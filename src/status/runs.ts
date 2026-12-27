@@ -29,7 +29,7 @@ import type { RunEvent } from '../state/events.js'
 import type { Phase, RunState } from '../state/run-state.js'
 import { type Attention, attentionNotes, attentionOf, GROUPS, type Group } from './attention.js'
 
-export type StatusPhase = Phase | 'missing' | 'done'
+type StatusPhase = Phase | 'missing' | 'done'
 
 export type StatusRun = Omit<RunState, 'phase'> & {
   phase: StatusPhase
@@ -51,6 +51,7 @@ function endedHere(run: RunState, runs: readonly RunState[]): boolean {
 const endedText = ({ kind, ended }: StatusRun) =>
   `ended with its ${kind === 'problem' ? 'decision to go ahead' : kind === 'initiative' ? 'approved PRD' : 'approved spec'}${ended?.note ? `: ${ended.note}` : ''}`
 
+/** Each run with what can only be known by looking at the others or at the disk. */
 export function statusRuns(
   runs: RunState[],
   exists: (path: string) => boolean,
@@ -180,6 +181,7 @@ function describeInitiative(run: StatusRun, runs: readonly RunState[]): string {
   return `${kind}${count}; next ${shown.join(', ')}${fromNote(run)}`
 }
 
+/** Where a run is, in one line. */
 export function describe(
   run: StatusRun,
   runs: readonly RunState[] = [],

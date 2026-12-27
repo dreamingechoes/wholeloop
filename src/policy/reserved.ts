@@ -23,16 +23,19 @@ export const reservedLevels = (root: string, store: string): Level[] => {
   const names = String(chosen(root, store, 'reserved-for') ?? SETTINGS['reserved-for'].default)
   return LEVELS.filter((level) => names.split(',').includes(level))
 }
+
+/** How many reserved checks a change can have, at most. */
 export const reservedLimit = (root: string, store: string) =>
   Number(chosen(root, store, 'reserved-limit') ?? SETTINGS['reserved-limit'].default)
 
+/** The difficulty of a run. One that says nothing is normal. */
 export const levelOfRun = (run: Pick<RunState, 'difficulty'>): Level =>
   run.difficulty?.level ?? 'normal'
 
 const byChoice = (root: string, store: string) =>
   Boolean(chosen(root, store, 'reserve-client') ?? chosen(root, store, 'reserve-model'))
 
-/** Whether some work here gets them from a model. */
+/** Whether some work of this repository gets reserved checks from a model. */
 export const reservesHere = (root: string, store: string, { reserved }: Pick<Policy, 'reserved'>) =>
   Boolean(reserved) || (byChoice(root, store) && reservedLevels(root, store).length > 0)
 

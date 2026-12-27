@@ -52,6 +52,7 @@ function unattended(events: readonly RunEvent[], step: 'plan' | 'build') {
   return spent && { client, model, ...spent, at: own.at(-1)?.at ?? first.at }
 }
 
+/** What a run gives to later forecasts. Empty while nothing of it ended. */
 export function samplesOf(events: readonly RunEvent[], repo: string): Sample[] {
   const samples: Sample[] = []
   const add = (sample: Omit<Sample, 'run' | 'repo'>) =>

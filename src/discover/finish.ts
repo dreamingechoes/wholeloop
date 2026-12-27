@@ -153,6 +153,10 @@ function gapsOf(
   return without
 }
 
+/**
+ * `wl discover finish`. A source that was not asked keeps the brief open, unless the person does
+ * without it and says why.
+ */
 export function finish(args: string[], io: Io): number {
   const { values, positionals } = parse(
     args,

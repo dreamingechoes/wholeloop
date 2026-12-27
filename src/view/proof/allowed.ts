@@ -11,6 +11,7 @@ const ENDS = {
   integrated: 'an integration branch',
 } as const
 
+/** The limits of a grant in words. It says what it allowed, and not what happened. */
 export function allowedText(policy: Policy): string {
   const { until, kinds, paths, forbid, attempts, maxDiff, review } = policy
   const later = (['merge', 'release', 'expose', 'learn'] as const).filter((point) => policy[point])

@@ -8,7 +8,7 @@ import { oneLine } from '../shared/text.js'
 import { webUrl } from '../shared/web-url.js'
 
 export type ProductError = Value<typeof productError>
-export type Fields = Readonly<Record<string, string>>
+type Fields = Readonly<Record<string, string>>
 
 const TEXT = 120
 /** An identifier goes into the commands that wl prints, so it holds nothing that a shell reads. */

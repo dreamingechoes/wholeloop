@@ -17,6 +17,11 @@ function openHead(root: string, env: NodeJS.ProcessEnv, pr: string): string | nu
   }
 }
 
+/**
+ * The address where this exact commit is deployed. It waits up to ten minutes for a deployment that
+ * runs, and refuses when the host cannot tie an address to the head, because another commit would
+ * prove nothing.
+ */
 export async function previewFor(
   io: Io,
   root: string,

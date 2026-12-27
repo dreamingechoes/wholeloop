@@ -12,6 +12,10 @@ type CaseEvent = Extract<RunEvent, { type: `decision.case-${string}` }>
 /** Something that was promised, or that has to be known, and that nobody read. */
 export const MISSING = 'missing'
 
+/**
+ * The cases with one event more. A point without any evidence that exists is dropped and counted,
+ * because a case cannot rest on what nobody recorded.
+ */
 export function withCase(cases: readonly OpposingCase[] = [], event: CaseEvent): OpposingCase[] {
   if (event.type === 'decision.case-started') {
     const { case: id, option, evidence, client, model, pid, process, at } = event

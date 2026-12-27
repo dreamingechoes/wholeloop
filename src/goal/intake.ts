@@ -23,7 +23,7 @@ export interface GoalStop {
   key: string
   text: string
 }
-export interface GoalWork {
+interface GoalWork {
   goal: string
   attempt: number
   title: string
@@ -32,6 +32,10 @@ export interface GoalWork {
 const attemptNumber = ({ root, store }: Place, goal: string) =>
   listRuns(store, { repo: root }).filter(({ goalOf }) => goalOf?.slug === goal).length + 1
 
+/**
+ * The goals that can have an attempt now, and the ones that stopped with their reason. A number
+ * that cannot be read starts nothing.
+ */
 export async function goalWork(
   place: Place,
   { goals = [], variables }: Pick<Policy, 'goals' | 'variables'>,

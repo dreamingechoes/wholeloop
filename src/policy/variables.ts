@@ -27,7 +27,7 @@ export function turnEnv(root: string | null, store: string): string[] {
 export const absent = (names: readonly string[], env: NodeJS.ProcessEnv) =>
   names.filter((name) => !name.includes('*') && env[name] === undefined)
 
-/** The same environment, which now says what the checks under this grant receive. */
+/** An environment that also says which variables the checks under this grant receive. */
 export const underGrant = (io: Io, { variables }: Granted): Io => ({
   ...io,
   env: withCheckNames(io.env, variables),
@@ -37,6 +37,7 @@ export const underGrant = (io: Io, { variables }: Granted): Io => ({
 export const outside = (env: NodeJS.ProcessEnv, names: readonly string[]) =>
   leftOut(env, pick(env, names))
 
+/** Which variables go to a turn and which stay out, by their names and never by their values. */
 export function variablesOf(
   { variables }: Granted,
   env: NodeJS.ProcessEnv,
@@ -61,6 +62,10 @@ export function variablesOf(
   }
 }
 
+/**
+ * Which variables go to a turn and which stay out, for the person, with how to add one that the
+ * checks need.
+ */
 export function variableLines({ all, received, signIn, credentials, missing }: Variables) {
   if (all)
     return [

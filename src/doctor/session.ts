@@ -2,6 +2,7 @@
 import { ADAPTERS } from '../../adapters/index.js'
 import { resolveSession } from '../agent/session.js'
 
+/** That session with the variables that gave it away, by their names only, or null. */
 export function sessionOf(env: NodeJS.ProcessEnv) {
   const resolved = resolveSession(env)
   return (

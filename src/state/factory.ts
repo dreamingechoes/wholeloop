@@ -14,8 +14,12 @@ import {
 } from './store.js'
 
 export type FactoryState = Value<typeof factoryState>
-export type FactoryWatch = Value<typeof factoryWatch>
+type FactoryWatch = Value<typeof factoryWatch>
 
+/**
+ * What the factory recorded of its last pass. Null when there is none or it cannot be read. The
+ * watch is there only when it belongs to that same pass.
+ */
 export function readFactory(store: string, root: string): FactoryState | null {
   const record = readRepositoryState(store, 'factory', root)
   if (!matches(factoryState, record)) return null
@@ -26,6 +30,10 @@ export function readFactory(store: string, root: string): FactoryState | null {
     : state
 }
 
+/**
+ * Keep the state of a pass. The watch has a record of its own, so it is left out and nobody
+ * overwrites it.
+ */
 export function saveFactory(store: string, root: string, { watch: _, ...record }: FactoryState) {
   writeRepositoryState(store, 'factory', root, record)
 }
@@ -38,14 +46,21 @@ export function saveWatch(store: string, root: string, record: FactoryWatch) {
   writeRepositoryState(store, 'watch', root, record)
 }
 
+/**
+ * Ask a pass that is running to end when its work does. It changes nothing when none is running,
+ * and does not wait.
+ */
 export function requestStop(store: string, root: string) {
   const previous = readFactory(store, root)
   if (previous?.phase === 'running') saveFactory(store, root, { ...previous, phase: 'stopping' })
 }
 
-export const watchGone = ({ pid, process }: FactoryWatch) =>
+const watchGone = ({ pid, process }: FactoryWatch) =>
   ['gone', 'reused'].includes(processState({ pid, process }))
 
+/**
+ * The state with one more thing: whether the process of its watch is gone, as after a power cut.
+ */
 export function factoryStanding(store: string, root: string) {
   const state = readFactory(store, root)
   return state?.watch && state.phase !== 'stopped' && watchGone(state.watch)

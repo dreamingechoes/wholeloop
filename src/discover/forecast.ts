@@ -8,6 +8,7 @@ import type { RunState } from '../state/run-state.js'
 const kindOf = (choices: readonly Choice[]) =>
   JSON.stringify(choices.map(({ client, model }) => `${client} ${model ?? ''}`).sort())
 
+/** What readers like these usually take, or how many are missing before it can say it. */
 export function researchOutlook(
   runs: readonly Pick<RunState, 'research'>[],
   choices: readonly Choice[],

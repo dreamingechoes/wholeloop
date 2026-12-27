@@ -58,6 +58,10 @@ function copyScripts(from: string, to: string) {
   }
 }
 
+/**
+ * Put the files of the work inside the checkout of a turn, and give the function that puts the link
+ * back. Call it always, also when the turn fails.
+ */
 export function projectWorkFiles(
   { root, work, run }: RunContext,
   plan: boolean,

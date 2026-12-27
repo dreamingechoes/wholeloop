@@ -291,7 +291,7 @@ export async function recoverRun(slug: string, io: Io, grant: Policy): Promise<S
   }
 }
 
-/** The same, for a caller that already holds the run. */
+/** Settle a run whose controller is gone, for a caller that already holds the run. */
 export async function settleRun(slug: string, io: Io, grant: Policy): Promise<Stop | null> {
   const context = loadRun(io, slug, USAGE)
   const { root, store, run } = context

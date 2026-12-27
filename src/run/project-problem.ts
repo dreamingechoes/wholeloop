@@ -16,6 +16,10 @@ type Stop = Value<typeof headlessStop>
 /** Its own check of the base says otherwise by then, so the difference is in the task. */
 const BASE_TRIES = 3
 
+/**
+ * What a client said, when it is about the client and not about the task: no sign-in, no quota or
+ * no network. Undefined when it could be the task.
+ */
 export function clientProblem(
   { id, headless }: Pick<ClientAdapter, 'id' | 'headless'>,
   error: string,
@@ -33,6 +37,7 @@ export const environmentProblem = (
   ...(environment ? { environment: environment.location } : {}),
 })
 
+/** The base fails its own checks, which every other task would meet too. */
 export const baseProblem = (message: string): ProjectProblem | undefined =>
   message.startsWith(BASE_FAILS) ? { kind: 'base' } : undefined
 

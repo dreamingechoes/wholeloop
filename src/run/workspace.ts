@@ -9,6 +9,10 @@ import { defaultBranch, git } from '../shared/git.js'
 import { appendEvent } from '../state/store.js'
 import { checkoutPath, worktreePath } from '../workspace/paths.js'
 
+/**
+ * The folder where a queued plan reads the code. It has no branch, and the one that exists is used
+ * again.
+ */
 export function openPlanWorktree(context: RunContext): string {
   const { root, store, run } = context
   const path = run.planningWorktree ?? worktreePath(root, run.slug, `${run.slug}-plan`)
@@ -25,6 +29,7 @@ export function openPlanWorktree(context: RunContext): string {
   return directory
 }
 
+/** Remove it before the build. Refuses when somebody left changes there. */
 export function removePlanWorktree({ root, run }: RunContext) {
   const path = run.planningWorktree && checkoutPath(root, run.planningWorktree)
   if (!path || !existsSync(path)) return

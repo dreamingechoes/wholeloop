@@ -11,7 +11,7 @@ export interface ProcessRecord {
 }
 
 /** `unknown` means that a process has this id and nothing shows whether it is the recorded one. */
-export type ProcessState = 'same' | 'gone' | 'reused' | 'unknown'
+type ProcessState = 'same' | 'gone' | 'reused' | 'unknown'
 
 const DATE = /^\w{3} \w{3} +\d{1,2} [\d:]{8} \d{4}$/
 const BOOT = '/proc/sys/kernel/random/boot_id'
@@ -40,11 +40,17 @@ export function processStart(pid: number): string | undefined {
 }
 
 let own: string | undefined
+
+/** This process as a record that another `wl` can compare later, also after a restart. */
 export const ownProcess = (): ProcessRecord => {
   own ??= processStart(process.pid)
   return { pid: process.pid, ...(own ? { process: own } : {}) }
 }
 
+/**
+ * Whether a recorded process is still there. `unknown` means that something has that number and
+ * nobody can tell what, so it is not enough to stop it nor to take its place.
+ */
 export function processState({ pid, process: recorded }: ProcessRecord): ProcessState {
   try {
     process.kill(pid, 0)

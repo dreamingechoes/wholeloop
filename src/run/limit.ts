@@ -14,10 +14,14 @@ function cost(turns: Turn[]) {
 }
 
 type Usage = ReturnType<typeof usageFor>
-export type Share = { tokens: number; seconds: number }
+type Share = { tokens: number; seconds: number }
 /** A policy whose run limits are only the part of the day that this run was given. */
 export type SharedPolicy = Policy & { granted?: Pick<Policy, 'tokens' | 'seconds'> }
 
+/**
+ * The policy with the part of its limits that one task can use. The limits of the person stay in
+ * `granted`, to tell which one was reached.
+ */
 export const withShare = (policy: Policy, share: Share): SharedPolicy => ({
   ...policy,
   tokens: { ...policy.tokens, run: Math.min(policy.tokens.run, share.tokens) },
@@ -49,9 +53,11 @@ export function limitProblem(policy: SharedPolicy, usage: Usage, now: number) {
   }
 }
 
+/** When a run goes on by itself, and what to do without a watch. */
 export const resumeText = (slug: string, resumes: string) =>
   `It goes on from ${resumes} by itself under a factory watch. Without one, run wl run ${slug} from then.`
 
+/** The message for a limit that was reached, with what each step used. */
 export function limitDetails(
   run: RunState,
   usage: Usage,

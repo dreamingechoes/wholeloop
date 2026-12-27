@@ -33,7 +33,7 @@ const seenIn = (store: string, root: string) =>
   (readRepositoryState(store, 'learning', root) ?? {}) as Seen
 
 /** How many attempts in a row a policy already asked for, back from this change. */
-export function attemptsBefore(run: RunState, runs: readonly RunState[]): number {
+function attemptsBefore(run: RunState, runs: readonly RunState[]): number {
   let count = 0
   for (let now: RunState | undefined = run; now?.after?.decision === 'iterate'; ) {
     const before: string = now.after.run
@@ -147,6 +147,10 @@ async function follow({ root, store, io, notes }: Place, grant: Policy, slug: st
   }
 }
 
+/**
+ * Decide about each release whose day has come. A doubt goes to the person once, and the numbers
+ * are looked at again later.
+ */
 export async function learnPass(place: Place, grant: Policy, now: number) {
   const { root, store, notes } = place
   const found = { said: [] as string[], notices: [] as Notice[] }

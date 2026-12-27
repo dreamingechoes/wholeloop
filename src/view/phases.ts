@@ -10,7 +10,7 @@ import type { Group } from '../status/attention.js'
 import type { ViewPhase } from './report.js'
 
 type Phase = Omit<ViewPhase, 'name'>
-export const PHASES = ['Discover', 'Define', 'Build', 'Release', 'Learn'] as const
+const PHASES = ['Discover', 'Define', 'Build', 'Release', 'Learn'] as const
 
 const phase = (state: Phase['state'], text = ''): Phase => ({ state, text })
 const done = (text: string) => phase('done', text)
@@ -19,7 +19,7 @@ const NOT_YET = phase('not yet')
 const amount = (value: number, one: string, many = `${one}s`) =>
   `${value} ${value === 1 ? one : many}`
 
-export interface PhaseInput {
+interface PhaseInput {
   run: RunState
   /** All the work of the same project. */
   runs: readonly RunState[]
@@ -141,6 +141,7 @@ function learn({ run, decisionDue, hasSuccess }: PhaseInput, released: boolean):
 
 const ENDS = { dropped: 'Dropped here', closed: 'Closed without a merge' } as const
 
+/** The five phases in their order, each with its state. At most one is where the work is now. */
 export function phasesOf(input: PhaseInput): ViewPhase[] {
   const { run, group } = input
   const early = run.kind === 'question' || run.kind === 'problem'

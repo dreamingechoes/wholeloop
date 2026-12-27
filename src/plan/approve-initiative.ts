@@ -22,6 +22,10 @@ import { recordScopes } from './scope-runs.js'
 import { bodyHash, parseSpec, type Spec, withFrontMatter } from './spec.js'
 import { approvalProblemMessage, initiativeApprovalProblems } from './validation.js'
 
+/**
+ * Approve an initiative or a new version of it. The order and the parts of its slices are recorded
+ * then, so an edit of the file changes nothing until it is approved again.
+ */
 export function approveInitiative(
   store: string,
   root: string,

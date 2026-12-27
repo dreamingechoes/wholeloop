@@ -1,6 +1,10 @@
 // Later release steps replace their own section so edits to other recorded sections survive.
 import { readRunFile, writeRunFile } from '../state/store.js'
 
+/**
+ * Write one section of the release notes, or change it when it is there. Without lines it does
+ * nothing.
+ */
 export function writeReleaseSection(
   store: string,
   run: string,

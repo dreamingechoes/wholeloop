@@ -15,6 +15,9 @@ import { difficultyProblem } from './difficulty.js'
 import { typeProblem } from './naming.js'
 import { LAUNCH, MEASUREMENT, ROLLOUT, readPrdFields } from './prd-fields.js'
 
+/**
+ * What no spec can be approved without. A team can add to its template, and cannot take these away.
+ */
 export const REQUIRED_SECTIONS = ['Goal', 'Acceptance criteria', 'Checks'] as const
 export const SECTIONS = [
   'Goal',
@@ -64,6 +67,11 @@ export const specTemplate = () => `# <A short title>
 // that a masked text and its original can be read side by side.
 const BLOCK_COMMENTS =
   /(^[ \t]*(`{3,}|~{3,})[\s\S]*?(?:^[ \t]*\2|(?![\s\S])))|^[ \t]*(?:<!--(?:(?!-->)[\s\S])*-->[ \t]*)+$/gm
+
+/**
+ * The text without its HTML comments, and with the same number of lines so that a finding names the
+ * right one. What is in a code block stays.
+ */
 export const withoutComments = (text: string) =>
   text.replace(BLOCK_COMMENTS, (match, fence) => fence ?? match.replace(/[^\n]/g, ''))
 
@@ -88,6 +96,7 @@ export function sectionsOf(body: string, source = body): Map<string, string> {
   return sections
 }
 
+/** Read a spec. It never fails: what is missing is empty, and `approvalProblems` says it. */
 export function parseSpec(text: string): Spec {
   const frontMatter: Record<string, string> = {}
   let body = text
@@ -109,16 +118,25 @@ const withoutCode = (text: string) =>
   text.replace(/(`+)[^`]*?\1/g, (span) => span.replace(/[^\n]/g, ' '))
 const PLACEHOLDER = /<[^>\n]+>/
 const isPlaceholder = (text: string) => PLACEHOLDER.test(withoutCode(text))
+
+/**
+ * The first line with a `<placeholder>` that nobody filled in. What is in backticks is meant as it
+ * is.
+ */
 export function placeholderLine(text: string): string | undefined {
   const index = withoutCode(text)
     .split('\n')
     .findIndex((line) => PLACEHOLDER.test(line))
   return text.split('\n')[index]
 }
+
+/** How that line is told, with the way out for somebody who meant it. */
 export const placeholderProblem = (name: string, line: string) =>
   `${name} still contains a <placeholder>: ${JSON.stringify(line.trim())}. Text meant literally goes in backticks.`
 const MAX_CRITERIA = 7
 export const STILL_OPEN = 'Open questions must be resolved and emptied before approval.'
+
+/** Whether a section says nothing, also when it has `None` or `N/A`. */
 export const isEmpty = (text: string | undefined) =>
   !text?.trim() || /^(none|n\/a|-)\.?$/i.test(text.trim())
 
@@ -238,6 +256,7 @@ export function approvalProblems(spec: Spec, hasChecks = true): string[] {
   return problems
 }
 
+/** What identifies the text of a plan without its front matter, which `wl` changes by itself. */
 export function bodyHash(spec: Spec): string {
   return createHash('sha256').update(spec.body).digest('hex')
 }

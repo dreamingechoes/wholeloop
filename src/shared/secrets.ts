@@ -4,6 +4,11 @@ const SECRET = /TOKEN|SECRET|PASSW(?:OR)?D|CREDENTIAL|API_?KEY|PRIVATE_?KEY|ACCE
 // Shorter values are more likely to be ordinary words than credentials.
 const LEAST = 8
 
+/**
+ * A text without the secrets that the environment has, for anything that leaves this computer. It
+ * only knows the values of variables with the name of a secret, and tokens in an address or a
+ * header.
+ */
 export function withoutSecrets(text: string, env: NodeJS.ProcessEnv): string {
   let clean = text
   for (const [name, value] of Object.entries(env))

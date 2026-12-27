@@ -23,6 +23,10 @@ interface Options {
   json?: boolean
 }
 
+/**
+ * `wl learn <slug> --errors`. An error leaves the list only after a person saw it and gave a
+ * reason.
+ */
 export async function errorsCommandRun(
   slug: string | undefined,
   { error, known, note: why, json }: Options,

@@ -157,6 +157,10 @@ function plannedReserved(
   }
 }
 
+/**
+ * What the person has to know, with what only the project can tell: the metrics that nothing reads,
+ * the model that each difficulty gets and the reserved checks.
+ */
 export function approvalFor(
   { root, store, run }: PlanContext,
   text: string,
@@ -214,9 +218,14 @@ export function writingMedian(runs: readonly RunState[]): { median: number; plan
   return { median: Math.round(median), plans: spends.length }
 }
 
+/** What a document of this kind usually costs here, for whoever is about to write one. */
 export const writingLine = (found: { median: number; plans: number }, file = 'spec') =>
   `Writing a ${file} here has cost a median of ${count(found.median)} over the last ${found.plans} plans.`
 
+/**
+ * `wl plan check`: what is wrong with a plan and what approving it means. Showing it is what allows
+ * its approval, and it records that this text was shown.
+ */
 export function planCheck(args: string[], io: Io): number {
   const { values, positionals } = parse(args, { json: { type: 'boolean' } }, CHECK_USAGE, true)
   const slug = positionals[0]

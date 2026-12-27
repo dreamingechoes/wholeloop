@@ -19,7 +19,7 @@ import { type VerifyOptions, verifyCriteria } from './criteria.js'
 import { againLine } from './exact.js'
 import { treeSnapshot } from './tree.js'
 
-export interface Rounds {
+interface Rounds {
   report: CheckReport
   verified: CriterionResult[]
   /** The files that the last round started with. */
@@ -34,6 +34,10 @@ export interface Rounds {
   moving: string[]
 }
 
+/**
+ * Run the checks and the criteria, and once more when a file changed meanwhile. What still moves
+ * the second time comes back in `moving`, and then the attempt proves nothing.
+ */
 export async function runRounds(
   work: string,
   spec: string,

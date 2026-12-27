@@ -40,6 +40,7 @@ import {
   writingCost,
 } from './start-shared.js'
 
+/** Start the plan of an initiative. It has no branch, because each of its slices has its own. */
 export function startInitiative(
   values: {
     issue?: string

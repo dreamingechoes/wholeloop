@@ -8,7 +8,7 @@ import { count } from '../shared/count.js'
 import type { RunEvent } from '../state/events.js'
 import type { RunState } from '../state/run-state.js'
 
-export type DifficultyRow = Value<typeof difficultyRow>
+type DifficultyRow = Value<typeof difficultyRow>
 
 /** Fewer builds than this say more about the tasks than about the model. */
 export const ENOUGH = 5
@@ -54,6 +54,7 @@ export interface Recorded {
   events: readonly RunEvent[]
 }
 
+/** One row for each level with each model, in the order of the levels. */
 export function difficultyRows(recorded: readonly Recorded[]): DifficultyRow[] {
   const rows: DifficultyRow[] = []
   for (const { run, events } of recorded)
@@ -90,6 +91,7 @@ const uncounted = (builds: number) =>
       ]
     : []
 
+/** The rows as a table, with the builds that a person led, which have no row. */
 export function difficultyLines(
   rows: readonly DifficultyRow[],
   inSessions: number,
@@ -126,7 +128,7 @@ export function difficultyLines(
   ]
 }
 
-export interface LevelProposal extends Choice {
+interface LevelProposal extends Choice {
   level: Level
   builds: number
   movedUp: number
@@ -158,6 +160,10 @@ export function levelProposals(
   })
 }
 
+/**
+ * The levels whose builds had to move up, with a change of model only when there are enough of
+ * them.
+ */
 export const proposalLines = (proposals: readonly LevelProposal[]) =>
   proposals.flatMap(({ level, builds, movedUp, suggestion, ...choice }) => [
     `- ${movedUp} of ${plural(builds, `${level} build`)} moved up from ${choiceName(choice)}${suggestion ? '' : `, too few to propose a change before ${ENOUGH}`}.`,

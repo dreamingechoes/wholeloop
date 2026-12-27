@@ -53,6 +53,10 @@ export function parseCriterion(line: string): Criterion | null {
   )
 }
 
+/**
+ * Read a line of `Success`, which can also be proved by a metric. The ones of a build cannot,
+ * because there is nothing to measure yet.
+ */
 export const parseSuccessCriterion = (line: string) => parseLine(line, true)
 
 function parseLine(line: string, metrics: boolean): SuccessCriterion | null {
@@ -133,5 +137,6 @@ function parseChecks(line: string, metrics: boolean): SuccessCriterion | null {
   return checks.length ? { text, checks } : null
 }
 
+/** Whether somebody has to look at it, alone or besides a test. */
 export const checkedByPerson = (criterion: Criterion) =>
   criterion.checks.some((check) => check.kind === 'person')

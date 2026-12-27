@@ -13,7 +13,7 @@ import { workingTree } from './tree.js'
 export type HookName = 'pre-commit' | 'commit-msg'
 
 /** What to tell the agent when a hook stops the commit. */
-export interface HookSteps {
+interface HookSteps {
   /** The command that checks the changed tree again, or retries the commit after a fix. */
   retry: string
   /** The next step when commit-msg rejects the message. */

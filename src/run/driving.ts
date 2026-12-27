@@ -106,13 +106,19 @@ export function lookup({ io, slug }: Pick<Drive, 'io' | 'slug'>): RunContext {
   return now
 }
 
+/** Add an event to the run that is being led. */
 export const record = (
   { store, run, root }: Pick<Drive, 'store' | 'run' | 'root'>,
   event: NewEvent,
 ) => appendEvent(store, run.id, root, event)
 
+/**
+ * The events of the run that is being led, as they are on disk now. A turn writes in them from its
+ * own process, so ask again after each one.
+ */
 export const recorded = ({ store, run }: Pick<Drive, 'store' | 'run'>) => readRun(store, run.id)
 
+/** The clock of this run, which a trial can move. */
 export const clockOf = ({ io }: Pick<Drive, 'io'>) => io.clock ?? systemClock
 
 /** What the person is asked to approve, as wl plan check shows it. */
@@ -127,6 +133,7 @@ function shownSpec(
   return { approve: approvalFor(context, text, file, env) }
 }
 
+/** What the run did until now and why it stops here, for the person and for the factory. */
 export function report(
   { io, choices: { client, model, steps } }: Pick<Drive, 'io' | 'choices'>,
   context: RunContext,

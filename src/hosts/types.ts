@@ -40,7 +40,7 @@ export interface ChangeSummary {
   body?: string
 }
 
-export interface ChangeDraft {
+interface ChangeDraft {
   branch: string
   base: string
   title: string
@@ -149,6 +149,7 @@ export interface CodeHost {
   plan: PlanHost
 }
 
+/** One word for all the checks. One that failed weighs more than those that still run. */
 export const ciOf = (checks: readonly HostCheck[]): PrObservation['ci'] => {
   const has = (...buckets: string[]) => checks.some(({ bucket }) => buckets.includes(bucket))
   return has('fail', 'cancel')
@@ -166,12 +167,14 @@ export function countingChecks<T extends Pick<HostCheck, 'required'>>(checks: re
   return required.length ? required : [...checks]
 }
 
-/** The state of the checks that count. */
+/** The state of the checks of a pull request, without the ones that nobody has to wait for. */
 export const countedCi = (checks: readonly HostCheck[]) => ciOf(countingChecks(checks))
 
+/** Whether a value of a host is a whole commit id, before it reaches a Git command. */
 export const commitId = (value: unknown): value is string =>
   typeof value === 'string' && /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i.test(value)
 
+/** The repository of a pull request of GitHub, or null for any other address. */
 export function pullRequestRepo(pr: string): { repo: string; hostname: string } | null {
   try {
     const url = new URL(pr)

@@ -58,6 +58,7 @@ function rulesFor({ checkout, io }: Report) {
   return { rules, conflicts, unread, policyRestrictions, place: whereFrom(io) }
 }
 
+/** The answer for a script. */
 export function reportJson(report: Report) {
   const { io, findings, selected, checkout, modules, sources, proposals, catalog } = report
   const { invalidEvents, leftovers, session, targeted, codeHost } = report
@@ -103,6 +104,7 @@ export function reportJson(report: Report) {
   })
 }
 
+/** The answer that fits in a screen. */
 export function reportShort(report: Report) {
   const {
     io,
@@ -142,6 +144,7 @@ export function reportShort(report: Report) {
   )
 }
 
+/** Every finding, also the ones that are right. */
 export function reportFull(report: Report) {
   const { io, findings, selected, checkout, all, proposals, catalog } = report
   const { leftovers, session, targeted, codeHost } = report

@@ -29,6 +29,10 @@ export interface Step {
   events: RunEvent[]
 }
 
+/**
+ * The steps of a run in order. What happens after an approval, such as a revision, is a step of its
+ * own.
+ */
 export function runSteps(events: readonly RunEvent[]): Step[] {
   const steps: Step[] = []
   const kinds = kindsOf(events)
@@ -262,6 +266,7 @@ export interface Subagents {
   tokens: TokenUsage
 }
 
+/** A count that starts, new each time because others add to it. */
 export const noTokens = (): TokenUsage => ({ output: 0, input: 0, cacheWrite: 0, cacheRead: 0 })
 
 /** What the entries in a window cost; a response split over several entries counts once. */
@@ -277,6 +282,10 @@ export function turnSpan(entries: readonly SessionEntry[], first: number, last: 
   }
 }
 
+/**
+ * What one step used of a session, without what belongs to others. The parts of one response count
+ * once.
+ */
 export function measure(
   entries: readonly SessionEntry[],
   window: Window,
@@ -381,6 +390,7 @@ function workingTime(
   return total + part()
 }
 
+/** Add to a count that already exists. */
 export function addTokens(total: TokenUsage, more: TokenUsage): void {
   total.output += more.output
   total.input += more.input

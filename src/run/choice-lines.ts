@@ -11,6 +11,10 @@ import {
 } from './choice.js'
 import type { AnglePlan } from './clients.js'
 
+/**
+ * The client and the model of each step, with one line for each level when the build has different
+ * ones.
+ */
 export const stepSources = (resolved: AllResolved): Value<typeof stepSource>[] =>
   MODEL_STEPS.flatMap((step) => {
     const { levels } = resolved
@@ -22,9 +26,11 @@ export const stepSources = (resolved: AllResolved): Value<typeof stepSource>[] =
     }))
   })
 
+/** The step, with its level when it is only for some tasks. */
 export const stepSourceName = ({ step, level }: Value<typeof stepSource>) =>
   `${step}${level ? `, ${level} tasks` : ''}`
 
+/** The choice and the setting that it comes from, so that the person knows what to change. */
 export const stepSourceLine = (source: Value<typeof stepSource>) =>
   `${choiceName(source)} (${[...new Set([source.clientFrom, source.modelFrom].filter(Boolean))].join('; ')})`
 
@@ -39,6 +45,10 @@ export function reviewSourceOf(
     : null
 }
 
+/**
+ * What the review would use and who chose it, and whether the model that builds would review its
+ * own work.
+ */
 export const reviewSourceLine = (source: Value<typeof reviewSource>) =>
   `${stepSourceLine({ step: 'build', ...source })}${source.sameAsBuild ? ', the same model that builds' : ''}`
 
@@ -48,6 +58,10 @@ export const angleSources = ({ angles, refuter }: AnglePlan) => ({
   refuter: { ...refuter },
 })
 
+/**
+ * What each angle of a review would use and who chose it, in one line when all of them use the
+ * same.
+ */
 export function angleSourceLines({ angles, refuter }: ReturnType<typeof angleSources>): string[] {
   const line = (source: Value<typeof checkSource>) => stepSourceLine({ step: 'build', ...source })
   if (new Set([...angles, refuter].map(line)).size === 1)
@@ -66,5 +80,6 @@ export const checkSourceOf = (
   on: boolean,
 ): Value<typeof checkSource> | null => (on ? { ...review } : null)
 
+/** What the checker of a brief would use and who chose it. */
 export const checkSourceLine = (source: Value<typeof checkSource>) =>
   stepSourceLine({ step: 'plan', ...source })

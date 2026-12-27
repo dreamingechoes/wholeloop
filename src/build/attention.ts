@@ -134,6 +134,7 @@ export function packageDependenciesDiffer(before: string | null, after: string |
   return fields(before) !== fields(after)
 }
 
+/** The parts of a build that deserve a closer look, for a terminal. Nothing when there are none. */
 export function formatAttention(items: readonly Attention[]): string[] {
   if (!items.length) return []
   return ['Worth a look:', ...items.map((item) => `  ${item.path}: ${item.reason}`)]

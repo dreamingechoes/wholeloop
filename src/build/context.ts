@@ -21,6 +21,10 @@ export interface RunContext {
   work: string
 }
 
+/**
+ * The run with this name, with the folder where its work is. Refuses the kinds of work that a
+ * command did not say it can handle, so a new kind never reaches it by surprise.
+ */
 export function loadRun(
   io: Io,
   slug: string | undefined,
@@ -86,7 +90,7 @@ function doorOf(usage: string, slug: string): string {
   return 'check the name with wl status, which shows the work there is.'
 }
 
-export function requireBuiltHere({ slug, outside, merge }: RunState): void {
+function requireBuiltHere({ slug, outside, merge }: RunState): void {
   if (outside)
     throw new CliError(
       `${slug} follows a change that wl did not build, so it has no plan and no build.`,
@@ -97,6 +101,7 @@ export function requireBuiltHere({ slug, outside, merge }: RunState): void {
     )
 }
 
+/** Refuses work that was dropped. */
 export function requireActiveRun(run: RunState): void {
   if (run.phase === 'dropped')
     throw new CliError(`${run.slug} was dropped.`, EXIT.refused, 'wl next shows what to do next.')

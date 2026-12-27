@@ -19,8 +19,8 @@ import { appendEvent, readRun } from '../state/store.js'
 import { filesAt, type ProductError, parseErrors } from './parse.js'
 import { reached } from './reach.js'
 
-export type ErrorReading = Value<typeof errorReading>
-export type KnownError = Value<typeof knownError>
+type ErrorReading = Value<typeof errorReading>
+type KnownError = Value<typeof knownError>
 export type ErrorReport = Value<typeof errorReport>
 export interface ErrorView {
   report: ErrorReport
@@ -53,6 +53,7 @@ export function errorBinding({ root, store }: MetricScope): Binding | undefined 
   }
 }
 
+/** Each time that the tracker was asked, in order. */
 export const errorReadings = (history: readonly RunEvent[]) =>
   history.filter((event) => event.type === 'errors.read')
 

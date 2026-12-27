@@ -5,7 +5,7 @@ import { readableEvidence } from '../release/review.js'
 import { failureSummary } from '../shared/evidence.js'
 import type { RunState } from '../state/run-state.js'
 
-export type Pattern =
+type Pattern =
   | 'first-attempt'
   | 'first-attempt-criteria'
   | 'own-check'
@@ -45,7 +45,7 @@ export const LOOKED_FOR: Record<Pattern, string> = {
  * A build's notes as lessons repeat them. Retired notes still count the build that fixed its own
  * check, which happened; only their text stops being offered as guidance (#259).
  */
-export const liveNotes = (run: RunState) => (run.notesRetired === undefined ? run.notes : [])
+const liveNotes = (run: RunState) => (run.notesRetired === undefined ? run.notes : [])
 
 /** A pattern is a lesson only when it recurs in at least this many builds. */
 export const RECUR = 2
@@ -208,7 +208,7 @@ function whatFailed(evidence: string[]): string | null {
 }
 
 /** The lessons as lines: each finding, its details and its suggestion. */
-export function lessonLines(lessons: readonly Lesson[]): string[] {
+function lessonLines(lessons: readonly Lesson[]): string[] {
   return lessons.flatMap((lesson) => [
     `- ${lesson.finding} (${lesson.runs.join(', ')}) [${lesson.id}]`,
     ...(lesson.details ?? []).map((detail) => `  ${detail}`),

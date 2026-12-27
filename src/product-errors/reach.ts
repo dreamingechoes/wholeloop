@@ -25,6 +25,10 @@ export function firstExposure(history: readonly RunEvent[]): string | null {
   return (prepared ?? before.at(-1))?.at ?? step.at
 }
 
+/**
+ * Since when a change is with people, its last commit and the files of its merges. The moment is
+ * null while nobody has it.
+ */
 export function reached(scope: MetricScope) {
   const { root, store, run } = scope
   const { rollout, inherited } = releasePlan(scope)

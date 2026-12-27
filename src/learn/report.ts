@@ -42,6 +42,7 @@ export interface Learned {
   board: ReturnType<typeof boardStandingOf>
 }
 
+/** The answer for a script. */
 export function learnedJson(learned: Learned) {
   const { io, context, values, decision, evidence, heard, replaces, pendingChecks } = learned
   const { errors, followUp, follow, board } = learned
@@ -126,6 +127,7 @@ function decidedLines(
   ]
 }
 
+/** The answer for a person, with what they can decide next. */
 export function learnedText(learned: Learned) {
   const { io, context, decision, evidence, pendingChecks, errors, followUp, board } = learned
   const { root, store, run } = context

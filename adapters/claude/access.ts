@@ -5,6 +5,10 @@ import { appended, container } from '../settings-edit.js'
 
 const KEY = 'additionalDirectories'
 
+/**
+ * How this client is let into a folder: how to tell that it can, the one insertion that allows it
+ * and the lines to add by hand.
+ */
 export const access = (settings: FolderAccess['files']): FolderAccess => ({
   files: settings,
   lines: (folder) => [`{ "permissions": { "${KEY}": [${JSON.stringify(folder)}] } }`],

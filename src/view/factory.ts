@@ -26,6 +26,10 @@ function limitsOf(policy: Policy, store: string, env: NodeJS.ProcessEnv, now: nu
   ]
 }
 
+/**
+ * The factory of one project, or null when it never had one. What cannot be read is said in it, and
+ * does not take the page away.
+ */
 export function factoryOf(
   { root, store }: { root: string; store: string },
   project: string,

@@ -14,7 +14,7 @@ import { findOnPath } from '../shared/path-command.js'
 const LIMIT_MS = 30_000
 
 /** A binding names a tool as server.tool. */
-export function namedTool(source: string): NamedTool {
+function namedTool(source: string): NamedTool {
   const [server = '', tool = ''] = source.split('.')
   return { server, tool }
 }
@@ -35,6 +35,10 @@ function reason(
   }[state]
 }
 
+/**
+ * Whether a turn can use this tool and no other, asked to its client now. A problem comes as text,
+ * because a research goes on without that source.
+ */
 export async function reachTool(
   adapter: ClientAdapter,
   source: string,

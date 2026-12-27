@@ -10,6 +10,8 @@ import type { Commands, Found } from './commands.js'
 
 export const WORK = ['each', 'spec', 'alone'] as const
 export type Work = (typeof WORK)[number]
+
+/** Whether an answer is one of the ways to work. */
 export const isWork = (value: string | undefined): value is Work =>
   WORK.some((known) => known === value)
 
@@ -19,7 +21,7 @@ export const AUTHORS = 'authors'
 const AUTHORS_HELP =
   'whose tasks wl starts with nobody there: names of accounts separated by commas, or anyone'
 
-export interface Open {
+interface Open {
   /** Nobody chose here when wl waits for the person, and no policy is in force. */
   work: boolean
   /** Clients on the PATH, the proposed one first. Empty when somebody chose one here. */

@@ -11,6 +11,10 @@ import type { ProjectProblem } from './project-problem.js'
 
 export type Stop = Value<typeof headlessStop>
 
+/**
+ * A stop with its cause and what to do. `reason` decides whether the factory tries again by itself,
+ * so do not choose it by its words.
+ */
 export function stop(
   reason: Stop['reason'],
   message: string,
@@ -37,16 +41,23 @@ export function spentStop(
   return { ...stop('limit', message, next), ...(resumes ? { resumes } : {}) }
 }
 
+/** The problem of the project as a field, or nothing. */
 export const projectOf = (project: ProjectProblem | undefined) => (project ? { project } : {})
 
+/** Which checks could not run, and why. */
 export const unableText = (checks: NonNullable<RunState['unable']>) =>
   checks.map(({ name, reason }) => `${name}, because ${reason}`).join('; ')
 
+/**
+ * A stop because the code host refused, marked as a problem of the project when any other task
+ * would meet it too.
+ */
 export const hostStop = ({ message, next }: CliError): Stop => ({
   ...stop('refused', message, next, 'pull request'),
   ...projectOf(hostProblem(message)),
 })
 
+/** A stop that waits for words. Without `next`, it asks for an answer. */
 export function needsPerson(slug: string, step: HeadlessStep, message: string, next?: string) {
   return stop('person', message, next ?? `wl run ${slug} --reply "<answer>"`, step)
 }

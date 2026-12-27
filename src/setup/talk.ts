@@ -2,11 +2,11 @@
 // they write, is the same as when a client gives them to wl setup --apply.
 import type { SetupQuestion } from '../contracts/setup.js'
 
-export type Say = (text: string) => void
+type Say = (text: string) => void
 /** Null is the end of the input, and then nothing is written. */
 export type Read = (question: string) => Promise<string | null>
 /** Each answer as wl setup --apply takes it. */
-export type Answers = string[]
+type Answers = string[]
 
 type Option = SetupQuestion['options'][number]
 /** Both kinds of question are asked in the same way, and the ones about the project take any text. */

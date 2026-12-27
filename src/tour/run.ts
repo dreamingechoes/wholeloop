@@ -19,12 +19,16 @@ const { SLUG } = project
 /** Something in wl changed and the tour does not know it. Nobody else can meet this. */
 export class TourBroken extends Error {}
 
-export interface Tour extends Invented {
+interface Tour extends Invented {
   /** Runs one wl command in the invented project, and expects this exit code. */
   wl(args: string[], code?: number): Promise<string>
   run(): RunState
 }
 
+/**
+ * A tour that is ready for its first step. A command that ends in another way than expected breaks
+ * it.
+ */
 export function openTour(folder: string, io: Io, dispatch: Wl): Tour {
   const own = inventProject(folder, io.env, project.FILES)
   const { root, env } = own

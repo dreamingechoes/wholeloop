@@ -42,6 +42,10 @@ async function settle({ root, store, run }: RunContext, io: Io) {
   }
 }
 
+/**
+ * The case against an option. A reader that fails gives an empty one with its problem, and the
+ * decision goes on.
+ */
 export async function askAgainst(
   context: RunContext,
   option: Option,
@@ -122,14 +126,14 @@ export function showCase(slug: string, own: OpposingCase, json: boolean, io: Io)
   return found ? EXIT.ok : EXIT.negative
 }
 
-export interface Said {
+interface Said {
   point?: string
   evidence?: string
   settles?: string
   json?: boolean
 }
 
-export const SAID_USAGE =
+const SAID_USAGE =
   '(--point "<one sentence>" --evidence <number>[,<number>] | --settles "<one sentence>")'
 export const SAID_OPTIONS = {
   point: { type: 'string' },
@@ -137,6 +141,7 @@ export const SAID_OPTIONS = {
   settles: { type: 'string' },
 } as const
 
+/** Whether a command records a part of a case, and not the decision of the person. */
 export const saysCase = ({ point, evidence, settles }: Said) =>
   point !== undefined || evidence !== undefined || settles !== undefined
 

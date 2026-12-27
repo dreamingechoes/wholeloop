@@ -23,11 +23,16 @@ function originPattern(site: string): RegExp {
   return new RegExp(`(^|[\\s"\\x27=(])${escaped}(?=$|[/?#\\s"\\x27);|&$])`, 'g')
 }
 
+/**
+ * The command with the address of the preview in place of the site, or null when it never names the
+ * site: it would then prove nothing about the preview.
+ */
 export function previewCommand(command: string, site: string, preview: string): string | null {
   const replaced = command.replace(originPattern(site), (_, before: string) => before + preview)
   return replaced === command ? null : replaced
 }
 
+/** Whether some check of the outcome calls the site, so that there is something to rehearse. */
 export function hasSuccessCommandAtSite(specText: string, site: string): boolean {
   return successLines(specText).some((line) =>
     parseSuccessCriterion(line)?.checks.some(
@@ -40,7 +45,7 @@ const successLines = (specText: string) =>
   criterionLines(parseSpec(specText).sections.get(SUCCESS) ?? '')
 
 /** A Success line that a rehearsal will not run on the preview, with why, check by check (#258). */
-export interface RehearsalGapLine {
+interface RehearsalGapLine {
   text: string
   reasons: string[]
 }
@@ -93,6 +98,10 @@ function otherOrigin(command: string, site: string): string {
 // A comparison before the person's inputs reuses the actual command evidence, in order.
 export type SuccessCommandResults = Map<number, Pick<CriterionResult, 'status' | 'evidence'>>
 
+/**
+ * Run each check of the outcome. A line with several ones is as good as its worst, and what only a
+ * person can see is never taken as passed.
+ */
 export async function checkSuccess(
   specText: string,
   options: {

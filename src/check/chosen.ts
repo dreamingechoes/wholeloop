@@ -37,6 +37,10 @@ export const researchBudget = (config: Config | null) => tokenSetting(config, 'r
 /** The plan budget this repository sets, or the default (#266). */
 export const planBudget = (config: Config | null) => tokenSetting(config, 'plan-budget')
 
+/**
+ * The output tokens that writing the PRD of an initiative may cost, from the settings or the
+ * default.
+ */
 export const prdBudget = (config: Config | null) => tokenSetting(config, 'prd-budget')
 
 export interface AppSettings {
@@ -85,6 +89,10 @@ export function rewrittenFiles(config: Config | null): string[] {
   return value === 'none' ? [] : value.split(',')
 }
 
+/**
+ * Whether a build proves that each new test fails without the change, and whether it stops when one
+ * does not.
+ */
 export function testSensitivity(config: Config | null): TestSensitivity {
   return settingValues(config).find((setting) => setting.key === 'test-sensitivity')
     ?.value as TestSensitivity
@@ -112,7 +120,7 @@ export function worktreesOn(config: Config | null): boolean {
   return settingValues(config).find((setting) => setting.key === 'worktrees')?.value === 'on'
 }
 
-export interface Setup {
+interface Setup {
   command: string
   /** declared in the config, or the files that say it. */
   source: 'declared' | string
@@ -152,12 +160,7 @@ export function attemptLimit(config: Config | null): number | null {
   return limit?.source === 'file' ? Number(limit.value) : null
 }
 
-/** The branch pattern a project sets in its config, if any (#29). */
-export function branchPattern(config: Config | null): string | null {
-  return typeof config?.branch === 'string' && config.branch ? config.branch : null
-}
-
-export interface ReviewLayers {
+interface ReviewLayers {
   shared: Config | null
   project: Config | null
   user: Config | null

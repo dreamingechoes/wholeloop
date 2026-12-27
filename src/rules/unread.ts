@@ -5,6 +5,9 @@ import { repositoryFile } from './files.js'
 import type { RepositoryRule } from './inventory.js'
 import { declarations } from './order.js'
 
+/**
+ * Sentences about commits or approvals that no setting takes in. They are shown and change nothing.
+ */
 export function unreadGuidance(root: string, rules: RepositoryRule[], approvals: string) {
   return rules
     .filter(({ kind }) => kind === 'guidance' || kind === 'contribution')
@@ -49,6 +52,7 @@ export function unreadGuidance(root: string, rules: RepositoryRule[], approvals:
     })
 }
 
+/** The sentences about commits or approvals that no setting takes in, as a person reads them. */
 export const unreadLines = (rules: ReturnType<typeof unreadGuidance>) =>
   rules.flatMap(({ file, text, possibleConflict }) => [
     `Unread rule in ${file}: ${text}`,

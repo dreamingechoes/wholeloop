@@ -13,6 +13,10 @@ import { storedPolicy } from './policy.js'
 /** The setup was the first to show something, and one record is enough: only the last one counts. */
 const STATE = 'setup'
 
+/**
+ * Remember that a session was given this to show now. In a terminal there is nothing to remember,
+ * because the person reads it there.
+ */
 export function noteShown(root: string, io: Io, summary: string): void {
   if (detectSession(io.env))
     writeRepositoryState(storeRoot(io.env), STATE, root, { at: new Date().toISOString(), summary })

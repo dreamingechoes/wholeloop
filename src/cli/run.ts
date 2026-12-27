@@ -20,6 +20,7 @@ import { COMMANDS, MOMENTS, RECORDING } from './commands.js'
 import { here } from './here.js'
 import { isRich, richIo } from './terminal.js'
 
+/** The help of `wl`, with the commands in the order in which they are used. */
 export function helpText(): string {
   const names = MOMENTS.flatMap(({ commands }) => commands)
   const width = Math.max(...names.map((name) => name.length))
@@ -43,6 +44,10 @@ export function helpText(): string {
   ].join('\n')
 }
 
+/**
+ * Run a command and return its exit code. It does not throw: every failure is told with what to do
+ * next.
+ */
 export async function run(given: string[], outside: Io): Promise<number> {
   let aimed: ReturnType<typeof aim>
   try {

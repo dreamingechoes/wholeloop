@@ -41,7 +41,7 @@ export interface PickedGuide extends StepGuide {
 const textFile = (step: GuideStep) => `guide-${step}.md`
 
 /** The model that is answering in this session, from the client's own records. */
-export function sessionReader(root: string, env: NodeJS.ProcessEnv): Reader {
+function sessionReader(root: string, env: NodeJS.ProcessEnv): Reader {
   const session = detectSession(env)
   if (!session) return {}
   const context = { home: env.HOME || homedir(), env, root, cwd: root }
@@ -52,7 +52,7 @@ export function sessionReader(root: string, env: NodeJS.ProcessEnv): Reader {
 }
 
 /** What the step was given since it began. A plan that opens again and a follow-up begin anew. */
-export function lastGuide(events: readonly RunEvent[], step: GuideStep): Given | undefined {
+function lastGuide(events: readonly RunEvent[], step: GuideStep): Given | undefined {
   const begins = step === 'plan' ? 'build.replanned' : 'build.reopened'
   const since = events.map(({ type }) => type as string).lastIndexOf(begins)
   return events
