@@ -1,11 +1,12 @@
 // Compute due dates from the recorded merge or the step that reached full exposure.
-import { readConfig, settingValues } from '../check/config.js'
+import { readConfig } from '../check/config.js'
+import { settingValues } from '../check/settings.js'
 import { checkpointDays } from '../plan/checkpoint-days.js'
 import { planFile } from '../plan/document.js'
 import { initiativeComplete, sliceRuns } from '../plan/initiative.js'
 import { readPrdFields } from '../plan/prd-fields.js'
 import { parseSpec } from '../plan/spec.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import { readRunFile } from '../state/store.js'
 import type { Checkpoints } from './impact.js'
 

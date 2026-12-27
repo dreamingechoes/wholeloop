@@ -32,7 +32,7 @@ import { type ActionSeen, seenLine } from '../seen/words.js'
 import { runCommand } from '../shared/process.js'
 import { oneLine } from '../shared/text.js'
 import { readIntake } from '../state/intake.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import { listRuns } from '../state/runs.js'
 import {
   appendEvent,

@@ -2,7 +2,7 @@
 // rest: first what users already see, then what merges, and last what is
 // released and what its numbers said (#647, #648).
 import type { Policy } from '../policy/policy.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import { listRuns } from '../state/runs.js'
 import { brokenPause, lookAtMerges, mergedLine } from './after-merge.js'
 import { learnPass } from './learn-pass.js'

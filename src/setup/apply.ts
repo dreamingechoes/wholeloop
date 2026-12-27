@@ -8,13 +8,11 @@ import {
   PROJECT_CONFIG,
   readProjectConfig,
   readSharedConfig,
-  type SettingKey,
-  settingValues,
   targetName,
   withCheck,
-  withSetting,
   writeTarget,
 } from '../check/config.js'
+import { type SettingKey, settingValues, withSetting } from '../check/settings.js'
 import type { SetupChoice, SetupQuestion, SetupReport } from '../contracts/setup.js'
 import { chosenAuthors, requireAuthors, WRITERS } from '../factory/authors.js'
 import type { ClientAdapter } from '../install/adapter.js'

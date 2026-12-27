@@ -9,7 +9,7 @@ import { parse } from '../shared/args.js'
 import type { Command } from '../shared/command.js'
 import { CliError, EXIT, usageError } from '../shared/errors.js'
 import { printJson } from '../shared/output.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import { listRuns } from '../state/runs.js'
 import { appendEvent } from '../state/store.js'
 

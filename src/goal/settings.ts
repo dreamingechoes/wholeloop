@@ -1,5 +1,6 @@
 // The settings of the goals of a repository. What was agreed with the person is in the goal itself.
-import { readConfig, settingValues } from '../check/config.js'
+import { readConfig } from '../check/config.js'
+import { settingValues } from '../check/settings.js'
 import { PATIENCE } from './standing.js'
 
 /** How many attempts in a row without a gain end a goal. */

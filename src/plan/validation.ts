@@ -1,11 +1,12 @@
 // A check and an approval must judge the same written plan, before any approval request is recorded.
 
-import { appSettings, readConfig } from '../check/config.js'
+import { appSettings } from '../check/chosen.js'
+import { readConfig } from '../check/config.js'
 import { detectAppStart, detectChecks } from '../check/detect.js'
 import { attemptPlanProblems } from '../goal/brief.js'
 import { plannedMetrics } from '../metrics/plan.js'
 import { signalPlanProblems } from '../signals/proof.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import { listRuns } from '../state/runs.js'
 import { readRunFile } from '../state/store.js'
 import { TEMPLATE_FILE, unansweredSections } from '../templates/sections.js'

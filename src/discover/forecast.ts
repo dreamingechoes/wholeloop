@@ -1,8 +1,8 @@
 // What the readers of a research usually cost, from earlier questions asked in the same way (#526).
 import { ENOUGH, rangeText, usual } from '../cost/forecast.js'
 import type { Choice } from '../run/choice.js'
-import type { RunState } from '../state/project.js'
 import type { ResearchAngle } from '../state/research-angles.js'
+import type { RunState } from '../state/run-state.js'
 
 /** As many readers with the same models. With others, the cost says nothing about this one. */
 const kindOf = (choices: readonly Choice[]) =>

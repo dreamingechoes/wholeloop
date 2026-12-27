@@ -1,7 +1,8 @@
 // wl check --for <slug>: runs the checks as one attempt of a build and records the result, so
 // success is always read from recorded state rather than from the agent's own report (#5, #10).
 
-import { appSettings, readConfig, testPaths } from '../check/config.js'
+import { appSettings, testPaths } from '../check/chosen.js'
+import { readConfig } from '../check/config.js'
 import { conventionsIn } from '../check/conventions.js'
 import { formatCommand } from '../check/detect.js'
 import {
@@ -38,7 +39,7 @@ import type { Io } from '../shared/io.js'
 import { printJson } from '../shared/output.js'
 import { during } from '../shared/progress.js'
 import { storeRoot } from '../state/location.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import { listRuns } from '../state/runs.js'
 import { appendEvent, readRunFile, writeRunFile } from '../state/store.js'
 import { checkoutPath } from '../workspace/paths.js'

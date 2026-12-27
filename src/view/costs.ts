@@ -7,7 +7,7 @@ import { costRows } from '../cost/rows.js'
 import { runSteps } from '../cost/steps.js'
 import type { RunEvent } from '../state/events.js'
 import { type KeptCost, readKeptCosts, saveKeptCosts } from '../state/kept-costs.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import type { ViewCost } from './report.js'
 
 /** After this long the turn that recorded the last event is over, and its session file is complete. */

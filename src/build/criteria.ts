@@ -3,7 +3,8 @@
 // output, a command wl runs itself, a command against the running app, or the person. Nothing here
 // trusts the agent's report.
 
-import { type AppSettings, appSettings, readConfig } from '../check/config.js'
+import { type AppSettings, appSettings } from '../check/chosen.js'
+import { readConfig } from '../check/config.js'
 import { type CheckReport, testsOf } from '../check/run.js'
 import { findTest, namesTest } from '../check/tests.js'
 import {

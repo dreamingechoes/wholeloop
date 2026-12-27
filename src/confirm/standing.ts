@@ -4,7 +4,7 @@ import type { headlessStop } from '../contracts/headless.js'
 import type { Value } from '../contracts/schema.js'
 import { checkedByPerson, criterionLines, parseCriterion } from '../plan/criteria.js'
 import { parseSpec } from '../plan/spec.js'
-import { checkedTree, type RunState } from '../state/project.js'
+import { checkedTree, type RunState } from '../state/run-state.js'
 
 type Checked = Pick<RunState, 'lastCheck' | 'confirmations'>
 type Stop = Value<typeof headlessStop>

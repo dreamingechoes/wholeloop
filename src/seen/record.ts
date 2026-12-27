@@ -1,7 +1,7 @@
 // Keeps what was seen after each action of a run (#690).
 import type { ChangeView, CodeHost } from '../hosts/types.js'
 import { readIntake } from '../state/intake.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import { appendEvent } from '../state/store.js'
 import type { Action, ActionSeen, ActionSeenRecord } from './words.js'
 

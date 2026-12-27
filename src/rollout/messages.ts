@@ -2,7 +2,7 @@
 import type { Binding } from '../integrations/bindings.js'
 import { ownerOf } from '../plan/initiative.js'
 import { draftFor, type releasePlan } from '../release/launch.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import { listRuns } from '../state/runs.js'
 
 export function messagesFor(

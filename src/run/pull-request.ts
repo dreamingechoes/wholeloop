@@ -14,7 +14,7 @@ import {
 } from '../pr/status.js'
 import { seenLine } from '../seen/words.js'
 import type { RunEvent } from '../state/events.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 
 type Stop = Value<typeof headlessStop>
 

@@ -1,6 +1,6 @@
 // A decision closes one scope. This says what it leaves open in the initiative, or that nothing is.
 import { scopeRuns } from '../plan/initiative.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import { listRuns } from '../state/runs.js'
 
 export function openScopesLine(store: string, root: string, run: RunState): string[] {

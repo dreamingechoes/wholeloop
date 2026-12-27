@@ -8,7 +8,7 @@ import {
 } from '../clean/repository.js'
 import { asRefusal, CliError, EXIT } from '../shared/errors.js'
 import { branchExists, commitsBeyond, defaultBranch, git, gitWorktrees } from '../shared/git.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import { appendEvent } from '../state/store.js'
 import { checkoutPath, ownsWorktree } from '../workspace/paths.js'
 import type { RunContext } from './context.js'

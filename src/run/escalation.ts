@@ -5,7 +5,7 @@ import type { headlessMove } from '../contracts/headless.js'
 import type { Value } from '../contracts/schema.js'
 import type { Level } from '../plan/difficulty.js'
 import type { RunEvent } from '../state/events.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import { readUserConfig } from '../state/store.js'
 import { buildChoice, type Choices, choiceName, escalates, levelAbove } from './choice.js'
 

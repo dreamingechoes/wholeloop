@@ -14,7 +14,7 @@ import { interrupted } from '../shared/interrupt.js'
 import { runCommand } from '../shared/process.js'
 import { standIn, writeProgram } from '../shared/stand-ins.js'
 import { withLocationEnv } from '../state/location.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import { listRuns } from '../state/runs.js'
 import {
   appendEvent,

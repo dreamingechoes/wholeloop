@@ -4,7 +4,7 @@ import { grantNamed } from '../../policy/policy.js'
 import { lastSeen } from '../../seen/record.js'
 import { type Action, seenWords } from '../../seen/words.js'
 import type { RunEvent } from '../../state/events.js'
-import type { RunState } from '../../state/project.js'
+import type { RunState } from '../../state/run-state.js'
 import { allowedText } from './allowed.js'
 import type { ProofDecision } from './report.js'
 

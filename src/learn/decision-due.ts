@@ -3,7 +3,7 @@
 import { planFile } from '../plan/document.js'
 import { initiativeComplete, sliceRuns } from '../plan/initiative.js'
 import { parseSpec, SUCCESS } from '../plan/spec.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import { readRunFile } from '../state/store.js'
 
 /** Whether the approved document of a run has a Success section, which only the store can tell. */

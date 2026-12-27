@@ -4,7 +4,7 @@ import { checkpointStanding } from '../learn/checkpoints.js'
 import type { ImpactRow } from '../learn/impact.js'
 import { targetLine, uncompared } from '../metrics/value.js'
 import type { Measurement } from '../plan/prd-fields.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import type { ViewResult } from './report.js'
 
 type Metric = ViewResult['metrics'][number]

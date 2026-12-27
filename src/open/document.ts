@@ -7,7 +7,7 @@ import { parseSpec } from '../plan/spec.js'
 import { CliError, EXIT } from '../shared/errors.js'
 import type { GoalState } from '../state/goals.js'
 import { realPath } from '../state/location.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import { readRunFile } from '../state/store.js'
 import { briefPath, goalPath, initiativePath, problemPath, workFolder } from '../workspace/paths.js'
 

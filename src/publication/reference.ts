@@ -1,5 +1,5 @@
 // How the work of a slice refers to its published issue, so merging the slice closes it.
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 
 const itemOf = (initiative: RunState | undefined, name: string | undefined) =>
   initiative?.publication?.issues.find(({ slice }) => slice === name)

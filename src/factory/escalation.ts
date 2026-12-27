@@ -7,7 +7,7 @@ import type { Value } from '../contracts/schema.js'
 import { askedWords, isQuestion } from '../run/reply.js'
 import { type RunEvent, unattended } from '../state/events.js'
 import type { FactoryState } from '../state/factory.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import { listRuns } from '../state/runs.js'
 import { readRun } from '../state/store.js'
 

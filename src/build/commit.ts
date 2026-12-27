@@ -1,34 +1,26 @@
 // Commits exactly what passed its checks, once whoever decides has accepted it.
 import { readConfig } from '../check/config.js'
 import { criteriaStop, personCriteria } from '../confirm/standing.js'
-import { buildCost } from '../cost/report.js'
-import { hostFor } from '../hosts/index.js'
 import { trackerReference } from '../plan/issue.js'
 import { requireReserved } from '../plan/reserved.js'
+import type { Spec } from '../plan/spec.js'
 import { parseSpec } from '../plan/spec.js'
 import {
   actor,
   authorize,
   checkedDiff,
-  decisionLine,
   policyDecides,
   proof,
   reviewedTree,
 } from '../policy/decision.js'
-import {
-  activePolicy,
-  approvalRestriction,
-  ask,
-  HEADLESS,
-  type PolicyDecision,
-} from '../policy/policy.js'
+import { activePolicy, approvalRestriction, ask, HEADLESS } from '../policy/policy.js'
 import { openSummary, readSummary, SUMMARY, summaryPath } from '../pr/summary.js'
 import { publishedReference } from '../publication/reference.js'
 import { stopText } from '../review/gate.js'
 import { nextLines } from '../review/gate-lines.js'
 import { standingNow } from '../review/round.js'
 import { commitProblem } from '../rules/commit.js'
-import { type RepositoryRule, rulesFor, rulesLines, rulesPayload } from '../rules/inventory.js'
+import { rulesFor, rulesLines } from '../rules/inventory.js'
 import { changedRulePaths } from '../rules/matching.js'
 import { answeredHeadless, requireHeadlessReply } from '../run/guard.js'
 import { keepCommit, openFollowUp } from '../run/review.js'
@@ -36,31 +28,21 @@ import { parse } from '../shared/args.js'
 import { CliError, EXIT } from '../shared/errors.js'
 import { currentBranch, git, headCommit, treeOf } from '../shared/git.js'
 import type { Io } from '../shared/io.js'
-import { ISOLATED } from '../shared/isolated.js'
-import { printJson } from '../shared/output.js'
-import type { NewEvent } from '../state/events.js'
-import { checkedTree } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
+import { checkedTree } from '../state/run-state.js'
 import { listRuns } from '../state/runs.js'
-import {
-  appendEvent,
-  fullEvent,
-  readRun,
-  readRunFile,
-  readUserConfig,
-  writeRunFile,
-} from '../state/store.js'
+import { readRun, readRunFile, readUserConfig } from '../state/store.js'
 import { keepsAttribution, withoutAttribution } from './attribution.js'
 import { loadRun, type RunContext } from './context.js'
 import { ignoredLine } from './exact.js'
-import { type HookName, runCommitHooks } from './hooks.js'
+import { runCommitHooks } from './hooks.js'
 import { commitMessage, plain } from './message.js'
+import { recordCommit, reportKept } from './record-commit.js'
 import { leavesSettingsUncommitted, verifyUsedSettings } from './settings-choice.js'
-import { ANSWER_USAGE, USAGE, workFile } from './start.js'
 import { commitTree, treeWithoutSettings, workingTree } from './tree.js'
 import { merging, refuseUnresolved } from './update.js'
-
-/** A headless build ends at its commit. Naming the next command there would lead it to a refusal. */
-const STEP_DONE = 'The step is done: end the turn here, and the run goes on by itself.'
+import { ANSWER_USAGE, USAGE } from './usage.js'
+import { workFile } from './work-file.js'
 
 export async function commit(args: string[], io: Io): Promise<number> {
   const { values, positionals } = parse(
@@ -110,36 +92,9 @@ export async function commit(args: string[], io: Io): Promise<number> {
         EXIT.negative,
         `change the code for it, or run ${ANSWER_USAGE.replace('<slug>', run.slug)}.`,
       )
-    if (values.json)
-      printJson(io, 'wholeloop/build-commit@1', {
-        run: run.id,
-        slug: run.slug,
-        commit: run.commit,
-        recovered: true,
-        hooks: [],
-      })
-    else
-      io.out(
-        `Kept ${run.commit.slice(0, 7)}: every finding has an answer and nothing changed.${io.env[HEADLESS] ? ` ${STEP_DONE}` : ''}`,
-      )
-    return EXIT.ok
+    return reportKept(io, run, run.commit, values.json)
   }
-  const last = run.lastCheck
-  if (!last?.passed) {
-    const failed = (last?.criteria ?? []).filter((criterion) => criterion.status === 'failed')
-    throw new CliError(
-      last?.sensitivityProblem ??
-        (failed.length && last?.checks.every((check) => check.passed)
-          ? `The checks for ${run.slug} passed, but a criterion did not: ${failed.map((criterion) => criterion.text).join('; ')}.`
-          : last?.ignored?.needed
-            ? ignoredLine(last.ignored)
-            : last?.reserved?.failed.length
-              ? `The checks for ${run.slug} passed, but a reserved one did not: ${last.reserved.failed.join('; ')}.`
-              : `The last recorded check for ${run.slug} did not pass.`),
-      EXIT.refused,
-      `fix the cause, then run wl check --for ${run.slug}`,
-    )
-  }
+  const last = requirePassed(run)
   refuseUnresolved(work, run)
   requireReserved(store, run)
   verifyUsedSettings(work, run)
@@ -152,36 +107,7 @@ export async function commit(args: string[], io: Io): Promise<number> {
     )
   requireReviewed(context, tree, io.env)
   const summary = summaryFor(context, io)
-  const approval =
-    io.env[HEADLESS] &&
-    (run.approvals === 'spec-and-result' ||
-      approvalRestriction(context.root, io.env, 'result') ||
-      approvalRestriction(work, io.env, 'result'))
-  const asked = [readRun(store, run.id), context.root, io, tree, 'build'] as const
-  const delegated = approval
-    ? policyDecides(values.by, context, io.env, 'result', () => answeredHeadless(...asked))
-    : actor(values.by)
-  // Their words can say what to change, so they are no approval of what they said is not met.
-  const unmet = io.env[HEADLESS]
-    ? criteriaStop(
-        run.slug,
-        personCriteria(run, readRunFile(store, run.id, 'spec.md') ?? '').filter(
-          ({ met }) => met === false,
-        ),
-      )
-    : null
-  if (unmet) throw new CliError(unmet.message, EXIT.refused, unmet.next)
-  const heard = approval && !delegated ? requireHeadlessReply(...asked) : undefined
-  const grant =
-    delegated || io.env[HEADLESS] ? authorize(context, io, delegated ? 'result' : 'build') : null
-  if (grant && leavesSettingsUncommitted(run))
-    ask('A build using uncommitted settings needs the person to record the commit.')
-  if (grant) checkedDiff(context, io, grant, tree)
-  const policy =
-    grant && delegated
-      ? proof(grant, 'result', reviewedTree(context, tree, grant, io.env))
-      : undefined
-  const audit = { ...(policy ? { policy } : {}), ...(heard ? { heard } : {}) }
+  const { grant, audit } = accept(context, values.by, tree, io)
   // A merge of the base is committed even when its tree is unchanged: the second parent is what
   // makes the pull request mergeable again (#247).
   const committedTree = leavesSettingsUncommitted(run) ? treeWithoutSettings(work, tree) : tree
@@ -199,28 +125,7 @@ export async function commit(args: string[], io: Io): Promise<number> {
       summary,
     })
   }
-  const keeps = keepsAttribution(readConfig(work), readUserConfig(store))
-  // What the commit keeps was not left out, so it is not reported either.
-  const leftOut = keeps
-    ? reason.signed.filter((line) => !/^co-authored-by:/i.test(line))
-    : reason.signed
-  const message = commitMessage({
-    subject,
-    why: why ?? spec.sections.get('Goal') ?? '',
-    checks: last.checks.map((check) => check.name),
-    attempt: last.attempt,
-    limit: run.limit ?? last.attempt,
-    basePassed: run.baseline?.passed ?? null,
-    issue: run.issue,
-    trackerReference:
-      trackerReference(context.root, io.env, run.tracker) ??
-      (run.partOf
-        ? publishedReference(run, listRuns(context.store, { repo: context.root }))
-        : undefined),
-    followUp: run.commit,
-    feedback: run.hostFeedback?.comments.map(({ id }) => id),
-    coAuthors: keeps ? reason.coAuthors : [],
-  })
+  const { message, leftOut } = messageOf(context, { subject, why, reason, spec, last }, io)
   const hooked = runCommitHooks(
     work,
     tree,
@@ -247,6 +152,100 @@ export async function commit(args: string[], io: Io): Promise<number> {
     { ...audit, summary },
     leftOut,
   )
+}
+
+type Check = NonNullable<RunState['lastCheck']>
+
+/** The last check, when it passed. A commit is only made of what it saw. */
+function requirePassed(run: RunState): Check {
+  const last = run.lastCheck
+  if (last?.passed) return last
+  const failed = (last?.criteria ?? []).filter((criterion) => criterion.status === 'failed')
+  throw new CliError(
+    last?.sensitivityProblem ??
+      (failed.length && last?.checks.every((check) => check.passed)
+        ? `The checks for ${run.slug} passed, but a criterion did not: ${failed.map((criterion) => criterion.text).join('; ')}.`
+        : last?.ignored?.needed
+          ? ignoredLine(last.ignored)
+          : last?.reserved?.failed.length
+            ? `The checks for ${run.slug} passed, but a reserved one did not: ${last.reserved.failed.join('; ')}.`
+            : `The last recorded check for ${run.slug} did not pass.`),
+    EXIT.refused,
+    `fix the cause, then run wl check --for ${run.slug}`,
+  )
+}
+
+/** Who accepts the result: the policy, or the person with an answer that wl heard. */
+function accept(context: RunContext, by: string | undefined, tree: string, io: Io) {
+  const { store, run, work } = context
+  const approval =
+    io.env[HEADLESS] &&
+    (run.approvals === 'spec-and-result' ||
+      approvalRestriction(context.root, io.env, 'result') ||
+      approvalRestriction(work, io.env, 'result'))
+  const asked = [readRun(store, run.id), context.root, io, tree, 'build'] as const
+  const delegated = approval
+    ? policyDecides(by, context, io.env, 'result', () => answeredHeadless(...asked))
+    : actor(by)
+  // Their words can say what to change, so they are no approval of what they said is not met.
+  const unmet = io.env[HEADLESS]
+    ? criteriaStop(
+        run.slug,
+        personCriteria(run, readRunFile(store, run.id, 'spec.md') ?? '').filter(
+          ({ met }) => met === false,
+        ),
+      )
+    : null
+  if (unmet) throw new CliError(unmet.message, EXIT.refused, unmet.next)
+  const heard = approval && !delegated ? requireHeadlessReply(...asked) : undefined
+  const grant =
+    delegated || io.env[HEADLESS] ? authorize(context, io, delegated ? 'result' : 'build') : null
+  if (grant && leavesSettingsUncommitted(run))
+    ask('A build using uncommitted settings needs the person to record the commit.')
+  if (grant) checkedDiff(context, io, grant, tree)
+  const policy =
+    grant && delegated
+      ? proof(grant, 'result', reviewedTree(context, tree, grant, io.env))
+      : undefined
+  const audit = { ...(policy ? { policy } : {}), ...(heard ? { heard } : {}) }
+  return { grant, audit }
+}
+
+/** The message of the commit, and what the setting of attribution left out of it. */
+function messageOf(
+  { root, store, run, work }: RunContext,
+  { subject, why, reason, spec, last }: Said,
+  io: Io,
+) {
+  const keeps = keepsAttribution(readConfig(work), readUserConfig(store))
+  // What the commit keeps was not left out, so it is not reported either.
+  const leftOut = keeps
+    ? reason.signed.filter((line) => !/^co-authored-by:/i.test(line))
+    : reason.signed
+  const message = commitMessage({
+    subject,
+    why: why ?? spec.sections.get('Goal') ?? '',
+    checks: last.checks.map((check) => check.name),
+    attempt: last.attempt,
+    limit: run.limit ?? last.attempt,
+    basePassed: run.baseline?.passed ?? null,
+    issue: run.issue,
+    trackerReference:
+      trackerReference(root, io.env, run.tracker) ??
+      (run.partOf ? publishedReference(run, listRuns(store, { repo: root })) : undefined),
+    followUp: run.commit,
+    feedback: run.hostFeedback?.comments.map(({ id }) => id),
+    coAuthors: keeps ? reason.coAuthors : [],
+  })
+  return { message, leftOut }
+}
+
+interface Said {
+  subject: string
+  why: string | null
+  reason: ReturnType<typeof withoutAttribution>
+  spec: Spec
+  last: Check
 }
 
 /**
@@ -281,60 +280,4 @@ function requireReviewed({ root, run }: RunContext, tree: string, env: NodeJS.Pr
   if (env[HEADLESS])
     throw new CliError(message, EXIT.negative, 'end the turn here. The run goes on by itself.')
   throw new CliError(message, EXIT.refused, nextLines(run.slug, gate, standing).join('\n      '))
-}
-
-function recordCommit(
-  io: Io,
-  { root, store, run }: RunContext,
-  sha: string,
-  why: string | null,
-  json: boolean | undefined,
-  recovered: boolean,
-  rules: RepositoryRule[],
-  hooks: HookName[] = [],
-  { summary, ...audit }: { policy?: PolicyDecision; heard?: 'yes'; summary?: string } = {},
-  leftOut: string[] = [],
-): number {
-  const { policy } = audit
-  const committed: NewEvent = {
-    type: 'build.committed',
-    ...audit,
-    commit: sha,
-    tree: treeOf(root, sha),
-    ...(why ? { why } : {}),
-    ...(hooks.length ? { hooks } : {}),
-    ...(io.env[ISOLATED] ? { environment: io.env[ISOLATED] } : {}),
-    ...(run.hostFeedback?.comments.length
-      ? { feedback: run.hostFeedback.comments.map(({ id }) => id) }
-      : {}),
-  }
-  const cost = buildCost(store, run, io.env, fullEvent(run.id, root, committed))
-  if (summary) writeRunFile(store, run.id, SUMMARY, summary)
-  appendEvent(store, run.id, root, { ...committed, ...cost })
-  if (json)
-    printJson(io, 'wholeloop/build-commit@1', {
-      run: run.id,
-      slug: run.slug,
-      commit: sha,
-      recovered,
-      hooks,
-      ...(leftOut.length ? { leftOut } : {}),
-      ...(policy ? { policy } : {}),
-      ...rulesPayload(rules),
-    })
-  else
-    io.out(
-      [
-        `${recovered ? 'Recorded the existing commit' : 'Committed'} ${sha.slice(0, 7)} on ${run.branch}. ${io.env[HEADLESS] ? STEP_DONE : `Open a ${hostFor(root, io.env, run.pr?.url).change} with wl pr ${run.slug}.`}`,
-        ...rulesLines(rules),
-        ...(leftOut.length
-          ? [`Left out of the commit (attribution is drop): ${leftOut.join(' · ')}`]
-          : []),
-        ...(policy ? [decisionLine(policy)] : []),
-        ...(hooks.length
-          ? [`The repository's ${hooks.join(' and ')} hook${hooks.length > 1 ? 's' : ''} passed.`]
-          : []),
-      ].join('\n'),
-    )
-  return EXIT.ok
 }

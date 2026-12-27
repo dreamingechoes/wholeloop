@@ -30,7 +30,7 @@ import {
   saveWatch,
   unownedLock,
 } from '../state/factory.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import { findRun, listRuns } from '../state/runs.js'
 import { appendWatchEvent, newRunId, readRun } from '../state/store.js'
 import { keepProofs } from '../view/proof/keep.js'

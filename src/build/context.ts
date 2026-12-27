@@ -6,7 +6,7 @@ import { CliError, EXIT, usageError } from '../shared/errors.js'
 import type { Io } from '../shared/io.js'
 import { requireRoot } from '../shared/root.js'
 import { storeRoot } from '../state/location.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import { findRun, listRuns, noRunNamed, refuseGoal } from '../state/runs.js'
 import { checkoutPath, specPath } from '../workspace/paths.js'
 

@@ -11,7 +11,7 @@ import { trackerIssueNumber } from '../plan/issue.js'
 import { CliError, EXIT } from '../shared/errors.js'
 import { runCommand } from '../shared/process.js'
 import { webUrl } from '../shared/web-url.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import { workFolder } from '../workspace/paths.js'
 import { fingerprint, ownPart } from './marks.js'
 

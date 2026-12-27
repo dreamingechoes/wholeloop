@@ -1,5 +1,6 @@
 // The preferences of the factory: those of the repository first, then the person's, then the default.
-import { readConfig, SETTINGS, settingIn } from '../check/config.js'
+import { readConfig } from '../check/config.js'
+import { SETTINGS, settingIn } from '../check/settings.js'
 import { readUserConfig } from '../state/store.js'
 
 type Numeric = 'factory-interval' | 'factory-parallel' | 'factory-restarts'

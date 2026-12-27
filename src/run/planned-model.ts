@@ -2,7 +2,7 @@
 import { detectSession } from '../agent/session.js'
 import { type Difficulty, difficultyOf, difficultyText } from '../plan/difficulty.js'
 import type { Spec } from '../plan/spec.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import { listRuns } from '../state/runs.js'
 import { buildChoice, type Choice, choiceName } from './choice.js'
 import { currentChoices } from './clients.js'

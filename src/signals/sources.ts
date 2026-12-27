@@ -1,14 +1,9 @@
 // The sources a repository has, what each one reported and where every signal stands. A run says by
 // itself what became of its work, so only what no run can tell is kept here (#551).
 import { createHash } from 'node:crypto'
-import {
-  type Config,
-  DEFAULT_PER_DAY,
-  readConfig,
-  SETTINGS,
-  type SignalsAction,
-  settingIn,
-} from '../check/config.js'
+import { type Config, readConfig } from '../check/config.js'
+import type { SignalsAction } from '../check/settings/queue.js'
+import { DEFAULT_PER_DAY, SETTINGS, settingIn } from '../check/settings.js'
 import type { Value } from '../contracts/schema.js'
 import {
   type signalFix,
@@ -26,7 +21,7 @@ import { firstExposure } from '../product-errors/reach.js'
 import { CliError, EXIT } from '../shared/errors.js'
 import { runCommand } from '../shared/process.js'
 import { webUrl } from '../shared/web-url.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import { listRuns } from '../state/runs.js'
 import {
   readRepositoryState,

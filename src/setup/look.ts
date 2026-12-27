@@ -3,19 +3,11 @@
 import { createHash } from 'node:crypto'
 import { ADAPTERS, DEFAULT_ADAPTER } from '../../adapters/index.js'
 import { detectSession } from '../agent/session.js'
-import {
-  APPROVALS,
-  type Approvals,
-  type Config,
-  readConfig,
-  readSharedConfig,
-  setupCommand,
-  testPaths,
-  worktreeLinks,
-  worktreesOn,
-} from '../check/config.js'
+import { setupCommand, testPaths, worktreeLinks, worktreesOn } from '../check/chosen.js'
+import { type Config, readConfig, readSharedConfig } from '../check/config.js'
 import { conventionsIn } from '../check/conventions.js'
 import { checkOrigin, detectChecks, formatCommand } from '../check/detect.js'
+import { APPROVALS, type Approvals } from '../check/settings/work.js'
 import { projectFiles } from '../check/test-paths.js'
 import type {
   SetupChoice,

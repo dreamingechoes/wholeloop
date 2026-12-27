@@ -4,7 +4,7 @@ import { appSensitivityEvidence, sensitivityEvidence } from '../../build/sensiti
 import { confirmed } from '../../confirm/standing.js'
 import { criterionLines, parseCriterion } from '../../plan/criteria.js'
 import type { CriterionResult } from '../../state/events.js'
-import type { RunState } from '../../state/project.js'
+import type { RunState } from '../../state/run-state.js'
 import type { ProofCriterion } from './report.js'
 
 const NAMES = { test: 'name', command: 'command', app: 'command', person: 'detail' } as const

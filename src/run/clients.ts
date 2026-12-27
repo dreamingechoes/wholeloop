@@ -5,19 +5,17 @@ import { ADAPTERS, DEFAULT_ADAPTER } from '../../adapters/index.js'
 import { clientModules } from '../../adapters/registry.js'
 import { agentEnvironment, requireProjectEnvironment } from '../agent/environment.js'
 import { detectSession } from '../agent/session.js'
+import { requiredSources, reviewSettings } from '../check/chosen.js'
 import {
   type Config,
   readConfig,
   readProjectConfig,
   readSharedConfig,
-  requiredSources,
   reviewKeys,
-  reviewSettings,
-  SETTINGS,
-  settingIn,
   sharedConfigAt,
   withProjectConfig,
 } from '../check/config.js'
+import { SETTINGS, settingIn } from '../check/settings.js'
 import type { ClientAdapter } from '../install/adapter.js'
 import { LEVELS, type Level } from '../plan/difficulty.js'
 import { angleFiles, angleProblem, type Reviewed, touches } from '../review/angle-files.js'

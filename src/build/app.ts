@@ -2,7 +2,7 @@
 // it started (#411). Criteria share one instance per attempt, so their state carries in spec order.
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:net'
-import type { AppSettings } from '../check/config.js'
+import type { AppSettings } from '../check/chosen.js'
 import { endWithWl, interrupted } from '../shared/interrupt.js'
 import { program } from '../shared/program.js'
 

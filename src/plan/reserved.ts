@@ -1,10 +1,10 @@
 // The rules that a person reserves for a plan (#682): how they are written, which ones an approval saw,
 // and what of them can be said to whoever builds the change.
 import { createHash } from 'node:crypto'
-import { readConfig, SETTINGS, settingIn } from '../check/config.js'
+import { readConfig } from '../check/config.js'
+import { SETTINGS, settingIn } from '../check/settings.js'
 import { isOwnTerminal } from '../person/place.js'
 import { CliError, EXIT } from '../shared/errors.js'
-import type { RunState } from '../state/project.js'
 import {
   RESERVED,
   type ReservedFile,
@@ -12,6 +12,7 @@ import {
   readReservedRules,
   reservedFiles,
 } from '../state/reserved.js'
+import type { RunState } from '../state/run-state.js'
 import { readRunFile, readUserConfig, writeRunFile } from '../state/store.js'
 import { type Criterion, criterionLines, parseCriterion } from './criteria.js'
 

@@ -2,9 +2,10 @@
 // project describes, or the ones that wl knows. What none of them reads stays unproven.
 import { type Dirent, lstatSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { type Config, settingValues } from './config.js'
+import type { Config } from './config.js'
 import type { Conventions } from './conventions.js'
 import { junitResults } from './junit.js'
+import { settingValues } from './settings.js'
 import { formatResults, outputLines, testLines } from './test-format.js'
 import { matchesTestPath } from './test-paths.js'
 import { TestResults, testResults } from './tests.js'

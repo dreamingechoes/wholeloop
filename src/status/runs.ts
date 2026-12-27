@@ -26,7 +26,7 @@ import { scoresText } from '../review/gate.js'
 import { rolloutLine } from '../rollout/state.js'
 import { count } from '../shared/count.js'
 import type { RunEvent } from '../state/events.js'
-import type { Phase, RunState } from '../state/project.js'
+import type { Phase, RunState } from '../state/run-state.js'
 import { type Attention, attentionNotes, attentionOf, GROUPS, type Group } from './attention.js'
 
 export type StatusPhase = Phase | 'missing' | 'done'

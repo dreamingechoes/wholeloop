@@ -2,7 +2,7 @@
 // for the person to raise, and the end of a day's allowance only asks to wait (#568).
 import { budgetProblem, type Policy, type usageFor } from '../policy/policy.js'
 import { nextUtcDay } from '../shared/clock.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 
 type Turn = NonNullable<RunState['headless']>['turns'][number]
 function cost(turns: Turn[]) {

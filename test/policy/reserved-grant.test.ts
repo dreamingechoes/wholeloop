@@ -1,7 +1,7 @@
 // What the person reads before a policy asks for reserved checks, and when it is refused (#684).
 import { expect, it } from 'vitest'
 import { reservingOutlook } from '../../src/cost/reserving.js'
-import type { RunState } from '../../src/state/project.js'
+import type { RunState } from '../../src/state/run-state.js'
 import { fixture } from '../run/headless-fixture.js'
 import type { Fixture } from '../run/recovery-fixture.js'
 

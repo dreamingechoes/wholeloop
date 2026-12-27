@@ -1,5 +1,5 @@
 // The spec and the recorded run that the tests of a pull request description start from.
-import type { RunState } from '../../src/state/project.js'
+import type { RunState } from '../../src/state/run-state.js'
 
 export const specText = `---
 slug: collapse-spaces

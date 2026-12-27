@@ -1,9 +1,9 @@
 // wl setup: what is ready, what is worth a choice and what is in the way of a first change, on one
 // page that needs no model (#483). Looking writes nothing; applying and trying are asked for.
 
-import { detectSession } from '../agent/session.js'
 import { skillInvoker } from '../agent/skill.js'
-import { CONFIG_PATH, setupCommand as preparation, worktreeLinks } from '../check/config.js'
+import { setupCommand as preparation, worktreeLinks } from '../check/chosen.js'
+import { CONFIG_PATH } from '../check/config.js'
 import { detectChecks } from '../check/detect.js'
 import type { TestSource } from '../check/test-source.js'
 import type { SetupReport } from '../contracts/setup.js'

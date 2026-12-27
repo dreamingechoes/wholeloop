@@ -1,5 +1,6 @@
 // What the settings say about the queue: whose tasks count, which are assigned, and in what order they go.
-import { readConfig, SETTINGS, settingIn } from '../check/config.js'
+import { readConfig } from '../check/config.js'
+import { SETTINGS, settingIn } from '../check/settings.js'
 import { readUserConfig } from '../state/store.js'
 import { INCOMPLETE, type Incomplete, parseOrder, type QueueRules } from './order.js'
 

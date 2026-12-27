@@ -1,7 +1,8 @@
 // Some clients teach their model to sign its work, and the signature arrives inside the reason of a
 // commit. It is taken out before anything is recorded, so the pull request and the release notes,
 // which start from the same reason, never repeat it (#481).
-import { type Config, SETTINGS } from '../check/config.js'
+import type { Config } from '../check/config.js'
+import { SETTINGS } from '../check/settings.js'
 
 const CO_AUTHOR = /^\s*co-authored-by:\s*(\S.*?)\s*$/i
 // A reason wrapped by its author can have these words at the start of a line in the middle of a

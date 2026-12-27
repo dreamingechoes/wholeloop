@@ -16,7 +16,7 @@ import { settlePull } from '../seen/record.js'
 import { git } from '../shared/git.js'
 import type { Io } from '../shared/io.js'
 import { printJson } from '../shared/output.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import { appendEvent, readRun } from '../state/store.js'
 
 export type HostFeedback = Value<typeof hostFeedback>

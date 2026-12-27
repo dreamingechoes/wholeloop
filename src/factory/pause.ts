@@ -25,7 +25,7 @@ import { defaultBranch, fetchBranch, git, revision, treeOf } from '../shared/git
 import { andList } from '../shared/text.js'
 import { readFactory } from '../state/factory.js'
 import { type CheckedBase, readIntake, saveIntake } from '../state/intake.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import { latestBaseline, listRuns } from '../state/runs.js'
 import { readRun } from '../state/store.js'
 import { harmPause } from './after-ready.js'

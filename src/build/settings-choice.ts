@@ -8,7 +8,7 @@ import { requireReply } from '../person/heard.js'
 import { CliError, EXIT } from '../shared/errors.js'
 import { git, uncommittedPaths } from '../shared/git.js'
 import type { Io } from '../shared/io.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import { appendEvent, readRun } from '../state/store.js'
 import type { RunContext } from './context.js'
 

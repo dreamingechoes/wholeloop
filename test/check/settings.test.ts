@@ -2,12 +2,8 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { delimiter, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import {
-  DEFAULT_TEST_PATHS,
-  SETTING_KEYS,
-  SETTING_MOMENTS,
-  withSetting,
-} from '../../src/check/config.js'
+import { DEFAULT_TEST_PATHS } from '../../src/check/settings/checks.js'
+import { SETTING_KEYS, SETTING_MOMENTS, withSetting } from '../../src/check/settings.js'
 import { run } from '../../src/cli/run.js'
 import { findRun } from '../../src/state/runs.js'
 import { specPath } from '../../src/workspace/paths.js'

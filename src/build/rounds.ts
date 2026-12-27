@@ -1,7 +1,8 @@
 // The checks and the criteria of one attempt, on files that stay the same while they run (#703). What
 // changes meanwhile is checked again, because nothing saw it, whoever wrote it: a tool, an editor or a model.
 
-import { readConfig, rewrittenFiles } from '../check/config.js'
+import { rewrittenFiles } from '../check/chosen.js'
+import { readConfig } from '../check/config.js'
 import {
   type CheckFlags,
   formatReport,

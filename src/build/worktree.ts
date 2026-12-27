@@ -12,7 +12,8 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { dirname, isAbsolute, join, resolve } from 'node:path'
-import { type Config, worktreeLinks } from '../check/config.js'
+import { worktreeLinks } from '../check/chosen.js'
+import type { Config } from '../check/config.js'
 import { excludeFile, git } from '../shared/git.js'
 import { checkoutPath, openWorkFolder, WORK_DIR, worktreePath } from '../workspace/paths.js'
 import type { SetupResult } from './setup.js'

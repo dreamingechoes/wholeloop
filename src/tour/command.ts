@@ -1,6 +1,3 @@
-// wl tour: one invented change from its idea to its result, in a folder of its own (#622). It is for a
-// person who does not have a client or a project ready, so it needs nothing but Node.js and Git.
-import { execFileSync } from 'node:child_process'
 import { existsSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -14,7 +11,6 @@ import { CliError, EXIT } from '../shared/errors.js'
 import { clearBeforeLeaving } from '../shared/interrupt.js'
 import type { Io } from '../shared/io.js'
 import { printJson } from '../shared/output.js'
-import { program } from '../shared/program.js'
 import { requireGit } from './invented.js'
 import { type Ask, openTour, TourBroken, takeTour } from './run.js'
 

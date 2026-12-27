@@ -12,7 +12,7 @@ import { branchExists, currentBranch, defaultBranch, remoteHasBranch } from '../
 import { printJson } from '../shared/output.js'
 import { shellWord } from '../shared/shell.js'
 import { worktreeDiscardNotice, worktreeRemoval } from '../shared/worktree-removal.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import { listRuns } from '../state/runs.js'
 import { appendEvent } from '../state/store.js'
 

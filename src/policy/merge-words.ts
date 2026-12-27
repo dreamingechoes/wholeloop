@@ -1,5 +1,5 @@
 // Where a merge that the policy decided is, in the words of status, the report and the page.
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 
 type Merge = NonNullable<RunState['policyMerge']>
 

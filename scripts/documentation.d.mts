@@ -12,6 +12,7 @@ export function commandDocument(
 ): string
 export function extensionDocument(text: string, adapter: string, recipe: string): string
 export function brokenLinks(root: string, file: string, text: string): string[]
+export function undocumentedSettings(root: string, keys: readonly string[]): string[]
 export function documentationProblems(
   root: string,
   commands: Record<string, CommandUsage>,

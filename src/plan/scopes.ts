@@ -14,7 +14,7 @@ import {
   SCOPES,
   tableCells,
 } from './prd-fields.js'
-import { parseSpec, placeholderLine, placeholderProblem, type Spec } from './spec.js'
+import { placeholderLine, placeholderProblem, type Spec } from './spec.js'
 
 export const MIN_SCOPES = 2
 export const MAX_SCOPES = 4

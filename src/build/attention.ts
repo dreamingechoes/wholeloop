@@ -1,7 +1,7 @@
 // The parts of a build's change that go beyond what its spec describes (#39): prompts for the
 // person's attention before approving, never reasons to refuse. Pure: the caller reads git.
 import { basename, dirname } from 'node:path'
-import { DEFAULT_TEST_PATHS } from '../check/config.js'
+import { DEFAULT_TEST_PATHS } from '../check/settings/checks.js'
 import { matchesTestPath } from '../check/test-paths.js'
 import type { FileChange } from './changes.js'
 

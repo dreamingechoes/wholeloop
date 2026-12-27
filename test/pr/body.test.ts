@@ -7,7 +7,7 @@ import {
   withoutTaskBoxes,
 } from '../../src/pr/body.js'
 import { fillTemplate } from '../../src/pr/template.js'
-import type { RunState } from '../../src/state/project.js'
+import type { RunState } from '../../src/state/run-state.js'
 import { run, specText } from './body-fixture.js'
 
 const request = (changes: Partial<PullRequest> = {}, state: Partial<RunState> = {}) =>

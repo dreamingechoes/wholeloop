@@ -6,7 +6,7 @@ import { nextOf } from '../plan/review-next.js'
 import { stopText } from '../review/gate.js'
 import { asideLines } from '../review/gate-lines.js'
 import type { RunEvent } from '../state/events.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import { personLines, SMALL } from './review.js'
 import { SETTLE } from './settle.js'
 

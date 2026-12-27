@@ -4,7 +4,7 @@ import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { sharedSettings } from '../../src/build/shared-settings.js'
-import type { RunState } from '../../src/state/project.js'
+import type { RunState } from '../../src/state/run-state.js'
 import { run as sh, tempRepo } from '../helpers/temp.js'
 
 const CONFIG = '{\n  "checks": [{ "name": "build", "command": "npm run build" }]\n}\n'

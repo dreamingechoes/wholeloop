@@ -1,7 +1,7 @@
 // What the checks that a builder does not see add to a change (#684), from the changes that had them. A
 // person reads it before they ask for them in a policy.
 import type { ReserveChoices } from '../run/clients.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import { alike, ENOUGH, rangeText, usual } from './forecast.js'
 
 type Turn = NonNullable<RunState['headless']>['turns'][number]

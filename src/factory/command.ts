@@ -26,7 +26,7 @@ import {
   saveFactory,
 } from '../state/factory.js'
 import { storeRoot } from '../state/location.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import { listRuns } from '../state/runs.js'
 import { saveHold, serviceStanding } from '../state/service.js'
 import { readRun } from '../state/store.js'

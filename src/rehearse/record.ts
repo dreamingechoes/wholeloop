@@ -1,7 +1,8 @@
 // The last trial of a grant, and whether it still says something (#688). It is about one grant, one set of
 // settings and one version of wl, so a change of any of them makes it a trial of something else.
 import { createHash } from 'node:crypto'
-import { readProjectConfig, readSharedConfig, settingIn } from '../check/config.js'
+import { readProjectConfig, readSharedConfig } from '../check/config.js'
+import { settingIn } from '../check/settings.js'
 import { type Rehearsal, rehearsal, type rehearsalStanding } from '../contracts/rehearsal.js'
 import type { Value } from '../contracts/schema.js'
 import { matches } from '../contracts/validate.js'

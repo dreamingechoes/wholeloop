@@ -1,6 +1,7 @@
 // Whether wl can read which tests ran, asked once the checks of a project pass (#640). A way of reading them
 // is kept only after it has read what those checks printed or wrote.
-import { configTarget, readTarget, targetName, withSetting, writeTarget } from '../check/config.js'
+import { configTarget, readTarget, targetName, writeTarget } from '../check/config.js'
+import { withSetting } from '../check/settings.js'
 import { formatResults, outputLines, testLines } from '../check/test-format.js'
 import type { TestSource } from '../check/test-source.js'
 import { CliError, EXIT } from '../shared/errors.js'

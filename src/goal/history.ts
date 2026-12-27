@@ -2,7 +2,7 @@
 import { parseSpec } from '../plan/spec.js'
 import { oneLine } from '../shared/text.js'
 import type { GoalAttempt, GoalState } from '../state/goals.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import { listRuns } from '../state/runs.js'
 import { appendEvent, readRunFile } from '../state/store.js'
 import { checkoutPath } from '../workspace/paths.js'

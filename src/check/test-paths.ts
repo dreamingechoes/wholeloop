@@ -2,7 +2,7 @@
 import { execFileSync } from 'node:child_process'
 import { posix } from 'node:path'
 import { program } from '../shared/program.js'
-import { DEFAULT_TEST_PATHS } from './config.js'
+import { DEFAULT_TEST_PATHS } from './settings/checks.js'
 
 /**
  * Node ignores the case of a glob on macOS and not on Linux, where *Test.* would stop finding latest.zz. A

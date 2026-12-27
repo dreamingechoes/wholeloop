@@ -3,7 +3,7 @@
 import { existsSync } from 'node:fs'
 import { commitsBeyond, git, gitWorktrees, uncommittedPaths } from '../shared/git.js'
 import { shellWord } from '../shared/shell.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import { checkoutPath, ownsWorktree } from '../workspace/paths.js'
 
 export const canClean = (run: RunState) => Boolean(run.merge) || run.phase === 'dropped'

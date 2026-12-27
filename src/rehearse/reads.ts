@@ -2,8 +2,8 @@
 // The ones that change something never run: they are shown as they would be written.
 import type { rehearsedRead } from '../contracts/rehearsal.js'
 import type { Value } from '../contracts/schema.js'
-import { parseQueue, taskBindings } from '../factory/queue.js'
-import { itemBinding, readItem } from '../factory/task-now.js'
+import { parseQueue } from '../factory/queue.js'
+import { readItem } from '../factory/task-now.js'
 import { resolveBindings } from '../integrations/bindings.js'
 import { commandValue } from '../integrations/tool-value.js'
 import type { Policy } from '../policy/policy.js'

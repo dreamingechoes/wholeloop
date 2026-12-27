@@ -364,7 +364,7 @@ Whether it builds more at runtime.
   },
   {
     name: name('plan-approve'),
-    decides: 'plan/command 1',
+    decides: 'plan/approve-initiative 1',
     args: ['plan', 'approve', initiative],
     before({ repo }) {
       writeDoc(
@@ -467,7 +467,11 @@ New styles.
       })
     },
   },
-  { name: name('plan-approve'), decides: 'plan/command 2', args: ['plan', 'approve', SLUG] },
+  {
+    name: name('plan-approve'),
+    decides: 'plan/approve-command 1',
+    args: ['plan', 'approve', SLUG],
+  },
   { name: name('prepare'), args: ['prepare', SLUG, 'comms.readers'] },
   { name: name('next'), args: ['next'] },
   {

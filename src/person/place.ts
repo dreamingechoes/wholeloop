@@ -3,7 +3,7 @@
 // terminal where the person can be asked, with no client among the programs that started it, is theirs.
 import { ADAPTERS } from '../../adapters/index.js'
 import { detectSession, resolveSession } from '../agent/session.js'
-import { settingIn } from '../check/config.js'
+import { settingIn } from '../check/settings.js'
 import { ancestorNames } from '../shared/ancestry.js'
 import { CliError, EXIT } from '../shared/errors.js'
 import { HEADLESS } from '../shared/headless.js'

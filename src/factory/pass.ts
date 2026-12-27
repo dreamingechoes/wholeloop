@@ -3,7 +3,7 @@ import type { Binding } from '../integrations/bindings.js'
 import type { Policy } from '../policy/policy.js'
 import { CliError } from '../shared/errors.js'
 import type { Io } from '../shared/io.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import { readRun } from '../state/store.js'
 
 export interface Share {

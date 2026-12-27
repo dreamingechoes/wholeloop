@@ -2,7 +2,7 @@
 
 import type { Value } from '../contracts/schema.js'
 import type { actionSeen, actionSeenRecord } from '../contracts/seen.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 
 export type ActionSeen = Value<typeof actionSeen>
 export type ActionSeenRecord = Value<typeof actionSeenRecord>

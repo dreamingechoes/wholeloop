@@ -2,12 +2,13 @@
 // The person says it in the grant, which keeps the difficulties that they saw: a setting that changes
 // later cannot take one away.
 import type { RunContext } from '../build/context.js'
-import { readConfig, SETTINGS, settingIn } from '../check/config.js'
+import { readConfig } from '../check/config.js'
+import { SETTINGS, settingIn } from '../check/settings.js'
 import { LEVELS, type Level } from '../plan/difficulty.js'
 import { reservedStands, UNREAD } from '../plan/reserved.js'
 import { type Choice, choiceName, sameModel } from '../run/choice.js'
 import { count as amount } from '../shared/count.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import { readUserConfig } from '../state/store.js'
 import type { Policy } from './policy.js'
 

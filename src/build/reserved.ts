@@ -2,7 +2,8 @@
 // print is kept for the person and never returned to whoever builds: it would be the answer.
 import { cpSync, existsSync, lstatSync } from 'node:fs'
 import { join } from 'node:path'
-import { appSettings, readConfig } from '../check/config.js'
+import { appSettings } from '../check/chosen.js'
+import { readConfig } from '../check/config.js'
 import { couldNotRun } from '../check/missing.js'
 import type { RunOptions } from '../check/run.js'
 import type { Value } from '../contracts/schema.js'

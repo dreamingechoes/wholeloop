@@ -1,8 +1,7 @@
 // wl config: declare checks and set preferences without writing JSON by hand (#27, #56). They stay
 // with the person unless the repository shares a .wholeloop/config.json (#463). Every preference
 // has a default, and only what differs from it is stored.
-import { existsSync, rmSync } from 'node:fs'
-import { join } from 'node:path'
+import { rmSync } from 'node:fs'
 import { ANGLE_NAME, angleFolder } from '../angles/files.js'
 import { requireGuides } from '../guides/command.js'
 import { hostChoice } from '../hosts/index.js'
@@ -46,38 +45,40 @@ import { requireCheckout, requireRoot } from '../shared/root.js'
 import { storeRoot } from '../state/location.js'
 import { readUserConfig, writeUserConfig } from '../state/store.js'
 import { templateDocument, templateSetting } from '../templates/choice.js'
+import { setupCommand } from './chosen.js'
 import {
-  angleSetting,
-  angleSettings,
   CONFIG_PATH,
   type Config,
   configFile,
   configSource,
   configTarget,
   configuredChecks,
-  isPersonal,
   missingChecks,
-  ownSettings,
   PROJECT_CONFIG,
-  RUN_SETTINGS,
   readConfig,
   readProjectConfig,
   readSharedConfig,
   readTarget,
+  targetName,
+  unsharedConfig,
+  withCheck,
+  workspaceSetting,
+  writeTarget,
+} from './config.js'
+import {
+  angleSetting,
+  angleSettings,
+  isPersonal,
+  ownSettings,
+  RUN_SETTINGS,
   SETTING_KEYS,
   SETTING_MOMENTS,
   SETTINGS,
   settingIn,
   settingValues,
-  setupCommand,
   signalSetting,
-  targetName,
-  unsharedConfig,
-  withCheck,
   withSetting,
-  workspaceSetting,
-  writeTarget,
-} from './config.js'
+} from './settings.js'
 
 const ADD_CHECK = 'wl config add-check <name> "<command>" [--replace] [--shared] [--json]'
 const SET = `wl config set <${SETTING_KEYS.join('|')}> <value> [--user | --shared] [--json]`

@@ -1,7 +1,7 @@
 import { appendFileSync, chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import type { Approvals } from '../../src/check/config.js'
+import type { Approvals } from '../../src/check/settings/work.js'
 import { run } from '../../src/cli/run.js'
 import { repeatFixture, run as sh } from '../helpers/temp.js'
 

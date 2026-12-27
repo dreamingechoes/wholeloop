@@ -1,5 +1,5 @@
 // A problem is framed before any plan, and the person decides go, hold or drop (#242, #243).
-import { existsSync, writeFileSync } from 'node:fs'
+import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { run } from '../../src/cli/run.js'

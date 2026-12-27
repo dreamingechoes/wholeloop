@@ -1,6 +1,6 @@
 // Which files of a project look like tests when none has a usual name (#640). They are proposals: only the
 // person knows it, and a wrong answer would let a change prove itself.
-import { DEFAULT_TEST_PATHS } from '../check/config.js'
+import { DEFAULT_TEST_PATHS } from '../check/settings/checks.js'
 import { matchesTestPath } from '../check/test-paths.js'
 import type { Found } from './commands.js'
 

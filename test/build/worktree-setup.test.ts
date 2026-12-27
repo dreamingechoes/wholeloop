@@ -3,7 +3,7 @@
 import { existsSync, lstatSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { setupCommand } from '../../src/check/config.js'
+import { setupCommand } from '../../src/check/chosen.js'
 import { run } from '../../src/cli/run.js'
 import { appendEvent, readRun } from '../../src/state/store.js'
 import { SLUG, titleTests } from '../helpers/flow.js'

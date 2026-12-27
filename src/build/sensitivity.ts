@@ -1,7 +1,8 @@
 // A passing test or app command is evidence for a fix or feature only if it needs the production
 // change.
 import { basename, isAbsolute, relative } from 'node:path'
-import { readConfig, testPaths, testSensitivity } from '../check/config.js'
+import { testPaths, testSensitivity } from '../check/chosen.js'
+import { readConfig } from '../check/config.js'
 import { conventionsIn } from '../check/conventions.js'
 import {
   type CheckOutcome,

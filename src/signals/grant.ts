@@ -4,7 +4,7 @@ import type { Value } from '../contracts/schema.js'
 import type { signalUse } from '../contracts/signals.js'
 import { requestState } from '../factory/claims.js'
 import type { Policy } from '../policy/policy.js'
-import type { RunState } from '../state/project.js'
+import type { RunState } from '../state/run-state.js'
 import { listRuns } from '../state/runs.js'
 import { decide } from './rules.js'
 import {

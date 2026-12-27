@@ -1,6 +1,6 @@
 // What wl setup asks (#627): only what nobody has decided and the repository does not say. The terminal
 // and the skill of a client ask the same, so neither has a question or a recommendation of its own.
-import { DEFAULT_TEST_PATHS } from '../check/config.js'
+import { DEFAULT_TEST_PATHS } from '../check/settings/checks.js'
 import type { SetupChoice, SetupProjectQuestion, SetupQuestion } from '../contracts/setup.js'
 import { readsCodeHost } from '../factory/authors.js'
 import { englishList } from '../install/client.js'
