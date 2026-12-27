@@ -30,10 +30,14 @@ export function pack(root, to, { env = process.env, files = undefined } = {}) {
   if (problems.length) throw new Error(problems.join('\n'))
   const copy = mkdtempSync(join(tmpdir(), 'wl-pack-'))
   try {
-    for (const name of ['package.json', 'LICENSE', ...manifest.files])
+    for (const name of ['LICENSE', ...manifest.files])
       if (existsSync(join(root, name)))
         cpSync(join(root, name), join(copy, name), { recursive: true, verbatimSymlinks: true })
     writeFileSync(join(copy, 'README.md'), page)
+    // They are for whoever works on wl, and need files that the package does not have. The npm of
+    // Node.js 22 runs prepare here even with --ignore-scripts.
+    const { scripts: _, ...published } = manifest
+    writeFileSync(join(copy, 'package.json'), `${JSON.stringify(published, null, 2)}\n`)
     const [{ filename }] = JSON.parse(
       execFileSync('npm', ['pack', '--json', '--ignore-scripts', '--pack-destination', to], {
         cwd: copy,

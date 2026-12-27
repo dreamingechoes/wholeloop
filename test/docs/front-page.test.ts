@@ -124,7 +124,10 @@ describe('a page that npm would not show well', () => {
 })
 
 describe('packing', () => {
-  const MANIFEST = { name: 'wholeloop', version: '1.2.0', files: ['dist'] }
+  const MANIFEST = {
+    ...{ name: 'wholeloop', version: '1.2.0', files: ['dist'] },
+    scripts: { prepare: 'node scripts/not-in-the-package.mjs' },
+  }
   const project = (readme = '[a](docs/a.md)\n') =>
     tempRepo({
       'package.json': JSON.stringify(MANIFEST),
@@ -133,7 +136,7 @@ describe('packing', () => {
       'dist/wl.mjs': 'export {}\n',
       'docs/a.md': '# A\n',
     })
-  let packed: { files: string[]; readme: string }
+  let packed: { files: string[]; readme: string; manifest: unknown }
   let root: string
   beforeAll(() => {
     root = project()
@@ -143,6 +146,7 @@ describe('packing', () => {
     packed = {
       files: tar('-tzf', file).trim().split('\n').sort(),
       readme: tar('-xzOf', file, 'package/README.md'),
+      manifest: JSON.parse(tar('-xzOf', file, 'package/package.json')),
     }
   })
 
@@ -150,6 +154,7 @@ describe('packing', () => {
     expect(packed.files).toEqual(
       ['LICENSE', 'README.md', 'dist/wl.mjs', 'package.json'].map((name) => `package/${name}`),
     )
+    expect(packed.manifest).toEqual({ name: 'wholeloop', version: '1.2.0', files: ['dist'] })
     expect(packed.readme).toBe(`[a](${SITE}/blob/v1.2.0/docs/a.md)\n`)
   })
 
