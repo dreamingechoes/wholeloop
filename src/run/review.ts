@@ -10,7 +10,6 @@ import type { headlessStop } from '../contracts/headless.js'
 import type { angleScore, modelReview, reviewSummary } from '../contracts/review.js'
 import type { Value } from '../contracts/schema.js'
 import type { ClientAdapter } from '../install/adapter.js'
-import { WORK_DIR } from '../plan/workspace.js'
 import { ask } from '../policy/policy.js'
 import type { GateReview, ReviewGate, Standing } from '../review/gate.js'
 import { asideLines } from '../review/gate-lines.js'
@@ -23,6 +22,7 @@ import type { RunEvent } from '../state/events.js'
 import type { RunState } from '../state/project.js'
 import { type ReviewSession, readReviews, saveReviews } from '../state/reviews.js'
 import { appendEvent, readRun, readRunFile } from '../state/store.js'
+import { WORK_DIR } from '../workspace/paths.js'
 
 type ModelReview = Value<typeof modelReview>
 /** One of the build and one of its follow-up. A reviewer that insists has said enough by then. */

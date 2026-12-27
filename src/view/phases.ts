@@ -4,9 +4,9 @@ import { countsText } from '../discover/brief.js'
 import { checkpointStanding } from '../learn/checkpoints.js'
 import { initiativeComplete, sliceRuns } from '../plan/initiative.js'
 import { rolloutLine } from '../rollout/state.js'
-import type { Group } from '../state/attention.js'
 import type { RunEvent } from '../state/events.js'
 import type { RunState } from '../state/project.js'
+import type { Group } from '../status/attention.js'
 import type { ViewPhase } from './report.js'
 
 type Phase = Omit<ViewPhase, 'name'>

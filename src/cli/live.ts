@@ -2,8 +2,8 @@
 // own terminal, and nothing of it is left when the command ends, fails or is interrupted.
 import type { Clock } from '../shared/clock.js'
 import { clearBeforeLeaving } from '../shared/interrupt.js'
-import { styled } from './look.js'
-import type { Live, Step } from './progress.js'
+import type { Live, Step } from '../shared/progress.js'
+import { styled } from '../shared/style.js'
 
 /** Fast enough to feel alive, and slow enough that a quick command never flickers. */
 const EVERY = 500

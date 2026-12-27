@@ -13,7 +13,7 @@ import {
 import { dirname, join, relative, sep } from 'node:path'
 import { ADAPTERS } from '../../adapters/index.js'
 import type { AdapterContext, ClientAdapter, SessionEntry } from '../install/adapter.js'
-import { skillFiles } from '../install/client.js'
+import { skillFiles } from '../install/skills.js'
 import { storeRoot } from '../state/location.js'
 
 const folder = (store: string) => join(store, 'turns')

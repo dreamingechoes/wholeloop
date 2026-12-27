@@ -10,11 +10,11 @@ import {
 import { goalUseLine, goalUseOf } from '../goal/grant.js'
 import { tell } from '../log/story.js'
 import { DAY, endOf, laterPoints, type Policy, policySummary, usageFor } from '../policy/policy.js'
-import { oneLine } from '../state/attention.js'
 import type { RunEvent } from '../state/events.js'
 import { factoryStanding } from '../state/factory.js'
 import type { RunState } from '../state/project.js'
 import { serviceLines, serviceStanding } from '../state/service.js'
+import { oneLine } from '../status/attention.js'
 import type { ViewFactory } from './report.js'
 
 function limitsOf(policy: Policy, store: string, env: NodeJS.ProcessEnv, now: number) {

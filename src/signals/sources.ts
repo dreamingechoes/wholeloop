@@ -9,7 +9,6 @@ import {
   type SignalsAction,
   settingIn,
 } from '../check/config.js'
-import { CliError, EXIT } from '../cli/errors.js'
 import type { Value } from '../contracts/schema.js'
 import {
   type signalFix,
@@ -24,6 +23,7 @@ import { requestState } from '../factory/claims.js'
 import { type Binding, resolveBindings } from '../integrations/bindings.js'
 import { trackerIssueNumber } from '../plan/issue.js'
 import { firstExposure } from '../product-errors/reach.js'
+import { CliError, EXIT } from '../shared/errors.js'
 import { runCommand } from '../shared/process.js'
 import { webUrl } from '../shared/web-url.js'
 import type { RunState } from '../state/project.js'

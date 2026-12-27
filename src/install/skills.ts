@@ -1,4 +1,5 @@
 // The skills embedded at build time: for each skill, its files by path inside the skill folder.
+
 import { existsSync, realpathSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import type { AdapterContext, ClientAdapter } from './adapter.js'
@@ -57,3 +58,10 @@ export function skillReadDirs(adapter: ClientAdapter, context: AdapterContext): 
     ),
   ]
 }
+
+export const skillFiles = () =>
+  Object.fromEntries(
+    Object.entries(SKILLS).flatMap(([name, files]) =>
+      Object.entries(files).map(([path, text]) => [join(name, path), text]),
+    ),
+  )

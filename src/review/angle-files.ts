@@ -8,9 +8,9 @@ import {
   parseWritten,
   writtenAngles,
 } from '../angles/files.js'
-import { didYouMean } from '../cli/suggest.js'
 import { PLAN_ANGLE_NAMES, planAngleNamed } from '../plan/angles.js'
 import { isLevel, LEVELS } from '../plan/difficulty.js'
+import { didYouMean } from '../shared/suggest.js'
 import { ANGLE_NAMES, type Angle, angleNamed, MAX_MINIMUM } from './angles.js'
 
 export { brokenLine }

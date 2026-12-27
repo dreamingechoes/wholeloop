@@ -1,6 +1,6 @@
 // What each reader of a research is told (#526). It has one question and one source, and the question of
 // the person that both are for. Nothing says what the others were asked or what anybody hopes to find.
-import { type ResearchAngle, unlooked } from './angles.js'
+import { type ResearchAngle, unlooked } from '../state/research-angles.js'
 import type { Place } from './places.js'
 
 const NOTE = 'in double quotes, without backticks or $'

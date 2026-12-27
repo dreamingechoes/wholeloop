@@ -3,14 +3,14 @@
 import type { repairOrigin } from '../contracts/product-errors.js'
 import type { Value } from '../contracts/schema.js'
 import type { MetricScope } from '../metrics/plan.js'
+import { requireReply } from '../person/heard.js'
+import type { Asked } from '../person/place.js'
 import { HEADLESS, personStartsFix } from '../policy/policy.js'
-import { requireReply } from '../shared/heard.js'
-import type { Asked } from '../shared/person.js'
 import { quotedLine } from '../shared/text.js'
 import { readRun } from '../state/store.js'
-import { shownError, unknownError } from './command.js'
 import { filesAt } from './parse.js'
 import { reached } from './reach.js'
+import { shownError, unknownError } from './shown.js'
 
 export type RepairOrigin = Value<typeof repairOrigin> & { files: string[] }
 

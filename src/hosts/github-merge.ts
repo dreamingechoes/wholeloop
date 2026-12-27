@@ -1,6 +1,6 @@
 // Merging on GitHub (#646). It reads why the host would refuse before it asks, because the token of an
 // administrator can merge around a rule that the host only warns about.
-import { CliError, EXIT } from '../cli/errors.js'
+import { CliError, EXIT } from '../shared/errors.js'
 import type { CodeHost, MergeMethod, MergeStanding } from './types.js'
 import { pullRequestRepo } from './types.js'
 

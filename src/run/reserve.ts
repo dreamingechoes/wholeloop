@@ -6,10 +6,8 @@ import { join } from 'node:path'
 import { endLeftovers } from '../agent/turn.js'
 import type { RunContext } from '../build/context.js'
 import { runReserved } from '../build/reserved.js'
-import { checkTimeoutMs, detectOrRefuse } from '../check/command.js'
 import { appSettings, readConfig } from '../check/config.js'
-import { CliError, EXIT } from '../cli/errors.js'
-import type { Io } from '../cli/io.js'
+import { checkTimeoutMs, detectOrRefuse } from '../check/report.js'
 import type { headlessStop, reservesTurn } from '../contracts/headless.js'
 import type { Value } from '../contracts/schema.js'
 import { GUIDE_FILE, GuideProblem, pickGuide } from '../guides/give.js'
@@ -27,14 +25,15 @@ import {
 import { keepApproved, RESERVED_TEMPLATE, readReserved, telling } from '../plan/reserved.js'
 import { askedText } from '../plan/review.js'
 import { checkedText } from '../plan/standing.js'
-import { openWorkFolder } from '../plan/workspace.js'
 import { type Policy, usageFor } from '../policy/policy.js'
 import { levelOfRun, reservedLimit, sameModelStop } from '../policy/reserved.js'
 import { closeCheckout, openCheckout, PLANNED } from '../review/pinned.js'
 import { rulesFor, rulesLines } from '../rules/inventory.js'
 import { patience } from '../shared/clock.js'
+import { CliError, EXIT } from '../shared/errors.js'
 import { headCommit } from '../shared/git.js'
 import { HEADLESS } from '../shared/headless.js'
+import type { Io } from '../shared/io.js'
 import { clearDraft, draftOf, writeReservedFiles } from '../state/reserved.js'
 import {
   appendEvent,
@@ -44,6 +43,7 @@ import {
   takeRepositoryTask,
   writeRunFile,
 } from '../state/store.js'
+import { openWorkFolder } from '../workspace/paths.js'
 import { type Choice, choiceName, sameModel } from './choice.js'
 import {
   buildersOf,

@@ -1,21 +1,21 @@
 // What wl prints without a command in a person's own terminal (#488): the work that needs them, as
 // wl status says it, and the next command, as wl next does.
 import { existsSync } from 'node:fs'
-import { requireRoot } from '../check/command.js'
+import { skillInvoker } from '../agent/skill.js'
 import { chainOn } from '../check/config.js'
-import type { Command } from '../cli/commands.js'
-import { EXIT } from '../cli/errors.js'
-import { skillInvoker } from '../cli/skill.js'
 import { hostFor } from '../hosts/index.js'
 import { addCheckpointProgress } from '../learn/checkpoints.js'
 import { successIn } from '../learn/decision-due.js'
 import { withInterruption } from '../run/interruption.js'
-import { attentionOf } from './attention.js'
-import type { RunEvent } from './events.js'
-import { storeRoot } from './location.js'
-import { formatNext, nextForRepository } from './next.js'
-import { listRuns } from './runs.js'
-import { formatRuns, statusRuns } from './status.js'
+import type { Command } from '../shared/command.js'
+import { EXIT } from '../shared/errors.js'
+import { requireRoot } from '../shared/root.js'
+import type { RunEvent } from '../state/events.js'
+import { storeRoot } from '../state/location.js'
+import { listRuns } from '../state/runs.js'
+import { attentionOf } from '../status/attention.js'
+import { formatNext, nextForRepository } from '../status/next.js'
+import { formatRuns, statusRuns } from '../status/runs.js'
 
 export const here: Command = {
   summary: 'Say what needs you here',

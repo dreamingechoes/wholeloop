@@ -5,9 +5,6 @@ import { join } from 'node:path'
 import { inCommit } from '../build/commit-checkout.js'
 import { prepareWorktreeLinks } from '../build/worktree.js'
 import { readConfig, settingValues, setupCommand } from '../check/config.js'
-import { CliError, EXIT } from '../cli/errors.js'
-import type { Io } from '../cli/io.js'
-import { during } from '../cli/progress.js'
 import {
   type ProjectRunner,
   projectRunner,
@@ -15,8 +12,11 @@ import {
 } from '../integrations/project-runner.js'
 import { commandValue } from '../integrations/tool-value.js'
 import { type MetricValue, meetsTarget } from '../metrics/value.js'
+import { CliError, EXIT } from '../shared/errors.js'
 import { withFailureOutput } from '../shared/evidence.js'
 import { commitsBehind, defaultBranch, fetchBranch, revision } from '../shared/git.js'
+import type { Io } from '../shared/io.js'
+import { during } from '../shared/progress.js'
 import type { MetricDefinition } from '../state/events.js'
 import type { GoalNumber, GoalReading, GoalTerms } from '../state/goals.js'
 import { restoreMeasure } from './measure-files.js'

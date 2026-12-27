@@ -1,9 +1,9 @@
 // The goal as its document says it now, which counts only once the person agrees it (#605).
 import { existsSync, readFileSync } from 'node:fs'
 import { resolveBindings } from '../integrations/bindings.js'
-import { goalPath } from '../plan/workspace.js'
 import type { GoalState } from '../state/goals.js'
 import { readRunFile } from '../state/store.js'
+import { goalPath } from '../workspace/paths.js'
 import { changedTerms, readGoal } from './document.js'
 import { measureFiles } from './measure-files.js'
 

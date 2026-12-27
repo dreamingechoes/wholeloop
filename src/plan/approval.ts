@@ -1,11 +1,11 @@
 // What the person approves, printed by wl plan check once the file exists, so the session can ask
 // for approval by pointing to it instead of writing the spec out again in its reply (#294).
 import { createHash } from 'node:crypto'
-import { CliError, EXIT } from '../cli/errors.js'
 import type { Value } from '../contracts/schema.js'
 import type { reservedPlan } from '../contracts/shared.js'
 import { parseTarget, TARGET_FORMS } from '../metrics/value.js'
 import { type PlannedDifficulty, plannedLine } from '../run/planned-model.js'
+import { CliError, EXIT } from '../shared/errors.js'
 import type { RunEvent } from '../state/events.js'
 import { criterionLines } from './criteria.js'
 import { acceptanceItems } from './prd.js'

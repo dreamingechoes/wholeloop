@@ -6,11 +6,11 @@ import type { RunState } from '../state/project.js'
 import { listRuns } from '../state/runs.js'
 import { brokenPause, lookAtMerges, mergedLine } from './after-merge.js'
 import { learnPass } from './learn-pass.js'
+import type { Factory } from './pass.js'
 import type { Pulls } from './pulls.js'
 import { followRollouts, rolloutPause } from './rollouts.js'
 import { releasePass } from './settle-release.js'
 import type { Notice } from './tell.js'
-import type { Factory } from './work.js'
 
 type Place = Pick<Factory, 'root' | 'store' | 'io' | 'usage' | 'notes'>
 

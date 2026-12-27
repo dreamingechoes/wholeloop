@@ -3,7 +3,7 @@
 import { mkdirSync, rmSync } from 'node:fs'
 import { delimiter, dirname, join, resolve } from 'node:path'
 import { ADAPTERS } from '../../adapters/index.js'
-import type { Io } from '../../src/cli/io.js'
+import type { Io } from '../../src/shared/io.js'
 import { lastingDir } from './temp.js'
 
 /** Somebody at their own terminal, who says yes to what they read. A case without one takes it away. */

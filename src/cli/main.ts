@@ -1,6 +1,6 @@
 // Entry point of the bundled wl binary.
 import { interrupted } from '../shared/interrupt.js'
-import { processIo } from './io.js'
+import { processIo } from '../shared/io.js'
 import { run } from './run.js'
 
 // A reader such as head can close the pipe before a long output ends. That is not an error of wl.

@@ -1,11 +1,11 @@
 // Inspect either the whole inventory or the sources a single step needs before it runs.
 import { loadRun } from '../build/context.js'
-import { requireCheckout } from '../check/command.js'
-import { parse } from '../cli/args.js'
-import type { Command } from '../cli/commands.js'
-import { EXIT, usageError } from '../cli/errors.js'
-import { printJson } from '../cli/output.js'
 import { restrictionLines } from '../policy/policy.js'
+import { parse } from '../shared/args.js'
+import type { Command } from '../shared/command.js'
+import { EXIT, usageError } from '../shared/errors.js'
+import { printJson } from '../shared/output.js'
+import { requireCheckout } from '../shared/root.js'
 import { readRunFile } from '../state/store.js'
 import {
   type RuleStep,

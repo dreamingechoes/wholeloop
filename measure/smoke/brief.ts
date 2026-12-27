@@ -2,8 +2,8 @@
 // doubts, can be read next to what it cost.
 import { cpSync, mkdirSync } from 'node:fs'
 import type { JsonOutput } from '../../src/contracts/output.js'
-import { briefPath } from '../../src/plan/workspace.js'
 import { withLocationEnv } from '../../src/state/location.js'
+import { briefPath } from '../../src/workspace/paths.js'
 import { modelArgs } from './factory.js'
 import { prepareFixture } from './fixture.js'
 import type { SmokeClient } from './run.js'

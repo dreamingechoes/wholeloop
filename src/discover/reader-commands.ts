@@ -1,13 +1,14 @@
 // wl discover finding and read: how a reader that wl started says what its source has (#526). They work
 // only inside its turn, so nobody else can add a finding in its name.
-import { requireCheckout } from '../check/command.js'
-import { parse } from '../cli/args.js'
-import { CliError, EXIT, usageError } from '../cli/errors.js'
-import type { Io } from '../cli/io.js'
-import { printJson } from '../cli/output.js'
+
 import { openAngle } from '../run/guard.js'
+import { parse } from '../shared/args.js'
+import { CliError, EXIT, usageError } from '../shared/errors.js'
+import type { Io } from '../shared/io.js'
+import { printJson } from '../shared/output.js'
+import { requireCheckout } from '../shared/root.js'
 import { appendEvent } from '../state/store.js'
-import { RUN_USAGE } from './angles-command.js'
+import { RUN_USAGE } from './pending.js'
 import type { Place } from './places.js'
 import { questionPlaces } from './question.js'
 import { citedPlaces, sourceProblems } from './sources.js'

@@ -1,12 +1,13 @@
 // wl next reads every run's phase and every initiative's slices to say what to do next (#139).
 import { describe, expect, it } from 'vitest'
 import { run } from '../../src/cli/run.js'
-import { nextLine } from '../../src/release/command.js'
+import { nextLine } from '../../src/release/release.js'
 import { startingRollout } from '../../src/rollout/state.js'
 import type { RunEvent } from '../../src/state/events.js'
-import { formatNext, nextAction, nextPayload } from '../../src/state/next.js'
 import { projectRun, type RunState } from '../../src/state/project.js'
-import { formatRuns, statusRuns } from '../../src/state/status.js'
+import { formatNext, nextAction } from '../../src/status/next.js'
+import { nextPayload } from '../../src/status/next-command.js'
+import { formatRuns, statusRuns } from '../../src/status/runs.js'
 import { memoryIo } from '../helpers/io.js'
 import { tempDir, tempRepo } from '../helpers/temp.js'
 

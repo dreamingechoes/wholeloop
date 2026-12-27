@@ -3,9 +3,9 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { configureFactory, OPEN_QUESTION, QUEUE, watchQueue } from '../../measure/smoke/factory.js'
-import { specPath } from '../../src/plan/workspace.js'
 import { readFactory } from '../../src/state/factory.js'
 import { withLocationEnv } from '../../src/state/location.js'
+import { specPath } from '../../src/workspace/paths.js'
 import { watchFixture } from './watch-fixture.js'
 
 const [firstTask, secondTask] = QUEUE

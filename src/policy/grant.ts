@@ -1,8 +1,6 @@
 // Reads the options of a grant into the policy that they describe. Giving it, showing it and trying it
 // start from the same one, so that nobody tries something else than what they give.
-import { parse } from '../cli/args.js'
-import { CliError, EXIT, usageError } from '../cli/errors.js'
-import type { Io } from '../cli/io.js'
+
 import { LATER_POINTS, POLICY_ENDPOINTS, POLICY_POINTS } from '../contracts/policy.js'
 import { chosenAuthors, requireAuthors, WRITERS } from '../factory/authors.js'
 import { moveBinding } from '../factory/move.js'
@@ -12,7 +10,10 @@ import { grantGoal } from '../goal/grant.js'
 import { routineNamed } from '../maintenance/routines.js'
 import { isWorkType } from '../plan/naming.js'
 import { buildGate, specGate } from '../run/clients.js'
+import { parse } from '../shared/args.js'
+import { CliError, EXIT, usageError } from '../shared/errors.js'
 import { defaultBranch, validBranchName } from '../shared/git.js'
+import type { Io } from '../shared/io.js'
 import { grantedSources } from '../signals/pass.js'
 import { newRunId } from '../state/store.js'
 import { EXPOSED, exposeFrom, LEARNED, learnFrom, releaseFrom } from './expose-grant.js'

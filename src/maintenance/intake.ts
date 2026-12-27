@@ -1,7 +1,8 @@
 // What the factory may start from the granted routines in one pass. Each routine is read once a day
 // at most, because a pass repeats every few minutes and what it looks for changes slowly.
-import { CliError } from '../cli/errors.js'
+
 import type { Policy } from '../policy/policy.js'
+import { CliError } from '../shared/errors.js'
 import { roomIn, routineUse } from './grant.js'
 import {
   type Place,

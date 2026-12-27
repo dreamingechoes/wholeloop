@@ -1,9 +1,9 @@
 // An agreed goal whose attempts go through a plan, a build and a merge with the real commands (#605).
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { delimiter, dirname, join } from 'node:path'
-import { specPath } from '../../src/plan/workspace.js'
 import { findRun } from '../../src/state/runs.js'
 import { readRun } from '../../src/state/store.js'
+import { specPath } from '../../src/workspace/paths.js'
 import { fakeGh } from '../helpers/flow.js'
 import { repeatFixture, run, tempDir, WITHOUT_TRIAL } from '../helpers/temp.js'
 import { agreedGoal, GOAL } from './fixture.js'

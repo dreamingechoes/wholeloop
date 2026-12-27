@@ -9,8 +9,8 @@ import {
   withSetting,
 } from '../../src/check/config.js'
 import { run } from '../../src/cli/run.js'
-import { specPath } from '../../src/plan/workspace.js'
 import { findRun } from '../../src/state/runs.js'
+import { specPath } from '../../src/workspace/paths.js'
 import { fakeGh, SLUG, SPEC, titleTests } from '../helpers/flow.js'
 import { memoryIo } from '../helpers/io.js'
 import { person } from '../helpers/own-folder.js'

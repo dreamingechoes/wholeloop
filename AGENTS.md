@@ -10,6 +10,22 @@ repository's own checks, commit exactly what passed, open a pull request. Read i
 - Plans, tasks and decisions are GitHub issues, milestones and the wholeloop Project. Read an issue
   with `gh issue view <n>`. Decisions carry the `type: decision` label.
 
+## Layers
+
+| Layer | Where | Imports |
+| --- | --- | --- |
+| Base | `src/contracts`, `src/shared` | Only the base |
+| State | `src/state` | The base |
+| Parts | Every other folder of `src`, and `adapters` | The base, the state and other parts |
+| Commands | `src/cli`, and each `command.ts` or `*-command.ts` | Everything |
+
+- `scripts/layers.json` says the layer of each folder. The gate fails for a folder without one, for an
+  import that goes up, and for files that import each other in a circle.
+- What a part needs from a command moves to a file of its own beside it. An entry only reads arguments,
+  calls parts and prints.
+- Parts import each other in one direction. The pairs that still do it in both are listed there with a
+  reason, and that list only gets shorter.
+
 ## How to work an issue
 
 1. Take the next issue in Todo, in the current milestone, whose dependencies are closed. Move it to

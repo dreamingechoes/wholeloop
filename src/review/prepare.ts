@@ -2,10 +2,10 @@
 // review and the one of a headless build differ only in where those come from.
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { openWorkFolder } from '../plan/workspace.js'
 import { git } from '../shared/git.js'
 import type { ReviewSession } from '../state/reviews.js'
 import { newRunId } from '../state/store.js'
+import { openWorkFolder } from '../workspace/paths.js'
 import { reviewDiff } from './target.js'
 
 export const findingLines = (findings: ReviewSession['findings']) =>

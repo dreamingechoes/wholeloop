@@ -2,9 +2,9 @@
 // (#526) or a plan (#527). All are read the same way, so what somebody learned for one works in another.
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, posix } from 'node:path'
-import { didYouMean } from '../cli/suggest.js'
 import { repositoryEntries, repositoryFile } from '../rules/files.js'
 import { fileAt, filesAt } from '../shared/commit-files.js'
+import { didYouMean } from '../shared/suggest.js'
 import { anglesRoot } from '../state/location.js'
 
 export type Kind = 'review' | 'research' | 'plan'

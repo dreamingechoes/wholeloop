@@ -3,8 +3,8 @@
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { delimiter, dirname, join } from 'node:path'
-import { CliError, EXIT } from '../cli/errors.js'
 import { standInHost } from '../hosts/stand-in.js'
+import { CliError, EXIT } from '../shared/errors.js'
 import { program } from '../shared/program.js'
 
 /** What its commands receive: nothing about the person, their client or their settings. */

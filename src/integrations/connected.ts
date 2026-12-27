@@ -2,7 +2,7 @@
 // client can also reach servers that its files do not name, so this warns and never decides.
 import { homedir } from 'node:os'
 import { ADAPTERS } from '../../adapters/index.js'
-import { detectSession } from '../cli/session.js'
+import { detectSession } from '../agent/session.js'
 import type { AdapterContext, ClientAdapter } from '../install/adapter.js'
 import type { MetricDefinition } from '../state/events.js'
 

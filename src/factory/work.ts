@@ -1,22 +1,18 @@
 // Take one queue item, or carry a recorded run on, and record why it stopped. A single pass and a
 // watch share this, so both leave the same evidence behind.
+
 import { existsSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { loadRun } from '../build/context.js'
 import { readConfig, worktreesOn } from '../check/config.js'
-import { CliError, EXIT } from '../cli/errors.js'
-import type { Io } from '../cli/io.js'
 import { type GoalStop, goalWork, startGoalAttempt } from '../goal/intake.js'
 import { hostFor } from '../hosts/index.js'
-import type { Binding } from '../integrations/bindings.js'
 import { followedBy, sentBackBy } from '../learn/next-task.js'
 import { maintenanceWork } from '../maintenance/intake.js'
 import { writtenType } from '../maintenance/items.js'
 import { startProposal, trackerId } from '../maintenance/start.js'
-import { startPlan } from '../plan/command.js'
 import { isWorkType, slugProblem, taskSlug } from '../plan/naming.js'
-import { agreedLines } from '../plan/proposal.js'
-import { specPath } from '../plan/workspace.js'
+import { startPlan } from '../plan/start.js'
 import { ask, type Policy } from '../policy/policy.js'
 import { reservesHere, sameModelStop } from '../policy/reserved.js'
 import {
@@ -32,21 +28,24 @@ import {
   reviewsOn,
   withAngles,
 } from '../run/clients.js'
-import { drive, endpoint, modelSteps } from '../run/command.js'
+import { drive, modelSteps } from '../run/drive.js'
 import { escalationOn } from '../run/escalation.js'
 import { AnswerRefused, RunBusy } from '../run/reply.js'
 import { openPlanWorktree } from '../run/workspace.js'
+import { CliError, EXIT } from '../shared/errors.js'
+import type { Io } from '../shared/io.js'
 import { signalWork } from '../signals/grant.js'
 import { signalPreference, sourceNamed } from '../signals/sources.js'
 import { startSignal } from '../signals/start.js'
 import type { RunState } from '../state/project.js'
 import { findRun } from '../state/runs.js'
-import { appendEvent, readRun } from '../state/store.js'
+import { appendEvent } from '../state/store.js'
+import { specPath } from '../workspace/paths.js'
 import { type Chosen, sliceNamed } from './choose.js'
-import { onTracker } from './claims.js'
 import { finishComment } from './comment.js'
 import { integrateRun } from './integration.js'
 import { moveCards } from './move.js'
+import { cause, type Factory, type Share } from './pass.js'
 import type { Task } from './queue.js'
 import { factoryPreference } from './settings.js'
 import { taskNow } from './task-now.js'
@@ -70,28 +69,16 @@ export const ownWork = ({ routine, signal, goal }: Candidate) =>
       : goal
         ? `Goal ${goal.slug}`
         : undefined
+
 /** Whether it waits until the items of the queue have their place. */
 export const goesLast = ({ routine, signal, goal }: Candidate) =>
   Boolean(routine || (signal && !signal.first) || (goal && !goal.first))
+
 /** Corrections and goals, those that go before the queue first. */
 export const inPlace = (own: readonly Candidate[]): Candidate[] => [
   ...own.filter((entry) => !goesLast(entry)),
   ...own.filter(goesLast),
 ]
-export interface Share {
-  tokens: number
-  seconds: number
-}
-export interface Factory {
-  root: string
-  store: string
-  io: Io
-  usage: string
-  options: { client?: string; model?: string }
-  notes: string[]
-  /** The policy and bindings in force now. Throws once intake has to close. */
-  authorized(): { current: Policy; comment?: Binding }
-}
 
 type Clients = Pick<Factory, 'root' | 'store' | 'io' | 'options' | 'usage'>
 
@@ -177,10 +164,6 @@ export function requireIntake(root: string, io: Io, grant: Policy) {
   if (grant.until === 'integrated' && !hostFor(root, io.env).integration)
     ask('Factory integration needs GitHub for now.')
   if (!worktreesOn(readConfig(root))) ask('The factory needs worktrees enabled in this repository.')
-}
-
-export function cause(error: unknown) {
-  return error instanceof CliError ? error.message : 'A repository command failed.'
 }
 
 export function workFrom(
@@ -421,14 +404,3 @@ export const awaitsIntegration = (run: RunState, grant: Policy) =>
         !run.review.findings.length &&
         run.review.tree === run.committedTree),
   )
-
-/** What a run used since a moment, for the share of the day it may still be using. */
-export function spentSince(store: string, run: RunState | null, since: number): Share {
-  const spent = { tokens: 0, seconds: 0 }
-  for (const event of run ? readRun(store, run.id) : [])
-    if (event.type === 'headless.turn' && Date.parse(event.turn.at) >= since) {
-      spent.tokens += event.turn.tokens ?? 0
-      spent.seconds += event.turn.seconds
-    }
-  return spent
-}

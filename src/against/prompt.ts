@@ -1,6 +1,6 @@
 // What the reader of a case is asked (#528). It argues for one side on purpose, so the rules are about
 // what it can argue with.
-import type { Evidence, Option } from './case.js'
+import type { Evidence, Option } from '../state/opposing-case.js'
 
 /** What each option does, in the words that follow "against". */
 export const DOING: Record<Option, string> = {

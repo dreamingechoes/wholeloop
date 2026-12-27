@@ -9,9 +9,9 @@ import {
   readSharedConfig,
   SETTINGS,
 } from '../check/config.js'
-import { CliError, EXIT } from '../cli/errors.js'
 import { dependencyPath, inside, repositoryFile } from '../rules/files.js'
 import { templates } from '../rules/inventory.js'
+import { CliError, EXIT } from '../shared/errors.js'
 import { git, mainRoot } from '../shared/git.js'
 import { realPath, storeRoot } from '../state/location.js'
 import { readUserConfig } from '../state/store.js'

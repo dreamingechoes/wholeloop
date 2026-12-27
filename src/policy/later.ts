@@ -1,12 +1,12 @@
 // What a policy can decide once a pull request is ready (#645). Each point is granted by its name, is in
 // no preset, and stays with a person wherever the repository says so.
 import { readProjectConfig, readSharedConfig, settingIn } from '../check/config.js'
-import { CliError, EXIT } from '../cli/errors.js'
 import { LATER_POINTS, type laterDecision, MERGE_METHODS } from '../contracts/policy.js'
 import type { Value } from '../contracts/schema.js'
 import { factoryPreference } from '../factory/settings.js'
 import { hostFor } from '../hosts/index.js'
 import type { MergeMethod, MergeRules } from '../hosts/types.js'
+import { CliError, EXIT } from '../shared/errors.js'
 import { andList } from '../shared/text.js'
 import type { RunState } from '../state/project.js'
 import { listRuns } from '../state/runs.js'

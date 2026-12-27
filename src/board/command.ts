@@ -1,13 +1,13 @@
 // wl learn <slug> --board: show the board of a launch, then create or update what was shown.
 import { loadRun, requireOneRelease } from '../build/context.js'
-import { CliError, EXIT, usageError } from '../cli/errors.js'
-import type { Io } from '../cli/io.js'
-import { printJson } from '../cli/output.js'
 import { sha256 } from '../install/files.js'
 import { readOutcome } from '../outcome/document.js'
+import { requireReply, UNHEARD_LINE } from '../person/heard.js'
 import { sliceRuns } from '../plan/initiative.js'
 import { writeReleaseSection } from '../release/sections.js'
-import { requireReply, UNHEARD_LINE } from '../shared/heard.js'
+import { CliError, EXIT, usageError } from '../shared/errors.js'
+import type { Io } from '../shared/io.js'
+import { printJson } from '../shared/output.js'
 import { listRuns } from '../state/runs.js'
 import {
   appendEvent,

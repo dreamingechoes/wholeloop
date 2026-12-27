@@ -2,7 +2,7 @@
 // of a run and the reports have to read the same thing.
 import type { opposingCase } from '../contracts/against.js'
 import type { Value } from '../contracts/schema.js'
-import type { RunEvent } from '../state/events.js'
+import type { RunEvent } from './events.js'
 
 export type OpposingCase = Value<typeof opposingCase>
 export type Option = OpposingCase['option']

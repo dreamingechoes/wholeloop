@@ -1,8 +1,6 @@
 // Apply is an explicit write. Detect and doctor only describe candidates and what revealed them.
-import { requireCheckout } from '../check/command.js'
 import {
   appSettings,
-  type Config,
   type ConfigTarget,
   configTarget,
   readConfig,
@@ -12,95 +10,27 @@ import {
 } from '../check/config.js'
 import { detectAppStart } from '../check/detect.js'
 import { detectTestPaths } from '../check/test-paths.js'
-import { parse } from '../cli/args.js'
-import { CliError, EXIT, usageError } from '../cli/errors.js'
-import type { Io } from '../cli/io.js'
-import { printJson } from '../cli/output.js'
 import { adapterContext } from '../install/context.js'
+import { parse } from '../shared/args.js'
+import { CliError, EXIT, usageError } from '../shared/errors.js'
 import { repoRoot } from '../shared/git.js'
+import type { Io } from '../shared/io.js'
+import { printJson } from '../shared/output.js'
+import { requireCheckout } from '../shared/root.js'
 import { storeRoot } from '../state/location.js'
 import { readUserConfig, writeUserConfig } from '../state/store.js'
 import { detectedLine, detectTemplates } from '../templates/choice.js'
-import { type Binding, bindingsIn, resolveBindings, withBinding } from './bindings.js'
+import { APPLY, filled, withRecipe } from './apply.js'
+import { bindingsIn, resolveBindings } from './bindings.js'
 import {
   detectRecipes,
   missingVariables,
   proposalLine,
-  type Recipe,
   recipeFor,
   recipeSourceLine,
-  valueArgs,
-  withValues,
 } from './recipes.js'
 
-export const APPLY =
-  'wl config apply <recipe> [--value <name>=<text>]... [--user | --shared] [--json]'
 export const DETECT = 'wl config detect [--json]'
-
-/** Keeps the bindings that exist, including an explicit none. Changing one is for config bind. */
-export function withRecipe(
-  config: Config | null,
-  existing: readonly Binding[],
-  name: string,
-  recipe: { bindings: Binding[] },
-) {
-  const occupied = new Map(existing.map((binding) => [binding.point, binding]))
-  const added: Binding[] = []
-  const kept: Binding[] = []
-  let next = config
-  for (const binding of recipe.bindings) {
-    const known = occupied.get(binding.point)
-    if (known) kept.push(known)
-    else {
-      const chosen = /^run\./.test(binding.point) ? { ...binding, recipe: name } : binding
-      next = withBinding(next, chosen)
-      added.push(chosen)
-    }
-  }
-  return { config: next, added, kept }
-}
-
-/** The bindings with what the person gave. A recipe without values takes none. */
-export function filled(name: string, recipe: Recipe, given: readonly string[]): Binding[] {
-  const values: Record<string, string> = {}
-  for (const entry of given) {
-    const [key = '', ...text] = entry.split('=')
-    if (!(key in recipe.values))
-      throw usageError(
-        Object.keys(recipe.values).length
-          ? `${name} asks for ${Object.keys(recipe.values).join(', ')}, and not for ${key}.`
-          : `${name} asks for no value.`,
-        APPLY,
-      )
-    values[key] = text.join('=').trim()
-  }
-  if (Object.keys(recipe.values).some((key) => !values[key]))
-    throw new CliError(
-      `The recipe ${name} needs ${Object.entries(recipe.values)
-        .filter(([key]) => !values[key])
-        .map(([key, help]) => `${key}, ${help}`)
-        .join('; ')}.`,
-      EXIT.refused,
-      `wl config apply ${name}${valueArgs(recipe)}`,
-    )
-  return recipe.bindings.flatMap((binding) => {
-    const { point, source, change, ...rest } = binding
-    const named = point.replace(/\{\{([a-z0-9-]+)\}\}/g, (_, key: string) => values[key] ?? '')
-    try {
-      return bindingsIn({
-        bindings: {
-          [named]: {
-            ...rest,
-            source: withValues(source, values),
-            ...(change === undefined ? {} : { change: withValues(change, values) }),
-          },
-        },
-      })
-    } catch (error) {
-      throw usageError((error as Error).message, APPLY)
-    }
-  })
-}
 
 export function applyRecipe(args: string[], io: Io): number {
   const {

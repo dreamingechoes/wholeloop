@@ -2,6 +2,7 @@
 // wl setup, wl doctor and wl plan start ask here, so that they never disagree.
 import { createHash } from 'node:crypto'
 import { ADAPTERS, DEFAULT_ADAPTER } from '../../adapters/index.js'
+import { detectSession } from '../agent/session.js'
 import {
   APPROVALS,
   type Approvals,
@@ -16,9 +17,6 @@ import {
 import { conventionsIn } from '../check/conventions.js'
 import { checkOrigin, detectChecks, formatCommand } from '../check/detect.js'
 import { projectFiles } from '../check/test-paths.js'
-import { CliError } from '../cli/errors.js'
-import type { Io } from '../cli/io.js'
-import { detectSession } from '../cli/session.js'
 import type {
   SetupChoice,
   SetupProjectQuestion,
@@ -36,7 +34,9 @@ import { storedPolicy } from '../policy/policy.js'
 import { repositoryPreferences } from '../rules/inventory.js'
 import { APPROVAL_DEFAULT } from '../rules/order.js'
 import { choiceName, type Resolved, resolveChoices } from '../run/choice.js'
+import { CliError } from '../shared/errors.js'
 import { configuredOrigin, defaultBranch, revision } from '../shared/git.js'
+import type { Io } from '../shared/io.js'
 import { findOnPath } from '../shared/path-command.js'
 import { storeRoot } from '../state/location.js'
 import { readSetupAnswers, readUserConfig, type SetupAnswers } from '../state/store.js'

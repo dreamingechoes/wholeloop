@@ -196,7 +196,7 @@ it.each(['iterate', 'remove'] as const)(
     expect((await f.invoke([...learn, '--metric', 'signups', '--value', '6'])).code).toBe(0)
     expect((await f.invoke(learn)).out).toMatch(/\| signups .*\| 6 \|/)
     const go = [...learn, '--decision', 'continue', '--note', 'See the second window.']
-    await refusedElsewhere('learn/checkpoint-command 1', go, f.io())
+    await refusedElsewhere('learn/checkpoint 1', go, f.io())
     expect((await f.invoke(go)).code).toBe(0)
     const second = await f.invoke(learn)
     expect(second.out).toContain('Ask the person for signups')

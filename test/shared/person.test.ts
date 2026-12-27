@@ -6,12 +6,12 @@ import { join, resolve } from 'node:path'
 import { expect, it } from 'vitest'
 import { ADAPTERS } from '../../adapters/index.js'
 import { run } from '../../src/cli/run.js'
-import { specPath } from '../../src/plan/workspace.js'
+import { whereFrom } from '../../src/person/place.js'
 import { storedPolicy } from '../../src/policy/policy.js'
 import { HEADLESS } from '../../src/shared/headless.js'
-import { whereFrom } from '../../src/shared/person.js'
 import { findRun } from '../../src/state/runs.js'
 import { readRun } from '../../src/state/store.js'
+import { specPath } from '../../src/workspace/paths.js'
 import { casesIn, elsewhere, refusedElsewhere, startedBy } from '../helpers/elsewhere.js'
 import { SLUG, SPEC } from '../helpers/flow.js'
 import { isolatedClientEnv, memoryIo } from '../helpers/io.js'
@@ -31,8 +31,8 @@ const DECIDES =
   /\b(?:requireReply|requireHeard|personDecides|requirePerson|ownTerminal|requirePlace)\(/g
 /** Where the rule itself is, and what only passes it on. */
 const RULE = [
-  'shared/heard',
-  'shared/person',
+  'person/heard',
+  'person/place',
   'run/guard',
   'policy/decision',
   'policy/shown',
@@ -56,7 +56,7 @@ it('says in one place what a missing session means', () => {
   const others = globSync('src/**/*.ts').filter(
     (file) =>
       /ancestorNames|clientAbove/.test(readFileSync(file, 'utf8')) &&
-      !['src/shared/person.ts', 'src/shared/ancestry.ts', 'src/cli/session.ts'].includes(file),
+      !['src/person/place.ts', 'src/shared/ancestry.ts', 'src/agent/session.ts'].includes(file),
   )
   expect(others).toEqual([])
 })
@@ -121,7 +121,7 @@ it.each([
     ...[3, ['Extend it? [y/N] ']],
     until,
   ])
-  await refusedElsewhere('policy/command 3', ['policy', 'extend', '--expires', '20'], f.io())
+  await refusedElsewhere('policy/command 1', ['policy', 'extend', '--expires', '20'], f.io())
   expect((await ask(['policy', 'extend', '--expires', '20'], 'yes')).code).toBe(0)
   expect(f.stored()?.expiresAt).not.toBe(until)
 })

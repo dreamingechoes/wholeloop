@@ -1,9 +1,10 @@
 // A pull request preview is tied to its remote head and a successful deployment status.
-import { CliError, EXIT } from '../cli/errors.js'
-import type { Io } from '../cli/io.js'
+
 import { hostFor } from '../hosts/index.js'
 import type { Preview } from '../hosts/types.js'
 import { lastRead, pollDeployment, readDeployment } from '../release/deployment.js'
+import { CliError, EXIT } from '../shared/errors.js'
+import type { Io } from '../shared/io.js'
 
 function openHead(root: string, env: NodeJS.ProcessEnv, pr: string): string | null {
   try {

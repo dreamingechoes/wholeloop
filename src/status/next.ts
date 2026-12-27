@@ -1,19 +1,11 @@
-// wl next: the one thing to do next in this repository, and the command for it (#139). Every run's
-// phase and every approved initiative's slices are recorded, so the answer is read, not guessed.
-
-import { requireRoot } from '../check/command.js'
-import { chainOn } from '../check/config.js'
-import { parse } from '../cli/args.js'
-import type { Command } from '../cli/commands.js'
-import { EXIT } from '../cli/errors.js'
-import { printJson } from '../cli/output.js'
-import { detectSession } from '../cli/session.js'
-import { defaultSkillInvoker, type SkillInvoker, setupPrompt, skillInvoker } from '../cli/skill.js'
+// The one thing to do next in this repository, and the command for it (#139). Every run's phase and every
+// approved initiative's slices are recorded, so the answer is read, not guessed.
+import { detectSession } from '../agent/session.js'
+import { defaultSkillInvoker, type SkillInvoker, skillInvoker } from '../agent/skill.js'
 import { attemptsOf } from '../goal/attempts.js'
 import { patienceOf } from '../goal/settings.js'
 import { type GoalSummary, standingText, summaryOf } from '../goal/standing.js'
 import { hostFor } from '../hosts/index.js'
-import { englishList } from '../install/client.js'
 import { addCheckpointProgress, checkpointStanding } from '../learn/checkpoints.js'
 import { decisionDue, successIn } from '../learn/decision-due.js'
 import { planAfter } from '../learn/follow-up.js'
@@ -26,16 +18,11 @@ import {
 } from '../plan/initiative.js'
 import { conflictingRuns } from '../pr/conflicts.js'
 import { rolloutLine } from '../rollout/state.js'
-import { blockers } from '../setup/look.js'
-import type { ClientSession } from './events.js'
-import type { GoalState } from './goals.js'
-import { storeRoot } from './location.js'
-import type { RunState } from './project.js'
-import { listRuns } from './runs.js'
-import { REHEARSAL_GAPS } from './status.js'
-import { viewHint } from './view-hint.js'
-
-const USAGE = 'wl next [--json]'
+import type { ClientSession } from '../state/events.js'
+import type { GoalState } from '../state/goals.js'
+import type { RunState } from '../state/project.js'
+import { listRuns } from '../state/runs.js'
+import { REHEARSAL_GAPS } from './runs.js'
 
 /**
  * What follows a slice's release or decision: wl next knows whether its learn step or the next
@@ -74,22 +61,6 @@ export interface NextAction {
   scoped?: string
   /** Set when the run's latest step ran in another recognised session (#168). */
   otherSession?: true
-}
-
-export interface Next {
-  action: NextAction
-  /**
-   * Other slices ready at the same time, which can each run in a session of their own (#159), after
-   * what the scopes of an initiative are waiting for (#450).
-   * Listed with their commands, since the person starts them.
-   */
-  also: NextAction[]
-  /** Actions whose latest step ran in another recognised session, in the same order (#175). */
-  elsewhere: NextAction[]
-  /** Other actions at the same level, which wl status lists. */
-  more: number
-  /** What those other actions are, for the line that counts them. */
-  label: string
 }
 
 /**
@@ -544,9 +515,6 @@ export function nextAction(
   }
 }
 
-/** Whether the agent follows the action in the same turn: only with chain on, and when ready. */
-export const followNow = (next: Next, chain: boolean) => chain && next.action.ready
-
 export function formatNext(next: Next, chain = false): string {
   const listed = next.elsewhere.filter((action) => action !== next.action)
   return [
@@ -562,24 +530,6 @@ export function formatNext(next: Next, chain = false): string {
       ? ['In other sessions:', ...listed.flatMap((other) => [other.text, `  ${other.command}`])]
       : []),
   ].join('\n')
-}
-
-/** The wholeloop/next@1 object: the first action without its internal fields. */
-export function nextPayload(next: Next, chain: boolean) {
-  const { ready: _ready, initiative: _initiative, scoped: _scoped, ...action } = next.action
-  const listed = ({ slug, command, skill, args }: NextAction) => ({
-    slug,
-    command,
-    ...(skill ? { skill, args } : {}),
-  })
-  return {
-    ...action,
-    more: next.more,
-    followNow: followNow(next, chain),
-    // Added only when there are some, so the object stays as it was for everything else.
-    ...(next.also.length ? { also: next.also.map(listed) } : {}),
-    ...(next.elsewhere.length ? { elsewhere: next.elsewhere.map(listed) } : {}),
-  }
 }
 
 /** The next action here; askPrs asks gh which pull requests conflict with their base (#247). */
@@ -610,33 +560,21 @@ export function nextForRepository(
   )
 }
 
-export const nextCommand: Command = {
-  summary: 'Say what to do next in this repository, and the command for it',
-  usage: [USAGE],
-  async run(args, io) {
-    const { values } = parse(args, { json: { type: 'boolean' } }, USAGE)
-    const root = requireRoot(io.cwd)
-    const store = storeRoot(io.env)
-    const next = nextForRepository(store, root, io.env, true)
-    const chain = chainOn(root)
-    if (values.json) printJson(io, 'wholeloop/next@1', nextPayload(next, chain))
-    else {
-      io.out(formatNext(next, chain))
-      // An agent that goes on in this turn would not tell the person.
-      const hint = followNow(next, chain)
-        ? null
-        : viewHint(store, io.env, skillInvoker(io.env, root))
-      if (hint) io.out(hint)
-      // With work under way it would only repeat what each step says when it needs it.
-      // A session already has its client, and only a turn that wl starts needs it on the PATH.
-      const missing = (next.action.kind === 'idea' ? blockers(root, io, true) : []).filter(
-        ({ name }) => name !== 'Client' || !detectSession(io.env),
-      )
-      if (missing.length)
-        io.out(
-          `This repository is not ready yet: ${englishList(missing.map(({ name }) => name.toLowerCase()))}. ${setupPrompt(io.env, root)} says how to solve it.`,
-        )
-    }
-    return EXIT.ok
-  },
+export interface Next {
+  action: NextAction
+  /**
+   * Other slices ready at the same time, which can each run in a session of their own (#159), after
+   * what the scopes of an initiative are waiting for (#450).
+   * Listed with their commands, since the person starts them.
+   */
+  also: NextAction[]
+  /** Actions whose latest step ran in another recognised session, in the same order (#175). */
+  elsewhere: NextAction[]
+  /** Other actions at the same level, which wl status lists. */
+  more: number
+  /** What those other actions are, for the line that counts them. */
+  label: string
 }
+
+/** Whether the agent follows the action in the same turn: only with chain on, and when ready. */
+export const followNow = (next: Next, chain: boolean) => chain && next.action.ready

@@ -1,9 +1,10 @@
 // A person ends a goal with the commands that end any other work (#604). Its last number is recorded
 // with it, so that nobody has to measure again to know how far it got.
-import { requireRoot } from '../check/command.js'
-import { CliError, EXIT } from '../cli/errors.js'
-import type { Io } from '../cli/io.js'
+
 import { amountText } from '../metrics/value.js'
+import { CliError, EXIT } from '../shared/errors.js'
+import type { Io } from '../shared/io.js'
+import { requireRoot } from '../shared/root.js'
 import { findGoal, type GoalState } from '../state/goals.js'
 import { storeRoot } from '../state/location.js'
 import { findRun } from '../state/runs.js'

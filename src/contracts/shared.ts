@@ -1,5 +1,5 @@
 // Values that cross both the JSON output and event boundaries use the same schema.
-import { WORK_TYPES } from '../plan/naming.js'
+
 import {
   array,
   boolean,
@@ -11,6 +11,7 @@ import {
   optional,
   string,
 } from './schema.js'
+import { WORK_TYPES } from './work-types.js'
 
 export const strings = array(string)
 export const workType = oneOf(...WORK_TYPES)

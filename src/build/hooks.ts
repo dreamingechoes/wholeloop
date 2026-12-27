@@ -5,7 +5,7 @@
 import { spawnSync } from 'node:child_process'
 import { accessSync, constants, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { CliError, EXIT } from '../cli/errors.js'
+import { CliError, EXIT } from '../shared/errors.js'
 import { git, indexFile } from '../shared/git.js'
 import { checkNames, checkVariables, withCheckNames } from '../shared/variables.js'
 import { workingTree } from './tree.js'

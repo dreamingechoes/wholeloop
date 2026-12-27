@@ -1,13 +1,14 @@
 // wl done ends work with what it has: a problem worth solving that others will plan, or a spec that
 // others will build (#590). wl drop says that the work was abandoned, which would be false here.
+
+import { skillInvoker } from '../agent/skill.js'
 import { loadRun } from '../build/context.js'
-import { parse } from '../cli/args.js'
-import type { Command } from '../cli/commands.js'
-import { CliError, EXIT, usageError } from '../cli/errors.js'
-import { printJson } from '../cli/output.js'
-import { skillInvoker } from '../cli/skill.js'
 import { finishGoal, namedGoal } from '../goal/end.js'
 import { sliceRuns } from '../plan/initiative.js'
+import { parse } from '../shared/args.js'
+import type { Command } from '../shared/command.js'
+import { CliError, EXIT, usageError } from '../shared/errors.js'
+import { printJson } from '../shared/output.js'
 import type { RunState } from '../state/project.js'
 import { listRuns } from '../state/runs.js'
 import { appendEvent } from '../state/store.js'

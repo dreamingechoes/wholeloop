@@ -2,9 +2,9 @@
 
 import type { Config } from '../check/config.js'
 import { readConfig } from '../check/config.js'
-import { didYouMean } from '../cli/suggest.js'
 import type { clientToolBinding, integrationBinding } from '../contracts/integrations.js'
 import type { Value } from '../contracts/schema.js'
+import { didYouMean } from '../shared/suggest.js'
 import { readUserConfig } from '../state/store.js'
 import {
   TOOL_NAME,

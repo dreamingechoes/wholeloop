@@ -8,27 +8,27 @@ import { resolve } from 'node:path'
 import { AgentEnvironmentError, agentEnvironment } from '../agent/environment.js'
 import { sessionEntries } from '../agent/records.js'
 import { endLeftovers } from '../agent/turn.js'
-import { buildCommand } from '../build/command.js'
+import { commit } from '../build/commit.js'
 import { loadRun, type RunContext } from '../build/context.js'
 import { leavesSettingsUncommitted } from '../build/settings-choice.js'
 import { treeWithoutSettings, workingTree } from '../build/tree.js'
-import { CliError, EXIT } from '../cli/errors.js'
-import type { Io } from '../cli/io.js'
 import type { headlessStop, headlessTurn } from '../contracts/headless.js'
 import type { Value } from '../contracts/schema.js'
 import { measure } from '../cost/steps.js'
 import { hostFor } from '../hosts/index.js'
-import { checkoutPath } from '../plan/workspace.js'
 import { checkedDiff, reviewedTree } from '../policy/decision.js'
 import { approvalRestriction, type Policy } from '../policy/policy.js'
-import { prCommand } from '../pr/command.js'
+import { pullRequest } from '../pr/open.js'
 import { findReview } from '../review/records.js'
 import { settleAngles } from '../review/run-angles.js'
 import { systemClock } from '../shared/clock.js'
+import { CliError, EXIT } from '../shared/errors.js'
 import { git, revision, uncommittedPaths } from '../shared/git.js'
+import type { Io } from '../shared/io.js'
 import { stopGroup } from '../shared/processes.js'
 import { checkedTree, type RunState } from '../state/project.js'
 import { appendEvent, closePartialEvent, readRun, takeRepositoryTask } from '../state/store.js'
+import { checkoutPath } from '../workspace/paths.js'
 import { turnOfAngle } from './angles.js'
 import { buildChoice, type Choice } from './choice.js'
 import { buildLevel } from './escalation.js'
@@ -193,9 +193,8 @@ async function adoptCommit(context: RunContext, io: Io, grant: Policy): Promise<
   const message = git(root, ['log', '-1', '--format=%B', head]).split('\n\n')
   const why = message[1]?.replace(/\s+/g, ' ').trim()
   await quietly(io, (quiet) =>
-    buildCommand.run(
+    commit(
       [
-        'commit',
         run.slug,
         '--message',
         message[0] ?? '',
@@ -234,7 +233,7 @@ async function adoptPullRequest(context: RunContext, io: Io): Promise<string[]> 
       `The ${host.change} ${open.url} is open for ${run.branch}, but it does not show the checked commit.`,
       `inspect it, then continue with wl run ${run.slug}.`,
     )
-  await quietly(io, (quiet) => prCommand.run([run.slug, '--no-wait'], quiet))
+  await quietly(io, (quiet) => pullRequest([run.slug, '--no-wait'], quiet))
   return [`Recorded the ${host.change} ${open.url}, which was already open.`]
 }
 

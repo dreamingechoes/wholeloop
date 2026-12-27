@@ -1,15 +1,15 @@
 // The work that follows a decision, written as a task where the team has its tasks (#648). It names the
 // change that it comes from, so its own plan starts from those numbers and the attempts can be counted.
 import { randomBytes } from 'node:crypto'
-import { CliError, EXIT } from '../cli/errors.js'
-import type { Io } from '../cli/io.js'
-import { printJson } from '../cli/output.js'
 import { cardNames } from '../factory/move.js'
 import { planFile } from '../plan/document.js'
 import { parseSpec } from '../plan/spec.js'
 import { record } from '../seen/record.js'
 import { seeTask } from '../seen/task.js'
 import { type ActionSeen, unusual } from '../seen/words.js'
+import { CliError, EXIT } from '../shared/errors.js'
+import type { Io } from '../shared/io.js'
+import { printJson } from '../shared/output.js'
 import {
   type BySelf,
   destinationOf,

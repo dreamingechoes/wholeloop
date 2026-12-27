@@ -1,9 +1,10 @@
 // The merge's commit is the deployment reference. A preview from the pull request can finish
 // before the merged code reaches production (#216).
-import { CliError, EXIT } from '../cli/errors.js'
-import type { Io } from '../cli/io.js'
+
 import { hostFor } from '../hosts/index.js'
 import { patience } from '../shared/clock.js'
+import { CliError, EXIT } from '../shared/errors.js'
+import type { Io } from '../shared/io.js'
 
 export type { Deployment } from '../hosts/types.js'
 

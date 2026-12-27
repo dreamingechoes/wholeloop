@@ -1,12 +1,12 @@
 // wl guides: every guide that a step can read, who wrote it and which model reads each one (#583).
 import { CONFIG_PATH } from '../check/config.js'
-import { parse } from '../cli/args.js'
-import type { Command } from '../cli/commands.js'
-import { CliError, EXIT, usageError } from '../cli/errors.js'
-import type { Io } from '../cli/io.js'
-import { printJson } from '../cli/output.js'
-import { didYouMean } from '../cli/suggest.js'
+import { parse } from '../shared/args.js'
+import type { Command } from '../shared/command.js'
+import { CliError, EXIT, usageError } from '../shared/errors.js'
 import { repoRoot } from '../shared/git.js'
+import type { Io } from '../shared/io.js'
+import { printJson } from '../shared/output.js'
+import { didYouMean } from '../shared/suggest.js'
 import { storeRoot } from '../state/location.js'
 import { guideRules, knownClients, splitPattern } from './choose.js'
 import {

@@ -12,9 +12,9 @@ import {
   type TrialPlace,
   tryEnvironment,
 } from '../agent/trial.js'
-import { EXIT } from '../cli/errors.js'
 import { isolationTrial } from '../contracts/isolation.js'
 import { matches } from '../contracts/validate.js'
+import { EXIT } from '../shared/errors.js'
 import { readRepositoryState, writeRepositoryState } from '../state/store.js'
 import { DAY, type Policy } from './policy.js'
 

@@ -2,7 +2,7 @@
 import { writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { expect } from 'vitest'
-import { specPath } from '../../src/plan/workspace.js'
+import { specPath } from '../../src/workspace/paths.js'
 import { SPEC } from '../helpers/flow.js'
 import { repeatFixture } from '../helpers/temp.js'
 import { heard, told } from '../review/angles-fixture.js'

@@ -1,10 +1,11 @@
 // Runs detected checks one after another and keeps what a person or agent needs from each.
-import { during, type Live } from '../cli/progress.js'
+
 import {
   type ProjectRunner,
   projectRunner,
   runProjectCommand,
 } from '../integrations/project-runner.js'
+import { during, type Live } from '../shared/progress.js'
 import { readConfig } from './config.js'
 import { conventionsIn } from './conventions.js'
 import type { Check } from './detect.js'

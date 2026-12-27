@@ -2,7 +2,7 @@
 
 import { homedir } from 'node:os'
 import { sessionEntries } from '../agent/records.js'
-import { detectSession } from '../cli/session.js'
+import { detectSession } from '../agent/session.js'
 import type { RunEvent } from '../state/events.js'
 import type { RunState } from '../state/project.js'
 import { appendEvent } from '../state/store.js'

@@ -1,6 +1,7 @@
 // The spec format: a short Markdown file with a little front matter. Parsing and validation are
 // pure functions on its text, so wl plan and wl build agree on what an approvable spec is.
 import { createHash } from 'node:crypto'
+import { parseIssue } from '../shared/issue-number.js'
 import {
   ACCEPTANCE_FORMS,
   CHECKED_BY_FORMS,
@@ -11,7 +12,7 @@ import {
   parseSuccessCriterion,
 } from './criteria.js'
 import { difficultyProblem } from './difficulty.js'
-import { parseIssue, typeProblem } from './naming.js'
+import { typeProblem } from './naming.js'
 import { LAUNCH, MEASUREMENT, ROLLOUT, readPrdFields } from './prd-fields.js'
 
 export const REQUIRED_SECTIONS = ['Goal', 'Acceptance criteria', 'Checks'] as const

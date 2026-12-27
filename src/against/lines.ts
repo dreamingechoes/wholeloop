@@ -1,6 +1,6 @@
 // A case as the person reads it, before they decide (#528).
 import { choiceName } from '../run/choice.js'
-import { leftUnsaid, type OpposingCase } from './case.js'
+import { leftUnsaid, type OpposingCase } from '../state/opposing-case.js'
 import { DOING } from './prompt.js'
 
 /** The labels come from the recorded evidence, so a reader cannot make a fact look stronger. */

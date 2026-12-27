@@ -1,18 +1,20 @@
 // wl factory next: the queue as the next pass would take it, before anything is started. It only
 // reads, so a person can try an order of the queue without a policy and without moving any work.
-import { parse } from '../cli/args.js'
-import { EXIT } from '../cli/errors.js'
-import type { Io } from '../cli/io.js'
-import { printJson } from '../cli/output.js'
+
 import type { factoryNext } from '../contracts/factory.js'
 import type { Value } from '../contracts/schema.js'
 import { ask, budgetProblem, policySummary, usageFor } from '../policy/policy.js'
+import { parse } from '../shared/args.js'
+import { EXIT } from '../shared/errors.js'
+import type { Io } from '../shared/io.js'
+import { printJson } from '../shared/output.js'
 import { andList, oneLine } from '../shared/text.js'
 import { factoryStanding } from '../state/factory.js'
 import { readRun } from '../state/store.js'
-import { chooseItems, queueLines, queueRules } from './choose.js'
+import { chooseItems, queueLines } from './choose.js'
 import { dayResumes, letThrough, openRuns, pauseLine, standing } from './escalation.js'
 import { readQueue, taskBindings } from './queue.js'
+import { queueRules } from './queue-rules.js'
 
 export const NEXT = 'wl factory next [--json]'
 

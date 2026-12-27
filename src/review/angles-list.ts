@@ -1,12 +1,13 @@
 // wl review angles: every question that a review can ask, who wrote it and what would answer it. With
 // --plan, those of the review of a plan before its approval (#527).
-import { parse } from '../cli/args.js'
-import { CliError, EXIT, usageError } from '../cli/errors.js'
-import type { Io } from '../cli/io.js'
-import { printJson } from '../cli/output.js'
+
 import { choiceName } from '../run/choice.js'
 import { anglePlan, specAngles } from '../run/clients.js'
+import { parse } from '../shared/args.js'
+import { CliError, EXIT, usageError } from '../shared/errors.js'
 import { repoRoot } from '../shared/git.js'
+import type { Io } from '../shared/io.js'
+import { printJson } from '../shared/output.js'
 import { storeRoot } from '../state/location.js'
 import { angleFiles, angleProblem, angleText, brokenLine, builtIn } from './angle-files.js'
 import { widest } from './angle-lines.js'

@@ -2,13 +2,13 @@
 // declares at that commit is run: a command of the page would let whoever wrote it run anything here.
 import { inCommit } from '../../build/commit-checkout.js'
 import { verifyOne } from '../../build/criteria.js'
-import { checkTimeoutMs, detectOrRefuse } from '../../check/command.js'
 import { readConfig, setupCommand } from '../../check/config.js'
+import { checkTimeoutMs, detectOrRefuse } from '../../check/report.js'
 import { type CheckReport, checkPassed, runChecks, testsOf } from '../../check/run.js'
-import { CliError, EXIT } from '../../cli/errors.js'
-import type { Io } from '../../cli/io.js'
-import { during } from '../../cli/progress.js'
 import { projectRunner, runProjectCommand } from '../../integrations/project-runner.js'
+import { CliError, EXIT } from '../../shared/errors.js'
+import type { Io } from '../../shared/io.js'
+import { during } from '../../shared/progress.js'
 import type { Proof, ProofCheck, ProofCriterion } from './report.js'
 
 type Again = NonNullable<ProofCheck['again']>

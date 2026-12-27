@@ -7,7 +7,7 @@ import {
   type Written,
   writtenAngles,
 } from '../angles/files.js'
-import { CliError, EXIT } from '../cli/errors.js'
+import { CliError, EXIT } from '../shared/errors.js'
 
 export const RESEARCH_FOLDER = angleFolder('research')
 const FIELDS = ['name', 'about', 'source', 'when', 'client', 'model'] as const

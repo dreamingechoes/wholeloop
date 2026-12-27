@@ -1,5 +1,6 @@
 // Putting the skills into one client, and reading whether they are there. wl install, wl setup and
 // wl doctor share it, so that what one of them writes is what the others look for (#483).
+
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { findOnPath } from '../shared/path-command.js'
@@ -23,14 +24,7 @@ import {
   retiredFiles,
   sha256,
 } from './files.js'
-import { SKILLS } from './skills.js'
-
-export const skillFiles = () =>
-  Object.fromEntries(
-    Object.entries(SKILLS).flatMap(([name, files]) =>
-      Object.entries(files).map(([path, text]) => [join(name, path), text]),
-    ),
-  )
+import { SKILLS, skillFiles } from './skills.js'
 
 /** "a", "a and b", "a, b and c". */
 export const englishList = (items: string[]) =>

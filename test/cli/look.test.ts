@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { COMMANDS } from '../../src/cli/commands.js'
-import { commandsIn, look, type Style, styled } from '../../src/cli/look.js'
+import { commandsIn, look } from '../../src/cli/look.js'
 import { commandHelp, helpText } from '../../src/cli/run.js'
+import { type Style, styled } from '../../src/shared/style.js'
 import { lookProblems, withoutColour } from '../helpers/terminal.js'
 
 const s = (style: Style, text: string) => styled(style, text)

@@ -1,12 +1,12 @@
 // Checks the base before a build, so a failure the change did not cause is found before any code
 // is written and never costs an attempt (#28).
 
-import { formatReport, runRepositoryChecks } from '../check/command.js'
 import type { Check } from '../check/config.js'
-import { CliError, EXIT } from '../cli/errors.js'
-import type { Io } from '../cli/io.js'
+import { formatReport, runRepositoryChecks } from '../check/report.js'
 import { type ProjectRunner, projectRunner } from '../integrations/project-runner.js'
+import { CliError, EXIT } from '../shared/errors.js'
 import { headCommit } from '../shared/git.js'
+import type { Io } from '../shared/io.js'
 import { checkNames } from '../shared/variables.js'
 import { readIntake } from '../state/intake.js'
 import type { RunState } from '../state/project.js'

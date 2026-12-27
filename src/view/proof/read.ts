@@ -1,7 +1,6 @@
 // Reads the record of one change as somebody without it would ask for it (#685). It decides nothing and
 // changes no record. What the record does not say goes into `unknown`, never into a kinder sentence.
 import { readOutput } from '../../build/check-output.js'
-import { CliError, EXIT } from '../../cli/errors.js'
 import { hostFor } from '../../hosts/index.js'
 import { addCheckpointProgress, checkpointPlan } from '../../learn/checkpoints.js'
 import { writtenFile } from '../../plan/document.js'
@@ -10,6 +9,7 @@ import { parseSpec } from '../../plan/spec.js'
 import { rolloutLine } from '../../rollout/state.js'
 import { choiceName, sameModel } from '../../run/choice.js'
 import { differences, seenLine } from '../../seen/words.js'
+import { CliError, EXIT } from '../../shared/errors.js'
 import { git, treeOf } from '../../shared/git.js'
 import type { RunEvent } from '../../state/events.js'
 import { checkedTree, type RunState } from '../../state/project.js'

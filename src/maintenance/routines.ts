@@ -1,7 +1,6 @@
 // The routines a repository has, what each one found and where every proposal stands. A run says by
 // itself what became of its proposal, so only what no run can tell is stored here.
 import { createHash } from 'node:crypto'
-import { CliError, EXIT } from '../cli/errors.js'
 import {
   maintenanceState,
   type maintenanceSummary,
@@ -14,6 +13,7 @@ import type { Value } from '../contracts/schema.js'
 import { matches } from '../contracts/validate.js'
 import { requestState } from '../factory/claims.js'
 import { type Binding, resolveBindings } from '../integrations/bindings.js'
+import { CliError, EXIT } from '../shared/errors.js'
 import { runCommand } from '../shared/process.js'
 import type { RunState } from '../state/project.js'
 import { listRuns } from '../state/runs.js'

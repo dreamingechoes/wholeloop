@@ -1,26 +1,27 @@
 // Decides after a release when the numbers are clear, and leaves the doubtful ones with the person
 // (#648). It reads through wl learn, which records what it saw before anything is decided.
-import type { Io } from '../cli/io.js'
+
 import type { checkpoint } from '../contracts/checkpoints.js'
 import type { Value } from '../contracts/schema.js'
 import { checkpointPlan, checkpointProgress } from '../learn/checkpoints.js'
-import { learnCommand } from '../learn/command.js'
 import { decisionDue, successIn } from '../learn/decision-due.js'
 import { prepareFlagRemoval, rolloutReachedFull } from '../learn/follow-up.js'
 import { CHECKPOINT_NOTES, checkpointNotes } from '../learn/impact.js'
+import { learn } from '../learn/learn.js'
 import { sendNextTask } from '../learn/next-task.js'
 import { type Verdict, verdictOf } from '../learn/verdict.js'
 import { keptPoints, laterProof } from '../policy/later.js'
 import { activePolicy, type Policy, policyForRun } from '../policy/policy.js'
 import { writeReleaseSection } from '../release/sections.js'
 import { countsFrom, holdsBack } from '../seen/record.js'
+import type { Io } from '../shared/io.js'
 import type { RunState } from '../state/project.js'
 import { findRun, listRuns } from '../state/runs.js'
 import { appendEvent, readRepositoryState, writeRepositoryState } from '../state/store.js'
 import { takenByFactory } from './escalation.js'
 import { lastLook } from './last-look.js'
+import { cause, type Factory } from './pass.js'
 import type { Notice } from './tell.js'
-import { cause, type Factory } from './work.js'
 
 type Place = Pick<Factory, 'root' | 'store' | 'io' | 'notes'>
 type Checkpoint = Value<typeof checkpoint>
@@ -53,7 +54,7 @@ async function reading(io: Io, slug: string) {
     out: (text) => void out.push(text),
     err: (text) => void err.push(text),
   }
-  const code = await learnCommand.run([slug, '--no-wait', '--json'], quiet)
+  const code = await learn(slug, { 'no-wait': true, json: true }, quiet)
   if (code !== 0) throw new Error(err.join('\n') || `wl learn ended with ${code}.`)
   return JSON.parse(out.join('\n')) as {
     success: Checkpoint['success']

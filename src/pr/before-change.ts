@@ -1,9 +1,9 @@
 // Observe production while the pull request can still be corrected, and keep the result for retries.
 import type { RunContext } from '../build/context.js'
 import { readConfig, siteOrigin } from '../check/config.js'
-import { CliError, EXIT } from '../cli/errors.js'
 import { checkSuccess, hasSuccessCommandAtSite } from '../learn/success.js'
 import { bodyHash, parseSpec } from '../plan/spec.js'
+import { CliError, EXIT } from '../shared/errors.js'
 import { headCommit, treeOf } from '../shared/git.js'
 import { appendEvent, readRun, readRunFile } from '../state/store.js'
 

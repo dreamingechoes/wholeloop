@@ -1,9 +1,5 @@
 // One controller claims each eligible item. A stop signal closes intake without interrupting a build.
-import { requireRoot } from '../check/command.js'
-import { parse } from '../cli/args.js'
-import type { Command } from '../cli/commands.js'
-import { EXIT, usageError } from '../cli/errors.js'
-import type { Io } from '../cli/io.js'
+
 import type { GoalStop } from '../goal/intake.js'
 import {
   activeOn,
@@ -16,6 +12,11 @@ import {
 import { rehearsalNotices } from '../rehearse/record.js'
 import { differentNotices, settleTasks } from '../seen/tasks.js'
 import { factoryService, SERVICE, STARTS, startFactory } from '../service/command.js'
+import { parse } from '../shared/args.js'
+import type { Command } from '../shared/command.js'
+import { EXIT, usageError } from '../shared/errors.js'
+import type { Io } from '../shared/io.js'
+import { requireRoot } from '../shared/root.js'
 import { signalsPass } from '../signals/pass.js'
 import {
   claimFactory,
@@ -40,6 +41,7 @@ import { integrationPullRequest, prepareIntegration } from './integration.js'
 import { moveCards } from './move.js'
 import { NEXT, showNext } from './next.js'
 import { parkedRuns } from './notify.js'
+import { cause, type Factory } from './pass.js'
 import { openIntake, type Pause, pausedNow } from './pause.js'
 import { lookAtPulls } from './pulls.js'
 import { grantedBindings, type Queued, readQueue } from './queue.js'
@@ -60,8 +62,6 @@ import {
   advance,
   awaitsIntegration,
   type Candidate,
-  cause,
-  type Factory,
   goalsFor,
   goesLast,
   inPlace,

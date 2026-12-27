@@ -1,9 +1,13 @@
 // Turns a run's events into its current state. Pure, so phases are easy to test and every reader
 // (terminal, skills, a future app) gets the same answer from the same log.
 
-import { afterDecision, type OpposingCase, type Option, withCase } from '../against/case.js'
 import type { recordedBoard } from '../contracts/board.js'
-import type { nextTaskRecord } from '../contracts/checkpoints.js'
+import type {
+  checkpoints,
+  flagRemoval,
+  impactRow,
+  nextTaskRecord,
+} from '../contracts/checkpoints.js'
 import type { cardMove } from '../contracts/factory.js'
 import type { goalMeasured, goalRun, goalUnmeasured } from '../contracts/goal.js'
 import type { headlessState, headlessStop } from '../contracts/headless.js'
@@ -21,12 +25,15 @@ import type { knownError, repairOrigin } from '../contracts/product-errors.js'
 import type { publication } from '../contracts/publication.js'
 import type { briefCount, checkCost, doneWithout, researchPlace } from '../contracts/research.js'
 import type {
+  gateState,
   hostComment,
   hostFeedback,
   modelReview,
+  planReviews,
   prObservation,
   replanned,
 } from '../contracts/review.js'
+import type { releaseLaunch, rollout } from '../contracts/rollout.js'
 import type { Value } from '../contracts/schema.js'
 import type { actionSeenRecord } from '../contracts/seen.js'
 import type {
@@ -34,25 +41,11 @@ import type {
   reservedCheck,
   reservedStanding,
   reservedWritten,
+  taskDifficulty,
 } from '../contracts/shared.js'
 import type { signalRun, unreproduced } from '../contracts/signals.js'
-import { type ResearchAngle, withAngle } from '../discover/angles.js'
-import {
-  type BriefCheck,
-  carried,
-  ended,
-  lookedAt,
-  started,
-  withResult,
-} from '../discover/results.js'
-import type { FlagRemoval } from '../learn/follow-up.js'
-import type { Checkpoints, ImpactRow } from '../learn/impact.js'
-import type { Difficulty } from '../plan/difficulty.js'
-import type { WorkType } from '../plan/naming.js'
-import type { PlanReviews } from '../plan/review-gate.js'
-import type { ReleaseLaunch } from '../release/launch.js'
-import type { ReviewGate } from '../review/gate.js'
-import type { RolloutState } from '../rollout/state.js'
+import type { WorkType } from '../contracts/work-types.js'
+import { type BriefCheck, carried, ended, lookedAt, started, withResult } from './brief-check.js'
 import type {
   AdoptedLesson,
   AfterRun,
@@ -70,6 +63,8 @@ import type {
   Slice,
   ToolMetricReport,
 } from './events.js'
+import { afterDecision, type OpposingCase, type Option, withCase } from './opposing-case.js'
+import { type ResearchAngle, withAngle } from './research-angles.js'
 
 export type Phase =
   // A researched question's phases (#254): being researched, then briefed.
@@ -139,11 +134,11 @@ export interface RunState {
   toldComments?: string[]
   modelReviews?: Value<typeof modelReview>[]
   /** What the review has to reach before a commit, and every round that looked at it (#523). */
-  gate?: ReviewGate
+  gate?: Value<typeof gateState>
   /** The spec was opened again for these findings, once for each build (#569). */
   replanned?: Value<typeof replanned>
   /** The same for the text of the plan, before its approval (#527). */
-  planReviews?: PlanReviews
+  planReviews?: Value<typeof planReviews>
   integrated?: { branch: string; commit: string }
   ready?: true
   /** The released run this one iterates on or removes (#97); null for new work. */
@@ -203,7 +198,7 @@ export interface RunState {
   /** An initiative's slices, in order, once approved (#138). */
   slices: Slice[] | null
   /** The approved level of a change (#489). Absent means normal. */
-  difficulty?: Difficulty
+  difficulty?: Value<typeof taskDifficulty>
   /** Where its milestone and issues are, once the person published the plan (#473). */
   publication?: Value<typeof publication>
   /** The parts it is released in, when it was approved with any. */
@@ -315,17 +310,17 @@ export interface RunState {
   cases?: OpposingCase[]
   /** Latest measurement and comparable baseline, when a metric was read (#305). */
   confirmations?: PersonCheck[]
-  checkpoints?: Checkpoints
-  impact?: ImpactRow[]
-  flagRemoval?: FlagRemoval
+  checkpoints?: Value<typeof checkpoints>
+  impact?: Value<typeof impactRow>[]
+  flagRemoval?: Value<typeof flagRemoval>
   /** Where the team follows the launch, and what that board showed when it was recorded (#496). */
   board?: Value<typeof recordedBoard>
   /** Errors that the person said are not from this change, or do not matter (#503). */
   knownErrors?: Value<typeof knownError>[]
   /** The released change that this fix repairs, and the error that it starts from. */
   repairs?: Value<typeof repairOrigin>
-  launch?: ReleaseLaunch
-  rollout?: RolloutState
+  launch?: Value<typeof releaseLaunch>
+  rollout?: Value<typeof rollout>
   metrics?: LegacyMetricReport[]
   toolMetrics?: ToolMetricReport[]
   /** Why the latest rehearsal could not run, until one runs or the run is merged (#257). */
@@ -815,7 +810,7 @@ export function projectRun(events: readonly RunEvent[]): RunState | null {
         }
         break
       case 'plan.reviewed': {
-        const reviews: PlanReviews = state.planReviews ?? { used: 0, reviews: [] }
+        const reviews: Value<typeof planReviews> = state.planReviews ?? { used: 0, reviews: [] }
         state.planReviews = reviews
         const { passed, stopped } = event.result
         reviews.reviews.push(event.result)

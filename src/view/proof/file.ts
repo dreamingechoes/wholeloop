@@ -3,9 +3,9 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { linkSync, lstatSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
-import { CliError, EXIT } from '../../cli/errors.js'
 import { proofReport } from '../../contracts/proof.js'
 import { matches } from '../../contracts/validate.js'
+import { CliError, EXIT } from '../../shared/errors.js'
 import { bodyOf, escaped } from './page.js'
 import type { Proof } from './report.js'
 

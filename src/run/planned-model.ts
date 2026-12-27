@@ -1,5 +1,5 @@
 // Which model a plan's level leads to (#489), for the request to approve and what follows it.
-import { detectSession } from '../cli/session.js'
+import { detectSession } from '../agent/session.js'
 import { type Difficulty, difficultyOf, difficultyText } from '../plan/difficulty.js'
 import type { Spec } from '../plan/spec.js'
 import type { RunState } from '../state/project.js'

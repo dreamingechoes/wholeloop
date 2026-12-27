@@ -1,7 +1,7 @@
 // A branch that somebody wrote, with stand-ins of both code hosts, for the tests of its pull request (#592).
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { workFolder } from '../../src/plan/workspace.js'
+import { workFolder } from '../../src/workspace/paths.js'
 import { run as sh } from '../helpers/temp.js'
 import { PULL, project } from '../outcome/fixture.js'
 

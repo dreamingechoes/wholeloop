@@ -1,9 +1,10 @@
 // What a session was given to show, and when. Without it, any earlier message of the person, such as the
 // one that asked for the setup, would count as their yes to something that they had not seen.
-import { CliError, EXIT } from '../cli/errors.js'
-import type { Io } from '../cli/io.js'
-import { detectSession } from '../cli/session.js'
-import { requirePlace } from '../shared/person.js'
+
+import { detectSession } from '../agent/session.js'
+import { requirePlace } from '../person/place.js'
+import { CliError, EXIT } from '../shared/errors.js'
+import type { Io } from '../shared/io.js'
 import { storeRoot } from '../state/location.js'
 import { readRepositoryState, writeRepositoryState } from '../state/store.js'
 import { personDecides } from './decision.js'

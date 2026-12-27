@@ -4,7 +4,7 @@
 import { homedir } from 'node:os'
 import { agentEnvironment } from '../agent/environment.js'
 import { keepSession, openHome } from '../agent/records.js'
-import { duration } from '../cost/command.js'
+import { duration } from '../cost/report.js'
 import type { AdapterContext, ClientAdapter, TurnTool } from '../install/adapter.js'
 import { runTurn } from '../shared/headless.js'
 import { type ProcessRecord, processStart } from '../shared/processes.js'

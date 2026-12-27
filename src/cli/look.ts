@@ -1,21 +1,7 @@
 // How the text of any command looks in a person's own terminal (#488). It gets the plain text and
 // only adds colour and line breaks, so a command has one text and nobody else sees a difference.
-import { styleText } from 'node:util'
+import { type Style, styled } from '../shared/style.js'
 import { COMMANDS } from './commands.js'
-
-/** Colour has four meanings, and bold makes something easy to find. */
-const STYLES = {
-  right: 'green',
-  needs: 'yellow',
-  wrong: 'red',
-  secondary: 'dim',
-  strong: 'bold',
-} as const
-export type Style = keyof typeof STYLES
-
-export const styled = (style: Style, text: string) =>
-  // Whoever asks has already decided that the text goes to a terminal with colours.
-  styleText(STYLES[style], text, { validateStream: false })
 
 type Range = readonly [start: number, end: number]
 
@@ -23,7 +9,9 @@ interface Known {
   words: Set<string>
   valued: Set<string>
 }
+
 let known: Map<string, Known> | undefined
+
 /**
  * What each command accepts, read from its forms: the words after its name and its flags. Read at
  * the first use, because most runs of wl have no terminal of a person.
@@ -46,13 +34,17 @@ function knownCommands(): Map<string, Known> {
   )
   return known
 }
+
 /** Only the forms that messages name, so that a sentence about git is not taken for a command. */
 const OTHERS =
   /(?<![\w./-])(?:git (?:add|commit|push|pull|worktree|switch|checkout|merge|fetch|remote|rm|init|config|rebase|show|diff)|npm (?:install|i|ci|run|test|link)|npx [\w@]\S*|(?:gh|glab) (?:auth|issue|pr|mr|api|run)|node \S+\.[cm]?js|curl -)(?![\w-])/g
+
 /** How a client starts a skill, with the piece of work or the idea that follows. */
 const SKILLS =
   /(?<![\w./-])[/$@]?wl-(?:build|discover|frame|learn|plan|review|rollout)(?![\w-])(?: (?:<[^>]*>|[a-z0-9]+(?:-[a-z0-9]+)*(?=$|[.,;:)]| \()))?/g
+
 const WORD = /^ (?:"[^"]*"|'[^']*'|<[^>]*>|\[[^\]]*\]|[^\s"'<[]\S*)/
+
 const JOINS = /^ (?:or|and|to|then|in|if|first|again|for|once|after|before|with|when|by|as|where)\b/
 
 /** Where the command that starts here ends. Its arguments are what its forms say. */
@@ -122,6 +114,7 @@ export function commandsIn(line: string): Range[] {
 
 /** A path can have a space in a folder with a name of its own, such as Application Support. */
 const PATHS = /(?<=^|[\s("'])(?:~|\.\.?)?\/(?:[^\s/]+(?: [A-Z][^\s/;,]*)*\/)+[^\s/]*/g
+
 export const pathsIn = (line: string): Range[] =>
   [...line.matchAll(PATHS)].map((match) => [match.index, match.index + match[0].length])
 

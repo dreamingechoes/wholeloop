@@ -4,7 +4,8 @@
 
 import { homedir } from 'node:os'
 import { sessionEntries } from '../agent/records.js'
-import { CliError, EXIT } from '../cli/errors.js'
+import { CliError, EXIT } from '../shared/errors.js'
+import { HEADLESS } from '../shared/headless.js'
 import type { ClientSession, Heard, RunEvent } from '../state/events.js'
 import {
   decisionFingerprint,
@@ -12,8 +13,7 @@ import {
   observationChange,
   observedDecisionState,
 } from './decision-state.js'
-import { HEADLESS } from './headless.js'
-import { ASK_NEXT, type Asked, nobodyHere, whereFrom } from './person.js'
+import { ASK_NEXT, type Asked, nobodyHere, whereFrom } from './place.js'
 
 /** Measurements a session takes on its own; they ask the person nothing. */
 const MEASURES: ReadonlySet<RunEvent['type']> = new Set([

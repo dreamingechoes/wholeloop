@@ -2,7 +2,7 @@
 // than a second for one item, so a cost that can no longer change is kept (#600).
 import { createHash } from 'node:crypto'
 import { homedir } from 'node:os'
-import { costReport } from '../cost/command.js'
+import { costReport } from '../cost/report.js'
 import { costRows } from '../cost/rows.js'
 import { runSteps } from '../cost/steps.js'
 import type { RunEvent } from '../state/events.js'

@@ -1,6 +1,5 @@
 // Which queued items can start now, in which order, and why each of the others stays (#545). A pass
 // and wl factory next share it, so what a person reads beforehand is what happens.
-import { readConfig, SETTINGS, settingIn } from '../check/config.js'
 import type { awaitedMerge, leftItem } from '../contracts/factory.js'
 import type { Value } from '../contracts/schema.js'
 import { writtenType } from '../maintenance/items.js'
@@ -14,26 +13,25 @@ import { recordedTasks } from '../signals/sources.js'
 import { signalNamed } from '../signals/text.js'
 import type { RunState } from '../state/project.js'
 import { findRun, listRuns } from '../state/runs.js'
-import { readUserConfig } from '../state/store.js'
 import { type Asking, type Trust, trustOf } from './authors.js'
 import { claimOf, type HostReading, isFor, onTracker, requestState } from './claims.js'
 import {
   circles,
   freedBy,
-  INCOMPLETE,
   type Incomplete,
   type Place,
-  parseOrder,
   priorityOf,
   type Queued,
-  type QueueRules,
   sortQueue,
   type Task,
   whyFirst,
 } from './order.js'
+import { queueRules } from './queue-rules.js'
 
 export type Left = Value<typeof leftItem>
+
 export type AwaitedMerge = Value<typeof awaitedMerge>
+
 export interface Chosen {
   item: Task
   why: string
@@ -45,35 +43,19 @@ export interface Chosen {
   /** The runs it waited for that only the code host knows as merged. */
   merged: string[]
 }
+
 export interface Choice {
   free: Chosen[]
   left: Left[]
   started: { id: string; run: string; slug: string }[]
   merges: AwaitedMerge[]
 }
+
 /** Something an item waits for. The key is its id in the queue, when it is there. */
 interface Blocker {
   key: string
   words: string
   run?: RunState
-}
-
-export function queueRules(
-  root: string,
-  store: string,
-): QueueRules & { incomplete: Incomplete; assigned: boolean } {
-  const layers = [readConfig(root), readUserConfig(store)]
-  const value = (key: 'queue-order' | 'queue-priorities' | 'queue-incomplete' | 'queue-assigned') =>
-    String(
-      layers.map((layer) => settingIn(layer, key)).find((found) => found !== undefined) ??
-        SETTINGS[key].default,
-    )
-  return {
-    order: parseOrder(value('queue-order')) ?? ['source'],
-    priorities: value('queue-priorities').split(','),
-    incomplete: INCOMPLETE.find((known) => known === value('queue-incomplete')) ?? 'ask',
-    assigned: value('queue-assigned') === 'take',
-  }
 }
 
 /** The plan and the slice that an item names, as its text was published. */
@@ -297,6 +279,7 @@ function awaited(
 }
 
 export const leftLine = ({ id, title, reason }: Left) => `  ${id}  ${oneLine(title, 80)}: ${reason}`
+
 const nextLines = (left: readonly Left[]) => [
   ...new Set(left.flatMap(({ next }) => (next ? [`  Next: ${next}`] : []))),
 ]

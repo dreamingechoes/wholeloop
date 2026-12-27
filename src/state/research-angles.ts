@@ -2,7 +2,7 @@
 // research that was cut short goes on from what each reader left, and no reader can speak for another.
 import type { foundFinding, researchAngle, researchTurn } from '../contracts/research.js'
 import type { Value } from '../contracts/schema.js'
-import type { RunEvent } from '../state/events.js'
+import type { RunEvent } from './events.js'
 
 export type ResearchAngle = Value<typeof researchAngle>
 export type ResearchTurn = Value<typeof researchTurn>

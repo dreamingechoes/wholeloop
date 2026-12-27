@@ -2,17 +2,17 @@
 // so one flow compares, creates and records for all of them.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { CliError, EXIT } from '../cli/errors.js'
 import type { publicationDestination, publishedItem } from '../contracts/publication.js'
 import type { Value } from '../contracts/schema.js'
 import { hostFor } from '../hosts/index.js'
 import { type HostItem, type HostText, hostFailure } from '../hosts/plan-host.js'
 import { type Binding, resolveBindings } from '../integrations/bindings.js'
 import { trackerIssueNumber } from '../plan/issue.js'
-import { workFolder } from '../plan/workspace.js'
+import { CliError, EXIT } from '../shared/errors.js'
 import { runCommand } from '../shared/process.js'
 import { webUrl } from '../shared/web-url.js'
 import type { RunState } from '../state/project.js'
+import { workFolder } from '../workspace/paths.js'
 import { fingerprint, ownPart } from './marks.js'
 
 export type Published = Value<typeof publishedItem>

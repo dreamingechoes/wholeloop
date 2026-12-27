@@ -1,45 +1,17 @@
 // The words before a command that say where it acts and what its writer had seen (#687). A command is
 // copied from a page that can be old, and pasted in a terminal that can be in another project.
+
 import { existsSync } from 'node:fs'
-import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { homeOf } from '../shared/aimed.js'
+import { CliError, EXIT, usageError } from '../shared/errors.js'
 import { HEADLESS } from '../shared/headless.js'
-import { shellWord } from '../shared/shell.js'
-import type { RunEvent } from '../state/events.js'
+import type { Io } from '../shared/io.js'
 import { storeRoot } from '../state/location.js'
+import { momentOf } from '../state/moment.js'
 import { readRun } from '../state/store.js'
-import { CliError, EXIT, usageError } from './errors.js'
-import type { Io } from './io.js'
 
 const AIM_USAGE = 'wl [--in <project>] [--seen <moment>] <command> [options]'
-
-/** These tell somebody about the work, and the work stays where it was. */
-const ONLY_TOLD: readonly RunEvent['type'][] = [
-  ...(['factory.escalated', 'factory.notified', 'factory.commented'] as const),
-  ...(['factory.moved', 'factory.seen'] as const),
-]
-
-/** What the record of a change had when somebody looked. It only grows, so its length says it. */
-export const momentOf = (run: string, events: readonly RunEvent[]) =>
-  `${run}:${events.filter(({ type }) => !ONLY_TOLD.includes(type)).length}`
-
-const homeOf = (env: NodeJS.ProcessEnv) => env.HOME || homedir()
-
-/** A folder as a shell reads it, without the name of the account that is in its path. */
-export function shownPath(path: string, env: NodeJS.ProcessEnv): string {
-  const home = homeOf(env)
-  if (path === home) return '~'
-  // The shell expands it only outside quotes.
-  return path.startsWith(`${home}/`)
-    ? `~/${shellWord(path.slice(home.length + 1))}`
-    : shellWord(path)
-}
-
-/** The same command for this change only, as it was at this moment. */
-export const aimedAt = (
-  command: string,
-  { project, moment, env }: { project: string; moment: string; env: NodeJS.ProcessEnv },
-) => command.replace(/^wl /, `wl --in ${shownPath(project, env)} --seen ${moment} `)
 
 function requireSeen(moment: string, io: Io): void {
   const [, run = ''] = /^([\w-]+):\d+$/.exec(moment) ?? []

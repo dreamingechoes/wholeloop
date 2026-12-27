@@ -2,7 +2,7 @@ import { appendFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { run } from '../../src/cli/run.js'
-import { specPath } from '../../src/plan/workspace.js'
+import { specPath } from '../../src/workspace/paths.js'
 import { run as sh } from '../helpers/temp.js'
 
 import { approvedBuild, prepareApprovedBuild, SLUG } from './build-fixture.js'

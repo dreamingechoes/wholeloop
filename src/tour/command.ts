@@ -5,15 +5,15 @@ import { existsSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { parse } from '../cli/args.js'
-import type { Command } from '../cli/commands.js'
-import { CliError, EXIT } from '../cli/errors.js'
-import type { Io } from '../cli/io.js'
-import { printJson } from '../cli/output.js'
 import type { TourStep } from '../contracts/tour.js'
+import { isOwnTerminal } from '../person/place.js'
+import { parse } from '../shared/args.js'
 import { openInBrowser } from '../shared/browser.js'
+import type { Command } from '../shared/command.js'
+import { CliError, EXIT } from '../shared/errors.js'
 import { clearBeforeLeaving } from '../shared/interrupt.js'
-import { isOwnTerminal } from '../shared/person.js'
+import type { Io } from '../shared/io.js'
+import { printJson } from '../shared/output.js'
 import { program } from '../shared/program.js'
 import { requireGit } from './invented.js'
 import { type Ask, openTour, TourBroken, takeTour } from './run.js'
@@ -46,7 +46,8 @@ function replaceEnv(env: NodeJS.ProcessEnv) {
 export const tourCommand: Command = {
   summary: 'See one invented change go from its idea to its result, in a minute',
   usage: [USAGE],
-  async run(args, io) {
+  async run(args, io, dispatch) {
+    if (!dispatch) throw new Error('The tour runs other commands, so wl has to start it.')
     const { values } = parse(
       args,
       { alone: { type: 'boolean' }, keep: { type: 'boolean' }, json: { type: 'boolean' } },
@@ -69,7 +70,7 @@ export const tourCommand: Command = {
     const person = { ...io, env: { ...io.env } }
     try {
       if (!values.json) io.out(INTRO)
-      const tour = openTour(folder, io)
+      const tour = openTour(folder, io, dispatch)
       replaceEnv(tour.env)
       const going = takeTour(tour, ask)
       let next = await going.next()

@@ -1,13 +1,14 @@
 // wl factory accept: a person reads the task of somebody that they do not trust yet, and lets the factory
 // work on it (#706). What they accept is the text that they read. With another one, the task waits again.
-import { parse } from '../cli/args.js'
-import { CliError, EXIT, usageError } from '../cli/errors.js'
-import type { Io } from '../cli/io.js'
-import { printJson } from '../cli/output.js'
+
+import { confirmed, inOwnTerminal } from '../person/place.js'
 import { parseCriterion } from '../plan/criteria.js'
 import { writtenCriteria } from '../plan/tracker-criteria.js'
 import { noteShown, requirePerson } from '../policy/shown.js'
-import { confirmed, inOwnTerminal } from '../shared/person.js'
+import { parse } from '../shared/args.js'
+import { CliError, EXIT, usageError } from '../shared/errors.js'
+import type { Io } from '../shared/io.js'
+import { printJson } from '../shared/output.js'
 import { oneLine } from '../shared/text.js'
 import { acceptText, isAccepted, textOf } from './authors.js'
 import { type Queued, readQueue, taskBindings } from './queue.js'

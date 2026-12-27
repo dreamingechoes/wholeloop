@@ -1,10 +1,10 @@
 // Says once that wl view exists, to who has work in several projects and never opened it (#602).
 
-import { detectSession } from '../cli/session.js'
-import type { SkillInvoker } from '../cli/skill.js'
+import { detectSession } from '../agent/session.js'
+import type { SkillInvoker } from '../agent/skill.js'
 import { HEADLESS } from '../shared/headless.js'
-import { listRuns } from './runs.js'
-import { readRepos, readViewFile, writeViewFile } from './store.js'
+import { listRuns } from '../state/runs.js'
+import { readRepos, readViewFile, writeViewFile } from '../state/store.js'
 
 const SAID = 'hinted'
 

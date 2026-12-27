@@ -1,25 +1,26 @@
 // A person can forget about the factory, and hears from it only when there is something to do or to know
 // (#550). Each cause is told once, by the command that is already bound for parked runs. What the
 // message says is also in wl status and wl factory report, because nobody has to bind a command.
-import type { Io } from '../cli/io.js'
+
 import type { GoalStop } from '../goal/intake.js'
 import { type Binding, resolveBindings } from '../integrations/bindings.js'
 import { storedPolicy } from '../policy/policy.js'
 import { unsent } from '../rollout/state.js'
 import { count } from '../shared/count.js'
+import type { Io } from '../shared/io.js'
 import { withoutSecrets } from '../shared/secrets.js'
 import { andList, oneLine } from '../shared/text.js'
-import { attentionOf } from '../state/attention.js'
 import { readNotices, type StoredNotice, saveNotices } from '../state/notices.js'
 import { listRuns } from '../state/runs.js'
 import { readRun } from '../state/store.js'
+import { attentionOf } from '../status/attention.js'
 import type { AwaitedMerge, Left } from './choose.js'
 import { duration, openRuns, standing, takenByFactory } from './escalation.js'
 import { isQuiet, NOTICE_KINDS, type NoticeKind } from './notice-rules.js'
 import { type About, SENDS, sendAbout, sendParked, type Told } from './notify.js'
+import { cause, spentSince } from './pass.js'
 import type { Pause } from './pause.js'
 import { factoryPreference } from './settings.js'
-import { cause, spentSince } from './work.js'
 
 export interface Place {
   root: string

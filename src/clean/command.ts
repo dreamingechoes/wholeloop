@@ -1,16 +1,16 @@
 // Clean up the local artifacts of a merged or dropped run, only at the person's request (#207).
 import { existsSync } from 'node:fs'
 import { loadRun } from '../build/context.js'
-import { requireRoot } from '../check/command.js'
-import { parse } from '../cli/args.js'
-import type { Command } from '../cli/commands.js'
-import { CliError, EXIT, usageError } from '../cli/errors.js'
-import { printJson } from '../cli/output.js'
-import { checkoutPath } from '../plan/workspace.js'
+import { parse } from '../shared/args.js'
+import type { Command } from '../shared/command.js'
+import { CliError, EXIT, usageError } from '../shared/errors.js'
 import { branchExists, defaultBranch, git, gitWorktrees } from '../shared/git.js'
+import { printJson } from '../shared/output.js'
+import { requireRoot } from '../shared/root.js'
 import { worktreeDiscardNotice } from '../shared/worktree-removal.js'
 import { storeRoot } from '../state/location.js'
 import { appendEvent } from '../state/store.js'
+import { checkoutPath } from '../workspace/paths.js'
 import { cleanOldFolders } from './old-folders.js'
 import {
   buildWorktree,

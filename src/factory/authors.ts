@@ -3,9 +3,9 @@
 // author can change the text after somebody added it.
 import { createHash } from 'node:crypto'
 import { readProjectConfig, readSharedConfig, settingIn } from '../check/config.js'
-import { CliError, EXIT } from '../cli/errors.js'
 import { hostFor } from '../hosts/index.js'
 import type { Policy } from '../policy/policy.js'
+import { CliError, EXIT } from '../shared/errors.js'
 import { andList } from '../shared/text.js'
 import { readRepositoryState, readUserConfig, writeRepositoryState } from '../state/store.js'
 import type { Queued } from './order.js'

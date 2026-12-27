@@ -2,9 +2,9 @@
 // folder is never committed, so once its run is released nothing points to it, and a later change
 // to the same files checks less than the earlier build already could.
 import type { RunState } from '../state/project.js'
+import { WORK_DIR } from '../workspace/paths.js'
 import { criterionLines } from './criteria.js'
 import { parseSpec, SUCCESS } from './spec.js'
-import { WORK_DIR } from './workspace.js'
 
 /** What wl itself writes in a work folder: everything else there was kept by the build. */
 export const WL_FILES = new Set([

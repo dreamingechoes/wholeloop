@@ -1,17 +1,18 @@
 // The checks and the criteria of one attempt, on files that stay the same while they run (#703). What
 // changes meanwhile is checked again, because nothing saw it, whoever wrote it: a tool, an editor or a model.
+
+import { readConfig, rewrittenFiles } from '../check/config.js'
 import {
   type CheckFlags,
   formatReport,
   runRepositoryChecks,
   unableChecks,
-} from '../check/command.js'
-import { readConfig, rewrittenFiles } from '../check/config.js'
+} from '../check/report.js'
 import type { CheckReport } from '../check/run.js'
 import { matchesTestPath } from '../check/test-paths.js'
-import type { Io } from '../cli/io.js'
-import { during } from '../cli/progress.js'
 import { git } from '../shared/git.js'
+import type { Io } from '../shared/io.js'
+import { during } from '../shared/progress.js'
 import type { CriterionResult } from '../state/events.js'
 import { type VerifyOptions, verifyCriteria } from './criteria.js'
 import { againLine } from './exact.js'

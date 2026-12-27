@@ -1,9 +1,9 @@
 // Reads the number of a goal again when there is something new to read, and records how that ends (#604).
 // A person who looks and the factory before it starts more work both do it here (#606).
 import { execFileSync } from 'node:child_process'
-import { CliError, formatError } from '../cli/errors.js'
-import type { Io } from '../cli/io.js'
+import { CliError, formatError } from '../shared/errors.js'
 import { revision, treeOf } from '../shared/git.js'
+import type { Io } from '../shared/io.js'
 import { program } from '../shared/program.js'
 import { findGoal, type GoalState } from '../state/goals.js'
 import type { RunState } from '../state/project.js'

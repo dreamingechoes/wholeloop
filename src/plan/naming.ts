@@ -3,23 +3,12 @@
 // Pure, so plan and build apply exactly the same rules.
 
 import { createHash } from 'node:crypto'
-
-export const WORK_TYPES = [
-  'feat',
-  'fix',
-  'refactor',
-  'perf',
-  'docs',
-  'test',
-  'build',
-  'ci',
-  'chore',
-] as const
-export type WorkType = (typeof WORK_TYPES)[number]
+import { WORK_TYPES, type WorkType } from '../contracts/work-types.js'
 
 export const DEFAULT_BRANCH_PATTERN = '{type}/{issue}-{slug}'
 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+){1,4}$/
+
 const SLUG_MAX = 40
 
 export function slugProblem(slug: string): string | null {
@@ -33,12 +22,6 @@ export function isWorkType(value: string): value is WorkType {
 
 export function typeProblem(value: string): string | null {
   return isWorkType(value) ? null : `The type must be one of: ${WORK_TYPES.join(', ')}.`
-}
-
-/** A positive issue number, or null when the text is not one. */
-export function parseIssue(value: string): number | null {
-  const number = Number(value)
-  return /^[1-9]\d*$/.test(value) && Number.isSafeInteger(number) ? number : null
 }
 
 export interface WorkName {

@@ -11,10 +11,10 @@ import { runCommand } from '../shared/process.js'
 import { oneLine } from '../shared/text.js'
 import type { RunState } from '../state/project.js'
 import { trustOf } from './authors.js'
-import { queueRules } from './choose.js'
 import { isFor, onTracker } from './claims.js'
 import type { Task } from './order.js'
 import { grantedBindings, parseQueue, readQueue } from './queue.js'
+import { queueRules } from './queue-rules.js'
 
 type Stop = Value<typeof headlessStop>
 type Tracker = NonNullable<RunState['tracker']>

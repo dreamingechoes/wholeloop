@@ -6,11 +6,11 @@ import {
   preparationRunning,
   removeWorktreeArgs,
 } from '../clean/repository.js'
-import { asRefusal, CliError, EXIT } from '../cli/errors.js'
-import { checkoutPath, ownsWorktree } from '../plan/workspace.js'
+import { asRefusal, CliError, EXIT } from '../shared/errors.js'
 import { branchExists, commitsBeyond, defaultBranch, git, gitWorktrees } from '../shared/git.js'
 import type { RunState } from '../state/project.js'
 import { appendEvent } from '../state/store.js'
+import { checkoutPath, ownsWorktree } from '../workspace/paths.js'
 import type { RunContext } from './context.js'
 
 type Preparation = NonNullable<RunState['preparing']>

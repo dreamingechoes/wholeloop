@@ -1,12 +1,13 @@
 // wl signals: what goes wrong in the places that the person connected, which of it deserves a task by
 // their rules, and what was done with it (#551).
-import { requireRoot } from '../check/command.js'
-import { parse } from '../cli/args.js'
-import type { Command } from '../cli/commands.js'
-import { CliError, EXIT, usageError } from '../cli/errors.js'
-import type { Io } from '../cli/io.js'
-import { printJson } from '../cli/output.js'
+
 import { unusual } from '../seen/words.js'
+import { parse } from '../shared/args.js'
+import type { Command } from '../shared/command.js'
+import { CliError, EXIT, usageError } from '../shared/errors.js'
+import type { Io } from '../shared/io.js'
+import { printJson } from '../shared/output.js'
+import { requireRoot } from '../shared/root.js'
 import { storeRoot } from '../state/location.js'
 import { PUBLIC, type Sent, sendDeserving, sendOne, textOf } from './send.js'
 import {

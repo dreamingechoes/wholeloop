@@ -1,70 +1,36 @@
-// wl status: where every piece of work is. Its JSON form is the stable interface for skills,
-// scripts and a future desktop app, so fields are only ever added (#17). It reads what is recorded and
-// asks nobody else: wl next asks the code host for conflicts, and wl pr --status for checks.
+// Where every piece of work is, for wl status, the page and whatever cleans up. It reads what is recorded
+// and asks nobody else, so it answers without the network (#17).
 
-import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { basename } from 'node:path'
-import { boardNotes } from '../board/standing.js'
+import { missingSessionAdapter } from '../agent/session.js'
+import { defaultSkillInvoker, type SkillInvoker } from '../agent/skill.js'
 import { unsettledText } from '../build/exact.js'
-import { parse } from '../cli/args.js'
-import type { Command } from '../cli/commands.js'
-import { EXIT, usageError } from '../cli/errors.js'
-import { printJson } from '../cli/output.js'
-import { missingSessionAdapter } from '../cli/session.js'
-import { defaultSkillInvoker, type SkillInvoker, skillInvoker } from '../cli/skill.js'
-import { personCheckCount, personCheckLines } from '../confirm/evidence.js'
+import { personCheckCount } from '../confirm/evidence.js'
 import { countsText } from '../discover/brief.js'
 import { resultsOf } from '../discover/results.js'
-import { mergeLines } from '../factory/choose.js'
-import { duration, escalationsOf, openRuns, watchLines } from '../factory/escalation.js'
-import { policyNotices } from '../factory/tell.js'
-import { attemptsOf } from '../goal/attempts.js'
 import { goalNote, unmeasuredText } from '../goal/lines.js'
-import { patienceOf } from '../goal/settings.js'
-import { type GoalSummary, standingText, summaryOf } from '../goal/standing.js'
-import { hostFor } from '../hosts/index.js'
-import { addCheckpointProgress, checkpointStanding } from '../learn/checkpoints.js'
-import { decisionDue, successIn } from '../learn/decision-due.js'
-import { maintenanceStanding } from '../maintenance/routines.js'
+import { checkpointStanding } from '../learn/checkpoints.js'
+import { decisionDue } from '../learn/decision-due.js'
 import {
   initiativeComplete,
   initiativeDone,
-  ownerOf,
   problemDone,
   scopeRuns,
   sliceOf,
   sliceRuns,
   waitingFor,
 } from '../plan/initiative.js'
-import { agreedLines } from '../plan/proposal.js'
 import { mergeWords } from '../policy/merge-words.js'
-import { policySummary } from '../policy/policy.js'
 import { pullWords } from '../pr/status.js'
 import { scoresText } from '../review/gate.js'
 import { rolloutLine } from '../rollout/state.js'
-import { withInterruption } from '../run/interruption.js'
 import { count } from '../shared/count.js'
-import { mainRoot } from '../shared/git.js'
-import { webUrl } from '../shared/web-url.js'
-import { signalsStanding } from '../signals/sources.js'
+import type { RunEvent } from '../state/events.js'
+import type { Phase, RunState } from '../state/project.js'
 import { type Attention, attentionNotes, attentionOf, GROUPS, type Group } from './attention.js'
-import type { RunEvent } from './events.js'
-import { factoryStanding } from './factory.js'
-import type { GoalState } from './goals.js'
-import { leftoverWorktrees, statusLeftoverLine } from './leftover-worktrees.js'
-import { storeRoot } from './location.js'
-import type { Phase, RunState } from './project.js'
-import { reviewsAtWork } from './reviews.js'
-import { listRuns, noRunNamed } from './runs.js'
-import { serviceLines, serviceStanding } from './service.js'
-import { type InvalidEvent, invalidEventLine } from './store.js'
-import { viewHint } from './view-hint.js'
-
-const USAGE = 'wl status [--all] [--json]'
-const ONE_USAGE = 'wl status <slug> [--json]'
 
 export type StatusPhase = Phase | 'missing' | 'done'
+
 export type StatusRun = Omit<RunState, 'phase'> & {
   phase: StatusPhase
   replaced?: true
@@ -398,6 +364,7 @@ function readsNote({ phase, headless }: StatusRun): string[] {
 const phaseName = ({ phase }: StatusRun) => (phase === 'briefed' ? 'answered' : phase)
 
 const later = (run: StatusRun) => (run.phase === 'in review' || run.phase === 'missing' ? 1 : 0)
+
 /** Open work first: anything not yet in a pull request, most recent first. */
 export const inOrder = (a: StatusRun, b: StatusRun): number =>
   later(a) - later(b) || b.updatedAt.localeCompare(a.updatedAt)
@@ -487,199 +454,4 @@ export function formatRuns(
       return `${shown}\n${block(list, '  ')}`
     })
     .join('\n\n')
-}
-
-/** Where the team follows a published plan. */
-function publicationLines(publication: RunState['publication']): string[] {
-  if (!publication) return []
-  const { destination, milestone, issues } = publication
-  return [
-    `Published ${webUrl(destination) ? 'at' : 'through'} ${destination}`,
-    ...(milestone ? [milestone, ...issues] : issues).map(
-      ({ slice, evidence, url, file, title }) =>
-        `- ${slice ?? 'milestone'}: ${url ?? file ?? title}${evidence === 'prepared' ? ' (prepared, not created)' : ''}`,
-    ),
-  ]
-}
-
-/** Where the team follows each launch: of the work, of its scopes, or of what a slice is part of. */
-function boardAddresses(named: StatusRun[], shown: StatusRun[], all: StatusRun[]): string[] {
-  const owners = named.flatMap((run) => ownerOf(run as RunState, all as RunState[]) ?? [])
-  const scopes = shown.filter(({ scopeOf }) => named.some(({ id }) => id === scopeOf?.run))
-  const found = new Map([...named, ...owners, ...scopes].map(({ slug, board }) => [slug, board]))
-  return [...found].flatMap(([slug, board]) =>
-    boardNotes(board).map((line) => `Board of ${slug}: ${line}`),
-  )
-}
-
-const goalLines = (goals: (GoalSummary & { repo: string })[], all: boolean): string[] =>
-  goals.map(
-    (goal) =>
-      `Goal ${goal.slug}${all ? ` in ${basename(goal.repo)}` : ''}: ${standingText(goal)}${goal.state === 'proposed' ? ' It waits for your agreement.' : ''}`,
-  )
-
-export const statusCommand: Command = {
-  summary: 'Show where each piece of work is',
-  usage: [USAGE, ONE_USAGE],
-  async run(args, io) {
-    const {
-      values,
-      positionals: [slug, ...extra],
-    } = parse(args, { all: { type: 'boolean' }, json: { type: 'boolean' } }, USAGE, true)
-    if (extra.length || (slug && values.all))
-      throw usageError('Name one piece of work, or use --all without a name.', ONE_USAGE)
-    const now = io.clock?.now() ?? Date.now()
-    const store = storeRoot(io.env)
-    const root = mainRoot(io.cwd)
-    const all = values.all === true || root === null
-    const invalidEvents: InvalidEvent[] = []
-    const events = new Map<string, RunEvent[]>()
-    const recordedGoals: GoalState[] = []
-    const recorded = listRuns(store, {
-      repo: all ? undefined : (root ?? ''),
-      invalidEvents,
-      events,
-      goals: recordedGoals,
-    })
-    const everything = statusRuns(
-      addCheckpointProgress(store, recorded),
-      existsSync,
-      successIn(store),
-    ).map((run) => withInterruption(store, run))
-    const named = everything.filter((run) => run.slug === slug && !run.replaced)
-    // One that is over is in wl goal, as learned work is in wl log.
-    const goals = recordedGoals
-      .map((goal) => ({
-        ...summaryOf(goal, attemptsOf(goal, recorded), now, patienceOf(goal.repo)),
-        repo: goal.repo,
-      }))
-      .filter((goal) => (slug ? goal.slug === slug : goal.state !== 'ended'))
-    if (slug && !named.length && !goals.length)
-      throw noRunNamed(slug, {
-        what: 'work *',
-        next: 'check the name with wl status.',
-        among: [...everything, ...recordedGoals],
-      })
-    // An initiative is told with its scopes and its slices.
-    const runs = slug
-      ? everything.filter(
-          (run) =>
-            named.includes(run) ||
-            (!run.replaced &&
-              named.some(({ id }) => id === run.partOf?.run || id === run.scopeOf?.run)),
-        )
-      : everything
-    const roots = new Set(root ? [root] : [])
-    for (const run of recorded) roots.add(run.repo)
-    const leftovers = [...roots].flatMap((repo) =>
-      leftoverWorktrees(repo, recorded, io.cwd, reviewsAtWork(store, repo)).map((worktree) => ({
-        repo,
-        worktree,
-      })),
-    )
-    const policy = root ? policySummary(store, root) : null
-    const factory = root ? factoryStanding(store, root) : null
-    const service = root ? serviceStanding(store, root) : null
-    const maintenance = root && !slug ? maintenanceStanding({ root, store }) : undefined
-    const signals = root && !slug ? signalsStanding({ root, store }, io.env, now) : undefined
-    const parked = root
-      ? escalationsOf(store, openRuns(store, root), now).filter(({ ended }) => !ended)
-      : []
-    if (values.json) {
-      printJson(io, 'wholeloop/status@2', {
-        ...(policy?.policy ? { policy } : {}),
-        ...(factory ? { factory } : {}),
-        ...(service ? { factoryService: service } : {}),
-        ...(maintenance ? { maintenance } : {}),
-        ...(signals ? { signals } : {}),
-        ...(parked.length ? { parked } : {}),
-        ...(goals.length ? { goals: goals.map(({ repo: _repo, ...goal }) => goal) } : {}),
-        scope: all ? 'all' : 'repository',
-        runs: runs.map((run) => {
-          const { group, since, spent } = attentionOf(run, events.get(run.id) ?? [])
-          return { ...run, group, since, ...(spent ? { spent } : {}) }
-        }),
-        ...(invalidEvents.length ? { invalidEvents } : {}),
-        ...(leftovers.length
-          ? { leftoverWorktrees: leftovers.map(({ worktree }) => worktree) }
-          : {}),
-      })
-      return EXIT.ok
-    }
-    for (const invalid of invalidEvents) io.err(invalidEventLine(invalid))
-    const invoke = skillInvoker(io.env, root)
-    if (!runs.length && !goals.length) {
-      const plan = invoke('wl-plan', '<idea>').command
-      io.out(
-        all
-          ? `No work recorded yet. Start with ${plan}.`
-          : `No work in this repository yet. Start with ${plan}.`,
-      )
-    }
-    const shown = all ? runs : runs.filter((run) => !run.replaced)
-    const replaced = runs.length - shown.length
-    if (shown.length) {
-      shown.sort(inOrder)
-      if (!values.all && root === null) io.out('Not inside a git repository; showing all work.\n')
-      const requests = new Map(
-        [...new Set(shown.map(({ repo }) => repo))].map((repo) => [
-          repo,
-          hostFor(repo, io.env).change,
-        ]),
-      )
-      io.out(
-        formatRuns(shown, all, invoke, (run) => requests.get(run.repo) ?? 'pull request', {
-          events,
-          now,
-          among: everything,
-        }),
-      )
-    }
-    for (const line of goalLines(goals, all)) io.out(line)
-    for (const { chosen, tracker } of named)
-      if (chosen && tracker) io.out(`Item ${tracker.id} went before the rest for this: ${chosen}.`)
-    for (const { criteria } of named)
-      if (criteria) for (const line of agreedLines(criteria)) io.out(line)
-    // The list has one short line for each piece of work, so what the person saw is told here (#593).
-    if (slug)
-      for (const { confirmations } of named)
-        for (const line of personCheckLines(confirmations)) io.out(line)
-    for (const { publication } of named)
-      for (const line of publicationLines(publication)) io.out(line)
-    for (const line of boardAddresses(named, runs, everything)) io.out(line)
-    // The rest is about the repository and not about one piece of work.
-    if (slug) return EXIT.ok
-    // Who never let the factory work has no use for a policy that ended long ago.
-    const [ends] = root && factory ? policyNotices({ root, store }, now) : []
-    if (ends) io.out(`${ends.text} Next: ${ends.next}`)
-    else if (policy?.warning) io.out(policy.warning)
-    if (factory) io.out(`Factory ${factory.phase}.${factory.message ? ` ${factory.message}` : ''}`)
-    for (const line of watchLines(factory, false)) io.out(line)
-    for (const line of serviceLines(service, factory?.phase === 'stopping')) io.out(line)
-    const { left = [], merges = [] } = factory?.watch ?? factory ?? {}
-    for (const line of mergeLines(merges)) io.out(line)
-    if (left.length)
-      io.out(
-        `${left.length} queued ${left.length === 1 ? 'item stays' : 'items stay'} for now. See why with wl factory next.`,
-      )
-    if (maintenance)
-      io.out(
-        maintenance.readAt
-          ? `Maintenance: ${maintenance.open} open ${maintenance.open === 1 ? 'proposal' : 'proposals'}, read ${duration(Math.max(0, Math.round((now - Date.parse(maintenance.readAt)) / 1000)))} ago. See wl maintain.`
-          : 'Maintenance: a routine was never read. Read it with wl maintain.',
-      )
-    if (signals)
-      io.out(
-        signals.readAt
-          ? `Signals: ${signals.open} ${signals.open === 1 ? 'deserves' : 'deserve'} a task and ${signals.open === 1 ? 'has' : 'have'} none, read ${duration(Math.max(0, Math.round((now - Date.parse(signals.readAt)) / 1000)))} ago. See wl signals.`
-          : 'Signals: a source was never read. Read it with wl signals.',
-      )
-    for (const { repo, worktree } of leftovers)
-      io.out(statusLeftoverLine(worktree, repo === root ? undefined : repo))
-    if (replaced)
-      io.out(`${replaced} earlier runs replaced by later ones: wl status --all lists them.`)
-    const hint = values.all ? viewHint(store, io.env, invoke) : null
-    if (hint) io.out(hint)
-    return EXIT.ok
-  },
 }

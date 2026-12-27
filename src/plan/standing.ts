@@ -1,12 +1,12 @@
 // What the written text of a plan needs from its review now (#527). Apart from the command, because
 // the guard of a headless step reads it too.
 import { existsSync, readFileSync } from 'node:fs'
-import { CliError, EXIT } from '../cli/errors.js'
+import { CliError, EXIT } from '../shared/errors.js'
 import type { RunState } from '../state/project.js'
 import { readRun } from '../state/store.js'
+import { initiativePath, specPath } from '../workspace/paths.js'
 import { approvalHash } from './approval.js'
 import { type PlanStanding, planStanding } from './review-gate.js'
-import { initiativePath, specPath } from './workspace.js'
 
 export interface PlanContext {
   root: string

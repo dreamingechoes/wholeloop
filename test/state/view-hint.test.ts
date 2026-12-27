@@ -1,9 +1,9 @@
 // A hint that comes back is noise, and one for a person with a single project is of no use.
 import { beforeAll, expect, it } from 'vitest'
-import { skillInvoker } from '../../src/cli/skill.js'
+import { skillInvoker } from '../../src/agent/skill.js'
 import { HEADLESS } from '../../src/shared/headless.js'
 import { appendEvent, registerRepo, writeViewFile } from '../../src/state/store.js'
-import { viewHint } from '../../src/state/view-hint.js'
+import { viewHint } from '../../src/status/view-hint.js'
 import { tempDir, tempRepo } from '../helpers/temp.js'
 import { recorded } from '../log/log-fixture.js'
 import { planned } from '../view/view-fixture.js'

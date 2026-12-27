@@ -15,9 +15,9 @@ import { forCurrentHead } from '../pr/status.js'
 import { rolloutLine, wentBack } from '../rollout/state.js'
 import { interruptionLine } from '../run/interruption.js'
 import { count } from '../shared/count.js'
-import { type RunEvent, unattended } from './events.js'
-import { unownedLock } from './factory.js'
-import type { RunState } from './project.js'
+import { type RunEvent, unattended } from '../state/events.js'
+import { unownedLock } from '../state/factory.js'
+import type { RunState } from '../state/project.js'
 
 /** In the order the person reads them. */
 export const GROUPS = {

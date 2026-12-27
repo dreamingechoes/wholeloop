@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { COMMANDS } from '../../src/cli/commands.js'
 import { run } from '../../src/cli/run.js'
-import { closest, formsOf } from '../../src/cli/suggest.js'
+import { closest, formsOf } from '../../src/shared/suggest.js'
 import { isolatedClientEnv, memoryIo } from '../helpers/io.js'
 import { tempDir, tempRepo } from '../helpers/temp.js'
 

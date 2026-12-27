@@ -1,8 +1,9 @@
 // A person's Success observation must be recorded before judging the outcome.
 // A stated reason for an unchecked observation remains part of their decision.
-import { CliError, EXIT } from '../cli/errors.js'
+
 import { criterionLines, parseSuccessCriterion } from '../plan/criteria.js'
 import { parseSpec, SUCCESS } from '../plan/spec.js'
+import { CliError, EXIT } from '../shared/errors.js'
 import type { RunState } from '../state/project.js'
 
 export function pendingSuccessChecks(spec: string, run: RunState) {

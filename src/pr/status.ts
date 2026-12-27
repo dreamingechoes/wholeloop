@@ -1,7 +1,5 @@
 // A follow-up uses the host's reading of the published head and comments since the checked build.
 import type { RunContext } from '../build/context.js'
-import type { Io } from '../cli/io.js'
-import { printJson } from '../cli/output.js'
 import type { hostFeedback } from '../contracts/review.js'
 import type { Value } from '../contracts/schema.js'
 import { hostFor } from '../hosts/index.js'
@@ -16,6 +14,8 @@ import {
 import { ask, relativePolicyPath } from '../policy/policy.js'
 import { settlePull } from '../seen/record.js'
 import { git } from '../shared/git.js'
+import type { Io } from '../shared/io.js'
+import { printJson } from '../shared/output.js'
 import type { RunState } from '../state/project.js'
 import { appendEvent, readRun } from '../state/store.js'
 

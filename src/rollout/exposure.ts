@@ -1,14 +1,15 @@
 // Flag reads can observe production. Their separate change templates are only rendered as text.
-import { CliError, EXIT } from '../cli/errors.js'
+
 import type { exposure } from '../contracts/rollout.js'
 import type { Value } from '../contracts/schema.js'
 import { type Binding, isToolBinding } from '../integrations/bindings.js'
 import { readTool, toolKey } from '../integrations/read-tool.js'
 import { commandValue } from '../integrations/tool-value.js'
 import { type MetricValue, metricValue } from '../metrics/value.js'
+import { requireHeard } from '../person/heard.js'
+import type { Asked } from '../person/place.js'
+import { CliError, EXIT } from '../shared/errors.js'
 import { withFailureOutput } from '../shared/evidence.js'
-import { requireHeard } from '../shared/heard.js'
-import type { Asked } from '../shared/person.js'
 import { runCommand } from '../shared/process.js'
 import type { RunEvent } from '../state/events.js'
 

@@ -1,9 +1,9 @@
 // Decides who gets the look of a terminal (#488): only a person who runs wl there themselves. A
 // client, a headless turn, a pipe, a file and --json get the plain text, byte by byte.
-import { isOwnTerminal } from '../shared/person.js'
+import { isOwnTerminal } from '../person/place.js'
+import type { Io } from '../shared/io.js'
 import { storeRoot } from '../state/location.js'
 import { readUserConfig } from '../state/store.js'
-import type { Io } from './io.js'
 import { LiveLines } from './live.js'
 import { look } from './look.js'
 

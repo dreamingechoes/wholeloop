@@ -12,9 +12,9 @@ import {
   targetLine,
   uncompared,
 } from '../../src/metrics/value.js'
-import { specPath } from '../../src/plan/workspace.js'
 import { findRun } from '../../src/state/runs.js'
 import { readRun } from '../../src/state/store.js'
+import { specPath } from '../../src/workspace/paths.js'
 import { committedBuild, SLUG, SPEC } from '../helpers/flow.js'
 import { isolatedClientEnv, memoryIo } from '../helpers/io.js'
 import { tempDir, tempRepo } from '../helpers/temp.js'

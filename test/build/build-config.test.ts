@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { NO_CHECKS } from '../../src/check/command.js'
+import { NO_CHECKS } from '../../src/check/report.js'
 import { run } from '../../src/cli/run.js'
 import { run as sh } from '../helpers/temp.js'
 

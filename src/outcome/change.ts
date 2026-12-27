@@ -1,9 +1,10 @@
 // Finds a change that is already in production (#591). A merge is read from the code host or from the
 // default branch, because one that somebody only declares would date every reading wrongly.
-import { CliError, EXIT } from '../cli/errors.js'
+
 import type { OutsideChange } from '../contracts/outcome.js'
 import { hostFor } from '../hosts/index.js'
 import { readMerge } from '../hosts/merge.js'
+import { CliError, EXIT } from '../shared/errors.js'
 import { defaultBranch, fetchBranch, git, revision } from '../shared/git.js'
 import { webUrl } from '../shared/web-url.js'
 

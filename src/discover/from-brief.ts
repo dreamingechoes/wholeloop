@@ -1,6 +1,6 @@
 // What a frame or a plan carries from the brief it starts from (#256): the question and answer as
 // context, the findings with their sources kept, and the unknowns as open points.
-import { CliError, EXIT } from '../cli/errors.js'
+import { CliError, EXIT } from '../shared/errors.js'
 import type { RunState } from '../state/project.js'
 import { findRun, listRuns, noRunNamed } from '../state/runs.js'
 import { readRunFile } from '../state/store.js'
