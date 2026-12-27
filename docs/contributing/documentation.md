@@ -58,7 +58,7 @@ The gate looks at what can be counted:
 | A page that is not in the list | None |
 | A link or an anchor that does not exist | None |
 | A step or a guide without one of its parts, or with them in another order | None |
-| A message in **What can go wrong** that `wl` does not have. Write `…` for the part that changes | None |
+| A message in **Questions** or **What can go wrong** that `wl` does not have. Write `…` for the part that changes | None |
 | An example of a step or a guide that the command does not print | None |
 | The boxes of a diagram | 12 |
 | A shape or a colour that has no meaning below | None |
@@ -162,42 +162,55 @@ one needs Chrome or Chromium.
 
 ## A step
 
-```markdown
+Show it as somebody does it for the first time, and not as a machine works. [Plan a change](../steps/plan.md) is the model.
+
+````markdown
 # <What you do, as an order>
 
-<One line that starts with “You get”.>
+> **In short.** <What goes in, what comes out and what waits for the person.>
 
-## At a glance
+<The four parts of the loop, with this step in bold.>
 
-| | |
+## Why this step exists
+
+<What goes wrong without it, then **Use it** and **Do not use it**.>
+
+## Do it
+
+### 1. <What the person does first>
+
+| Claude Code | Codex | OpenCode |
+| --- | --- | --- |
+
+### 2. <One heading for each moment: what you write, what it asks and why, what you see, what each answer does>
+
+## What it leaves
+
+<Each part of the file or of the record, with a short sample.>
+
+## Situations that you will meet
+
+**<What happens.>** <What it means, and what to do.>
+
+## From a terminal
+
+<The same without a client, with what is printed, and a link to all the options.>
+
+## Make it yours
+
+| You want | Do this |
 | --- | --- |
-| Command | `wl …` |
-| Skill | `/wl-…` in Claude Code, `$wl-…` in Codex, `@wl-…` in OpenCode |
-| Reads | |
-| Leaves | |
-| You decide | |
 
-## When to use it, and when not to
+## Questions
 
-<When it helps, and when another step is better.>
+**<A question, in the words of the reader>** <The answer.>
 
-## How it works
-
-<A diagram, and at most seven numbered steps.>
-
-## Example
-
-<One in a client and one in a terminal, with what is printed.>
-
-## Options that matter
-
-<A table with the few that change the result, and a link to all of them.>
-
-## What can go wrong
-
-| Message | What to do |
+| When it says | Do this |
 | --- | --- |
-```
+````
+
+What a model says in a page comes from a real session in an invented project. Say which client it was, and that you cut some
+lines.
 
 ## A guide
 

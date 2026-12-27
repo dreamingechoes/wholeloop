@@ -3,45 +3,70 @@
 
 # Open a pull request
 
-You get a draft that shows what was asked, how each criterion is proven and what is left for you to look at.
+> **In short.** The change is committed. `wl` opens a draft that shows what was asked, how each part is proven and what
+> is left to look at. You say when it is ready, and you merge it.
+
+[Define](research.md) &nbsp;→&nbsp; **Build:** [Build](build.md) · [Review](review.md) · **Pull request** &nbsp;→&nbsp;
+[Release](release.md) &nbsp;→&nbsp; [Learn](learn.md)
 
 <!-- contents: npm run docs writes them -->
 ## Table of contents
 
-- [At a glance](#at-a-glance)
-- [When to use it, and when not to](#when-to-use-it-and-when-not-to)
-- [How it works](#how-it-works)
-- [Example](#example)
-- [A branch that you wrote](#a-branch-that-you-wrote)
-- [Options that matter](#options-that-matter)
-- [What can go wrong](#what-can-go-wrong)
+- [Why this step exists](#why-this-step-exists)
+- [Do it](#do-it)
+- [What it leaves](#what-it-leaves)
+- [Situations that you will meet](#situations-that-you-will-meet)
+- [From a terminal](#from-a-terminal)
+- [Make it yours](#make-it-yours)
+- [Questions](#questions)
 <!-- end of the contents -->
 
-## At a glance
+## Why this step exists
 
-| | |
-| --- | --- |
-| Command | [`wl pr`](../reference/commands/pr.md) |
-| Skill | `/wl-build` in Claude Code, `$wl-build` in Codex, `@wl-build` in OpenCode. It opens it after the commit |
-| Reads | The commit that passed, its evidence and the template of your repository |
-| Leaves | A draft on GitHub or GitLab |
-| You decide | When it is ready, and whether it is merged |
+Whoever reviews a pull request asks the same three questions: what is this for, how do you know that it works, and where
+should I look? The answers were in a conversation that the reviewer cannot see.
 
-## When to use it, and when not to
+`wl` has them recorded, so the description says them. It opens as a draft, because *here it is* and *please look at it*
+are different things, and the second one is yours to say.
 
-Use it when the change is committed. It is also the way to propose [a branch that you wrote](#a-branch-that-you-wrote),
-with the same checks and without a spec.
+**Use it** when the change is committed. It is also the way to propose
+[a branch that you wrote](#a-branch-that-you-wrote) without a plan. **Do not push** to that branch by hand while `wl`
+follows it: it only publishes commits that it saw pass.
 
-Do not push to that branch by hand while `wl` follows it. It publishes only commits that it saw pass.
+## Do it
 
-## How it works
+### 1. Say yes to the draft
+
+There is no skill of its own. The one that builds offers it after the commit:
+
+| Claude Code | Codex | OpenCode |
+| --- | --- | --- |
+| `/wl-build clear-dates` | `$wl-build clear-dates` | `@wl-build clear-dates` |
+
+```text
+Yes, I approve it. Commit it and open the draft.
+```
+
+This is what Claude Code answered in a real session. We cut some lines, and a model does not say it twice in the same
+way:
+
+> I committed the change as `285a246` on `feat/clear-dates` and opened the draft pull request:
+> https://github.com/example/dates/pull/1
+>
+> - **Review (optional):** run `/wl-review clear-dates` in a new session for an independent look.
+> - **Merge:** that's yours to do. Once it's merged, `wl release clear-dates` records it.
+
+### 2. Read it as the reviewer will
+
+Open it on your code host. If something needs a sentence more, write it there: what you add around the part of `wl`
+stays when it is updated.
+
+### 3. Correct what comes back
 
 ```mermaid
 flowchart LR
-  commit[(The commit)] --> open[wl opens a draft]:::ship
-  open --> host[The code host runs its checks]:::ship
-  host -- one failed --> fix(Correct it on the same branch):::make
-  host -- a comment asks for a change --> fix
+  open[wl opens a draft]:::ship --> host[The code host runs its checks]:::ship
+  host -- one failed, or a comment asks for a change --> fix(Correct it on the same branch):::make
   fix --> open
   host -- all passed --> ready{{You mark it ready}}
   ready --> merge{{You merge it}}
@@ -50,41 +75,44 @@ flowchart LR
   classDef ship fill:#dcfce7,stroke:#15803d,color:#052e16
 ```
 
-1. `wl` pushes the branch and opens a draft. The description has the criteria with their evidence, in your template. When the
-   work has an issue, the merge closes it.
-2. If the change has [checks for after the release](learn.md), `wl` can try them now on the preview of your host.
-3. When a check fails or somebody asks for a change, `/wl-build <slug>` opens the build again, on the same branch.
-4. The draft is updated with each new commit that passed.
-5. You mark it ready and merge it.
+| What happens | What you write |
+| --- | --- |
+| A check of the host failed | `/wl-build clear-dates`. It reads why, corrects it and runs your checks again |
+| A reviewer asked for a change | The same. It has the comments in front, and shows you what it would do |
+| You do not agree with a comment | Answer it yourself. `wl` never speaks for you or resolves a comment |
 
-`wl` never pushes with force, never merges for you and never resolves a comment, unless
-[a policy that you gave](../guides/merge-alone.md) says so.
+### 4. Mark it ready, and merge it
 
-## Example
+Both are yours, on the page of the pull request. When it is merged, [tell `wl`](release.md), because from there it can
+be measured.
 
-In Claude Code, right after the commit. The words of a model change from one time to another:
+## What it leaves
 
-> **You:** Yes, I approve it. Commit it and open the draft.
->
-> **Claude:** I committed the change as `285a246` on `feat/clear-dates` and opened the draft pull request:
-> https://github.com/example/dates/pull/1
->
-> - **Review (optional):** run `/wl-review clear-dates` in a new session for an independent look.
-> - **Merge:** that's yours to do. Once it's merged, `wl release clear-dates` records it. […]
->
-> Success checks were not rehearsed: no production site origin is set. […]
+A draft with the template of your repository, or with one of ours:
 
-In a terminal:
+- **What changes, and why**, from the summary of the build.
+- **Each criterion with its evidence:** the test that proves it, and whether it failed before.
+- **What a person has to look at**, as a list with boxes.
+- **What was not proven.** It is there too, and it is the most useful part for whoever reviews.
 
-```text
-$ wl pr clear-dates
-Opened a draft pull request: https://github.com/example/dates/pull/1
-…
-$ wl pr clear-dates --status
-https://github.com/example/dates/pull/1 at 9f2c41b07d6e58a3c1b4f0927ae6d85b3c7f1e02: OPEN, CI none.
-```
+If the work came from an issue, the merge closes it.
 
-## A branch that you wrote
+## Situations that you will meet
+
+**It conflicts with the main branch.** Run `wl build start clear-dates --update`. It brings the main branch in, and the
+conflicts are resolved and checked as any other change.
+
+**Somebody pushed to your branch.** `wl` refuses to write over it. Look at what they did. If it is right, bring it to
+your folder and check it again.
+
+**You want to try it on the preview.** With the address of your site in `site`, `wl` runs
+[the checks for after the release](learn.md) on the preview of your host, before anybody has it.
+[A rehearsal on the preview](../reference/measures.md#a-rehearsal-on-the-preview).
+
+**You want it merged without you.** That needs a permission with its limits, that you give once:
+[Merge without anybody watching](../guides/merge-alone.md).
+
+### A branch that you wrote
 
 `wl` can run the checks of a branch that it did not build, and open its draft with the result:
 
@@ -98,33 +126,50 @@ Description: ~/.wholeloop/projects/dates-5b0e7c91d2/work/short-dates/pr.md
 Next: complete its summary, show it to the person, then run wl pr short-dates
 ```
 
-Write the summary in that file, then run `wl pr short-dates`. After a new commit, run `wl pr start` again: `wl`
-publishes nothing that it did not check. What you write around its part of the description stays.
+Write the summary in that file, then run `wl pr short-dates`. After a new commit, run `wl pr start` again: it publishes
+nothing that it did not check.
 
-## Options that matter
+## From a terminal
 
-| Option or setting | What it changes |
+```text
+$ wl pr clear-dates
+Opened a draft pull request: https://github.com/example/dates/pull/1
+…
+$ wl pr clear-dates --status
+https://github.com/example/dates/pull/1 at 9f2c41b07d6e58a3c1b4f0927ae6d85b3c7f1e02: OPEN, CI none.
+```
+
+`--status` only reads. `CI none` means that this repository runs no checks on its host.
+[All the options of `wl pr`](../reference/commands/pr.md).
+
+## Make it yours
+
+| You want | Do this |
 | --- | --- |
-| `--ready` | Marks the draft as ready |
-| `--status` | Reads the checks and the comments, and changes nothing |
-| `--update` | Writes the description again with what is recorded now |
-| `site` | The address of your production. With it, the checks for after the release are [tried on the preview](../reference/measures.md#a-rehearsal-on-the-preview) |
-| `pr-template` | [Your own shape](../guides/rules-and-templates.md#use-your-own-templates) for the description |
+| Your own shape for the description | Name your file in `pr-template`, or keep the template that your repository has. [Templates](../guides/rules-and-templates.md#use-your-own-templates) |
+| To mark it ready from here | `wl pr clear-dates --ready` |
+| To write it again with what is recorded now | `wl pr clear-dates --update` |
+| The checks of the release on the preview | `wl config set site <address>` |
 
-All of them: [`wl pr`](../reference/commands/pr.md) and [the settings of places](../reference/settings/places.md).
+[All the settings of places](../reference/settings/places.md).
 
-## What can go wrong
+## Questions
 
-| Message | What to do |
+**Does it work with GitLab?** Yes, and there it is a merge request. `wl` uses `gh` or `glab`, with the account that you
+already have in them.
+
+**Does it push with force?** Never.
+
+**Can I open it by hand?** Yes. Then `wl` does not know it, and you can still
+[measure what it did](learn.md#a-change-that-was-not-built-with-wl).
+
+| When it says | Do this |
 | --- | --- |
 | `… has no committed build.` | Finish the build first |
 | `This repository has no origin remote to push to.` | Add an `origin` that points to GitHub or GitLab |
 | `The push of … was rejected, probably because the remote branch has changed.` | Look at the remote branch. Somebody pushed to it |
 | `… no longer holds the build of … as it was committed, so wl cannot vouch for it.` | Put the branch back where it was, or open the pull request by hand |
 | `Success not rehearsed: …` | There was no preview to try. Look at it yourself, or give `wl` [access to it](../reference/measures.md#a-rehearsal-on-the-preview) |
-
-When it conflicts with its base, run `wl build start <slug> --update`. It brings the base in, and the conflicts are
-resolved and checked like any other change.
 
 <!-- navigation: npm run docs writes it -->
 

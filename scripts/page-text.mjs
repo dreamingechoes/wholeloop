@@ -4,14 +4,17 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join, posix } from 'node:path'
 
 const STEP = [
-  'At a glance',
-  'When to use it, and when not to',
-  'How it works',
-  'Example',
-  'Options that matter',
-  'What can go wrong',
+  'Why this step exists',
+  'Do it',
+  'What it leaves',
+  'Situations that you will meet',
+  'From a terminal',
+  'Make it yours',
+  'Questions',
 ]
 const GUIDE = ['Before you start', 'What can go wrong', 'Next']
+/** Where a step says how it is called. The three names are different, and a reader knows only one. */
+const CLIENTS = '| Claude Code | Codex | OpenCode |'
 /** More boxes than this are two ideas. */
 const BOXES = 12
 const GAP = '…'
@@ -23,6 +26,11 @@ const pagesIn = (root, folder) =>
     .sort()
     .map((file) => posix.join(folder, file))
 const withExamples = (root) => [...pagesIn(root, 'docs/steps'), ...pagesIn(root, 'docs/guides')]
+/** The text of one part. What a command prints can have headings too, and they end nothing. */
+const partOf = (text, title) => {
+  const kept = text.replace(/^```[\s\S]*?^```$/gm, (block) => block.replaceAll('\n#', '\n #'))
+  return kept.split(`\n## ${title}\n`)[1]?.split('\n## ')[0] ?? ''
+}
 const oneSpace = (text) => text.replace(/\s+/g, ' ').trim()
 
 /** The blocks of code of one language, each with its lines. */
@@ -40,7 +48,7 @@ function missingParts(root, path, parts, start) {
   const own = titles.filter((title) => parts.includes(title))
   if (!problems.length && own.join() !== parts.join())
     problems.push(`${path} has its parts in another order: ${parts.join(', ')}.`)
-  if (!new RegExp(`^# .+\\n\\n${start} `, 'm').test(text))
+  if (!text.replace(/^# .+\n\n/m, '\0').includes(`\0${start} `))
     problems.push(`${path} does not begin with what the reader gets, as in “${start} …”.`)
   return problems
 }
@@ -48,10 +56,10 @@ function missingParts(root, path, parts, start) {
 /** The parts that a page of each kind has, so that a reader finds the same thing in the same place. */
 export function partProblems(root) {
   const steps = pagesIn(root, 'docs/steps').flatMap((path) => {
-    const how = read(root, path).split('## How it works')[1]?.split('\n## ')[0] ?? ''
+    const how = partOf(read(root, path), 'Do it')
     return [
-      ...missingParts(root, path, STEP, 'You get'),
-      ...(how.includes('```mermaid') ? [] : [`${path} has no diagram in “How it works”.`]),
+      ...missingParts(root, path, STEP, '> **In short.**'),
+      ...(how.includes(CLIENTS) ? [] : [`${path} does not say how to call it in each client.`]),
     ]
   })
   return [
@@ -91,13 +99,14 @@ export function exampleProblems(root, recorded, byHand = {}) {
   })
 }
 
-/** The messages of “What can go wrong” that wl does not have. A part that changes is written as “…”. */
+/** The messages of “Questions” or “What can go wrong” that wl does not have. A part that changes is written as “…”. */
 export function messageProblems(root, code) {
   const known = oneSpace(code).replaceAll("\\'", "'")
   return withExamples(root).flatMap((path) => {
-    const part = read(root, path).split('## What can go wrong')[1]?.split('\n## ')[0] ?? ''
+    const text = read(root, path)
+    const part = partOf(text, 'Questions') || partOf(text, 'What can go wrong')
     const messages = [...part.matchAll(/^\| `([^`]+)` \|/gm)].map(([, message]) => message)
-    if (!messages.length) return [`${path} names no message in “What can go wrong”.`]
+    if (!messages.length) return [`${path} names no message of wl.`]
     return messages
       .filter((message) => {
         const pieces = message.split(GAP).map((piece) => piece.trim())

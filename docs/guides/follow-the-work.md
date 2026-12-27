@@ -132,4 +132,4 @@ Page: file://~/.local/share/wholeloop/view/index.html
 
 ---
 
-[← Learn from a change](../steps/learn.md) · [All the pages](../pages.md) · [Split an initiative →](initiatives.md)
+[← Learn from a change](../steps/learn.md) · [All the pages](../pages.md) · [Work towards a goal →](goals.md)

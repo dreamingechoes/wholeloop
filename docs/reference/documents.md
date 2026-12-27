@@ -123,7 +123,7 @@ An initiative has a goal, acceptance criteria and slices, and says how its resul
 | `## Measurement plan` | The [table of metrics](#a-measurement-plan) |
 | `## Rollout`, `## Launch` | The [steps](#a-rollout), and who is told what |
 | `## Risks`, `## Out of scope` | What can go wrong, and what it does not do |
-| `## Scopes` | Two to four parts that are [released on their own](../guides/initiatives.md#release-it-in-parts). Most need none |
+| `## Scopes` | Two to four parts that are [released on their own](../steps/slice.md#release-it-in-parts). Most need none |
 | `## Slices` | Two to seven changes, in order |
 
 A slice is one line, and the lines under it are optional:

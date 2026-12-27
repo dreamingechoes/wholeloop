@@ -27,6 +27,7 @@ Every page, in the order in which they can be read. Each one ends with a link to
 - [Research a question](steps/research.md): find out what is known, with its sources.
 - [Frame a problem](steps/frame.md): decide whether it is worth solving.
 - [Plan a change](steps/plan.md): turn an idea into a spec, and approve it.
+- [Split a large idea](steps/slice.md): divide it into small changes, with one result.
 - [Build a change](steps/build.md): get it on its own branch with everything passed.
 - [Review a change](steps/review.md): have somebody else read it, once or from several angles.
 - [Open a pull request](steps/pull-request.md): propose what passed, and follow it to its merge.
@@ -38,7 +39,6 @@ Every page, in the order in which they can be read. Each one ends with a link to
 ### Beyond one change
 
 - [Follow the work](guides/follow-the-work.md): what needs you, what happened and what comes next.
-- [Split an initiative](guides/initiatives.md): take a large idea to its result in slices.
 - [Work towards a goal](guides/goals.md): reach a number that no single change gives.
 - [Send the proof of a change](guides/proof.md): one page that somebody else can check.
 - [Follow a launch](guides/launch.md): its numbers and its new errors, between two decisions.

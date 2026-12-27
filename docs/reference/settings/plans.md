@@ -22,7 +22,7 @@ all of yours, with `--user`. *Only you* is about you, and no repository can deci
 
 | Setting | What it decides | Takes | Default | Who |
 | --- | --- | --- | --- | --- |
-| `research-sources` | [Where a research looks](../../steps/research.md#options-that-matter). Unset is everywhere | Names with commas, as in `repository,decisions` | Unset | This repository |
+| `research-sources` | [Where a research looks](../../steps/research.md#make-it-yours). Unset is everywhere | Names with commas, as in `repository,decisions` | Unset | This repository |
 | `research-required` | The sources without which a brief is not finished. Yours are added to the ones of the team | Names with commas, as in `usage,decisions` | Unset | Anyone |
 | `research-angles` | Whether [each source has its own reader](../research.md#one-reader-for-each-source) | `on` or `off` | `off` | Anyone |
 | `research-parallel` | How many readers work at the same time | From `1` to `6` | `6` | Anyone |
@@ -34,7 +34,7 @@ all of yours, with `--user`. *Only you* is about you, and no repository can deci
 | --- | --- | --- | --- | --- |
 | `spec-template` | The [sections of a spec](../../guides/rules-and-templates.md#use-your-own-templates) | A Markdown file, as in `docs/spec.md`, or `built-in` | `built-in` | Anyone |
 | `prd-template` | The sections of a PRD | A Markdown file, as in `docs/prd.md`, or `built-in` | `built-in` | Anyone |
-| `issue-template` | The sections of a [published issue](../../guides/initiatives.md#publish-it-for-your-team) | A Markdown file, as in `docs/issue.md`, or `built-in` | `built-in` | Anyone |
+| `issue-template` | The sections of a [published issue](../../steps/slice.md#publish-it-for-your-team) | A Markdown file, as in `docs/issue.md`, or `built-in` | `built-in` | Anyone |
 | `signal-template` | The sections of the task of a signal | A Markdown file, as in `docs/bug.md`, or `built-in` | `built-in` | Anyone |
 | `pr-template` | The description of a pull request. `detect` uses the file that your code host reads | `detect`, `built-in` or a Markdown file | `detect` | Anyone |
 
