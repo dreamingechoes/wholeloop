@@ -44,7 +44,7 @@ wl run invoices-show-month-as-number --reply "Yes, with its whole name"
 | Something that you have to look at | `wl confirm <slug> "<criterion>" --note "<what you saw>"`, with `--not-met` when it is not so |
 | A review that did not reach its minimum | [Give it more rounds, accept it or leave it](angles.md#hold-a-build-back-until-it-is-good-enough) |
 | A change in its task | `wl answer <slug> "go on"` keeps the work. `wl drop` leaves it, and it is taken again from its new text |
-| Its attempts are over | Read the failures with `wl log <slug>`. `wl build start <slug> --limit 5` gives it five in all, then `wl run <slug>`. When the limit is of the policy, [give it again](policy.md#see-what-it-did-and-end-it) with more `--attempts` |
+| Its attempts are over | Read the failures with `wl log <slug>`. `wl build start <slug> --limit 5` gives it five in all, and you go on in your client. `wl run <slug>` also counts the attempts of the policy: [give it again](policy.md#see-what-it-did-and-end-it) first, with the same options and `--attempts 5` |
 | A client without a sign-in | Open that client and sign in, or renew the variable that [its container](../extending/environments.md) receives. A factory goes on by itself, and without one, `wl run <slug>` |
 | Another limit, or a failed setup | Words do not help. Do what the message says, then `wl run <slug>` |
 

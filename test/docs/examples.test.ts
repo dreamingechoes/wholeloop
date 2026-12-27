@@ -127,6 +127,8 @@ function invented(files: Readonly<Record<string, string>> = project.FILES) {
       .replace(/((?:[Cc]ommit|Committed|as|at|for|in|main|passed:) \(?)[0-9a-f]{7}\b/g, '$19f2c41b')
       .replace(/\b[0-9a-f]{64}\b/g, '7be1c09f'.repeat(8))
       .replace(/ \d\d:\d\d UTC/g, ' 09:00 UTC')
+      // The time of a check ends its line, and a whole number of seconds has no decimals.
+      .replace(/(?<=^[✓✗].* {2})\d+(?:\.\d+)?s$/gm, '0.3s')
       .replace(/\b\d+\.\d+s\b/g, '0.3s')
       .replace(/(?<![.\d])[1-9]\d?s\b/g, '40s')
       .replace(/^\d+(?:\.\d+)? seconds/gm, '2.1 seconds')
