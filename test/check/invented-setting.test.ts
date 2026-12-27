@@ -40,7 +40,7 @@ beforeAll(async () => {
     define: Object.fromEntries(
       ['RECIPES', 'CONVENTIONS', 'GUIDES', 'SKILLS', 'STAND_INS']
         .map((name) => [`__WL_${name}__`, '{}'])
-        .concat(['VERSION', 'PAGE', 'PROOF'].map((name) => [`__WL_${name}__`, '""'])),
+        .concat(['VERSION', 'PAGE', 'PROOF', 'STATES'].map((name) => [`__WL_${name}__`, '""'])),
     ),
     plugins: [
       {

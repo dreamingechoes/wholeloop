@@ -10,7 +10,7 @@ import { withInterruption } from '../run/interruption.js'
 import type { Command } from '../shared/command.js'
 import { EXIT } from '../shared/errors.js'
 import { requireRoot } from '../shared/root.js'
-import type { RunEvent } from '../state/events.js'
+import { RunLogs } from '../state/kept-runs.js'
 import { storeRoot } from '../state/location.js'
 import { listRuns } from '../state/runs.js'
 import { attentionOf } from '../status/attention.js'
@@ -23,7 +23,7 @@ export const here: Command = {
   async run(_args, io) {
     const root = requireRoot(io.cwd)
     const store = storeRoot(io.env)
-    const events = new Map<string, RunEvent[]>()
+    const events = new RunLogs(store)
     const recorded = listRuns(store, { repo: root, events })
     const among = statusRuns(
       addCheckpointProgress(store, recorded),
@@ -31,7 +31,7 @@ export const here: Command = {
       successIn(store),
     ).map((run) => withInterruption(store, run))
     const theirs = among
-      .filter((run) => attentionOf(run, events.get(run.id) ?? []).group !== 'other')
+      .filter((run) => attentionOf(run, () => events.get(run.id)).group !== 'other')
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     if (theirs.length)
       io.out(

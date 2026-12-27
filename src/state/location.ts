@@ -46,6 +46,19 @@ export function guidesRoot(env: NodeJS.ProcessEnv): string {
   return join(homeOf(env, 'WHOLELOOP_HOME'), '.wholeloop', 'guides')
 }
 
+/**
+ * Where Node keeps the compiled code of `wl` (#720). It is a folder of this person and not the temporary
+ * one, where others, or a turn of a model in its sandbox, could leave code for `wl` to run.
+ */
+export function compiledRoot(
+  env: NodeJS.ProcessEnv,
+  platform: NodeJS.Platform = process.platform,
+): string {
+  const home = homeOf(env, 'HOME')
+  if (platform === 'darwin') return join(home, 'Library', 'Caches', 'wholeloop')
+  return join(env.XDG_CACHE_HOME || join(home, '.cache'), 'wholeloop')
+}
+
 /** A path as Git reports it, with links resolved, also when its last folders do not exist yet. */
 export function realPath(path: string): string {
   if (existsSync(path)) return realpathSync(path)

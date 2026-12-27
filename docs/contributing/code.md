@@ -24,6 +24,7 @@ of each folder, and the gate fails when an import goes up.
 Three places are the only ones that know something:
 
 - **`src/state`** knows how a record is stored. Everybody else asks for a run, and gets what its events say.
+  [`knownRun`](../../src/state/kept-runs.ts) reads a run of long ago once, and again when anything changed.
 - **`src/hosts`** knows GitHub and GitLab. The rest works with a change, whatever its host calls it.
 - **`adapters`** knows each client. The rest works with a turn and a session.
 

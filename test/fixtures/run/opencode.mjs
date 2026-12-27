@@ -110,8 +110,10 @@ async function call(...given) {
   if (env.WHOLELOOP_TEST_REPO_SEEDS)
     enableCompileCache(join(env.WHOLELOOP_TEST_REPO_SEEDS, 'compiled'))
   try {
-    // Each address is a module of its own, so every command starts with nothing in memory.
-    await import(`${pathToFileURL(env.WHOLELOOP_TEST_CLI).href}?command=${commands}`)
+    // Each address is a module of its own, so every command starts with nothing in memory. What wl.mjs loads
+    // keeps its address, so the file that has the commands is asked for by itself.
+    const core = new URL('core.mjs', pathToFileURL(env.WHOLELOOP_TEST_CLI))
+    await import(`${core.href}?command=${commands}`)
     return { status: process.exitCode, ...written }
   } finally {
     process.argv = own

@@ -162,10 +162,11 @@ export const takenByFactory = (
         (!run.signal || run.signal.policy) &&
         (!run.maintenance || run.maintenance.policy)),
   )
-/** The factory's own runs that can still move. */
-export const openRuns = (store: string, root: string) =>
-  listRuns(store, { repo: root }).filter(
+/** The factory's own runs that can still move. Give it the runs when they were listed already. */
+export const openRuns = (store: string, root: string, runs = listRuns(store, { repo: root })) =>
+  runs.filter(
     (run) =>
+      run.repo === root &&
       takenByFactory(run) &&
       !run.integrated &&
       !run.policyMerge?.commit &&

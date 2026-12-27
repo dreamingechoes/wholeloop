@@ -7,6 +7,7 @@ import { readPage, readProof } from './scripts/page.mjs'
 import { readRecipes } from './scripts/recipes.mjs'
 import { readGuides, readSkills } from './scripts/skills.mjs'
 import { readStandIns } from './scripts/stand-ins.mjs'
+import { readStates } from './scripts/states.mjs'
 
 const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'))
 
@@ -20,6 +21,7 @@ export default defineConfig({
     __WL_PROOF__: JSON.stringify(readProof('.')),
     __WL_SKILLS__: JSON.stringify(readSkills('.')),
     __WL_STAND_INS__: JSON.stringify(readStandIns('.')),
+    __WL_STATES__: JSON.stringify(readStates('.')),
   },
   test: {
     include: ['test/**/*.test.ts'],

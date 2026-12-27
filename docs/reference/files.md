@@ -33,6 +33,18 @@ criterion anywhere else.
 - **A repository that moved.** Run `wl repo moved <old-path>` from its new location. It links the
   history, settings and working files again and repairs the build worktrees.
 
+## What is kept to save time
+
+Two things can be deleted whenever you want. `wl` says the same without them, only later:
+
+| What | Where |
+| --- | --- |
+| The state of each run that has been quiet for an hour | `state.json`, beside its `events.jsonl` in the store |
+| The compiled code of `wl`, which Node.js writes | `~/Library/Caches/wholeloop` on macOS, `~/.cache/wholeloop` or `XDG_CACHE_HOME` on Linux |
+
+The events are always the truth. A state counts only while it names the events that it comes from and the
+version of `wl` that read them, so a file that is old, cut or edited is read again from its events.
+
 ## What a client can reach
 
 `wl install <client>` allows the client to edit `~/.wholeloop/projects/`, with one entry in its

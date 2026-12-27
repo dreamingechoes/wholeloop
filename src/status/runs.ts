@@ -25,7 +25,7 @@ import { pullWords } from '../pr/status.js'
 import { scoresText } from '../review/gate.js'
 import { rolloutLine } from '../rollout/state.js'
 import { count } from '../shared/count.js'
-import type { RunEvent } from '../state/events.js'
+import type { RunLogs } from '../state/kept-runs.js'
 import type { Phase, RunState } from '../state/run-state.js'
 import { type Attention, attentionNotes, attentionOf, GROUPS, type Group } from './attention.js'
 
@@ -41,7 +41,7 @@ export type StatusRun = Omit<RunState, 'phase'> & {
 
 /** Ended by the person, unless something started from it since. */
 function endedHere(run: RunState, runs: readonly RunState[]): boolean {
-  const { ended } = runs.find(({ id }) => id === run.scopeOf?.run) ?? run
+  const { ended } = (run.scopeOf && runs.find(({ id }) => id === run.scopeOf?.run)) || run
   return (
     ended !== undefined &&
     !runs.some((other) => (other.from?.run ?? other.partOf?.run) === run.id && !other.scopeOf)
@@ -64,17 +64,21 @@ export function statusRuns(
     const current = latest.get(key(run))
     if (!current || current.updatedAt < run.updatedAt) latest.set(key(run), run)
   }
+  // Asked once for each repository, because the work that ended long ago is most of it.
+  const here = new Map<string, RunState[]>()
+  for (const run of runs) {
+    const list = here.get(run.repo)
+    if (list) list.push(run)
+    else here.set(run.repo, [run])
+  }
+  const found = new Map([...here.keys()].map((repo) => [repo, exists(repo)]))
   return runs.map((run) => {
     // The same slug can be in another repository, and only the latest run of one can be decided.
     const due =
       latest.get(key(run)) === run &&
       !run.ended &&
-      decisionDue(
-        run,
-        runs.filter(({ repo }) => repo === run.repo),
-        hasSuccess,
-      )
-    const phase: StatusPhase = !exists(run.repo)
+      decisionDue(run, here.get(run.repo) ?? [], hasSuccess)
+    const phase: StatusPhase = !found.get(run.repo)
       ? 'missing'
       : due
         ? 'released'
@@ -138,7 +142,8 @@ const changeNote = (run: StatusRun) =>
 const repairedBy = (run: StatusRun, runs: readonly RunState[]) =>
   runs
     .filter(
-      ({ repairs, phase }) => repairs?.run === run.id && !['dropped', 'closed'].includes(phase),
+      ({ repairs, phase }) =>
+        repairs && repairs.run === run.id && !['dropped', 'closed'].includes(phase),
     )
     .map(
       ({ slug, repairs, merge }) =>
@@ -382,12 +387,12 @@ export function formatRuns(
     now,
     among = runs,
   }: {
-    events: Map<string, RunEvent[]>
+    events: Pick<RunLogs, 'get'>
     now: number
     /** Everything that can say where a run stands, when only part of it is shown. */
     among?: StatusRun[]
   } = {
-    events: new Map(),
+    events: { get: () => [] },
     now: Date.now(),
   },
 ): string {
@@ -420,7 +425,7 @@ export function formatRuns(
     ].join(', ')
     return `${name.padEnd(width)}  ${phaseName(run).padEnd(phaseWidth)}  ${where}${merged}${unheardNote(run)}${run.sessionReason ? ` (${run.sessionReason})` : ''} (${notes})`
   }
-  const standing = (run: StatusRun) => attentionOf(run, events.get(run.id) ?? [])
+  const standing = (run: StatusRun) => attentionOf(run, () => events.get(run.id))
   const block = (list: StatusRun[], indent: string) => {
     const placed = list
       .filter((run) => !inside.has(run))

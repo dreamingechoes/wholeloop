@@ -93,7 +93,7 @@ export function reviewNotices(
 ): Notice[] {
   if (!chosenNotices({ root, store }).has('review')) return []
   const waiting = openRuns(store, root).flatMap((run) =>
-    run.pr && attentionOf(run, readRun(store, run.id)).group === 'review' ? [run.pr.url] : [],
+    run.pr && attentionOf(run, () => readRun(store, run.id)).group === 'review' ? [run.pr.url] : [],
   )
   return [...new Set([...waiting, ...merges.map(({ url }) => url)])].map((url) => {
     const frees = merges.find((merge) => merge.url === url)?.frees ?? []

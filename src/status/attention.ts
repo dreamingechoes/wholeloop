@@ -98,7 +98,7 @@ function spentIn(run: Pick<RunState, 'headless'>): Attention['spent'] {
 
 const NAMES = { limit: 'a limit', timeout: 'its time limit', client: 'an error of its client' }
 
-function standingOf(run: Shown, events: RunEvent[]): Omit<Attention, 'spent'> {
+function standingOf(run: Shown, log: () => RunEvent[]): Omit<Attention, 'spent'> {
   const other = { group: 'other', since: run.updatedAt } as const
   if (run.decisionDue) return { ...other, group: 'waiting' }
   if (run.replaced) return other
@@ -137,7 +137,9 @@ function standingOf(run: Shown, events: RunEvent[]): Omit<Attention, 'spent'> {
       stop: { says: text, message: text, next: `wl run ${run.slug}` },
     }
   }
-  const state = headless || run.factoryStop ? standing(run as RunState, events) : null
+  const alone = headless || run.factoryStop
+  const events = alone ? log() : []
+  const state = alone ? standing(run as RunState, events) : null
   if (state?.running) {
     const turn = headless?.current
     const followUp = run.hostFeedback ? `follow-up ${run.followUps ?? 1} of the pull request, ` : ''
@@ -213,8 +215,11 @@ function standingOf(run: Shown, events: RunEvent[]): Omit<Attention, 'spent'> {
   return other
 }
 
-/** What this work needs, since when, and what it has cost. */
-export function attentionOf(run: Shown, events: RunEvent[]): Attention {
+/**
+ * What this work needs, since when, and what it has cost. Its events are only asked for when it had a
+ * turn without a person and is not over.
+ */
+export function attentionOf(run: Shown, events: () => RunEvent[]): Attention {
   const spent = spentIn(run)
   return { ...standingOf(run, events), ...(spent ? { spent } : {}) }
 }

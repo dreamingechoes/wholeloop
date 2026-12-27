@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { build } from 'esbuild'
 import { readGuides, readSkills } from './skills.mjs'
 import { readStandIns } from './stand-ins.mjs'
+import { readStates } from './states.mjs'
 
 const bundle = await build({
   entryPoints: ['measure/smoke/run.ts'],
@@ -15,6 +16,7 @@ const bundle = await build({
     __WL_GUIDES__: JSON.stringify(readGuides('.')),
     __WL_SKILLS__: JSON.stringify(readSkills('.')),
     __WL_STAND_INS__: JSON.stringify(readStandIns('.')),
+    __WL_STATES__: JSON.stringify(readStates('.')),
     __WL_VERSION__: JSON.stringify(JSON.parse(readFileSync('package.json', 'utf8')).version),
   },
   write: false,

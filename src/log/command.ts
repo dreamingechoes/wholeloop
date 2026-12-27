@@ -7,8 +7,8 @@ import type { Command } from '../shared/command.js'
 import { EXIT, usageError } from '../shared/errors.js'
 import { printJson } from '../shared/output.js'
 import { requireRoot } from '../shared/root.js'
-import type { RunEvent } from '../state/events.js'
 import type { GoalState } from '../state/goals.js'
+import { RunLogs } from '../state/kept-runs.js'
 import { storeRoot } from '../state/location.js'
 import { listRuns, noRunNamed } from '../state/runs.js'
 import {
@@ -91,7 +91,7 @@ export const logCommand: Command = {
     // Taken before reading, so what is recorded meanwhile stays for the next look.
     const now = new Date(io.clock?.now() ?? Date.now())
     const invalidEvents: InvalidEvent[] = []
-    const events = new Map<string, RunEvent[]>()
+    const events = new RunLogs(store)
     const goals: GoalState[] = []
     const runs = listRuns(store, { repo: root, invalidEvents, events, goals })
     const all = [...runs, ...goals]
@@ -109,7 +109,7 @@ export const logCommand: Command = {
     // What a scope did is also what its slices delivered, so its story has how each one ended.
     const slices = run?.scopeOf ? runs.filter((other) => ownerOf(other, runs)?.id === run.id) : []
     const ended = slices.flatMap((slice) =>
-      tell(events.get(slice.id) ?? [], {
+      tell(events.get(slice.id), {
         slug: slice.slug,
         all: false,
         ...(since ? { since } : {}),
@@ -119,7 +119,7 @@ export const logCommand: Command = {
     )
     const entries = (known ? [known] : all)
       .flatMap((one) =>
-        tell(events.get(one.id) ?? [], {
+        tell(events.get(one.id), {
           slug: one.slug,
           all: Boolean(known),
           ...(since ? { since } : {}),
