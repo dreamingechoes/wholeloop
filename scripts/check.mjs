@@ -76,18 +76,18 @@ async function run() {
     for (const { output } of await Promise.all(reading)) process.stdout.write(output)
     if (broken) return failed(broken.step)
     const elapsed = Date.now() - started
-    const measure = async (names, workers) => {
-      const how = workers === 1 ? 'alone' : `${workers} at a time`
-      console.log(`Measuring again, ${how}: ${names.join(', ')}`)
-      const own = join(folder, 'again.json')
-      const again = await startTests(own, '--maxWorkers', String(workers), ...names).ended
+    // With one worker, so that what is measured is the file and not the ones beside it.
+    const alone = async (names) => {
+      console.log(`Measuring again, alone: ${names.join(', ')}`)
+      const own = join(folder, 'alone.json')
+      const again = await startTests(own, '--maxWorkers', '1', ...names).ended
       return again === 0 ? JSON.parse(readFileSync(own, 'utf8')) : undefined
     }
     let budget
     try {
       const all = JSON.parse(readFileSync(report, 'utf8'))
       // A run that already failed says which test, and measuring it again would only delay that.
-      budget = await fileBudget(all, process.cwd(), enforce && status === 0, measure)
+      budget = await fileBudget(all, process.cwd(), enforce && status === 0, alone)
     } catch {
       console.log('Test file timings could not be read. Inspect the Vitest report.')
       return failed('test')
