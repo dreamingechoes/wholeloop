@@ -124,6 +124,13 @@ async function call(...given) {
 async function wl(...args) {
   const { status, stdout, stderr } = await call(...args)
   if (status !== 0) throw new Error(`wl ${args.join(' ')} exited ${status}: ${stderr}`)
+  // What a model asks for once this command has worked, such as the step that wl starts by itself.
+  const next = JSON.parse(env.WHOLELOOP_TEST_RUN_AHEAD ?? '{}')[args.slice(0, 2).join(' ')]
+  if (next) {
+    const ahead = await call(...next.map((arg) => arg.replace('<slug>', args[2])))
+    const entry = { ahead: next.join(' '), status: ahead.status, said: ahead.stderr }
+    appendFileSync(env.WHOLELOOP_TEST_RUN_LOG, `${JSON.stringify(entry)}\n`)
+  }
   return stdout
 }
 // Read from where the prompt says, as a model does.

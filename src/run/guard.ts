@@ -182,6 +182,49 @@ export function openCase(io: Io, slug: string | undefined) {
   return run?.repo === root && run.slug === slug && own?.working ? { root, store, run, own } : null
 }
 
+type Scope = NonNullable<ReturnType<typeof scopedRun>>
+
+/**
+ * The review comes after the turn, so asking for it is early and not wrong. A refusal would stop the run, and
+ * this one only ends the turn.
+ */
+function refuseEarlyReview({ root, checkout, store, run }: Scope, sub: string | undefined) {
+  if (!run.planReviews?.gate || (sub !== 'review' && sub !== 'approve')) return
+  if (run.planningWorktree && checkout === checkoutPath(root, run.planningWorktree))
+    syncPlanFile(linkedSpec(checkout, run.slug), specPath(root, run.slug))
+  if (sub === 'review' || standingOf({ root, store, run }) !== 'passed')
+    throw new CliError(
+      'wl reviews this spec by itself after the turn, and only then can it be approved.',
+      EXIT.negative,
+      `run wl plan check ${run.slug} if the text changed since the last one, then end the turn.`,
+    )
+}
+
+/**
+ * Once the step of a turn is recorded, wl starts the next one. Asking for that one is early in the same way,
+ * and as a refusal it would stop a run whose plan or build is done (#750).
+ */
+function refuseEarly(
+  { run, events }: Scope,
+  step: string | undefined,
+  [command, sub, target]: string[],
+  turnStart: number,
+) {
+  const recorded = (end: RunEvent['type']) =>
+    events.slice(turnStart).some(({ type }) => type === end)
+  const build = command === 'build' && sub === 'start' && target === run.slug
+  const pr = command === 'pr' && sub === run.slug
+  if (
+    (step === 'plan' && build && recorded('plan.approved')) ||
+    (step === 'build' && pr && recorded('build.committed'))
+  )
+    throw new CliError(
+      'This turn has done its step, and wl starts the next one by itself.',
+      EXIT.negative,
+      'end the turn here.',
+    )
+}
+
 /**
  * Refuses what a turn without a person must not do: another run, another step, an answer or a
  * permission. Each command goes through it before it starts. In a terminal of a person it does
@@ -278,18 +321,7 @@ export function guardHeadless(
   if (command === 'plan' && sub === 'start' && args.some((arg) => /^--error(?:=|$)/.test(arg)))
     return personStartsFix()
   const planning = step === 'plan' && command === 'plan' && target === run.slug
-  // The review comes after the turn, so asking for it is early and not wrong. A refusal would stop
-  // the run, and this one only ends the turn.
-  if (planning && run.planReviews?.gate && (sub === 'review' || sub === 'approve')) {
-    if (run.planningWorktree && checkout === checkoutPath(root, run.planningWorktree))
-      syncPlanFile(linkedSpec(checkout, run.slug), specPath(root, run.slug))
-    if (sub === 'review' || standingOf({ root, store, run }) !== 'passed')
-      throw new CliError(
-        'wl reviews this spec by itself after the turn, and only then can it be approved.',
-        EXIT.negative,
-        `run wl plan check ${run.slug} if the text changed since the last one, then end the turn.`,
-      )
-  }
+  if (planning) refuseEarlyReview(scope, sub)
   const plan = planning && (sub === 'check' || sub === 'approve')
   const build =
     step === 'build' &&
@@ -322,6 +354,7 @@ export function guardHeadless(
       EXIT.usage,
       `use only the wl commands that this step names. wl status ${run.slug} shows the run.`,
     )
+  refuseEarly(scope, step, [command, ...args], turnStart)
   if (!plan && !build && !pr && !review && !hopeless)
     return ask('This command is outside the recorded headless step.')
   const assigned = plan ? run.planningWorktree : run.worktree
