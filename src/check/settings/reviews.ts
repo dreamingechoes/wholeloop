@@ -56,6 +56,26 @@ const roundsSetting = (key: string, rounds: number, what: string) => ({
 })
 
 export const reviewsSettings = {
+  'qa-client': {
+    ...clientSetting('the readers of acceptance criteria'),
+    when: 'Review',
+    who: 'any layer',
+  },
+  'qa-model': {
+    ...modelSetting('the readers of acceptance criteria'),
+    when: 'Review',
+    who: 'any layer',
+  },
+  'qa-readers': {
+    when: 'Review',
+    who: 'any layer',
+    default: 3,
+    help: `how many readers check the whole change with wl qa run, 1 to ${MAX_ANGLES}`,
+    parse: (raw: string): Parsed =>
+      /^[1-9]$/.test(raw) && Number(raw) <= MAX_ANGLES
+        ? { value: Number(raw) }
+        : { problem: `qa-readers must be a whole number from 1 to ${MAX_ANGLES}.` },
+  },
   'review-client': {
     ...clientSetting('reviews and the check of briefs'),
     when: 'Review',

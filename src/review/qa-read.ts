@@ -1,0 +1,125 @@
+// Every question owns a fresh checkout and a durable turn. Only a validated reply survives a restart.
+import { randomUUID } from 'node:crypto'
+import { writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { inCopy } from '../build/sensitivity-trial.js'
+import { treeSnapshot } from '../build/tree.js'
+import type { RunOptions } from '../check/run.js'
+import type { QaReading } from '../contracts/qa.js'
+import type { Choice } from '../run/choice.js'
+import { CliError, EXIT } from '../shared/errors.js'
+import { interrupted } from '../shared/interrupt.js'
+import { withoutSecrets } from '../shared/secrets.js'
+import { reply } from './qa-evidence.js'
+import { question, type Request } from './qa-prompt.js'
+import {
+  INTERRUPTED,
+  readerLimit,
+  recordedTurn,
+  recoverReader,
+  startReader,
+  TRIES,
+} from './readers.js'
+
+export interface Reading {
+  root: string
+  store: string
+  env: NodeJS.ProcessEnv
+  input: Request
+  choice: Choice
+  record: QaReading
+  options: RunOptions
+  save: () => void
+  parallel: number
+}
+
+const stop = () => new CliError(INTERRUPTED, EXIT.refused, 'run wl qa run again to resume.')
+
+/** Finish accounting for an interrupted conversation before starting any replacement. */
+export async function recoverQa({ root, store, env, choice, record, save }: Reading) {
+  for (const task of record.tasks) {
+    if (!task.working) continue
+    task.turns.push(await recoverReader({ root, store, id: record.id }, env, choice, task.working))
+    delete task.working
+    save()
+  }
+}
+
+/** A second request asks the same question, without carrying over the words of any other reader. */
+export async function ask<T>(
+  run: Reading,
+  name: string,
+  kind: Parameters<typeof question>[1],
+  focus: unknown,
+  validate: (value: unknown) => T | null,
+): Promise<T | null> {
+  const { root, store, env, choice, record, save, input } = run
+  const task: QaReading['tasks'][number] = record.tasks.find((item) => item.name === name) ?? {
+    name,
+    turns: [],
+  }
+  if (task.answer) return validate(reply(task.answer))
+  if (!record.tasks.includes(task)) record.tasks.push(task)
+  while (task.turns.filter((turn) => turn.problem !== INTERRUPTED).length < TRIES) {
+    if (interrupted()) throw stop()
+    const observed = await inCopy(
+      root,
+      record.head,
+      'reading',
+      () => {},
+      run.options,
+      async (work) => {
+        const diffFile = `change-${randomUUID()}.diff`
+        if (input.diff.length > 45_000)
+          writeFileSync(join(work, diffFile), input.diff, { flag: 'wx' })
+        const before = treeSnapshot(work)
+        const read = await startReader({
+          root,
+          store,
+          env,
+          id: record.id,
+          choice,
+          name,
+          usage: 'wl qa run <target>',
+          work,
+          limit: readerLimit(env),
+          prompt:
+            question({ ...input, diffFile }, kind, focus) +
+            (task.turns.length
+              ? '\nAnswer again. Include every requested field and concrete evidence.'
+              : ''),
+          started: (leader) => {
+            task.working = { at: new Date().toISOString(), ...leader }
+            save()
+          },
+          conversation: (session) => {
+            if (task.working) task.working.session = session
+            save()
+          },
+        })
+        const changed = Boolean(before.changed())
+        const raw = withoutSecrets(read.message ?? '', env)
+        const answer = read.problem || read.interrupted || changed ? null : validate(reply(raw))
+        task.turns.push(recordedTurn(choice, read, answer !== null, changed))
+        delete task.working
+        if (answer !== null) task.answer = raw
+        save()
+        if (read.interrupted) throw stop()
+        return { answer, problem: read.project }
+      },
+      'reader',
+    )
+    if (interrupted() || ('reason' in observed && observed.reason.includes(INTERRUPTED)))
+      throw stop()
+    if ('reason' in observed)
+      throw new CliError(observed.reason, EXIT.refused, 'repair the checkout and retry.')
+    if (observed.problem)
+      throw new CliError(
+        'A reader could not start in this environment.',
+        EXIT.refused,
+        'restore the reading environment and retry.',
+      )
+    if (observed.answer !== null) return observed.answer
+  }
+  return null
+}

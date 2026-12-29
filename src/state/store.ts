@@ -420,6 +420,7 @@ const REPOSITORY_STATES = [
   'notices',
   'runner',
   'reviews',
+  'qa',
   'log',
   'settings',
   'isolation',

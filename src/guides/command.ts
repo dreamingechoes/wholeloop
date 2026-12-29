@@ -70,7 +70,8 @@ function printText(io: Io, guides: Guides, name: string, step: string | undefine
 
 const pagesOf = (pages: readonly GuideStep[]) => ({
   steps: pages.filter(isStep),
-  ...(pages.every(isStep) ? {} : { reserve: true as const }),
+  ...(pages.includes('qa') ? { qa: true as const } : {}),
+  ...(pages.includes('reserve') ? { reserve: true as const } : {}),
 })
 
 function listed(guides: Guides, rules: ReturnType<typeof guideRules>) {
@@ -152,7 +153,11 @@ export const guidesCommand: Command = {
         ...table(
           found.guides.map((guide) => [
             guide.name,
-            [...guide.steps, ...(guide.reserve ? ['reserve'] : [])].join(', ') || 'no step',
+            [
+              ...guide.steps,
+              ...(guide.reserve ? ['reserve'] : []),
+              ...(guide.qa ? ['qa'] : []),
+            ].join(', ') || 'no step',
             'folder' in guide
               ? `${guide.source === 'user' ? 'yours, in ' : ''}${guide.folder}, ${guide.extends ? `adds to ${guide.extends.join(' and ')}` : `replaces ${STANDARD}`}`
               : 'comes with wl',

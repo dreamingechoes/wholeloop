@@ -37,7 +37,7 @@ Run it in a terminal. The sessions that are open keep the skills until you close
 
 ```text
 $ wl uninstall claude
-Removed 17 wholeloop files for Claude Code (user scope).
+Removed 18 wholeloop files for Claude Code (user scope).
 Kept ~/.claude/settings.json: the entry for ~/.wholeloop/projects was edited after installation.
 Remove it by hand if you do not want it.
 ```

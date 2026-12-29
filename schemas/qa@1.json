@@ -1,0 +1,338 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/qa@1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "wholeloop/qa@1"
+    },
+    "report": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string"
+        },
+        "head": {
+          "type": "string"
+        },
+        "base": {
+          "type": "string"
+        },
+        "tree": {
+          "type": "string"
+        },
+        "round": {
+          "type": "number"
+        },
+        "state": {
+          "enum": ["passed", "failed", "unable"]
+        },
+        "mode": {
+          "enum": ["whole", "each"]
+        },
+        "criteria": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "criterion": {
+                "type": "string"
+              },
+              "status": {
+                "enum": ["met", "not met", "cannot tell"]
+              },
+              "parts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "part": {
+                      "type": "number"
+                    },
+                    "text": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "enum": ["met", "not met", "cannot tell"]
+                    },
+                    "answers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "reader": {
+                            "type": "string"
+                          },
+                          "part": {
+                            "type": "number"
+                          },
+                          "status": {
+                            "enum": ["met", "not met", "cannot tell"]
+                          },
+                          "evidence": {
+                            "type": "string"
+                          },
+                          "example": {
+                            "type": "string"
+                          },
+                          "method": {
+                            "enum": ["read", "ran"]
+                          },
+                          "location": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["reader", "part", "status", "evidence", "example", "method"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["part", "text", "status", "answers"],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": ["criterion", "status", "parts"],
+            "additionalProperties": false
+          }
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "severity": {
+                "enum": ["serious", "important", "minor"]
+              },
+              "location": {
+                "type": "string"
+              },
+              "readers": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "parts": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": ["severity", "location", "readers", "parts", "reason"],
+            "additionalProperties": false
+          }
+        },
+        "notices": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "missing": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "tests": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "file": {
+                "type": "string"
+              },
+              "mistake": {
+                "type": "string"
+              },
+              "evidence": {
+                "type": "string"
+              }
+            },
+            "required": ["file", "mistake", "evidence"],
+            "additionalProperties": false
+          }
+        },
+        "cases": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "part": {
+                "type": "number"
+              },
+              "command": {
+                "type": "string"
+              },
+              "output": {
+                "type": "string"
+              },
+              "exit": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "outcome": {
+                "enum": [
+                  "passed",
+                  "failed",
+                  "invalid",
+                  "environment",
+                  "rejected",
+                  "accepted",
+                  "unsure"
+                ]
+              },
+              "reason": {
+                "type": "string"
+              },
+              "reader": {
+                "type": "string"
+              }
+            },
+            "required": ["part", "command", "output", "exit", "outcome", "reason", "reader"],
+            "additionalProperties": false
+          }
+        },
+        "client": {
+          "type": "string"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "turns": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "turn": {
+                "type": "object",
+                "properties": {
+                  "refutes": {
+                    "const": true
+                  },
+                  "client": {
+                    "type": "string"
+                  },
+                  "model": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "at": {
+                    "type": "string"
+                  },
+                  "seconds": {
+                    "type": "number"
+                  },
+                  "tokens": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "session": {
+                    "type": "object",
+                    "properties": {
+                      "client": {
+                        "type": "string"
+                      },
+                      "id": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["client", "id"],
+                    "additionalProperties": false
+                  },
+                  "environment": {
+                    "type": "string"
+                  },
+                  "problem": {
+                    "type": "string"
+                  },
+                  "project": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "enum": ["base", "sign-in", "limit", "service"]
+                      },
+                      "client": {
+                        "type": "string"
+                      },
+                      "environment": {
+                        "type": "string"
+                      },
+                      "until": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["kind"],
+                    "additionalProperties": false
+                  }
+                },
+                "required": ["client", "model", "at", "seconds", "tokens"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["name", "turn"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "id",
+        "target",
+        "head",
+        "base",
+        "tree",
+        "round",
+        "state",
+        "mode",
+        "criteria",
+        "findings",
+        "notices",
+        "missing",
+        "tests",
+        "cases",
+        "client",
+        "model",
+        "turns"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": ["schema", "report"],
+  "additionalProperties": false
+}

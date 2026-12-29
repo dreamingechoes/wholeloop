@@ -49,7 +49,7 @@ describe('withSetting', () => {
     [
       'colour',
       'blue',
-      'Unknown setting colour. The settings are approvals, branch, verify, limit, research-budget, research-sources, plan-budget, prd-budget, goal-readings, goal-patience, goal-files, chain, checkpoints, site, preview-header, run-client, run-model, plan-client, plan-model, build-client, build-model, build-easy-client, build-easy-model, build-hard-client, build-hard-model, escalate, guides, run-review, review-client, review-model, review-angles, review-parallel, review-minimum, review-rounds, reserved-rounds, reserve-client, reserve-model, reserved-limit, reserved-for, plan-angles, plan-minimum, plan-rounds, decision-against, against-client, against-model, review-refute-client, review-refute-model, verify-research, research-angles, research-parallel, research-required, research-client, research-model, worktrees, workspace, spec-template, prd-template, pr-template, issue-template, signal-template, attribution, signals-action, signals-details, signals-interval, queue-order, queue-priorities, queue-incomplete, queue-states, queue-assigned, queue-authors, queue-signals, queue-goals, factory-interval, factory-parallel, factory-restarts, factory-pause-after, factory-fallback, merge-method, merge-wait, merge-watch, expose-wait, expose-interval, policy-person, policy-rehearsal, proof-folder, notify-about, notify-before, notify-quiet, notify-summary, terminal, agent-programs, setup, format, worktree-links, turn-env, check-files, rewritten-files, test-paths, test-report, test-format, host, app-start, app-ready, app-timeout, test-sensitivity.',
+      'Unknown setting colour. The settings are approvals, branch, verify, limit, research-budget, research-sources, plan-budget, prd-budget, goal-readings, goal-patience, goal-files, chain, checkpoints, site, preview-header, run-client, run-model, plan-client, plan-model, build-client, build-model, build-easy-client, build-easy-model, build-hard-client, build-hard-model, escalate, guides, run-review, qa-client, qa-model, qa-readers, review-client, review-model, review-angles, review-parallel, review-minimum, review-rounds, reserved-rounds, reserve-client, reserve-model, reserved-limit, reserved-for, plan-angles, plan-minimum, plan-rounds, decision-against, against-client, against-model, review-refute-client, review-refute-model, verify-research, research-angles, research-parallel, research-required, research-client, research-model, worktrees, workspace, spec-template, prd-template, pr-template, issue-template, signal-template, attribution, signals-action, signals-details, signals-interval, queue-order, queue-priorities, queue-incomplete, queue-states, queue-assigned, queue-authors, queue-signals, queue-goals, factory-interval, factory-parallel, factory-restarts, factory-pause-after, factory-fallback, merge-method, merge-wait, merge-watch, expose-wait, expose-interval, policy-person, policy-rehearsal, proof-folder, notify-about, notify-before, notify-quiet, notify-summary, terminal, agent-programs, setup, format, worktree-links, turn-env, check-files, rewritten-files, test-paths, test-report, test-format, host, app-start, app-ready, app-timeout, test-sensitivity.',
     ],
   ])('refuses %s %s', (key, value, problem) => {
     expect(withSetting(null, key, value)).toEqual({ problem })
@@ -203,6 +203,9 @@ describe('wl config set and show', () => {
         '  test-sensitivity      required  (default)',
         'Review',
         '  run-review            off  (default)',
+        '  qa-client             unset  (default)',
+        '  qa-model              unset  (default)',
+        '  qa-readers            3  (default)',
         '  review-client         unset  (default)',
         '  review-model          unset  (default)',
         '  review-angles         correctness,security,guidelines,tests  (default)',
@@ -283,6 +286,9 @@ describe('wl config set and show', () => {
       { key: 'escalate', value: 'on', source: 'default' },
       { key: 'guides', value: '', source: 'default' },
       { key: 'run-review', value: 'off', source: 'default' },
+      { key: 'qa-client', value: '', source: 'default' },
+      { key: 'qa-model', value: '', source: 'default' },
+      { key: 'qa-readers', value: 3, source: 'default' },
       { key: 'review-client', value: '', source: 'default' },
       { key: 'review-model', value: '', source: 'default' },
       { key: 'review-angles', value: 'correctness,security,guidelines,tests', source: 'default' },

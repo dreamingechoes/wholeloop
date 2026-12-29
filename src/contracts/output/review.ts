@@ -1,5 +1,6 @@
 // What the reviews of a build and of a plan print.
 
+import { qaReport } from '../qa.js'
 import {
   acceptedReview,
   angleEntry,
@@ -14,6 +15,7 @@ import { strings } from '../shared.js'
 import { run } from './common.js'
 
 export const reviewOutputs = {
+  'wholeloop/qa@1': object({ report: qaReport }),
   'wholeloop/review@1': object({
     review: reviewSession,
     rules: optional(array(repositoryRule)),

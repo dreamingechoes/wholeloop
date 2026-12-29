@@ -87,4 +87,4 @@ wl confirm clear-dates "An invoice is easy to read" --not-met --note "The year i
 
 ---
 
-[← wl check](check.md) · [All the pages](../../pages.md) · [wl review →](review.md)
+[← wl check](check.md) · [All the pages](../../pages.md) · [wl qa →](qa.md)

@@ -15,6 +15,7 @@ them there. After the name you write what you want, in your own words and in you
 | [wl-frame](skills/wl-frame.md) | Frame | `/wl-frame` | `$wl-frame` | `@wl-frame` |
 | [wl-plan](skills/wl-plan.md) | Plan | `/wl-plan` | `$wl-plan` | `@wl-plan` |
 | [wl-build](skills/wl-build.md) | Build | `/wl-build` | `$wl-build` | `@wl-build` |
+| [wl-qa](skills/wl-qa.md) | Acceptance | `/wl-qa` | `$wl-qa` | `@wl-qa` |
 | [wl-review](skills/wl-review.md) | Review | `/wl-review` | `$wl-review` | `@wl-review` |
 | [wl-rollout](skills/wl-rollout.md) | Release | `/wl-rollout` | `$wl-rollout` | `@wl-rollout` |
 | [wl-learn](skills/wl-learn.md) | Learn | `/wl-learn` | `$wl-learn` | `@wl-learn` |

@@ -178,4 +178,4 @@ matters, write it in the repository, and it will look at it.
 
 ---
 
-[← Build a change](build.md) · [All the pages](../pages.md) · [Open a pull request →](pull-request.md)
+[← Check acceptance criteria](qa.md) · [All the pages](../pages.md) · [Open a pull request →](pull-request.md)

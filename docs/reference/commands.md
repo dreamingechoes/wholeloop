@@ -49,6 +49,7 @@ Every command has a page with its forms, its options and an example. `wl <comman
 | [`wl build`](commands/build.md) | Start, finish or commit the build of an approved spec |
 | [`wl check`](commands/check.md) | Run the repository's own checks and summarise failures |
 | [`wl confirm`](commands/confirm.md) | Record a check the person made |
+| [`wl qa`](commands/qa.md) | Check a change against each acceptance criterion |
 | [`wl review`](commands/review.md) | Review a pull request or branch, and record what it finds |
 | [`wl prepare`](commands/prepare.md) | Hand preparation to a repository skill and record its local draft |
 | [`wl pr`](commands/pr.md) | Open or update a pull request, mark it ready, or read its feedback |

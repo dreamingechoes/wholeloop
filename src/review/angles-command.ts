@@ -3,8 +3,6 @@
 
 import { readFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
-import { loadRun } from '../build/context.js'
-import { workingTree } from '../build/tree.js'
 import { duration } from '../cost/report.js'
 import { PLAN_FILE } from '../plan/review-gate.js'
 import { angleNeeds, anglePlan, requireAngles, requireClients } from '../run/clients.js'
@@ -12,26 +10,22 @@ import { angleTurn } from '../run/guard.js'
 import { parse } from '../shared/args.js'
 import { count } from '../shared/count.js'
 import { CliError, EXIT, usageError } from '../shared/errors.js'
-import { headCommit } from '../shared/git.js'
 import type { Io } from '../shared/io.js'
 import { printJson } from '../shared/output.js'
 import { requireRoot } from '../shared/root.js'
 import { storeRoot } from '../state/location.js'
 import { type ReviewSession, readReviews } from '../state/reviews.js'
-import { checkedTree } from '../state/run-state.js'
 import { findRun } from '../state/runs.js'
-import { readRunFile, takeRepositoryTask } from '../state/store.js'
+import { takeRepositoryTask } from '../state/store.js'
 import { allFindings, angleReport, choiceLines, nameOf, spentLine } from './angle-lines.js'
 import { reviewOutlook } from './forecast.js'
 import { heldGate, reviewHeld } from './held.js'
-import { intentOf } from './intent.js'
-import { openAngles, type Prepared, withPaths } from './open-angles.js'
-import { pinTree, sinceFile } from './pinned.js'
+import { openAngles, withPaths } from './open-angles.js'
+import { sinceFile } from './pinned.js'
 import { changeReview, findReview } from './records.js'
-import { reviewBase } from './round.js'
 import { runAngles } from './run-angles.js'
 import { type AngleFinding, type AngleReview, answered, LEVELS, resultOf } from './score.js'
-import { branchTarget, inHunks, lineInChange, lineInHunks, reviewTarget } from './target.js'
+import { branchTarget, inHunks, lineInChange, lineInHunks } from './target.js'
 
 export const RUN =
   'wl review run <slug|branch|pull request> [--angles <name,name>] [--client <id>] [--model <id>] [--json]'
@@ -45,44 +39,7 @@ const VERDICT = 'wl review verdict <id> <number> <confirmed|refuted|unsure> --no
 
 const FINISH = 'wl review finish <id>'
 
-/** The change of a build: its commit, or the tree that passed the checks before there is one. */
-function buildUnderReview(io: Io, slug: string): Prepared {
-  const { root, store, run, work } = loadRun(io, slug, RUN)
-  const base = reviewBase(run)
-  const spec = readRunFile(store, run.id, 'spec.md')
-  if (!base || !spec)
-    throw new CliError(`${slug} has no build to review.`, EXIT.refused, `wl build start ${slug}`)
-  const open = run.phase === 'building' || run.phase === 'blocked'
-  const tree = open ? workingTree(work) : null
-  if (tree && (!run.lastCheck?.passed || !checkedTree(run.lastCheck, tree)))
-    throw new CliError(
-      `The files of ${slug} have not passed the checks as they are now.`,
-      EXIT.refused,
-      `run wl check --for ${slug}, then review it.`,
-    )
-  const head = tree ? pinTree(root, tree, headCommit(work)) : run.commit
-  if (!head)
-    throw new CliError(`${slug} has no build to review.`, EXIT.refused, `wl build start ${slug}`)
-  return {
-    target: `run:${slug}`,
-    url: null,
-    head,
-    base,
-    intent: `Approved spec for ${slug} as intent.`,
-    text: spec,
-  }
-}
-
-function underReview(root: string, store: string, io: Io, name: string): Prepared {
-  const run = findRun(store, root, name)
-  if (run?.kind === 'change' && run.phase !== 'dropped' && run.base && !run.outside)
-    return buildUnderReview(io, name)
-  const named = branchTarget(store, root, name)
-  const resolved = reviewTarget(root, io.env, named)
-  const { intent, text } = intentOf(root, store, io.env, named, resolved)
-  const { target, url, head, base } = resolved
-  return { target, url, head, base, intent, text }
-}
+import { underReview } from './under-review.js'
 
 const isDone = (record: ReviewSession) => resultOf(record.angles ?? []).state === 'complete'
 
@@ -134,7 +91,7 @@ export async function runReview(args: string[], io: Io): Promise<number> {
     ...(values.client ? { client: values.client } : {}),
     ...(values.model ? { model: values.model } : {}),
   }
-  const prepared = underReview(root, store, io, name)
+  const prepared = underReview(root, store, io, name, RUN)
   if (heldGate(findRun(store, root, name))) {
     if (names)
       throw new CliError(

@@ -60,7 +60,7 @@ hand by a model.
 $ wl config show
 Changed
   approvals  spec  (.wholeloop/config.json)
-104 settings keep their default. wl config show --all lists them.
+107 settings keep their default. wl config show --all lists them.
 
 Headless plan: claude with its default model (the default client).
 Headless build: claude with its default model (the default client).
@@ -97,7 +97,7 @@ wl build start commits this file on its own before the build when it is the only
 $ wl config bind metric.questions-about-dates person "the inbox of support"
 Changed
   approvals  spec  (.wholeloop/config.json)
-104 settings keep their default. wl config show --all lists them.
+107 settings keep their default. wl config show --all lists them.
 
 Headless plan: claude with its default model (the default client).
 Headless build: claude with its default model (the default client).

@@ -235,4 +235,4 @@ wl review finish <id> [--post] [--json]
 
 ---
 
-[← wl confirm](confirm.md) · [All the pages](../../pages.md) · [wl prepare →](prepare.md)
+[← wl qa](qa.md) · [All the pages](../../pages.md) · [wl prepare →](prepare.md)

@@ -104,6 +104,14 @@ export const angleTurn = object({
   /** Set when that was not about this review, such as the limit of an account. */
   project: optional(projectProblem),
 })
+// A recorded process belongs to its reader, even if the command that started it is gone.
+export const workingReader = object({
+  refutes: optional(literal(true)),
+  at: string,
+  pid: number,
+  process: optional(string),
+  session: optional(string),
+})
 export const angleReview = object({
   angle: string,
   /** Identifies the text of the question, so a changed question is asked again. */
@@ -131,15 +139,7 @@ export const angleReview = object({
   findings: array(angleFinding),
   turns: array(angleTurn),
   /** The client at work now, so an interrupted review can stop it before it starts another. */
-  working: optional(
-    object({
-      refutes: optional(literal(true)),
-      at: string,
-      pid: number,
-      process: optional(string),
-      session: optional(string),
-    }),
-  ),
+  working: optional(workingReader),
   /** From 0 to 10. Null while the angle has no answer. */
   score: nullable(number),
 })

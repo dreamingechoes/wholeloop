@@ -38,7 +38,7 @@ when it starts.
 
 ```text
 $ wl install claude
-Installed wl-build, wl-discover, wl-frame, wl-goal, wl-learn, wl-plan, wl-review, wl-rollout,
+Installed wl-build, wl-discover, wl-frame, wl-goal, wl-learn, wl-plan, wl-qa, wl-review, wl-rollout,
 wl-setup and wl-view for Claude Code (user scope).
 To let them run wl without asking each time, add this rule to ~/.claude/settings.json:
   { "permissions": { "allow": ["Bash(wl:*)"] } }

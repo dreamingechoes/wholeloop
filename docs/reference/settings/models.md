@@ -50,6 +50,8 @@ client of the session.
 | `research-model` | The readers of a research | A model, as in `provider/model` | Unset | Anyone |
 | `reserve-client` | Who writes [reserved checks](../../guides/reserved-checks.md#write-them). Once one of the two is set, `wl run` and the factory have them | A client, as in `codex` | Unset | Anyone |
 | `reserve-model` | Who writes [reserved checks](../../guides/reserved-checks.md#write-them). Once one of the two is set, `wl run` and the factory have them | A model, as in `provider/model` | Unset | Anyone |
+| `qa-client` | The acceptance readers | An installed client, as in `codex` | Unset | Anyone |
+| `qa-model` | The acceptance readers | A model, as in `provider/model` | Unset | Anyone |
 | `against-client` | The case against a decision | A client, as in `codex` | Unset | Anyone |
 | `against-model` | The case against a decision | A model, as in `provider/model` | Unset | Anyone |
 

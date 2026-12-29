@@ -198,7 +198,7 @@ it('refuses a setting that names what is not there, or what only one person has'
   expect(await who.wl(repo, 'guides')).toMatch(
     new RegExp(
       [
-        '^standard +plan, build, frame, discover, reserve +comes with wl',
+        '^standard +plan, build, frame, discover, reserve, qa +comes with wl',
         'payments +plan +\\.wholeloop/guides/payments, replaces standard',
         'short +plan +yours, in .*guides/short, replaces standard',
         '',

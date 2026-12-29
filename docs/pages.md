@@ -37,6 +37,7 @@ Every page, in the order in which they can be read. Each one ends with a link to
 - [Plan a change](steps/plan.md): turn an idea into a spec, and approve it.
 - [Split a large idea](steps/slice.md): divide it into small changes, with one result.
 - [Build a change](steps/build.md): get it on its own branch with everything passed.
+- [Check acceptance criteria](steps/qa.md): ask for evidence before review.
 - [Review a change](steps/review.md): have somebody else read it, once or from several angles.
 - [Open a pull request](steps/pull-request.md): propose what passed, and follow it to its merge.
 - [Release a change](steps/release.md): record the merge, and give it to more people step by step.

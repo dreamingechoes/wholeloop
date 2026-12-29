@@ -10,14 +10,12 @@ import { guidesRoot } from '../state/location.js'
 declare const __WL_GUIDES__: Record<string, Partial<Record<GuideStep, string>>>
 
 const STEPS = ['plan', 'build', 'frame', 'discover'] as const
-/** With the turn that writes reserved checks (#684), which the published steps do not have. */
-export const GUIDE_STEPS = [...STEPS, 'reserve'] as const
+/** Standalone readings and reserved checks have pages without creating a guide event. */
+export const GUIDE_STEPS = [...STEPS, 'reserve', 'qa'] as const
 
-/**
- * Whether a person can write a guide for this step. The one about reserved checks is not theirs to
- * change.
- */
-export const isStep = (step: GuideStep): step is (typeof STEPS)[number] => step !== 'reserve'
+/** Only a step in the published history can record a guide event. */
+export const isStep = (step: GuideStep): step is (typeof STEPS)[number] =>
+  step !== 'reserve' && step !== 'qa'
 export type GuideStep = (typeof GUIDE_STEPS)[number]
 type GuideSource = 'built-in' | 'repository' | 'user'
 export const STANDARD = 'standard'
