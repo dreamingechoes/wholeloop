@@ -40,7 +40,7 @@ You choose a guide by its name when you ask for a step:
 
 ```text
 $ wl guides
-standard  plan, build, frame, discover, reserve  comes with wl
+standard  plan, build, frame, discover, reserve, qa  comes with wl
 
 every model  reads standard  the default
 

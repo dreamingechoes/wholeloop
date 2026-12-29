@@ -71,4 +71,4 @@ A list of problems, or none. You decide what is corrected and whether anything i
 
 ---
 
-[← wl-build](wl-build.md) · [All the pages](../../pages.md) · [wl-rollout →](wl-rollout.md)
+[← wl-qa](wl-qa.md) · [All the pages](../../pages.md) · [wl-rollout →](wl-rollout.md)

@@ -50,6 +50,41 @@ function absent(command: string, checkout: string): string | undefined {
     .find((path) => !existsSync(join(checkout, path)))
 }
 
+/** A missing program or a timeout is not evidence that a command found a defect. */
+function outcomeOf(
+  result: Awaited<ReturnType<typeof runCommand>>,
+  command: string,
+  checkout: string,
+  seconds: number,
+): Outcome {
+  const output = tail(result.output)
+  if (result.exitCode === 0 && !result.timedOut) return { status: 'passed', output }
+  const missing = absent(command, checkout)
+  const reason = result.timedOut
+    ? `it did not end in ${seconds} seconds`
+    : (couldNotRun(result.exitCode, result.output) ?? (missing ? `${missing} is not there` : null))
+  return reason ? { status: 'no answer', reason, output } : { status: 'failed', output }
+}
+
+/** Run a proposed command through the same project boundary and failure classification as a reserved check. */
+export async function tryCommand(
+  command: string,
+  checkout: string,
+  env: NodeJS.ProcessEnv,
+  options: RunOptions,
+) {
+  const project = options.project ?? projectRunner(options.cwd, options.env)
+  const result = await runProjectCommand(
+    command,
+    { cwd: checkout, env: commandEnv(env), timeoutMs: options.timeoutMs },
+    project,
+  )
+  return {
+    ...outcomeOf(result, command, checkout, Math.round(options.timeoutMs / 1000)),
+    exit: result.exitCode,
+  }
+}
+
 /**
  * The result of each rule on the files of a tree, or on those of a commit. One that gives no answer is
  * never a pass, and it says nothing about the change either.
@@ -104,21 +139,14 @@ export async function runReserved(
               reason: `the app did not start: ${started.reason}`,
               output: tail(started.output),
             }
+          if (!started) return tryCommand(check.command, checkout, env, { ...options, project })
           const given = { cwd: checkout, env: commandEnv(env), timeoutMs: options.timeoutMs }
-          const result = started
-            ? await runCommand(check.command, {
-                ...given,
-                env: { ...given.env, WHOLELOOP_APP_URL: started.app.url },
-              })
-            : await runProjectCommand(check.command, given, project)
-          const output = tail(result.output)
-          if (result.exitCode === 0 && !result.timedOut) return { status: 'passed', output }
-          const missing = absent(check.command, checkout)
-          const reason = result.timedOut
-            ? `it did not end in ${seconds} seconds`
-            : (couldNotRun(result.exitCode, result.output) ??
-              (missing ? `${missing} is not there` : null))
-          return reason ? { status: 'no answer', reason, output } : { status: 'failed', output }
+          const result = await runCommand(check.command, {
+            ...given,
+            env: { ...given.env, WHOLELOOP_APP_URL: started.app.url },
+          })
+
+          return outcomeOf(result, check.command, checkout, seconds)
         }
         try {
           const results: Result[] = []

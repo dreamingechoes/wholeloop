@@ -71,4 +71,4 @@ A commit with exactly the files that passed, its evidence, and a draft pull requ
 
 ---
 
-[← wl-plan](wl-plan.md) · [All the pages](../../pages.md) · [wl-review →](wl-review.md)
+[← wl-plan](wl-plan.md) · [All the pages](../../pages.md) · [wl-qa →](wl-qa.md)

@@ -142,3 +142,38 @@ it.each([
     'Which format?',
   )
 })
+
+it.each([
+  [
+    'codex',
+    { type: 'turn.completed' },
+    {
+      type: 'item.completed',
+      item: { type: 'command_execution', command: 'cat titles.sh', exit_code: 0 },
+    },
+  ],
+  [
+    'claude',
+    { type: 'result', permission_denials: [] },
+    {
+      type: 'assistant',
+      message: { content: [{ type: 'tool_use', name: 'Read', input: { file_path: 'titles.sh' } }] },
+    },
+  ],
+  [
+    'opencode',
+    { type: 'step_finish' },
+    { type: 'tool_use', part: { tool: 'read', state: { status: 'completed' } } },
+  ],
+] as const)(
+  'distinguishes a silent %s turn from a file inspection and an incomplete trace',
+  (client, end, read) => {
+    const trace = (...events: unknown[]) =>
+      BUNDLED_ADAPTERS[client]?.headless.trace(
+        events.map((event) => JSON.stringify(event)).join('\n'),
+      ).inspectedFile
+    expect(trace({})).toBeUndefined()
+    expect(trace(end)).toBe(false)
+    expect(trace(read, end)).toBe(true)
+  },
+)

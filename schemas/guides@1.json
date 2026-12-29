@@ -26,6 +26,9 @@
           "reserve": {
             "const": true
           },
+          "qa": {
+            "const": true
+          },
           "folder": {
             "type": "string"
           },

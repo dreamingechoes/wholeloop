@@ -119,6 +119,10 @@ function orElse(levels: Source[][], whole: Resolved): Resolved {
 export const resolveAgainst = (repository: Settings, user: Settings, review: Resolved) =>
   orElse([level('against', repository, user)], review)
 
+/** The standalone acceptance readers inherit the review choice, including the owner of the model. */
+export const resolveQa = (repository: Settings, user: Settings, review: Resolved) =>
+  orElse([level('qa', repository, user)], review)
+
 /** What writes the checks that a builder does not see (#684). Without its own settings, what reviews. */
 export const resolveReserve = (repository: Settings, user: Settings, review: Resolved) =>
   orElse([level('reserve', repository, user)], review)

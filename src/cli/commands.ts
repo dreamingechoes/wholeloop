@@ -28,6 +28,7 @@ import { prCommand } from '../pr/command.js'
 import { releaseCommand } from '../release/command.js'
 import { repoCommand } from '../repo/command.js'
 import { reviewCommand } from '../review/command.js'
+import { qaCommand } from '../review/qa-command.js'
 import { rolloutCommand } from '../rollout/command.js'
 import { rulesCommand } from '../rules/command.js'
 import { runCommand } from '../run/command.js'
@@ -53,6 +54,7 @@ export const MOMENTS: readonly { title: string; commands: readonly string[] }[] 
       'build',
       'check',
       'confirm',
+      'qa',
       'review',
       'prepare',
       'pr',
@@ -87,7 +89,7 @@ export const RECORDING: ReadonlySet<string> = new Set([
     'goal',
     'learn',
   ],
-  ...['maintain', 'plan', 'policy', 'pr', 'prepare', 'release', 'review', 'rollout', 'run'],
+  ...['maintain', 'plan', 'policy', 'pr', 'prepare', 'qa', 'release', 'review', 'rollout', 'run'],
   'signals',
 ])
 
@@ -120,6 +122,7 @@ export const COMMANDS: Record<string, Command> = {
   pr: prCommand,
   release: releaseCommand,
   repo: repoCommand,
+  qa: qaCommand,
   review: reviewCommand,
   rollout: rolloutCommand,
   rules: rulesCommand,

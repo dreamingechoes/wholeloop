@@ -18,6 +18,8 @@ export interface AdapterContext {
 }
 
 export interface HeadlessTrace {
+  /** Absent when the client supplies no tool history. A directory listing alone is not a file read. */
+  inspectedFile?: boolean
   session?: string
   commands: {
     command: string

@@ -35,6 +35,7 @@ import {
   resolveAgainst,
   resolveAngles,
   resolveChoices,
+  resolveQa,
   resolveReaders,
   resolveReserve,
   reviewMode,
@@ -508,4 +509,22 @@ export function requireClients(
         `install it, or choose another client with --client or wl config set ${setting}${/^(?:review|research|plan)\./.test(setting) ? '.' : '-'}client <id>.`,
       )
   }
+}
+
+/** Resolve QA independently so the author of the change never selects the readers by a turn flag. */
+export function qaPlan(root: string, store: string, env: NodeJS.ProcessEnv) {
+  const repo = readConfig(root)
+  const user = readUserConfig(store)
+  const choice = resolveQa(repo, user, currentChoices(root, store, env).review)
+  const readers = Number(
+    settingIn(repo, 'qa-readers') ??
+      settingIn(user, 'qa-readers') ??
+      SETTINGS['qa-readers'].default,
+  )
+  const { parallel } = reviewSettings({
+    shared: readSharedConfig(root),
+    project: readProjectConfig(root),
+    user,
+  })
+  return { choice, readers, parallel }
 }

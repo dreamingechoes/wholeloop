@@ -36,6 +36,8 @@ interface ReaderTurn {
 }
 
 export interface Read {
+  /** A complete tool trace distinguishes a skipped inspection from missing telemetry. */
+  inspectedFile?: boolean
   at: string
   seconds: number
   tokens: number | null
@@ -137,6 +139,7 @@ export async function readOnlyTurn(turn: ReaderTurn): Promise<Read> {
           : null,
     ...(trace.session ? { session: { client: adapter.id, id: trace.session } } : {}),
     ...(trace.message ? { message: trace.message } : {}),
+    ...(trace.inspectedFile !== undefined ? { inspectedFile: trace.inspectedFile } : {}),
     interrupted: result.error === 'client interrupted',
     ...(problem ? { problem } : {}),
     ...(project ? { project } : {}),

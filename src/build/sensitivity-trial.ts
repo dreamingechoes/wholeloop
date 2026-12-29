@@ -96,13 +96,31 @@ export async function inCopy<T>(
   fill: (git: (args: string[], input?: Buffer) => Buffer) => void,
   options: RunOptions,
   use: (checkout: string, env: NodeJS.ProcessEnv) => Promise<T>,
+  mode: 'worktree' | 'independent' | 'reader' = 'worktree',
 ): Promise<T | { reason: string }> {
   const project = options.project ?? projectRunner(options.cwd, options.env)
   return untilCleaned(async () => {
     const folder = mkdtempSync(join(tmpdir(), 'wl-sensitivity-'))
     const checkout = join(folder, named)
-    const env = { ...independentEnv(options.env), PWD: checkout, INIT_CWD: checkout }
+    const env: NodeJS.ProcessEnv = {
+      ...independentEnv(options.env),
+      PWD: checkout,
+      INIT_CWD: checkout,
+    }
+    if (mode === 'independent' && !project.source) {
+      // Setup and checks need the same tool versions and user configuration as in the build.
+      // Only scratch files and nested wl invocations belong to the demonstration.
+      env.WHOLELOOP_HOME = join(folder, 'store')
+      env.TMPDIR = folder
+    }
     const gitEnv = independentEnv(process.env)
+    if (mode !== 'worktree') {
+      // Do not invoke user filters or hooks on the proposed files.
+      gitEnv.GIT_CONFIG_NOSYSTEM = '1'
+      gitEnv.GIT_CONFIG_GLOBAL = '/dev/null'
+      gitEnv.GIT_CONFIG_COUNT = '0'
+      delete gitEnv.GIT_CONFIG_PARAMETERS
+    }
     const git = (cwd: string, args: string[], input?: Buffer) =>
       execFileSync(program('git'), args, {
         cwd,
@@ -115,12 +133,43 @@ export async function inCopy<T>(
       git(root, ['-c', 'core.hooksPath=/dev/null', 'worktree', ...args])
     let added = false
     try {
-      worktree(['add', '--quiet', '--detach', checkout, commit])
-      added = true
+      if (mode === 'worktree') {
+        worktree(['add', '--quiet', '--detach', checkout, commit])
+        added = true
+      } else {
+        // A linked worktree points back at the builder and exposes its other branches and messages.
+        // Transfer one pinned revision without a remote, an alternates file or a shared index.
+        const clean = ['-c', 'core.hooksPath=/dev/null']
+        git(folder, [...clean, 'init', '-q', checkout])
+        const pinned = git(root, ['rev-parse', '--verify', `${commit}^{tree}`])
+          .toString()
+          .trim()
+        // Only the tree travels. Even a shallow fetch exposes the last message and its author.
+        const objects = git(
+          root,
+          ['pack-objects', '--stdout', '--revs'],
+          Buffer.from(`${pinned}\n`),
+        )
+        git(checkout, [...clean, 'index-pack', '--stdin'], objects)
+        const cleanHead = git(checkout, [
+          ...clean,
+          '-c',
+          'user.name=Reader',
+          '-c',
+          'user.email=reader@invalid',
+          'commit-tree',
+          pinned,
+          '-m',
+          'Checked change',
+        ])
+          .toString()
+          .trim()
+        git(checkout, [...clean, 'checkout', '--quiet', '--detach', cleanHead])
+      }
       fill((args, input) => git(checkout, args, input))
       // Install only what these files declare. Linking dependencies or ignored files from the build
       // would let a trial depend on the very change it is meant to remove.
-      const setup = setupCommand(readConfig(checkout), checkout)
+      const setup = mode === 'reader' ? null : setupCommand(readConfig(checkout), checkout)
       if (setup) {
         const prepared = await runProjectCommand(
           setup.command,

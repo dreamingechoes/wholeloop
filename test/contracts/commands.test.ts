@@ -13,6 +13,7 @@ import type { Schema } from '../../src/contracts/schema.js'
 import { matches } from '../../src/contracts/validate.js'
 import { approvalHash } from '../../src/plan/approval.js'
 import { findGoal } from '../../src/state/goals.js'
+import { saveQa } from '../../src/state/qa.js'
 import { readReviews, saveReviews } from '../../src/state/reviews.js'
 import { findRun } from '../../src/state/runs.js'
 import { appendEvent, newRunId, readRunFile, writeRunFile } from '../../src/state/store.js'
@@ -557,6 +558,48 @@ New styles.
     args: ['build', 'commit', SLUG, '--message', 'fix(titles): keep the change'],
   },
   { name: name('pr'), args: ['pr', SLUG] },
+  {
+    name: 'wholeloop/qa@2',
+    args: ['qa', 'show', SLUG],
+    before({ repo, env }) {
+      const choice = { client: 'fixture', model: null }
+      const pinned = {
+        id: 'qa-deed12',
+        target: `run:${SLUG}`,
+        head: 'a',
+        tree: 'b',
+        base: 'c',
+        round: 1,
+        ...choice,
+        mode: 'whole' as const,
+      }
+      const report = {
+        ...pinned,
+        state: 'passed' as const,
+        criteria: [],
+        findings: [],
+        notices: [],
+        missing: [],
+        tests: [],
+        cases: [],
+        turns: [],
+      }
+      saveQa(env.WHOLELOOP_HOME ?? '', repo, [], {
+        ...pinned,
+        report,
+        started: 'then',
+        finished: 'now',
+        key: 'd',
+        readers: 3,
+        name: SLUG,
+        criteria: [],
+        checks: [],
+        parts: [],
+        tasks: [],
+        cases: {},
+      })
+    },
+  },
   { name: name('review'), args: ['review', 'start', `fix/${SLUG}`] },
   {
     // One question that was already answered, so no client has to start.

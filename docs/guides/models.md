@@ -91,7 +91,7 @@ A guide says how to do a step well. `wl` comes with one, `standard`, and every m
 
 ```text
 $ wl guides
-standard  plan, build, frame, discover, reserve  comes with wl
+standard  plan, build, frame, discover, reserve, qa  comes with wl
 
 every model  reads standard  the default
 …

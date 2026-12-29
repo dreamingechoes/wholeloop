@@ -163,6 +163,7 @@ describe('the examples of the reference', () => {
     for (const [name, text] of Object.entries(project.BUILT))
       writeFileSync(join(worktree, name), text)
     await f.wl('wl check --for clear-dates')
+    await f.wl('wl qa show clear-dates', 3)
     await f.wl('wl review run clear-dates')
     await f.wl(
       'wl policy grant --until merged --points spec,result,ready,merge --review angles --merges 3 --preview',

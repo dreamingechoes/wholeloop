@@ -202,4 +202,4 @@ and where it found each one.
 
 ---
 
-[← Split a large idea](slice.md) · [All the pages](../pages.md) · [Review a change →](review.md)
+[← Split a large idea](slice.md) · [All the pages](../pages.md) · [Check acceptance criteria →](qa.md)

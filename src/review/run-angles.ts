@@ -3,25 +3,16 @@
 // limits the time of a command loses nothing, because the same command goes on with what is missing.
 
 import { existsSync, readFileSync } from 'node:fs'
-import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { sessionEntries } from '../agent/records.js'
-import { endLeftovers } from '../agent/turn.js'
 import { treeSnapshot } from '../build/tree.js'
-import type { angleTurn } from '../contracts/review.js'
-import type { Value } from '../contracts/schema.js'
 import { planReaderPrompt, planRefuterPrompt } from '../plan/review-prompt.js'
 import { rulesFor, rulesLines } from '../rules/inventory.js'
 import { choiceName } from '../run/choice.js'
-import { type AnglePlan, clientAdapter } from '../run/clients.js'
-import { ANGLE, CHECK, STEP, withoutSessions } from '../run/guard.js'
-import { readOnlyTurn } from '../run/reader.js'
+import type { AnglePlan } from '../run/clients.js'
+import { withoutSessions } from '../run/guard.js'
 import { atOnce } from '../shared/at-once.js'
-import { patience } from '../shared/clock.js'
 import { CliError, EXIT } from '../shared/errors.js'
-import { HEADLESS } from '../shared/headless.js'
 import type { Io } from '../shared/io.js'
-import { stopGroup } from '../shared/processes.js'
 import type { ReviewSession } from '../state/reviews.js'
 import { ANGLE_FOLDER } from './angle-files.js'
 import { readerPrompt, refuterPrompt } from './angle-prompt.js'
@@ -31,14 +22,21 @@ import { closeCheckout, openCheckout, PLANNED, PREPARED, sinceFile } from './pin
 import { changeReview, findReview } from './records.js'
 import { type AngleReview, answered, countedFindings, scoreOf, unanswered } from './score.js'
 
-export type AngleTurn = Value<typeof angleTurn>
-/** One turn reads one change. What it did not record by then counts as no answer. */
-const LIMIT_MS = 10 * 60 * 1000
-/** A model that ends without an answer usually gives one the second time. A third costs more than it finds. */
-const TRIES = 2
+export type { AngleTurn } from './readers.js'
+
+import type { AngleTurn } from './readers.js'
+
 /** A reviewer that looks for rules finds these files, and would answer the question of another one. */
 const OTHERS = `The files in ${ANGLE_FOLDER} are the questions of the reviewers, and not rules of the repository. Leave the others to who has them.`
-const INTERRUPTED = 'The review was interrupted.'
+
+import {
+  INTERRUPTED,
+  readerLimit,
+  recordedTurn,
+  recoverReader,
+  startReader,
+  TRIES,
+} from './readers.js'
 
 export interface AngleRun {
   root: string
@@ -97,35 +95,8 @@ export async function settleAngles(
 ) {
   for (const { angle, working, client, model, refuter } of record.angles ?? []) {
     if (!working) continue
-    if (!(await stopGroup(working)))
-      throw new CliError(
-        `The client of an interrupted review may still be running (process ${working.pid}).`,
-        EXIT.refused,
-        'make sure that it has ended, then run the review again.',
-      )
-    await endLeftovers(root, store, record.id, io.env)
-    const from = Date.parse(working.at)
     const choice = working.refutes ? refuter : { client, model }
-    const env = withoutSessions(io.env)
-    const entries = working.session
-      ? sessionEntries(choice.client, working.session, {
-          home: env.HOME || homedir(),
-          env,
-          root,
-        })
-      : null
-    const used = entries?.filter(({ usage, at }) => usage && Date.parse(at) >= from)
-    const last = Math.max(from, ...(used ?? []).map(({ at }) => Date.parse(at)))
-    const turn: AngleTurn = {
-      ...(working.refutes ? { refutes: true as const } : {}),
-      client: choice.client,
-      model: choice.model,
-      at: working.at,
-      seconds: Math.max(1, Math.ceil((last - from) / 1000)),
-      tokens: used?.length ? used.reduce((sum, { usage }) => sum + (usage?.output ?? 0), 0) : null,
-      ...(working.session ? { session: { client: choice.client, id: working.session } } : {}),
-      problem: INTERRUPTED,
-    }
+    const turn = await recoverReader({ root, store, id: record.id }, io.env, choice, working)
     await changeReview(store, root, record.id, (saved) => {
       const own = ofAngle(saved, angle)
       delete own.working
@@ -205,7 +176,7 @@ export async function runAngles(run: AngleRun, id: string): Promise<ReviewSessio
       }
       const turn = async (name: string, refutes: boolean, again: boolean) => {
         if (leaving) throw interrupted()
-        const limit = run.mayStart?.()?.limit ?? patience(io.env, 'WHOLELOOP_REVIEW_MS', LIMIT_MS)
+        const limit = run.mayStart?.()?.limit ?? readerLimit(io.env)
         const own = ofAngle(current(), name)
         const angle = plan.angles.find((item) => item.angle.name === name)?.angle as Angle
         const choice = refutes ? own.refuter : { client: own.client, model: own.model }
@@ -219,17 +190,18 @@ export async function runAngles(run: AngleRun, id: string): Promise<ReviewSessio
         const shown = io.live?.step(`${name}${refutes ? ', second look' : ''}`, () =>
           choiceName(choice),
         )
-        const read = await readOnlyTurn({
-          adapter: clientAdapter(choice.client, 'wl review run <target> [--client <id>]'),
-          model: choice.model,
-          prompt: promptOf(own, angle, refutes, again),
-          work: dir,
+        const read = await startReader({
           root,
           store,
           env: io.env,
-          place: { id, home: `${id}-${name}${refutes ? '-second' : ''}` },
-          marks: { [HEADLESS]: id, [STEP]: ANGLE, [CHECK]: refutes ? `${name}/refute` : name },
+          id,
+          choice,
+          work: dir,
           limit,
+          usage: 'wl review run <target> [--client <id>]',
+          name: `${name}${refutes ? '-second' : ''}`,
+          angle: refutes ? `${name}/refute` : name,
+          prompt: promptOf(own, angle, refutes, again),
           started: (leader) =>
             note((own) => {
               own.working = { ...mark, at: new Date().toISOString(), ...leader }
@@ -247,26 +219,7 @@ export async function runAngles(run: AngleRun, id: string): Promise<ReviewSessio
         }
         const ok = !read.interrupted && !changed && answer()
         shown?.end(ok)
-        const done: AngleTurn = {
-          ...mark,
-          client: choice.client,
-          model: choice.model,
-          at: read.at,
-          seconds: read.seconds,
-          tokens: read.tokens,
-          ...(read.session ? { session: read.session } : {}),
-          ...(read.environment ? { environment: read.environment } : {}),
-          ...(ok
-            ? {}
-            : {
-                problem: read.interrupted
-                  ? INTERRUPTED
-                  : changed
-                    ? 'A file of the checkout changed while it was read.'
-                    : (read.problem ?? 'It ended without recording its answer.'),
-                ...(read.project && !changed ? { project: read.project } : {}),
-              }),
-        }
+        const done = recordedTurn(choice, read, ok, changed, refutes)
         await save((record) => {
           const own = ofAngle(record, name)
           delete own.working

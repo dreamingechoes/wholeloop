@@ -13,11 +13,13 @@ import { reservedResults } from '../plan/reserved.js'
 import { parseSpec } from '../plan/spec.js'
 import { publishedReference } from '../publication/reference.js'
 import { type ReleaseLaunch, readLaunch } from '../release/launch.js'
+import { withAcceptanceNotices } from '../review/qa-report.js'
 import { CliError, EXIT } from '../shared/errors.js'
 import { git } from '../shared/git.js'
 import type { Io } from '../shared/io.js'
 import { markdownSection } from '../shared/markdown-headings.js'
 import type { Heard, RehearsalResult } from '../state/events.js'
+import { readQa } from '../state/qa.js'
 import type { RunState } from '../state/run-state.js'
 import { listRuns } from '../state/runs.js'
 import { readRunFile, writeRunFile } from '../state/store.js'
@@ -77,7 +79,14 @@ export function buildBody(
   const behaviour = [spec.sections.get('Goal'), markdownSection(specText, 'Visible changes')]
     .filter(Boolean)
     .join('\n\n')
-  return template ? fillTemplate(template, body, behaviour) : body
+  const generated = template ? fillTemplate(template, body, behaviour) : body
+  const readings = readQa(store, root)
+    .reverse()
+    .filter((item) => item.target === `run:${run.slug}`)
+  if (!readings.length) return generated
+  const tree = git(root, ['rev-parse', `${head}^{tree}`])
+  const report = readings.find((item) => item.tree === tree && item.report)?.report
+  return withAcceptanceNotices(generated, report)
 }
 
 /**
