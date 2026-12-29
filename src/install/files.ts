@@ -4,6 +4,7 @@
 import { createHash } from 'node:crypto'
 import {
   existsSync,
+  lstatSync,
   mkdirSync,
   readdirSync,
   readFileSync,
@@ -11,7 +12,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs'
-import { dirname, isAbsolute, join, normalize } from 'node:path'
+import { dirname, isAbsolute, join, normalize, sep } from 'node:path'
 import type { AccessRecord } from './access.js'
 
 /**
@@ -33,7 +34,18 @@ export interface InstallRecord {
 export const sha256 = (text: string) => createHash('sha256').update(text).digest('hex')
 
 /** A project's record is shared through Git, so it must not decide about files somewhere else. */
-const inside = (path: string) => !isAbsolute(path) && normalize(path).split(/[\\/]/)[0] !== '..'
+function inside(dir: string, path: string): boolean {
+  const parts = normalize(path).split(sep)
+  if (isAbsolute(path) || parts[0] === '..') return false
+  // The person can link the skills folder to their dotfiles. Below it a link is never ours,
+  // even a dangling one that a write would follow to create a file elsewhere.
+  let current = dir
+  for (const part of parts) {
+    current = join(current, part)
+    if (lstatSync(current, { throwIfNoEntry: false })?.isSymbolicLink()) return false
+  }
+  return true
+}
 
 /**
  * What `wl` wrote in a folder, or null. A path that leads out of the folder is ignored, whoever
@@ -41,10 +53,10 @@ const inside = (path: string) => !isAbsolute(path) && normalize(path).split(/[\\
  */
 export function readRecord(dir: string): InstallRecord | null {
   const file = join(dir, RECORD)
-  if (!existsSync(file)) return null
+  if (!inside(dir, RECORD) || !existsSync(file)) return null
   try {
     const record = JSON.parse(readFileSync(file, 'utf8')) as InstallRecord
-    return { ...record, files: record.files.filter(({ path }) => inside(path)) }
+    return { ...record, files: record.files.filter(({ path }) => inside(dir, path)) }
   } catch {
     return null
   }
@@ -106,9 +118,13 @@ export function installFiles(
   const written: string[] = []
   const removed: string[] = []
   const kept: string[] = []
-  const foreign: string[] = []
+  const foreign: string[] = inside(dir, RECORD) ? [] : [RECORD]
   const plan: [path: string, content: string][] = []
   for (const [path, content] of Object.entries(files)) {
+    if (!inside(dir, path)) {
+      foreign.push(path)
+      continue
+    }
     const target = join(dir, path)
     if (!existsSync(target)) {
       plan.push([path, content])
