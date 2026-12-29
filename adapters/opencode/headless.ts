@@ -4,6 +4,7 @@ import type { HeadlessClient, HeadlessTrace } from '../../src/install/adapter.js
 import { askProgram } from '../../src/shared/ask-program.js'
 import {
   fileCommands,
+  inspectsFile,
   message,
   object,
   permissionRefused,
@@ -176,6 +177,12 @@ export const headless: HeadlessClient = {
       if (event.type === 'text') report.message = string(part?.text)?.trim() || report.message
       const state = object(part?.state)
       const command = string(object(state?.input)?.command)
+      if (event.type === 'step_finish') report.inspectedFile ??= false
+      if (
+        state?.status === 'completed' &&
+        (part?.tool === 'read' || (command && inspectsFile(command)))
+      )
+        report.inspectedFile = true
       const refused = state?.status === 'error' && permissionRefused(state.error)
       if (command)
         report.commands.push({

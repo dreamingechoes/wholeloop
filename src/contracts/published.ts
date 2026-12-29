@@ -1,5 +1,7 @@
 // The files in schemas/ are a distribution of the same contracts used by the CLI and the store.
+
 import eventV1 from '../../schemas/event@1.json' with { type: 'json' }
+import qaV1 from '../../schemas/qa@1.json' with { type: 'json' }
 import { conventionSchema } from './conventions.js'
 import { eventSchema, eventSchemaName } from './events.js'
 import { recipeSchema } from './integrations.js'
@@ -18,8 +20,8 @@ function namedOutput(name: string, schema: Schema): Schema {
 }
 
 /**
- * Every file of schemas/ by its name, made from the contracts that the code uses. The first version
- * of the event stays as it was published, because old records are still read with it.
+ * Every file of schemas/ by its name, made from the contracts that the code uses. Earlier versions stay
+ * as published because there are still readers of the old records.
  */
 export function publishedSchemas() {
   const entries = Object.entries(outputSchemas).map(
@@ -37,6 +39,7 @@ export function publishedSchemas() {
         { $schema: 'https://json-schema.org/draft/2020-12/schema', title: name, ...schema },
       ]),
     ),
+    'qa@1.json': qaV1 as unknown as Schema & { title: string; $schema: string },
     'event@1.json': eventV1 as unknown as Schema & { title: string; $schema: string },
   }
 }

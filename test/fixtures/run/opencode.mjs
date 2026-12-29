@@ -410,6 +410,22 @@ if (prompt?.includes('QA role: ') && env.WHOLELOOP_TEST_QA) {
       answers: parts.map(({ part }) => ({ ...responses.reader.answers[0], part })),
     }
   }
+  // The trace, not a statement in the response, says whether a file was read.
+  const changes = ['reader', 'criterion', 'tests', 'repair'].includes(role)
+  if (
+    changes &&
+    !responses.silent?.includes(name) &&
+    !claude &&
+    basename(process.argv[1]) !== 'codex'
+  ) {
+    console.log(
+      JSON.stringify({
+        type: 'tool_use',
+        sessionID: session,
+        part: { tool: 'read', state: { status: 'completed', input: { filePath: 'titles.sh' } } },
+      }),
+    )
+  }
   const answer = JSON.stringify(responses[name] ?? responses[name.split('-')[0]] ?? {})
   appendFileSync(
     env.WHOLELOOP_TEST_RUN_LOG,
@@ -428,6 +444,14 @@ if (prompt?.includes('QA role: ') && env.WHOLELOOP_TEST_QA) {
         : { type: 'text', sessionID: session, part: { type: 'text', text: answer } },
     ),
   )
+  if (!claude)
+    console.log(
+      JSON.stringify({
+        type: 'step_finish',
+        sessionID: session,
+        part: { type: 'step-finish', reason: 'stop' },
+      }),
+    )
   process.exit(0)
 }
 if (step === 'reserve') {

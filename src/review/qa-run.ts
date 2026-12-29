@@ -17,20 +17,44 @@ function assignments(record: QaReading) {
 
 async function experiments(run: Reading, responses: Responses, prior?: QaReading) {
   const { record } = run
-  // A repair cannot make the original experiment disappear by producing a different reading.
+  // The order of the requests, including replays, determines the order of the table.
+  const jobs: { reader: string; part: number; command: string; reason: string }[] = []
   if (prior && prior.tree !== record.tree) {
-    for (const [index, item] of Object.values(prior.cases)
-      .filter((item) => item.outcome === 'accepted')
-      .entries()) {
-      await demonstrate(run, `repeat-${index + 1}`, item.part, item.command, item.reason)
+    const accepted = Object.values(prior.cases).filter((item) => item.outcome === 'accepted')
+    for (const [index, item] of accepted.entries()) {
+      jobs.push({
+        reader: `repeat-${index + 1}`,
+        part: item.part,
+        command: item.command,
+        reason: item.reason,
+      })
     }
   }
-  for (const [name, answers] of responses) {
-    for (const answer of answers ?? []) {
+  for (const [reader, answers] of responses)
+    for (const answer of answers ?? [])
       if (answer.status === 'not met')
-        await demonstrate(run, name, answer.part, answer.command ?? '', answer.evidence)
+        jobs.push({
+          reader,
+          part: answer.part,
+          command: answer.command ?? '',
+          reason: answer.evidence,
+        })
+
+  // Local assertions own independent checkouts. A shared project wrapper may expose the
+  // same service or mutable environment to every copy and has no concurrency contract.
+  const limit = run.options.project?.source ? 1 : run.parallel
+  await atOnce(jobs, limit, async ({ reader, part, command, reason }) => {
+    await demonstrate(run, reader, part, command, reason)
+  })
+  const ordered: QaReading['cases'] = {}
+  for (const { reader, part } of jobs) {
+    for (const attempt of [1, 2]) {
+      const key = `${reader}-${part}-${attempt}`
+      const item = record.cases[key]
+      if (item) ordered[key] = item
     }
   }
+  record.cases = ordered
 }
 
 /** Resume a pinned round. A broken environment leaves its number available for the next attempt. */
@@ -57,7 +81,7 @@ export async function inspectQa(run: Reading, previous?: QaReading): Promise<QaR
     save()
   }
   const readers = assignments(record)
-  await atOnce(readers, Math.min(record.readers, parallel), async ({ name, ids }) => {
+  await atOnce(readers, parallel, async ({ name, ids }) => {
     const requested = {
       criteria: input.criteria,
       parts: ids.map((part) => ({ part, ...record.parts[part - 1] })),
@@ -66,7 +90,9 @@ export async function inspectQa(run: Reading, previous?: QaReading): Promise<QaR
     responses.set(name, answers)
   })
   if (input.tests.length)
-    await ask(run, 'tests', 'tests', input.tests, (value) => testsOf(input.tests, value))
+    await ask(run, 'tests', 'tests', { files: input.tests, criteria: input.criteria }, (value) =>
+      testsOf(input.tests, value),
+    )
   const ordered: Responses = new Map(readers.map(({ name }) => [name, responses.get(name) ?? null]))
   await experiments(run, ordered, previous)
   return joinQa(record, ordered, input.tests)

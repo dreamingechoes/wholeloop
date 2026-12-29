@@ -1,5 +1,6 @@
 // Joining is deterministic. A minority can prove a defect and a majority cannot erase a doubt.
 import type { QaAnswer, QaReading, QaReport } from '../contracts/qa.js'
+import { oneLine } from '../shared/text.js'
 import { reply, testsOf } from './qa-evidence.js'
 
 export type Responses = Map<string, QaAnswer[] | null>
@@ -21,6 +22,16 @@ const unknown = 'cannot tell'
 const combine = (items: { status: QaAnswer['status'] }[]): QaAnswer['status'] => {
   if (items.some((item) => item.status === 'not met')) return 'not met'
   return items.length && items.every((item) => item.status === 'met') ? 'met' : unknown
+}
+
+// Reports saved before the table distinguished uncertainty can say passed despite an open part.
+function proven(criteria: QaReport['criteria']) {
+  return criteria.length && criteria.every((item) => item.status === 'met') ? 'passed' : 'unproven'
+}
+
+/** A saved table still has the last word when an earlier runner used a broader meaning of passed. */
+export function currentReport(report: QaReport): QaReport {
+  return report.state === 'passed' ? { ...report, state: proven(report.criteria) } : report
 }
 
 /** A passing experiment removes the allegation, never supplies positive evidence for the part. */
@@ -115,15 +126,14 @@ export function joinQa(
       .map(({ criterion: _, ...item }) => item)
     return { criterion, status: combine(own), parts: own }
   })
+  // The runner alone assigns outcomes. A broken environment cannot cancel independent proof.
+  const failed = criteria.some((item) => item.status === 'not met')
   const unable =
-    problem ||
-    cases.some((item) => item.outcome === 'environment') ||
-    ![...responses.values()].some(Boolean)
-  const state = unable
-    ? 'unable'
-    : criteria.some((item) => item.status === 'not met')
-      ? 'failed'
-      : 'passed'
+    !failed &&
+    (problem ||
+      cases.some((item) => item.outcome === 'environment') ||
+      ![...responses.values()].some(Boolean))
+  const state = failed ? 'failed' : unable ? 'unable' : proven(criteria)
   return {
     id,
     target,
@@ -147,7 +157,21 @@ export function joinQa(
 
 /** Limit published notices to facts the runner can verify without copying private replies to the host. */
 export function withAcceptanceNotices(generated: string, report: QaReport | undefined) {
-  if (!report?.notices.length) return generated
+  if (!report) return generated
+  const failures = report.criteria.filter((item) => item.status === 'not met')
+  // Only the approved text may leave the machine. Inline code keeps mentions, markup and
+  // issue-closing instructions in a criterion from becoming host actions.
+  if (failures.length) {
+    const labels = failures.map(({ criterion }) => {
+      const text = oneLine(criterion, criterion.length)
+      const ticks = '`'.repeat(
+        Math.max(0, ...[...text.matchAll(/`+/g)].map((entry) => entry[0].length)) + 1,
+      )
+      return `- ${ticks} ${text} ${ticks}`
+    })
+    generated = [generated, '', '## Demonstrated acceptance failures', '', ...labels].join('\n')
+  }
+  if (!report.notices.length) return generated
   // Only runner-written reasons go to the host. A reply can quote private output or host instructions.
   const reasons = new Set(
     report.cases.flatMap((item) => {
@@ -167,6 +191,8 @@ export function withAcceptanceNotices(generated: string, report: QaReport | unde
     if (new Set(item.answers.map((answer) => answer.status)).size > 1)
       reasons.add(`Readers disagree on part ${item.part}.`)
   }
+  if (report.cases.some((item) => item.outcome === 'environment'))
+    reasons.add('The project environment could not run a case.')
   if (report.state === 'unable') reasons.add('The reading environment needs attention.')
   if (!reasons.size) reasons.add('Some claims have no independent demonstration.')
   return [

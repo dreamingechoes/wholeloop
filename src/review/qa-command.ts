@@ -19,6 +19,7 @@ import { storeRoot } from '../state/location.js'
 import { readQa, saveQa } from '../state/qa.js'
 import { newRunId, takeRepositoryTask } from '../state/store.js'
 import { requested } from './qa-input.js'
+import { currentReport } from './qa-report.js'
 import { inspectQa } from './qa-run.js'
 import { underReview } from './under-review.js'
 
@@ -26,11 +27,20 @@ const RUN = 'wl qa run <target> [--each] [--json]'
 const SHOW = 'wl qa show <target> [--json]'
 
 function display(io: Io, report: QaReport, json?: boolean) {
-  if (json) printJson(io, 'wholeloop/qa@1', { report })
+  if (json) printJson(io, 'wholeloop/qa@2', { report })
   else {
-    const lines = [
+    const lines: string[] = []
+    if (report.state === 'unproven') {
+      const count = report.criteria.filter((item) => item.status !== 'met').length
+      const total = report.criteria.length
+      const noun = total === 1 ? 'criterion' : 'criteria'
+      lines.push(
+        `No failure was demonstrated, and ${count} of ${total} ${noun} ${count === 1 ? 'is' : 'are'} unproven.`,
+      )
+    }
+    lines.push(
       `QA ${report.state}, round ${report.round}, ${report.tree.slice(0, 10)} (${report.id})`,
-    ]
+    )
     for (const item of report.criteria) {
       lines.push(`${item.status} | ${item.criterion}`)
       for (const part of item.parts) {
@@ -56,7 +66,7 @@ function display(io: Io, report: QaReport, json?: boolean) {
     )
     io.out(lines.map((line) => oneLine(line, 5000)).join('\n'))
   }
-  return report.state === 'passed'
+  return report.state === 'passed' || report.state === 'unproven'
     ? EXIT.ok
     : report.state === 'failed'
       ? EXIT.negative
@@ -78,7 +88,7 @@ async function start(root: string, store: string, io: Io, name: string, mode: Qa
   const { criteria, checks } = input
   const { client, model } = choice
   const key = createHash('sha256')
-    .update(JSON.stringify({ base, head, tree, input, mode, readers, client, model }))
+    .update(JSON.stringify({ version: 2, base, head, tree, input, mode, readers, client, model }))
     .digest('hex')
   const history = readQa(store, root)
   const earlier = history.filter(
@@ -93,7 +103,7 @@ async function start(root: string, store: string, io: Io, name: string, mode: Qa
     same.report.state !== 'unable' &&
     !same.report.missing.length
   )
-    return same.report
+    return currentReport(same.report)
   const record: QaReading =
     same && !same.finished
       ? same
@@ -143,13 +153,13 @@ export const qaCommand: Command = {
   forms: [
     {
       usage: RUN,
-      schemas: ['qa@1'],
+      schemas: ['qa@2'],
       does: 'Ask independent readers and run their cases on clean copies.',
     },
     {
       usage: SHOW,
       example: 'wl qa show clear-dates',
-      schemas: ['qa@1'],
+      schemas: ['qa@2'],
       does: 'Show the recorded table and its evidence.',
     },
   ],
@@ -180,7 +190,7 @@ export const qaCommand: Command = {
         .find((item) => item.name === name || item.id === name || item.target === name)
       if (!last?.report)
         throw new CliError('No completed QA report.', EXIT.refused, `wl qa run ${name}`)
-      return display(io, last.report, values.json)
+      return display(io, currentReport(last.report), values.json)
     }
     const release = takeRepositoryTask(store, root, 'acceptance readings')
     if (!release)

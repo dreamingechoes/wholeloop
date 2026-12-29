@@ -26,7 +26,8 @@ wl qa show
 
 ## When you use it
 
-Use it after checks, or on a pull request with explicit criteria. Only run it on a trusted change.
+For a build, start after the project checks pass. For an outside pull request, confirm that you
+trust the change before allowing its code and proposed examples to run.
 
 ## In your client
 
@@ -54,7 +55,7 @@ wl qa run <target> [--each] [--json]
 | `--each` | Give each criterion a reader of its own. | It can cost more on a long request. |
 | `--json` | Print one object for a script. | A script reads it |
 
-`--json` prints `wholeloop/qa@1`.
+`--json` prints `wholeloop/qa@2`.
 
 ### wl qa show
 
@@ -69,9 +70,14 @@ wl qa show <target> [--json]
 | `<target>` | A build slug or a pull request number or URL. Show also takes a reading id. | Use the same name as before. |
 | `--json` | Print one object for a script. | A script reads it |
 
-`--json` prints `wholeloop/qa@1`.
+`--json` prints `wholeloop/qa@2`.
 
 <!-- end: options -->
+
+For scripts, `qa@2` distinguishes `unproven` from `passed`. Both allow the work to continue.
+The first line of the table counts criteria with missing evidence. A failure takes precedence over
+any trouble starting other cases. The report names the affected criteria before other notices
+in the pull request.
 
 ## How it ends
 

@@ -108,12 +108,10 @@ export async function inCopy<T>(
       INIT_CWD: checkout,
     }
     if (mode === 'independent' && !project.source) {
-      // A project wrapper may map its own home. Local demonstrations need no personal store.
-      env.HOME = folder
+      // Setup and checks need the same tool versions and user configuration as in the build.
+      // Only scratch files and nested wl invocations belong to the demonstration.
       env.WHOLELOOP_HOME = join(folder, 'store')
       env.TMPDIR = folder
-      for (const name of Object.keys(env))
-        if (name.startsWith('XDG_') || name.startsWith('GIT_')) delete env[name]
     }
     const gitEnv = independentEnv(process.env)
     if (mode !== 'worktree') {

@@ -11,6 +11,7 @@ alternatives needs only the alternative the person allowed.
 
 ## Read the change
 
+Open each changed file. Read the callers and nearby tests that depend on it.
 Follow a real input through the public entry point to an observable result. Inspect the
 whole change before filling in individual answers. A passing check tells you about its
 examples. Try a case they missed. Which production mistake would make each new test fail?

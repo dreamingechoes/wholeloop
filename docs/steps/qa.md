@@ -32,15 +32,19 @@ A passing test may repeat a misunderstanding in the code. A second reading can a
 Run `wl qa run clear-dates` after the build passes its checks. For an outside pull request use
 `wl qa run 42` with explicit acceptance criteria in its description or linked request. No build
 conversation goes to the readers. The recorded check results travel with the change.
-The command runs proposed shell commands with the permissions of project checks. Only use it
-on trusted changes.
+The command runs proposed assertions with the permissions of project checks. For a build,
+the project has already run those checks. For an outside pull request, confirm that you trust
+its code first.
 
-A separate checkout protects the index. Use an isolated project environment
-to limit access to the machine and the network.
+Each copy has a private index, temporary folder and store. Setup and the proposed case use
+the same tool versions, home directory, user settings and allowed variables as the checks.
+Use an isolated project environment to restrict access to the machine and the network.
 
-Three readers each look at the whole change, then supply evidence for every part of each
-criterion. Set `qa-readers` to change their number. With `wl qa run clear-dates --each` each
-criterion gets one reader. Both modes respect `review-parallel`. Choose `qa-client` and
+Three readers open the changed files and examine their callers before giving evidence
+for each part. When a client records no file inspection, the reader gets one more chance.
+Set `qa-readers` to change their number. With `wl qa run clear-dates --each` each
+criterion gets one reader. `review-parallel` limits simultaneous readings and cases.
+A shared project wrapper runs cases in order. Choose `qa-client` and
 `qa-model` independently or inherit the review settings. A team can supply `qa.md` in its guide.
 
 ## What it leaves
@@ -49,7 +53,19 @@ Use `wl qa show clear-dates` or `wl qa show clear-dates --json` for the recorded
 A part needs evidence from every assigned reader to count as met. The runner tries a proposed
 command in a fresh copy. A passing example proves no defect. An invalid command gets one retry.
 An extra assumption, missing evidence or disagreement without proof leaves a notice.
-Review the notices even when the reading passes. An unavailable environment costs no round.
+
+An exit of `125` from a proposed command asks for one replacement example. The runner sends a failing
+assertion to an independent judge, including when `make` exits with `2`. A missing executable or a syntax
+error is a problem with the example.
+
+| Result | What it means | Exit |
+| --- | --- | --- |
+| `failed` | At least one failure was demonstrated, even if a separate case could not start. | 1 |
+| `unable` | No reader could work or the project failed to start. This consumes no round. | 3 |
+| `unproven` | No failure was demonstrated and at least one criterion lacks proof. | 0 |
+| `passed` | Every criterion is met. | 0 |
+
+Exit zero lets work continue. Review the notices and the individual criteria.
 
 After a demonstrated failure, fix the change, check it again and repeat the command. The
 original case runs again on the corrected files. The phase runs only on request and does

@@ -559,7 +559,7 @@ New styles.
   },
   { name: name('pr'), args: ['pr', SLUG] },
   {
-    name: name('qa'),
+    name: 'wholeloop/qa@2',
     args: ['qa', 'show', SLUG],
     before({ repo, env }) {
       const choice = { client: 'fixture', model: null }

@@ -1,0 +1,152 @@
+// A client supplies allegations. Real shell results and the second reading decide what they prove.
+import { writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { expect, it } from 'vitest'
+import { withAcceptanceNotices } from '../../src/review/qa-report.js'
+import { tempDir } from '../helpers/temp.js'
+import { criterion, failure, ok, project, replies } from './qa-fixture.js'
+
+const proposed = (command: string) => ({ answers: [{ ...failure, command }] })
+const noFinding = {
+  tests: [
+    { file: 'test.sh', mistake: 'Returning an extra space.', evidence: 'Line 2 checks the count.' },
+  ],
+}
+
+it('keeps a demonstrated failure and retries another proposed case that exits 125', async () => {
+  const { run } = await project()
+  const report = await run({
+    'reader-1': { answers: [failure] },
+    'reader-2': proposed('exit 125'),
+    repair: { command: 'exit 125', reason: 'Still could not run.' },
+  })
+  expect(report).toMatchObject({ state: 'failed', round: 1, criteria: [{ status: 'not met' }] })
+  expect(
+    report.cases.filter((item) => item.reader === 'reader-2').map((item) => item.outcome),
+  ).toEqual(['invalid', 'invalid'])
+  expect(report.notices.join(' ')).toContain('exit 125')
+  const description = withAcceptanceNotices('Body', report)
+  expect(description).toContain(criterion)
+  expect(description.indexOf(criterion)).toBeLessThan(description.indexOf('Acceptance notices'))
+})
+
+it('counts whole criteria in the first line and returns zero even if some are in doubt', async () => {
+  const { f, run } = await project('opencode', 3, {
+    criteria: [criterion, 'Trim titles.', 'Keep tabs.'],
+  })
+  const report = await run({
+    split: 'copy',
+    reader: {
+      answers: [
+        { ...ok, status: 'cannot tell' },
+        { ...ok, part: 2 },
+        { ...ok, part: 3, status: 'cannot tell' },
+      ],
+    },
+  })
+  const saved = await f.invoke(['qa', 'show', '7'])
+  expect(saved.code).toBe(0)
+  expect(saved.result.report.state).toBe('unproven')
+  expect(report.state).toBe('unproven')
+  expect((await f.text(['qa', 'show', '7'])).split('\n')[0]).toContain(
+    'No failure was demonstrated, and 2 of 3 criteria',
+  )
+})
+
+it('never declares success when two of three readers supplied no answers', async () => {
+  const { run } = await project()
+  const report = await run({ 'reader-1': { answers: [] }, 'reader-2': { answers: [] } })
+  expect(report.missing).toEqual(['reader-1', 'reader-2'])
+  expect(report.criteria[0]?.status).toBe('cannot tell')
+  expect(report.state).toBe('unproven')
+})
+
+it('publishes the required words even when every reader agrees and there is no notice', async () => {
+  const { run } = await project()
+  const report = await run({ reader: { answers: [failure] }, tests: noFinding })
+  expect(report.notices).toEqual([])
+  expect(report.cases.map((item) => item.outcome)).toEqual(['accepted', 'accepted', 'accepted'])
+  const body = withAcceptanceNotices('Body', report)
+  expect(body).toContain(criterion)
+  expect(body).not.toContain('Acceptance notices')
+  for (const secret of [failure.command, failure.evidence, replies.judge.reason])
+    expect(body).not.toContain(secret)
+})
+
+it('finds the home version of a tool in setup and in the demonstration with a private store and temp folder', async () => {
+  const home = tempDir()
+  const config = tempDir()
+  const tool = 'test -f "$HOME/version" && test -f "$XDG_CONFIG_HOME/settings" || exit 1'
+  writeFileSync(join(home, 'version'), 'current')
+  writeFileSync(join(config, 'settings'), 'enabled')
+  const { run } = await project('opencode', 1, {
+    setup: tool + '; echo prepared > ready',
+    env: { HOME: home, XDG_CONFIG_HOME: config },
+  })
+  const command =
+    tool +
+    '; test -f ready && test "$TMPDIR" = "$(dirname "$PWD")" && test "$WHOLELOOP_HOME" = "$TMPDIR/store" && test -z "$UNRELATED_TOKEN"'
+  const report = await run({ reader: proposed(command) })
+  expect(report.cases[0]).toMatchObject({ outcome: 'passed', exit: 0 })
+  expect(report.criteria[0]?.status).toBe('cannot tell')
+  expect(report.state).toBe('unproven')
+})
+
+it('lets make report a failing assertion with exit 2 and sends it for judgment', async () => {
+  const { run } = await project('opencode', 1)
+  const command = "printf 'check:\\n\\t@" + failure.command + "\\n' > Makefile; make check"
+  const report = await run({ reader: proposed(command) })
+  expect(report.cases).toMatchObject([{ outcome: 'accepted', exit: 2 }])
+  expect(report.state).toBe('failed')
+})
+
+it('uses no round when setup fails before the proposed assertion starts', async () => {
+  const { run } = await project('opencode', 1, { setup: 'exit 1' })
+  const report = await run({ reader: proposed('exit 1') })
+  expect(report).toMatchObject({
+    state: 'unable',
+    round: 0,
+    cases: [{ outcome: 'environment', exit: null }],
+  })
+  expect(report.cases[0]?.reason).toContain('setup')
+})
+
+it('counts no round when all roles assigned to read the code are silent', async () => {
+  const { run } = await project('opencode', 1)
+  const report = await run({ reader: { answers: [] } })
+  expect(report).toMatchObject({ state: 'unable', round: 0, missing: ['reader-1'] })
+})
+
+it('keeps proof even if the wrapper cannot start a second case', async () => {
+  const { run, f } = await project('opencode', 2)
+  const wrapper =
+    'if test "$WHOLELOOP_COMMAND" = "second"; then echo offline > "$WHOLELOOP_WRAPPER_ERROR"; exit 1; fi; cd "$WHOLELOOP_WORKTREE" && sh -c "$WHOLELOOP_COMMAND"'
+  const bound = await f.invoke(['config', 'bind', 'run.project', 'command', wrapper, '--user'])
+  expect(bound.code, bound.err).toBe(0)
+  const report = await run({ 'reader-1': { answers: [failure] }, 'reader-2': proposed('second') })
+  expect(report).toMatchObject({
+    state: 'failed',
+    round: 1,
+    cases: [{ outcome: 'accepted' }, { outcome: 'environment' }],
+  })
+  expect(report.notices.join(' ')).toContain('offline')
+  expect(withAcceptanceNotices('Body', report)).toContain(criterion)
+})
+
+it('keeps a real wrapper startup error separate from a proposed exit code', async () => {
+  const { f, run } = await project('opencode', 1)
+  const wrapper = 'echo "The service is down." > "$WHOLELOOP_WRAPPER_ERROR"; exit 1'
+  const bound = await f.invoke(['config', 'bind', 'run.project', 'command', wrapper, '--user'])
+  expect(bound.code, bound.err).toBe(0)
+  const result = await run({ reader: proposed('exit 1') })
+  expect(result).toMatchObject({ state: 'unable', round: 0, cases: [{ outcome: 'environment' }] })
+})
+
+it('keeps one uncertain criterion open when every reader is unsure', async () => {
+  const { run, f } = await project()
+  const report = await run({ reader: { answers: [{ ...ok, status: 'cannot tell' }] } })
+  expect(report.state).toBe('unproven')
+  expect((await f.text(['qa', 'show', '7'])).split('\n')[0]).toContain(
+    '1 of 1 criterion is unproven',
+  )
+})

@@ -63,7 +63,7 @@ export const qaReport = object({
   base: string,
   tree: string,
   round: number,
-  state: oneOf('passed', 'failed', 'unable'),
+  state: oneOf('passed', 'failed', 'unable', 'unproven'),
   mode: oneOf('whole', 'each'),
   criteria: array(
     object({

@@ -1,75 +1,14 @@
 // Real Git trees and shell assertions leave all counting and execution to the runner.
 import { readFileSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
 import { expect, it } from 'vitest'
-import { writeExecutable } from '../../measure/smoke/executable.js'
-import type { QaReport } from '../../src/contracts/qa.js'
 import { withAcceptanceNotices } from '../../src/review/qa-report.js'
 import { git } from '../../src/shared/git.js'
 import { readQa } from '../../src/state/qa.js'
 import { committed } from '../run/review-fixture.js'
-import { BRANCH, branch, requestOn } from './angles-fixture.js'
 
-const criterion = 'Collapse the spaces.'
-const ok = {
-  part: 1,
-  status: 'met',
-  evidence: 'titles.sh:1 handles a pair.',
-  example: 'Three spaces.',
-}
-const failure = {
-  ...ok,
-  status: 'not met',
-  location: 'titles.sh:1',
-  command: 'sh titles.sh | grep -qx fixed',
-}
-const replies = {
-  split: { criteria: [{ id: 1, parts: [criterion] }] },
-  reader: { answers: [ok] },
-  tests: { tests: [{ file: 'test.sh', mistake: 'none', evidence: 'Line 1 ignores the result.' }] },
-  judge: { scope: 'only', reason: 'Only spaces are required.' },
-}
-async function project(client = 'opencode', readers = 3) {
-  const f = await branch()
-  git(f.root, ['switch', '-q', BRANCH])
-  writeFileSync(join(f.root, 'titles.sh'), 'echo broken\n')
-  writeFileSync(join(f.root, 'test.sh'), 'true\n')
-  git(f.root, ['add', 'titles.sh', 'test.sh'])
-  git(f.root, ['commit', '-qm', 'fix: collapse spaces'])
-  git(f.root, ['switch', '-q', '-'])
-  const pull = await requestOn(f, 'github')
-  if (client === 'codex')
-    writeExecutable(
-      join(dirname(f.log), client),
-      readFileSync('test/fixtures/run/opencode.mjs', 'utf8'),
-    )
-  const view = JSON.parse(pull.env.FAKE_GH_VIEW ?? '{}')
-  const config = join(f.root, '.wholeloop', 'config.json')
-  const settings = JSON.parse(readFileSync(config, 'utf8'))
-  writeFileSync(
-    config,
-    JSON.stringify({
-      ...settings,
-      'qa-client': client,
-      'qa-readers': readers,
-      'qa-model': 'fixture/reader',
-      'test-paths': 'test.sh',
-    }),
-  )
-  const run = async (cases: Record<string, unknown>, each = false) => {
-    const answer = await f.invoke(['qa', 'run', '7', ...(each ? ['--each'] : [])], {
-      FAKE_GH_VIEW: JSON.stringify({ ...view, body: `## Acceptance criteria\n- [ ] ${criterion}` }),
-      WHOLELOOP_TEST_QA: JSON.stringify({ ...replies, ...cases }),
-      UNRELATED_TOKEN: 'never-forward-this',
-    })
-    expect(
-      answer.result.report,
-      answer.err + JSON.stringify(answer.result).slice(0, 350),
-    ).toBeDefined()
-    return answer.result.report as QaReport
-  }
-  return { f, run, view }
-}
+import { BRANCH } from './angles-fixture.js'
+import { failure, ok, project, replies } from './qa-fixture.js'
 
 it('runs a shell case outside the build and lets a demonstrated minority win', async () => {
   const { f, run, view } = await project()
@@ -109,19 +48,19 @@ it('runs a shell case outside the build and lets a demonstrated minority win', a
 })
 
 it.each([
-  ['pass', 'true', 'only', 'passed', 'passed'],
-  ['bad syntax', 'if', 'only', 'invalid', 'passed'],
-  ['missing tool', 'no_such_acceptance_program', 'only', 'invalid', 'passed'],
-  ['extra assumption', 'false', 'extra', 'rejected', 'passed'],
-  ['broken project', 'exit 125', 'only', 'environment', 'unable'],
-  ['broken example', 'false', 'invalid', 'invalid', 'passed'],
+  ['pass', 'true', 'only', 'passed', 'unproven'],
+  ['bad syntax', 'if', 'invalid', 'invalid', 'unproven'],
+  ['missing tool', 'no_such_acceptance_program', 'only', 'invalid', 'unproven'],
+  ['extra assumption', 'false', 'extra', 'rejected', 'unproven'],
+  ['reserved exit', 'exit 125', 'only', 'invalid', 'unproven'],
+  ['broken example', 'false', 'invalid', 'invalid', 'unproven'],
 ])('%s never returns the work', async (_, command, scope, outcome, state) => {
   const { run } = await project()
   const report = await run(
     {
       criterion: { answers: [{ ...failure, command }] },
       judge: { scope, reason: 'The rule only requires spaces.' },
-      test: { command, reason: 'One retry.' },
+      repair: { command, reason: 'One retry.' },
     },
     true,
   )
@@ -129,7 +68,7 @@ it.each([
   expect(report.criteria[0]?.status).toBe('cannot tell')
   expect(report.cases.at(-1)?.outcome).toBe(outcome)
   expect(report.cases.length).toBe(outcome === 'invalid' ? 2 : 1)
-  if (state === 'unable') expect(report.round).toBe(0)
+  expect(report.round).toBe(1)
   if (outcome !== 'passed') expect(report.notices.length).toBeGreaterThan(0)
 })
 

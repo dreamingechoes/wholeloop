@@ -36,14 +36,15 @@ async function observe(run: Reading, item: QaCase) {
     item.exit = result.exit
     item.reason = withoutSecrets(result.reason ?? '', env)
     if (result.status === 'passed') item.outcome = 'passed'
-    else if (result.exit === 125) item.outcome = 'environment'
+    // A proposed program can choose its own exit code. Only setup or the project runner
+    // can establish an environment failure. In particular make exits 2 for a failed assertion.
     else if (
       result.status === 'no answer' ||
       result.exit === null ||
-      result.exit === 2 ||
+      result.exit === 125 ||
       result.exit >= 126
     ) {
-      item.reason ||= 'The command could not run.'
+      item.reason ||= `The command could not run (exit ${result.exit}).`
     } else item.outcome = 'failed'
   } catch (error) {
     if (!(error instanceof ProjectEnvironmentError)) throw error
@@ -67,20 +68,15 @@ export async function demonstrate(
     let item = record.cases[key]
     if (!item) {
       const first = record.cases[`${name}-1`]
-      if (attempt === 2 && !first) break
-      const given =
-        attempt === 1
-          ? { command, reason }
-          : await ask(
-              run,
-              `repair-${name}`,
-              'test',
-              {
-                ...challenge(record, first as QaCase),
-                reason: record.cases[`${name}-1`]?.reason,
-              },
-              replacement,
-            )
+      const given = first
+        ? await ask(
+            run,
+            `repair-${name}`,
+            'test',
+            { ...challenge(record, first), reason: first.reason },
+            replacement,
+          )
+        : { command, reason }
       item = {
         reader,
         part,

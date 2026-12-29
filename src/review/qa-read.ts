@@ -60,6 +60,8 @@ export async function ask<T>(
   }
   if (task.answer) return validate(reply(task.answer))
   if (!record.tasks.includes(task)) record.tasks.push(task)
+  const inspect = kind === 'read' || kind === 'tests' || kind === 'test'
+  const skipped = 'The trace recorded no file inspection.'
   while (task.turns.filter((turn) => turn.problem !== INTERRUPTED).length < TRIES) {
     if (interrupted()) throw stop()
     const observed = await inCopy(
@@ -85,6 +87,9 @@ export async function ask<T>(
           limit: readerLimit(env),
           prompt:
             question({ ...input, diffFile }, kind, focus) +
+            (task.turns.at(-1)?.problem === skipped
+              ? '\nYour last turn opened no file. Open the changed files and their callers before answering.'
+              : '') +
             (task.turns.length
               ? '\nAnswer again. Include every requested field and concrete evidence.'
               : ''),
@@ -98,6 +103,7 @@ export async function ask<T>(
           },
         })
         const changed = Boolean(before.changed())
+        if (inspect && read.inspectedFile === false && !read.problem) read.problem = skipped
         const raw = withoutSecrets(read.message ?? '', env)
         const answer = read.problem || read.interrupted || changed ? null : validate(reply(raw))
         task.turns.push(recordedTurn(choice, read, answer !== null, changed))

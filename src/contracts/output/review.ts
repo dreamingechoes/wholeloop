@@ -15,7 +15,7 @@ import { strings } from '../shared.js'
 import { run } from './common.js'
 
 export const reviewOutputs = {
-  'wholeloop/qa@1': object({ report: qaReport }),
+  'wholeloop/qa@2': object({ report: qaReport }),
   'wholeloop/review@1': object({
     review: reviewSession,
     rules: optional(array(repositoryRule)),

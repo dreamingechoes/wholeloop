@@ -22,7 +22,8 @@
 
 ## What it asks you
 
-Give the build slug or pull request and confirm that you trust the change enough to run its checks.
+Give the build slug or pull request. For an outside change, confirm that you trust its code
+before running it. A build has already run the checks on those files.
 
 ## What it leaves
 

@@ -3,7 +3,15 @@ import { existsSync, realpathSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import type { ClientProblem, HeadlessClient, HeadlessTrace } from '../../src/install/adapter.js'
 import { askProgram } from '../../src/shared/ask-program.js'
-import { fileCommands, message, object, records, refusedCommand, string } from '../headless.js'
+import {
+  fileCommands,
+  inspectsFile,
+  message,
+  object,
+  records,
+  refusedCommand,
+  string,
+} from '../headless.js'
 import { problemOfStatus, problemOfText, untilOf } from '../problem.js'
 import { serverFile } from './servers.js'
 
@@ -143,11 +151,17 @@ export const headless: HeadlessClient = {
         for (const value of content) {
           const block = object(value)
           const command = string(object(block?.input)?.command)
+          if (
+            block?.type === 'tool_use' &&
+            (block.name === 'Read' || (block.name === 'Bash' && command && inspectsFile(command)))
+          )
+            report.inspectedFile = true
           if (block?.type === 'tool_use' && block.name === 'Bash' && command)
             report.commands.push({ command, refused: false })
         }
       }
       if (event.type === 'result' && Array.isArray(event.permission_denials)) {
+        report.inspectedFile ??= false
         for (const denial of event.permission_denials) {
           const input = object(denial)?.tool_input
           const command = string(object(input)?.command)

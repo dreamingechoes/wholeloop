@@ -3,6 +3,7 @@ import type { HeadlessClient, HeadlessTrace, TurnTool } from '../../src/install/
 import { askProgram } from '../../src/shared/ask-program.js'
 import {
   fileCommands,
+  inspectsFile,
   message,
   object,
   permissionRefused,
@@ -123,7 +124,15 @@ export const headless: HeadlessClient = {
     for (const event of records(output)) {
       report.session ??= string(event.thread_id)
       const item = object(event.item)
+      if (event.type === 'turn.completed') report.inspectedFile ??= false
       const command = string(item?.command)
+      if (
+        event.type === 'item.completed' &&
+        item?.exit_code === 0 &&
+        command &&
+        inspectsFile(command)
+      )
+        report.inspectedFile = true
       if (event.type === 'item.completed' && item?.type === 'agent_message')
         report.message = string(item.text)?.trim() || report.message
       if (event.type === 'item.completed' && command) {
