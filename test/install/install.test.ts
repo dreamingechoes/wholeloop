@@ -6,7 +6,9 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs'
 import { delimiter, join } from 'node:path'
@@ -86,6 +88,71 @@ describe.each([
 })
 
 describe('installation ownership', () => {
+  it.each(['install', 'uninstall'])(
+    'does not remove a retired file through a link on %s',
+    (action) => {
+      const home = tempDir('wl-home-')
+      const dir = join(home, 'skills')
+      const outside = join(home, 'outside')
+      installFiles(dir, 'claude', '0.1.0', { 'linked/person.md': 'same text' })
+      renameSync(join(dir, 'linked'), outside)
+      writeFileSync(join(outside, 'other.md'), 'another file')
+      symlinkSync(outside, join(dir, 'linked'))
+
+      if (action === 'install') installFiles(dir, 'claude', '0.2.0', {})
+      else uninstallFiles(dir)
+      expect(existsSync(join(outside, 'person.md'))).toBe(true)
+    },
+  )
+
+  it.each(['linked/person.md', 'person.md', '.wholeloop-install.json'])(
+    'refuses the whole install before writing through a link in %s',
+    (path) => {
+      const home = tempDir('wl-home-')
+      const dir = join(home, 'skills')
+      const outside = join(home, 'outside')
+      const target = join(outside, 'person.md')
+      mkdirSync(outside)
+      mkdirSync(dir)
+      if (path === 'linked/person.md') symlinkSync(outside, join(dir, 'linked'))
+      else symlinkSync(target, join(dir, path))
+
+      const skill = path === '.wholeloop-install.json' ? 'person.md' : path
+      const files = { 'safe.md': 'safe', [skill]: 'new' }
+      expect(installFiles(dir, 'claude', '0.1.0', files).status).toBe('refused')
+      expect(existsSync(target)).toBe(false)
+      expect(existsSync(join(dir, 'safe.md'))).toBe(false)
+    },
+  )
+
+  it('leaves a matching file alone when replaced by a link, even on upgrade', () => {
+    const home = tempDir('wl-home-')
+    const dir = join(home, 'skills')
+    const outside = join(home, 'person.md')
+    installFiles(dir, 'claude', '0.1.0', { 'person.md': 'old' })
+    writeFileSync(outside, 'old')
+    rmSync(join(dir, 'person.md'))
+    symlinkSync(outside, join(dir, 'person.md'))
+    expect(installFiles(dir, 'claude', '0.2.0', { 'person.md': 'new' }).status).toBe('refused')
+    expect(readFileSync(outside, 'utf8')).toBe('old')
+    expect(uninstallFiles(dir)?.removed).toEqual([])
+    expect(readdirSync(dir)).toEqual(['person.md'])
+  })
+
+  it('allows the skills folder itself to point to a personal checkout', () => {
+    const home = tempDir('wl-home-')
+    const dir = join(home, 'skills')
+    const checkout = join(home, 'dotfiles')
+    mkdirSync(checkout)
+    symlinkSync(checkout, dir)
+    const path = 'a/SKILL.md'
+    installFiles(dir, 'claude', '0.1.0', { [path]: 'old' })
+    expect(installFiles(dir, 'claude', '0.2.0', { [path]: 'new' }).written).toEqual([path])
+    expect(readFileSync(join(checkout, path), 'utf8')).toBe('new')
+    expect(uninstallFiles(dir)?.removed).toEqual([path])
+    expect(readdirSync(dir)).toEqual([])
+  })
+
   it('refuses without writing when a file it did not write is in the way', async () => {
     const { home, io } = setup()
     const dir = join(home, '.claude', 'skills')
