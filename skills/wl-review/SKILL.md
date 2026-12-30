@@ -49,7 +49,7 @@ or comment without a place in a file needs the person. Never post, resolve or me
    guidance file if there is one (`AGENTS.md` or `CONTRIBUTING.md`), and only the source you need.
 
 3. Look for these, in order:
-   - **The spec not really met.** A requirement or goal the change misses, including inputs the
+   - **The spec not really met,** unless `wl qa run` already answered it for this build. A requirement or goal the change misses, including inputs the
      tests do not try: longer runs, empty values, other cases the goal implies.
    - **Changes the spec did not ask for.** New behaviour, renamed or removed behaviour, files
      touched without a reason.

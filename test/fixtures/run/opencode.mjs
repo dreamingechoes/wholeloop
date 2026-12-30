@@ -431,6 +431,10 @@ if (prompt?.includes('QA role: ') && env.WHOLELOOP_TEST_QA) {
     env.WHOLELOOP_TEST_RUN_LOG,
     JSON.stringify({ name, prompt, cwd: process.cwd(), argv }) + '\n',
   )
+  if (responses.hang === name) {
+    appendFileSync(env.WHOLELOOP_TEST_RUN_LOG, JSON.stringify({ hung: process.pid }) + '\n')
+    await new Promise((resolve) => setTimeout(resolve, 300000))
+  }
   if (basename(process.argv[1]) === 'codex') {
     console.log(
       JSON.stringify({ type: 'item.completed', item: { type: 'agent_message', text: answer } }),

@@ -1,11 +1,14 @@
 // What wl build start was asked for, with what the settings and the record of the build say instead.
 import { attemptLimit, verifyLevel } from '../check/chosen.js'
 import { requireReserved } from '../plan/reserved.js'
+import { personDecides } from '../policy/decision.js'
 import { roundsText } from '../review/gate.js'
 import { repositoryPreferences } from '../rules/inventory.js'
 import { parse } from '../shared/args.js'
 import { CliError, EXIT, usageError } from '../shared/errors.js'
 import type { Io } from '../shared/io.js'
+import { extendedGate } from '../state/areas/rounds.js'
+import { readRun } from '../state/store.js'
 import { configOrNull } from './config-commit.js'
 import { type RunContext, requireApprovedSpec } from './context.js'
 import { chooseSettings, committedSettings, SETTINGS_CHOICES } from './settings-choice.js'
@@ -69,19 +72,26 @@ export function optionsOf(context: RunContext, values: Values, io: Io) {
     throw usageError('--limit needs a whole number of attempts, 1 or more.', START_USAGE)
   const rounds = values['review-rounds'] === undefined ? null : Number(values['review-rounds'])
   if (rounds !== null) {
+    const selectedGate = extendedGate(run)
+    if (selectedGate && selectedGate === run.gate?.qa) {
+      const last = readRun(context.store, run.id)
+        .filter((event) => event.type === 'build.reviewed')
+        .at(-1)
+      personDecides(context.root, io, Date.parse(last?.at ?? '') || 0)
+    }
     if (!Number.isInteger(rounds) || rounds < 1)
       throw usageError('--review-rounds needs a whole number of rounds, 1 or more.', START_USAGE)
-    if (!run.gate)
+    if (!selectedGate)
       throw new CliError(
         `${run.slug} has no minimum for its review.`,
         EXIT.refused,
         'set one before its build starts, with wl config set review-minimum <1 to 10>.',
       )
-    if (!reopening && rounds <= run.gate.used)
+    if (!reopening && rounds <= selectedGate.used)
       throw new CliError(
-        `The review of ${run.slug} already used ${roundsText(run.gate.used)}.`,
+        `The review of ${run.slug} already used ${roundsText(selectedGate.used)}.`,
         EXIT.refused,
-        `give it more with wl build start ${run.slug} --review-rounds ${run.gate.used + 1}.`,
+        `give it more with wl build start ${run.slug} --review-rounds ${selectedGate.used + 1}.`,
       )
   }
   return {

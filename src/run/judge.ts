@@ -261,7 +261,7 @@ function withoutProgress(
   if (observed === 'review' && (gated || !run.specHash)) return null
   // A correction that broke a check is not finished. Its attempts say when to stop trying.
   const tried = run.history.length > context.run.history.length
-  if (observed === 'build' && tried && run.gate?.used) return null
+  if (observed === 'build' && tried && (run.gate?.used || run.gate?.qa?.used)) return null
   // The base brought other files in, so the review still holds and only the commit is left.
   if (observed === 'build' && tried && run.merging && run.lastCheck?.passed) return null
   if (typeof observed !== 'string') return observed

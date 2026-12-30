@@ -55,7 +55,7 @@ wl qa run <target> [--each] [--json]
 | `--each` | Give each criterion a reader of its own. | It can cost more on a long request. |
 | `--json` | Print one object for a script. | A script reads it |
 
-`--json` prints `wholeloop/qa@2`.
+`--json` prints `wholeloop/qa@1`.
 
 ### wl qa show
 
@@ -70,11 +70,13 @@ wl qa show <target> [--json]
 | `<target>` | A build slug or a pull request number or URL. Show also takes a reading id. | Use the same name as before. |
 | `--json` | Print one object for a script. | A script reads it |
 
-`--json` prints `wholeloop/qa@2`.
+`--json` prints `wholeloop/qa@1`.
 
 <!-- end: options -->
 
-For scripts, `qa@2` distinguishes `unproven` from `passed`. Both allow the work to continue.
+An enabled build uses the same command after its checks. The recorded mode wins over `--each`.
+A demonstrated failure sends the checked change back for correction. `unproven` carries notices
+into review and the pull request. `unable` leaves the round available to retry.
 The first line of the table counts criteria with missing evidence. A failure takes precedence over
 any trouble starting other cases. The report names the affected criteria before other notices
 in the pull request.

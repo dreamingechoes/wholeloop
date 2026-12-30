@@ -106,3 +106,13 @@ export async function demonstrate(
     if (item.outcome !== 'invalid') break
   }
 }
+
+/** A replay gets a fresh observation. Only a fresh independent judgment can keep a failed case. */
+export async function replay(run: Reading, reader: string, prior: QaCase) {
+  const key = `${reader}-${prior.part}-1`
+  if (run.record.cases[key]) return
+  const item: QaCase = { ...prior, reader, outcome: 'invalid', exit: null, output: '', reason: '' }
+  await observe(run, item)
+  run.record.cases[key] = item
+  run.save()
+}

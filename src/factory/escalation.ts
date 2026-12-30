@@ -182,7 +182,16 @@ export const letThrough = (run: RunState, state: Pick<Standing, 'stop'>) =>
   (taskAccepted(run, state.stop) && !(run.ready && !run.integrationBase)) ||
   (!run.factoryStop &&
     (criteriaSettled(run, run.headless?.stop) ||
-      Boolean(run.headless?.stop?.held && run.gate && !run.gate.stopped)))
+      Boolean(
+        run.headless?.stop?.held &&
+          run.gate &&
+          !run.gate.stopped &&
+          !run.gate.qa?.stopped &&
+          (!run.gate.qa ||
+            run.gate.qa.used < run.gate.qa.rounds ||
+            run.gate.qa.accepted ||
+            run.gate.qa.reviews.at(-1)?.passed),
+      )))
 
 /** The person goes on with the work although its task changed (#665). */
 export const taskAccepted = (run: RunState, stop?: Stop) =>

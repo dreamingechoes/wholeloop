@@ -1,7 +1,7 @@
 // The order belongs to wl. No response crosses from one first reading into another.
 import type { QaReading, QaReport } from '../contracts/qa.js'
 import { atOnce } from '../shared/at-once.js'
-import { demonstrate } from './qa-case.js'
+import { demonstrate, replay } from './qa-case.js'
 import { answersOf, divide, testsOf } from './qa-evidence.js'
 import { ask, type Reading, recoverQa } from './qa-read.js'
 import { joinQa, type Responses } from './qa-report.js'
@@ -15,21 +15,10 @@ function assignments(record: QaReading) {
   }))
 }
 
-async function experiments(run: Reading, responses: Responses, prior?: QaReading) {
+async function experiments(run: Reading, responses: Responses) {
   const { record } = run
   // The order of the requests, including replays, determines the order of the table.
   const jobs: { reader: string; part: number; command: string; reason: string }[] = []
-  if (prior && prior.tree !== record.tree) {
-    const accepted = Object.values(prior.cases).filter((item) => item.outcome === 'accepted')
-    for (const [index, item] of accepted.entries()) {
-      jobs.push({
-        reader: `repeat-${index + 1}`,
-        part: item.part,
-        command: item.command,
-        reason: item.reason,
-      })
-    }
-  }
   for (const [reader, answers] of responses)
     for (const answer of answers ?? [])
       if (answer.status === 'not met')
@@ -46,7 +35,9 @@ async function experiments(run: Reading, responses: Responses, prior?: QaReading
   await atOnce(jobs, limit, async ({ reader, part, command, reason }) => {
     await demonstrate(run, reader, part, command, reason)
   })
-  const ordered: QaReading['cases'] = {}
+  const ordered: QaReading['cases'] = Object.fromEntries(
+    Object.entries(record.cases).filter(([key]) => key.startsWith('repeat-')),
+  )
   for (const { reader, part } of jobs) {
     for (const attempt of [1, 2]) {
       const key = `${reader}-${part}-${attempt}`
@@ -62,6 +53,23 @@ export async function inspectQa(run: Reading, previous?: QaReading): Promise<QaR
   const { record, input, save, parallel } = run
   const responses: Responses = new Map()
   await recoverQa(run)
+  // Reproduce the exact accepted commands before a new conversation can influence the round.
+  if (previous && (previous.tree !== record.tree || run.feedback)) {
+    const cases = [
+      ...new Map(
+        Object.values(previous.cases)
+          .filter((item) => item.outcome === 'accepted')
+          .map((item) => [JSON.stringify([item.part, item.command]), item]),
+      ).values(),
+    ]
+    await atOnce(
+      [...cases.entries()],
+      run.options.project?.source ? 1 : parallel,
+      async ([index, item]) => {
+        await replay(run, `repeat-${index + 1}`, item)
+      },
+    )
+  }
   if (!record.parts.length) {
     const split = await ask(
       run,
@@ -80,6 +88,10 @@ export async function inspectQa(run: Reading, previous?: QaReading): Promise<QaR
     record.parts = split
     save()
   }
+  if (run.feedback) {
+    const replays = Object.values(record.cases).filter((item) => item.reader.startsWith('repeat-'))
+    run.feedback = JSON.stringify({ earlier: run.feedback, observed: replays })
+  }
   const readers = assignments(record)
   await atOnce(readers, parallel, async ({ name, ids }) => {
     const requested = {
@@ -94,6 +106,11 @@ export async function inspectQa(run: Reading, previous?: QaReading): Promise<QaR
       testsOf(input.tests, value),
     )
   const ordered: Responses = new Map(readers.map(({ name }) => [name, responses.get(name) ?? null]))
-  await experiments(run, ordered, previous)
+  // The execution happened before the first reading. Resume here only for the independent verdict.
+  for (const item of Object.values(record.cases)) {
+    if (item.reader.startsWith('repeat-') && item.outcome === 'failed')
+      await demonstrate(run, item.reader, item.part, item.command, item.reason)
+  }
+  await experiments(run, ordered)
   return joinQa(record, ordered, input.tests)
 }

@@ -8,6 +8,7 @@ import { CliError, EXIT, usageError } from '../shared/errors.js'
 import type { Io } from '../shared/io.js'
 import { printJson } from '../shared/output.js'
 import { unreproducedText } from '../signals/proof.js'
+import { pendingGate } from '../state/areas/rounds.js'
 import { appendEvent } from '../state/store.js'
 import { loadRun } from './context.js'
 import { ANSWERS, NOTE_USAGE, UNREPRODUCED_USAGE } from './usage.js'
@@ -95,7 +96,7 @@ export async function answer(args: string[], io: Io): Promise<number> {
   if (reason.includes('\n') || reason.length > NOTE_LIMIT)
     throw usageError(`A reason is one line of at most ${NOTE_LIMIT} characters.`, ANSWERS)
   const { root, store, run } = loadRun(io, positionals[0], ANSWERS)
-  const gate = heldGate(run)
+  const gate = heldGate(run) && pendingGate(run)
   const review = gate?.used ? gate.reviews.at(-1) : openFollowUp(run)
   if (!review)
     throw new CliError(

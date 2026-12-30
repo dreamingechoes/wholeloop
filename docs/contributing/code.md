@@ -71,6 +71,7 @@ first ones to read, and not all that there are.
 | Whether the change altered its own checks | [`alteredChecks`](../../src/build/altered.ts) | [altered](../../test/build/altered.test.ts), [altered-flow](../../test/build/altered-flow.test.ts) |
 | Whether a review is good enough | [`standingOf`](../../src/review/gate.ts) | [gate](../../test/review/gate.test.ts), [angles](../../test/review/angles.test.ts) |
 | Whether the result is accepted, and by whom | [`accept`](../../src/build/commit.ts) | [build-commit](../../test/build/build-commit.test.ts) |
+| When checks, acceptance and review release a tree | [`standingNow`](../../src/review/round.ts), [`inspectBuild`](../../src/review/acceptance.ts), [`roundStop`](../../src/review/gate.ts) | [sessions and runs](../../test/review/qa-build.test.ts), [factory](../../test/factory/held-build.test.ts) |
 
 ### What can happen without a person
 

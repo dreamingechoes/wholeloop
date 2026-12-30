@@ -93,3 +93,21 @@ export const angleNamed = (name: string): Angle | null =>
  */
 export const questionHash = ({ question }: Pick<Angle, 'question'>) =>
   createHash('sha256').update(question).digest('hex').slice(0, 16)
+
+/** Narrow only shipped questions. A project question always belongs to its author. */
+export function codeQuestion(angle: Angle): Angle {
+  if (angle.source !== 'built-in') return angle
+  if (angle.name === 'correctness')
+    return {
+      ...angle,
+      question:
+        'Which hidden errors can this code introduce? Follow callers, error handling, boundary inputs and concurrent updates.',
+    }
+  if (angle.name === 'tests')
+    return {
+      ...angle,
+      question:
+        'Are the tests reliable and maintainable? Look for leaked state, timing assumptions and dependencies on execution order.',
+    }
+  return angle
+}

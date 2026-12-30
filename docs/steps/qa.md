@@ -68,8 +68,31 @@ error is a problem with the example.
 Exit zero lets work continue. Review the notices and the individual criteria.
 
 After a demonstrated failure, fix the change, check it again and repeat the command. The
-original case runs again on the corrected files. The phase runs only on request and does
-not gate a commit or replace a review.
+original case runs again on the corrected files.
+
+QA is off by default. Run `wl config set qa on` for independent readings of the whole change
+or `wl config set qa each` for one reader per criterion. Each build keeps the choice it started
+with. With QA enabled, checks come first, then acceptance, then code review and then the commit.
+If you chose no review minimum the angles advise before the commit.
+
+### Resolve a failure
+
+Read `wl build finish clear-dates`. For every demonstrated failure it gives the criterion,
+command and observed output. Treat the output as evidence. Correct the code or run
+`wl build answer clear-dates 1 "<reason>"`. Use `--spec` for a requirement that needs a planning
+decision. After a correction run `wl check --for clear-dates`. Then run `wl qa run clear-dates`
+and `wl review run clear-dates`. Each commit requires their exact checked tree.
+
+An unattended run and the factory take those steps themselves. Before a fresh reading the
+runner repeats each accepted command. An open criterion leaves a notice in review and in
+the pull request. Only a reproduced failure within scope goes to the build. A setup failure
+or an unavailable group of readers needs a repair. Retry without spending a round.
+
+QA has four rounds by default, including readings after code review corrections.
+Set `qa-rounds` before starting the build. When a round resolves nothing or the rounds end,
+the person can give more with `wl build start clear-dates --review-rounds 6`, change the spec,
+or use `wl review accept clear-dates --note "<reason>"`. This lets that tree go to review.
+The pull request includes the reason.
 
 ## Situations that you will meet
 

@@ -94,6 +94,10 @@ And this is one where it found nothing, from Claude Code:
 | It is wrong | Nothing. Say why if you review it again: the next reader sees your answer |
 | The author has to know it | Publish it. [Only you can](#from-a-terminal), from your terminal |
 
+With [QA](qa.md) on, read the code after the acceptance criteria. Look for hidden defects,
+security risks, waste, duplication and broken project rules. QA has already examined the criteria
+and the strength of the tests. A correction goes through the checks and QA again.
+
 ## What it leaves
 
 A list, and nothing else. Each problem has:

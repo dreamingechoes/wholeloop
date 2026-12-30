@@ -244,7 +244,9 @@ export const reviewSummary = object({
   accepted: optional(string),
 })
 /** What a build has to reach before its commit, as it was when the build started (#523). */
+const acceptance = { mode: oneOf('whole', 'each'), rounds: number }
 export const reviewGate = object({
+  qa: optional(object(acceptance)),
   minimum: number,
   from: oneOf('repository', 'user'),
   rounds: number,
@@ -252,6 +254,7 @@ export const reviewGate = object({
 })
 /** One complete review of a build with a minimum. An incomplete one is not a round. */
 const round = {
+  qa: optional(literal(true)),
   review: string,
   /** Counted since the last one that passed, or since a follow-up started. */
   round: number,
@@ -323,7 +326,7 @@ export const replanned = object({
   findings: array(object({ file: string, line: number, note: string, reason: string })),
 })
 /** The minimum of a build with everything that happened at it. */
-export const gateState = object({
+const series = {
   minimum: number,
   from: oneOf('repository', 'user'),
   rounds: number,
@@ -339,7 +342,8 @@ export const gateState = object({
   stopped: optional(oneOf('rounds', 'no progress')),
   accepted: optional(object({ ...accepted, at: string })),
   base: optional(string),
-})
+}
+export const gateState = object({ ...series, qa: optional(object({ ...series, ...acceptance })) })
 /** Every review of a plan. Without a gate nobody asked for a minimum, and it is advice (#527). */
 export const planReviews = object({
   gate: optional(reviewGate),

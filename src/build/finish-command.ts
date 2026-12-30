@@ -7,8 +7,9 @@ import { reservedLines, reservedMoved, reservedStands } from '../plan/reserved.j
 import { HEADLESS } from '../policy/policy.js'
 import { openSummary, readSummary, SUMMARY, summaryPath } from '../pr/summary.js'
 import { prepareLaunch } from '../release/launch.js'
+import { acceptanceLines } from '../review/acceptance.js'
 import { gateReport, nextLines } from '../review/gate-lines.js'
-import { standingNow } from '../review/round.js'
+import { needsQa, standingNow } from '../review/round.js'
 import { repositoryPreferences } from '../rules/inventory.js'
 import { parse } from '../shared/args.js'
 import { CliError, EXIT } from '../shared/errors.js'
@@ -75,6 +76,9 @@ export async function finish(args: string[], io: Io): Promise<number> {
   const approvals = run.approvals ?? repositoryPreferences(root, io.env).approvals.value
   // A build with a minimum shows the person nothing to approve until its review let it through.
   const standing = passed && !committed ? standingNow(root, run, current) : null
+  const qa = standing && needsQa(run, current) ? run.gate?.qa : undefined
+  const linesForQa =
+    standing === 'review' && qa ? [`wl qa run ${run.slug}`] : acceptanceLines(run.slug, qa)
   const held = run.gate && standing && standing !== 'passed' ? { gate: run.gate, standing } : null
   const next =
     !passed || committed || held ? null : approvals === 'spec-and-result' ? 'approve' : 'commit'
@@ -96,9 +100,9 @@ export async function finish(args: string[], io: Io): Promise<number> {
       ...(run.gate && standing
         ? {
             review: {
-              ...{ standing, minimum: run.gate.minimum, rounds: run.gate.rounds },
-              round: run.gate.reviews.at(-1)?.round ?? 0,
-              next: nextLines(run.slug, run.gate, standing),
+              ...{ standing, minimum: (qa ?? run.gate).minimum, rounds: (qa ?? run.gate).rounds },
+              round: (qa ?? run.gate).reviews.at(-1)?.round ?? 0,
+              next: qa ? linesForQa : nextLines(run.slug, run.gate, standing),
             },
           }
         : {}),
@@ -115,7 +119,7 @@ export async function finish(args: string[], io: Io): Promise<number> {
       files: changes.files,
       attention,
       otherCommits: others,
-      ...(committed || passed ? { skill: review.skill, args: review.args } : {}),
+      ...(committed || passed ? { skill: qa ? 'wl-qa' : review.skill, args: review.args } : {}),
     })
     return passed ? EXIT.ok : EXIT.negative
   }
@@ -170,9 +174,9 @@ export async function finish(args: string[], io: Io): Promise<number> {
           ...others.map((other) => `  ${other.sha.slice(0, 7)} ${other.subject}`),
         ]
       : []),
-    ...(run.gate && standing ? gateReport(run.slug, run.gate, standing) : []),
+    ...(qa ? linesForQa : run.gate && standing ? gateReport(run.slug, run.gate, standing) : []),
     ...(held
-      ? nextLines(run.slug, held.gate, held.standing).map(
+      ? (qa ? [] : nextLines(run.slug, held.gate, held.standing)).map(
           (line, index) => `${index ? '     ' : 'Next:'} ${line}`,
         )
       : [

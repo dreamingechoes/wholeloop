@@ -150,3 +150,20 @@ it('keeps one uncertain criterion open when every reader is unsure', async () =>
     '1 of 1 criterion is unproven',
   )
 })
+
+it('gives one finding with both readers when they demonstrate the same place', async () => {
+  const { run } = await project()
+  const other = { ...failure, evidence: 'titles.sh:1 prints something else.', severity: 'serious' }
+  const elsewhere = { ...failure, location: 'test.sh:1' }
+  const report = await run({
+    'reader-1': { answers: [failure] },
+    'reader-2': { answers: [other] },
+    'reader-3': { answers: [elsewhere] },
+    tests: noFinding,
+  })
+  expect(report.findings.map(({ location, readers }) => [location, readers])).toEqual([
+    ['titles.sh:1', ['reader-1', 'reader-2']],
+    ['test.sh:1', ['reader-3']],
+  ])
+  expect(report.findings[0]?.severity).toBe('serious')
+})

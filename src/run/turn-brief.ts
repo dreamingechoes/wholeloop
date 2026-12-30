@@ -15,6 +15,7 @@ import { summaryPath } from '../pr/summary.js'
 import { heldGate } from '../review/held.js'
 import { standingNow } from '../review/round.js'
 import type { Io } from '../shared/io.js'
+import { pendingGate } from '../state/areas/rounds.js'
 import { checkedTree } from '../state/run-state.js'
 import { readRun, readRunFile } from '../state/store.js'
 import { TEMPLATE_FILE } from '../templates/sections.js'
@@ -52,13 +53,13 @@ export function turnBrief(
       ? join(dirname(spec), ATTEMPT_FILE)
       : undefined
   const findings = review ? undefined : openFollowUp(run)
-  const gate = step === 'build' && !review ? heldGate(run) : undefined
+  const gate = step === 'build' && !review ? heldGate(run) && pendingGate(run) : undefined
   const last = gate?.reviews.at(-1)
   const tree = gate && run.lastCheck?.passed ? workingTree(work) : undefined
   const held =
     tree && run.lastCheck && checkedTree(run.lastCheck, tree) ? standingNow(root, run, tree) : null
   // Its findings stay with the build until another round, also when a correction broke a check.
-  const correcting = Boolean(gate?.used && held !== 'passed')
+  const correcting = Boolean(gate?.used && held !== 'passed' && !last?.passed)
   const specGate = step === 'plan' && !review ? run.planReviews : undefined
   const standing = specGate?.gate ? standingOf(context) : null
   const lastSpec = specGate?.used ? specGate.reviews.at(-1) : undefined

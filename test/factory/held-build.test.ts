@@ -3,6 +3,7 @@
 import { expect, it } from 'vitest'
 import { configureFactory, QUEUE } from '../../measure/smoke/factory.js'
 import { told } from '../review/angles-fixture.js'
+import { failure, replies } from '../review/qa-fixture.js'
 import { watchFixture } from './watch-fixture.js'
 
 const FOUND = { level: 'serious', file: 'titles.js', line: 1, note: 'A tab is not a space here.' }
@@ -85,4 +86,55 @@ it.concurrent('leaves a parked build alone until the person chooses', async () =
     [1, false],
     [2, true],
   ])
+})
+
+it.concurrent('parks a demonstrated failure in the factory without consuming a second reading', async () => {
+  const f = await held()
+  await f.scripted('config', 'set', 'qa-client', 'opencode', '--user')
+  await f.scripted('config', 'set', 'qa-model', 'fixture/reader', '--user')
+  await f.scripted('config', 'set', 'qa', 'on', '--user')
+  await f.scripted('config', 'set', 'qa-rounds', '1', '--user')
+  await f.scripted('config', 'set', 'qa-readers', '1', '--user')
+  f.env.WHOLELOOP_TEST_QA = JSON.stringify({
+    ...replies,
+    split: 'copy',
+    reader: { answers: [{ ...failure, command: 'test -f fixed' }] },
+  })
+  await f.command(['factory', '--client', 'opencode', '--json'])
+  const run = f.runFor(String(first?.number))
+  expect(run.gate?.qa?.stopped).toBe('rounds')
+  expect(run.commit).toBeNull()
+  expect(run.headless?.stop).toMatchObject({ reason: 'person', held: true })
+  const before = f.events(run.slug).length
+  await f.command(['factory', '--client', 'opencode', '--json'])
+  expect(f.events(run.slug)).toHaveLength(before)
+})
+
+it.concurrent.each([
+  ['corrects a demonstrated failure', { ...failure, command: 'grep -q correction titles.js' }, 2],
+  ['goes on with what nobody could prove', { ...failure, status: 'cannot tell', command: '' }, 1],
+])('%s without anybody', async (_name, answer, readings) => {
+  const f = await held()
+  for (const [key, value] of [
+    ['review-rounds', '3'],
+    ['qa-client', 'opencode'],
+    ['qa-model', 'fixture/reader'],
+    ['qa', 'on'],
+    ['qa-readers', '1'],
+  ] as const)
+    await f.scripted('config', 'set', key, value, '--user')
+  Object.assign(f.env, told({ correctness: { findings: [] } }))
+  f.env.WHOLELOOP_TEST_QA = JSON.stringify({
+    ...{ ...replies, split: 'copy', reader: { answers: [answer] } },
+  })
+  await f.command(['factory', '--client', 'opencode', '--json'])
+  const run = f.runFor(String(first?.number))
+  expect(run.commit, JSON.stringify(run.headless?.stop)).toBeTruthy()
+  expect(run.gate?.qa?.reviews.map(({ passed }) => passed)).toEqual(
+    readings === 2 ? [false, true] : [true],
+  )
+  expect(run.gate?.qa?.reviews.at(-1)?.tree).toBe(run.committedTree)
+  const body = f.pullRequests().find(({ head }) => head === run.branch)?.body ?? ''
+  // The reader insists after the correction, and a case that passes now proves nothing in favour.
+  expect(body).toContain('No conclusive evidence for')
 })

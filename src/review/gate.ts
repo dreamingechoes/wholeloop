@@ -72,7 +72,7 @@ export function lookOf(
       ...finding,
       answer: before.answers.find((answer) => answer.finding === index + 1)?.reason,
     }))
-    .filter((finding) => finding.angle === angle.name)
+    .filter((finding) => finding.angle?.split(', ').includes(angle.name))
     .map(
       ({ file, line, note, level, answer }, index): AngleFinding => ({
         ...{ number: index + 1, file, line, note, level: level ?? 'important' },
@@ -156,6 +156,14 @@ export function startersOf(angles: readonly AngleReview[]): string[] {
   return (first.length ? first : left).map(({ angle }) => angle)
 }
 
+// A limit belongs to the build. Progress means disposing of old evidence, never adding new claims.
+/** The common stopping rule for complete rounds of acceptance and code review. */
+export function roundStop(passed: boolean, round: number, limit: number, progress: boolean) {
+  if (passed) return undefined
+  if (round >= limit) return 'rounds' as const
+  return progress ? undefined : ('no progress' as const)
+}
+
 /** What a complete review says about the build, and whether another round can follow. */
 export function roundOf(
   gate: Gate & Pick<ReviewGate, 'used'>,
@@ -175,18 +183,15 @@ export function roundOf(
   const round = gate.used + 1
   const carried = angles.flatMap(({ findings }) => findings.filter((finding) => finding.carried))
   const closed = carried.some(({ verdict }) => verdict === 'refuted')
-  const stopped =
-    passed || (round < gate.rounds && (closed || !carried.length))
-      ? undefined
-      : round >= gate.rounds
-        ? 'rounds'
-        : 'no progress'
+  const stopped = roundStop(passed, round, gate.rounds, closed || !carried.length)
   return {
     ...{ ...at, round, passed, scores },
-    findings: resultOf(angles).findings.map(({ file, line, note, angle, level, asks }) => ({
-      ...{ file, line, note, angle, level },
-      ...(asks ? { asks } : {}),
-    })),
+    findings: resultOf(angles, Boolean(gate.qa)).findings.map(
+      ({ file, line, note, angle, level, asks }) => ({
+        ...{ file, line, note, angle, level },
+        ...(asks ? { asks } : {}),
+      }),
+    ),
     aside: angles.flatMap(({ angle, findings, look, small = [] }) => [
       // Nobody read for this angle, so what it had said is still what is known.
       ...(look === 'kept' || look === 'answers' ? small : []).map(

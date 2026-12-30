@@ -1,11 +1,7 @@
-// Standalone QA has a repository lock and history of its own. It never advances a build.
-import { createHash } from 'node:crypto'
-import { detectChecks } from '../check/detect.js'
-import { checkTimeoutMs } from '../check/report.js'
+// A saved report is advice outside a held build. Only a pinned QA phase can advance that build.
+
+import { loadRun } from '../build/context.js'
 import type { QaReading, QaReport } from '../contracts/qa.js'
-import { projectRunner } from '../integrations/project-runner.js'
-import { turnEnv } from '../policy/variables.js'
-import { qaPlan, requireClients } from '../run/clients.js'
 import { parse } from '../shared/args.js'
 import type { Command } from '../shared/command.js'
 import { CliError, EXIT, usageError } from '../shared/errors.js'
@@ -14,20 +10,18 @@ import type { Io } from '../shared/io.js'
 import { printJson } from '../shared/output.js'
 import { requireRoot } from '../shared/root.js'
 import { oneLine } from '../shared/text.js'
-import { checkVariables, withCheckNames } from '../shared/variables.js'
 import { storeRoot } from '../state/location.js'
-import { readQa, saveQa } from '../state/qa.js'
-import { newRunId, takeRepositoryTask } from '../state/store.js'
-import { requested } from './qa-input.js'
-import { currentReport } from './qa-report.js'
-import { inspectQa } from './qa-run.js'
+import { readQa } from '../state/qa.js'
+import { takeRepositoryTask } from '../state/store.js'
+import { inspectBuild } from './acceptance.js'
+import { readAcceptance } from './qa-session.js'
 import { underReview } from './under-review.js'
 
 const RUN = 'wl qa run <target> [--each] [--json]'
 const SHOW = 'wl qa show <target> [--json]'
 
-function display(io: Io, report: QaReport, json?: boolean) {
-  if (json) printJson(io, 'wholeloop/qa@2', { report })
+function display(io: Io, report: QaReport, json?: boolean, gate = false) {
+  if (json) printJson(io, 'wholeloop/qa@1', { report })
   else {
     const lines: string[] = []
     if (report.state === 'unproven') {
@@ -64,6 +58,11 @@ function display(io: Io, report: QaReport, json?: boolean) {
           ? 'Restore the environment and retry.'
           : 'Read the notices before review.',
     )
+    if (gate && report.state !== 'unable') {
+      const slug = report.target.slice(4)
+      lines.pop()
+      lines.push(report.state === 'failed' ? `wl build finish ${slug}` : `wl review run ${slug}`)
+    }
     io.out(lines.map((line) => oneLine(line, 5000)).join('\n'))
   }
   return report.state === 'passed' || report.state === 'unproven'
@@ -81,70 +80,24 @@ async function start(root: string, store: string, io: Io, name: string, mode: Qa
       'ask the person to run it separately.',
     )
   const prepared = underReview(root, store, io, name, RUN, true)
-  const { target, head, base } = prepared
-  const { choice, readers, parallel } = qaPlan(root, store, io.env)
-  requireClients([{ name: 'QA', setting: 'qa', choice }], io.env, RUN, root)
-  const { input, tree } = requested(root, store, io, prepared, choice)
-  const { criteria, checks } = input
-  const { client, model } = choice
-  const key = createHash('sha256')
-    .update(JSON.stringify({ version: 2, base, head, tree, input, mode, readers, client, model }))
-    .digest('hex')
-  const history = readQa(store, root)
-  const earlier = history.filter(
-    (entry) =>
-      entry.target === target && JSON.stringify(entry.criteria) === JSON.stringify(criteria),
-  )
-  const prior = earlier.reverse().find((item) => item.finished && item.report?.state !== 'unable')
-  const same = earlier[0]?.key === key ? earlier[0] : undefined
-  if (
-    same?.finished &&
-    same.report &&
-    same.report.state !== 'unable' &&
-    !same.report.missing.length
-  )
-    return currentReport(same.report)
-  const record: QaReading =
-    same && !same.finished
-      ? same
-      : {
-          id: newRunId('qa'),
-          name,
-          target,
-          base,
-          head,
-          tree,
-          key,
-          mode,
-          client,
-          model,
-          readers,
-          criteria,
-          checks,
-          started: new Date().toISOString(),
-          round: (prior?.round ?? 0) + 1,
-          parts: prior?.parts ?? [],
-          tasks: [],
-          cases: {},
-        }
-  const save = () => saveQa(store, root, history, record)
-  const names = turnEnv(root, store)
-  const env = withCheckNames(checkVariables(withCheckNames(io.env, names)), names)
-  const options = {
-    cwd: root,
-    env: { ...env, [HEADLESS]: record.id },
-    timeoutMs: checkTimeoutMs(detectChecks(root), {}),
-    project: projectRunner(root, io.env),
+  if (prepared.target.startsWith('run:')) {
+    const context = loadRun(io, prepared.target.slice(4), RUN)
+    if (context.run.gate?.qa && ['building', 'blocked'].includes(context.run.phase)) {
+      const unlock = takeRepositoryTask(store, root, `review of ${prepared.target}`)
+      if (!unlock)
+        throw new CliError(
+          'A reading of this build is in progress.',
+          EXIT.refused,
+          'retry after it finishes.',
+        )
+      try {
+        return await inspectBuild(loadRun(io, prepared.target.slice(4), RUN), io, prepared)
+      } finally {
+        unlock()
+      }
+    }
   }
-  save()
-  const report = await inspectQa(
-    { root, store, record, choice, input, options, env: io.env, parallel, save },
-    prior,
-  )
-  record.report = report
-  record.finished = new Date().toISOString()
-  save()
-  return report
+  return readAcceptance(root, store, io, name, { mode, prepared })
 }
 
 /** A manual inspection. Showing a saved result needs neither a client nor a working host. */
@@ -153,13 +106,13 @@ export const qaCommand: Command = {
   forms: [
     {
       usage: RUN,
-      schemas: ['qa@2'],
+      schemas: ['qa@1'],
       does: 'Ask independent readers and run their cases on clean copies.',
     },
     {
       usage: SHOW,
       example: 'wl qa show clear-dates',
-      schemas: ['qa@2'],
+      schemas: ['qa@1'],
       does: 'Show the recorded table and its evidence.',
     },
   ],
@@ -190,17 +143,17 @@ export const qaCommand: Command = {
         .find((item) => item.name === name || item.id === name || item.target === name)
       if (!last?.report)
         throw new CliError('No completed QA report.', EXIT.refused, `wl qa run ${name}`)
-      return display(io, currentReport(last.report), values.json)
+      return display(io, last.report, values.json)
     }
     const release = takeRepositoryTask(store, root, 'acceptance readings')
     if (!release)
       throw new CliError('QA is already running.', EXIT.refused, 'wait for it to finish.')
     try {
-      return display(
-        io,
-        await start(root, store, io, name, values.each ? 'each' : 'whole'),
-        values.json,
-      )
+      const report = await start(root, store, io, name, values.each ? 'each' : 'whole')
+      const held =
+        report.target.startsWith('run:') &&
+        loadRun(io, report.target.slice(4), RUN).run.gate?.qa?.reviews.at(-1)?.review === report.id
+      return display(io, report, values.json, held)
     } finally {
       release()
     }

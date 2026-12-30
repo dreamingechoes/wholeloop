@@ -98,6 +98,11 @@ When the rounds end, the work waits for you. `wl review show <slug>` has what is
 After the first two, go on with `wl run <slug>`, or with `/wl-build <slug>` in your client. Only you can accept, and the
 pull request shows what was open with your reason.
 
+With `qa on` or `qa each`, [QA](../steps/qa.md) gets the change first. The built-in correctness
+question follows hidden errors and the tests question checks reliability. A team question keeps
+its own words. When two questions name the same line, the build gets one finding with both names.
+Each question keeps its own score.
+
 ## Review a spec
 
 A build does exactly what its spec says, so a mistake there reaches the pull request. Three readers can look at the text

@@ -18,7 +18,7 @@ import { openSummary, readSummary, SUMMARY, summaryPath } from '../pr/summary.js
 import { publishedReference } from '../publication/reference.js'
 import { stopText } from '../review/gate.js'
 import { nextLines } from '../review/gate-lines.js'
-import { standingNow } from '../review/round.js'
+import { needsQa, standingNow } from '../review/round.js'
 import { commitProblem } from '../rules/commit.js'
 import { rulesFor, rulesLines } from '../rules/inventory.js'
 import { changedRulePaths } from '../rules/matching.js'
@@ -275,6 +275,17 @@ function requireReviewed({ root, run }: RunContext, tree: string, env: NodeJS.Pr
   const { gate } = run
   const standing = standingNow(root, run, tree)
   if (!gate || !standing || standing === 'passed') return
+  if (standing && needsQa(run, tree)) {
+    const next =
+      standing === 'correct' || standing === 'stopped'
+        ? `wl build finish ${run.slug}`
+        : `wl qa run ${run.slug}`
+    throw new CliError(
+      `QA still holds these files of ${run.slug}.`,
+      env[HEADLESS] ? EXIT.negative : EXIT.refused,
+      env[HEADLESS] ? 'end the turn here. The run continues by itself.' : next,
+    )
+  }
   const message = {
     review: `The files of ${run.slug} need a review that reaches ${gate.minimum} before their commit.`,
     correct: `The review of ${run.slug} did not reach its minimum.`,

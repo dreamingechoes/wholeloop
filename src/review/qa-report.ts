@@ -1,6 +1,7 @@
 // Joining is deterministic. A minority can prove a defect and a majority cannot erase a doubt.
 import type { QaAnswer, QaReading, QaReport } from '../contracts/qa.js'
 import { oneLine } from '../shared/text.js'
+import { joinPlace } from './join.js'
 import { reply, testsOf } from './qa-evidence.js'
 
 export type Responses = Map<string, QaAnswer[] | null>
@@ -8,14 +9,11 @@ type Finding = QaReport['findings'][number]
 const rank = { serious: 0, important: 1, minor: 2 }
 
 function add(findings: Finding[], finding: Finding) {
-  const same = findings.find((entry) => entry.location === finding.location)
-  if (!same) {
-    findings.push(finding)
-    return
-  }
-  same.readers = [...new Set([...same.readers, ...finding.readers])]
-  same.parts = [...new Set([...same.parts, ...finding.parts])]
-  if (rank[finding.severity] < rank[same.severity]) same.severity = finding.severity
+  const joined = joinPlace(findings, finding, (entry) => entry.location)
+  if (joined === finding) return
+  joined.readers = [...new Set([...joined.readers, ...finding.readers])]
+  joined.parts = [...new Set([...joined.parts, ...finding.parts])]
+  if (rank[finding.severity] < rank[joined.severity]) joined.severity = finding.severity
 }
 
 const unknown = 'cannot tell'
@@ -24,14 +22,8 @@ const combine = (items: { status: QaAnswer['status'] }[]): QaAnswer['status'] =>
   return items.length && items.every((item) => item.status === 'met') ? 'met' : unknown
 }
 
-// Reports saved before the table distinguished uncertainty can say passed despite an open part.
 function proven(criteria: QaReport['criteria']) {
   return criteria.length && criteria.every((item) => item.status === 'met') ? 'passed' : 'unproven'
-}
-
-/** A saved table still has the last word when an earlier runner used a broader meaning of passed. */
-export function currentReport(report: QaReport): QaReport {
-  return report.state === 'passed' ? { ...report, state: proven(report.criteria) } : report
 }
 
 /** A passing experiment removes the allegation, never supplies positive evidence for the part. */
@@ -155,6 +147,14 @@ export function joinQa(
   }
 }
 
+function criterionLabel(criterion: string) {
+  const text = oneLine(criterion, criterion.length)
+  const ticks = '`'.repeat(
+    Math.max(0, ...[...text.matchAll(/`+/g)].map((entry) => entry[0].length)) + 1,
+  )
+  return `${ticks} ${text} ${ticks}`
+}
+
 /** Limit published notices to facts the runner can verify without copying private replies to the host. */
 export function withAcceptanceNotices(generated: string, report: QaReport | undefined) {
   if (!report) return generated
@@ -162,34 +162,35 @@ export function withAcceptanceNotices(generated: string, report: QaReport | unde
   // Only the approved text may leave the machine. Inline code keeps mentions, markup and
   // issue-closing instructions in a criterion from becoming host actions.
   if (failures.length) {
-    const labels = failures.map(({ criterion }) => {
-      const text = oneLine(criterion, criterion.length)
-      const ticks = '`'.repeat(
-        Math.max(0, ...[...text.matchAll(/`+/g)].map((entry) => entry[0].length)) + 1,
-      )
-      return `- ${ticks} ${text} ${ticks}`
-    })
+    const labels = failures.map(({ criterion }) => `- ${criterionLabel(criterion)}`)
     generated = [generated, '', '## Demonstrated acceptance failures', '', ...labels].join('\n')
   }
-  if (!report.notices.length) return generated
+  if (!report.notices.length && !report.criteria.some((item) => item.status === unknown))
+    return generated
   // Only runner-written reasons go to the host. A reply can quote private output or host instructions.
-  const reasons = new Set(
-    report.cases.flatMap((item) => {
-      if (item.outcome === 'rejected')
-        return ['The second reader found an extra requirement in the example.']
-      if (item.outcome === 'invalid') return ['A proposed demonstration could not run.']
-      if (item.outcome === 'unsure')
-        return ['The second reader could not establish the scope of the example.']
-      return []
-    }),
-  )
+  const reasons = new Set<string>()
+  for (const finding of report.criteria) {
+    const label = criterionLabel(finding.criterion)
+    const parts = new Set(finding.parts.map((part) => part.part))
+    for (const trial of report.cases) {
+      if (!parts.has(trial.part)) continue
+      if (trial.outcome === 'rejected')
+        reasons.add(`The second reader found an extra requirement in the example for ${label}.`)
+      if (trial.outcome === 'invalid')
+        reasons.add(`A proposed demonstration could not run for ${label}.`)
+      if (trial.outcome === 'unsure')
+        reasons.add(`The second reader could not establish the scope of the example for ${label}.`)
+    }
+  }
   if (report.missing.length) reasons.add('A reader did not supply evidence after a retry.')
   if (report.tests.some((test) => test.mistake === 'none'))
     reasons.add('A changed test has no identified failure case.')
-  for (const item of report.criteria.flatMap((entry) => entry.parts)) {
-    if (item.status === 'cannot tell') reasons.add(`Part ${item.part} lacks conclusive evidence.`)
-    if (new Set(item.answers.map((answer) => answer.status)).size > 1)
-      reasons.add(`Readers disagree on part ${item.part}.`)
+  for (const { criterion, parts } of report.criteria) {
+    const name = criterionLabel(criterion)
+    if (parts.some((item) => item.status === unknown))
+      reasons.add(`No conclusive evidence for ${name}.`)
+    if (parts.some((item) => new Set(item.answers.map((answer) => answer.status)).size > 1))
+      reasons.add(`Readers disagree on ${name}.`)
   }
   if (report.cases.some((item) => item.outcome === 'environment'))
     reasons.add('The project environment could not run a case.')

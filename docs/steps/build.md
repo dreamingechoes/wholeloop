@@ -95,6 +95,10 @@ Then do what is **left to you**. It is the part that no program can judge.
 | *Review it first* | Open a new session and [review it](review.md) there |
 | Nothing | It waits. The folder stays as it is |
 
+With [QA](qa.md) on, the checks start a sequence. QA tests the approved criteria, then the
+angles review the code. A correction starts again with the checks. Run `wl build finish clear-dates`
+for the next command and the cases that need attention.
+
 ## What it leaves
 
 - **One commit** on a branch of its own, such as `feat/clear-dates`, with the rules for messages that your repository

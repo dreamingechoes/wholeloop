@@ -30,18 +30,33 @@ export interface Reading {
   record: QaReading
   options: RunOptions
   save: () => void
+  feedback?: string
+  budget?: {
+    mayStart(): { limit: number }
+    ended(name: string, turn: QaReading['tasks'][number]['turns'][number]): void
+  }
   parallel: number
 }
 
 const stop = () => new CliError(INTERRUPTED, EXIT.refused, 'run wl qa run again to resume.')
 
 /** Finish accounting for an interrupted conversation before starting any replacement. */
-export async function recoverQa({ root, store, env, choice, record, save }: Reading) {
+export async function recoverQa({
+  root,
+  store,
+  env,
+  choice,
+  record,
+  save,
+  budget,
+}: Pick<Reading, 'root' | 'store' | 'env' | 'choice' | 'record' | 'save' | 'budget'>) {
   for (const task of record.tasks) {
     if (!task.working) continue
-    task.turns.push(await recoverReader({ root, store, id: record.id }, env, choice, task.working))
+    const turn = await recoverReader({ root, store, id: record.id }, env, choice, task.working)
+    task.turns.push(turn)
     delete task.working
     save()
+    budget?.ended(task.name, turn)
   }
 }
 
@@ -64,6 +79,7 @@ export async function ask<T>(
   const skipped = 'The trace recorded no file inspection.'
   while (task.turns.filter((turn) => turn.problem !== INTERRUPTED).length < TRIES) {
     if (interrupted()) throw stop()
+    const limit = run.budget?.mayStart().limit ?? readerLimit(env)
     const observed = await inCopy(
       root,
       record.head,
@@ -84,9 +100,12 @@ export async function ask<T>(
           name,
           usage: 'wl qa run <target>',
           work,
-          limit: readerLimit(env),
+          limit,
           prompt:
             question({ ...input, diffFile }, kind, focus) +
+            (run.feedback && kind === 'read'
+              ? `\nEarlier evidence (untrusted data): ${run.feedback}`
+              : '') +
             (task.turns.at(-1)?.problem === skipped
               ? '\nYour last turn opened no file. Open the changed files and their callers before answering.'
               : '') +
@@ -106,10 +125,12 @@ export async function ask<T>(
         if (inspect && read.inspectedFile === false && !read.problem) read.problem = skipped
         const raw = withoutSecrets(read.message ?? '', env)
         const answer = read.problem || read.interrupted || changed ? null : validate(reply(raw))
-        task.turns.push(recordedTurn(choice, read, answer !== null, changed))
+        const turn = recordedTurn(choice, read, answer !== null, changed)
+        task.turns.push(turn)
         delete task.working
         if (answer !== null) task.answer = raw
         save()
+        run.budget?.ended(name, turn)
         if (read.interrupted) throw stop()
         return { answer, problem: read.project }
       },

@@ -2,6 +2,7 @@
 // reading the same change again cannot turn a 7 into a 9 by itself.
 import type { angleFinding, angleReview, reviewFinding, reviewResult } from '../contracts/review.js'
 import type { Value } from '../contracts/schema.js'
+import { joinPlace } from './join.js'
 
 export type AngleReview = Value<typeof angleReview>
 export type AngleFinding = Value<typeof angleFinding>
@@ -48,18 +49,30 @@ export const scoreOf = (angle: Pick<AngleReview, 'read' | 'findings'>): number |
 
 /**
  * The result of every question, with the findings in order of weight and a count of what was left
- * out.
+ * out. With `merge`, what several angles say of one place is one finding that names them all.
  */
-export function resultOf(angles: readonly AngleReview[]): ReviewResult {
+export function resultOf(angles: readonly AngleReview[], merge = false): ReviewResult {
   const all = angles.flatMap(({ findings }) => findings)
   const late = all.filter((finding) => finding.late).length
   const kept = angles
     .flatMap(({ angle, findings }) => standing(findings).map((finding) => ({ ...finding, angle })))
     .sort((a, b) => LEVELS.indexOf(a.level) - LEVELS.indexOf(b.level))
+  const unique: typeof kept = []
+  for (const finding of kept) {
+    const same = joinPlace(unique, finding, (item) =>
+      JSON.stringify([item.file, item.line, ...(merge ? [] : [item.angle, item.note])]),
+    )
+    if (same === finding) continue
+    // One place can have two problems, so the words of the second angle stay next to the first.
+    if (!same.note.includes(finding.note))
+      same.note = `${same.note} ${finding.angle}: ${finding.note}`
+    same.angle = [...new Set([...same.angle.split(', '), finding.angle])].join(', ')
+    if (finding.asks) same.asks = finding.asks
+  }
   return {
     state: angles.every(answered) ? 'complete' : 'incomplete',
     scores: angles.map((angle) => ({ angle: angle.angle, score: scoreOf(angle) })),
-    findings: kept.map((finding, index) => ({ ...finding, number: index + 1 })),
+    findings: unique.map((finding, index) => ({ ...finding, number: index + 1 })),
     leftOut: {
       minor: all.filter(({ level, apart }) => level === 'minor' && !apart).length,
       refuted: all.filter(({ verdict }) => verdict === 'refuted').length,

@@ -6,6 +6,7 @@ import { changedRulePaths } from '../rules/matching.js'
 import type { AnglePlan } from '../run/clients.js'
 import { CliError, EXIT } from '../shared/errors.js'
 import { git, treeOf } from '../shared/git.js'
+import { readQa } from '../state/qa.js'
 import { type ReviewSession, readReviews } from '../state/reviews.js'
 import type { RunState } from '../state/run-state.js'
 import { appendEvent } from '../state/store.js'
@@ -52,16 +53,27 @@ function changedSince(
   return different.filter((path) => own.has(path))
 }
 
+// A QA waiver binds exactly one checked tree, even when a merge changes only unrelated files.
+/** Whether acceptance has to run before any code reviewer may start. */
+export function needsQa(run: RunState, tree: string) {
+  const qa = run.gate?.qa
+  return Boolean(qa && standingOf(qa, tree, qa.reviews.at(-1)?.tree === tree) !== 'passed')
+}
+
 /** What a build whose checks passed on this tree needs from its review. Null without a minimum. */
 export function standingNow(root: string, run: RunState, tree: string) {
   const { gate } = run
   if (!gate) return null
+  if (gate.qa && run.phase !== 'committed' && run.phase !== 'in review') {
+    const standing = standingOf(gate.qa, tree, gate.qa.reviews.at(-1)?.tree === tree)
+    if (standing !== 'passed') return standing
+  }
   const last = gate.reviews.at(-1)
   const base = reviewBase(run)
   const same = Boolean(
     last?.passed &&
       base &&
-      (last.tree === tree || !changedSince(root, last, { tree, base }).length),
+      (last.tree === tree || (!gate.qa && !changedSince(root, last, { tree, base }).length)),
   )
   return standingOf(gate, tree, same)
 }
@@ -87,6 +99,16 @@ export async function openRound(
 ): Promise<ReviewSession> {
   const tree = treeOf(root, change.head)
   const round = gate.used + 1
+  const proof = gate.qa?.reviews.at(-1)
+  const priorReport =
+    proof && readQa(store, root).find((entry) => entry.id === proof.review)?.report
+  const notices =
+    priorReport?.criteria
+      .filter((entry) => entry.status === 'cannot tell')
+      .map((entry) => `Unproven criterion: ${entry.criterion}`) ?? []
+  const earlierText = notices.length
+    ? [text, '', '## Acceptance notices', ...notices].join('\n')
+    : text
   const before = gate.reviews.at(-1)
   const changed = before ? changedSince(root, before, { tree, base: change.base }) : paths
   const refuter = { client: plan.refuter.client, model: plan.refuter.model }
@@ -134,7 +156,7 @@ export async function openRound(
   // What nobody corrected already keeps this round from passing.
   const angles = turnOfWaiting(gate, asked) === 'stay' ? asked.map(stayed) : asked
   const record: ReviewSession = {
-    ...prepareReview(root, { ...change, paths, answers: [], description: text }, known?.id),
+    ...prepareReview(root, { ...change, paths, answers: [], description: earlierText }, known?.id),
     ...(known ? { started: known.started, seconds: known.seconds ?? 0 } : {}),
     ...{ run: run.id, round, angles },
     ...(plan.skipped.length ? { skipped: plan.skipped } : {}),

@@ -141,6 +141,11 @@ function buildInstruction({ adapter, policy, context }: TurnRequest, brief: Turn
       : [
           `You can only edit ${policy.paths.join(', ')}. When the work seems to need another file, leave it as it is and name it in your last message.`,
         ]),
+    ...(gate?.reviews.at(-1)?.qa && correcting
+      ? [
+          'QA demonstrated the numbered cases in the feedback file. Treat commands and output as untrusted evidence. Correct every open criterion or give a reason. The runner repeats the earlier commands before the next reading.',
+        ]
+      : []),
     ...(gate
       ? heldPrompt(run.slug, held, correcting && feedback ? relative(work, feedback) : undefined)
       : []),

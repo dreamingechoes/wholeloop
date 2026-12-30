@@ -3014,6 +3014,19 @@
         "gate": {
           "type": "object",
           "properties": {
+            "qa": {
+              "type": "object",
+              "properties": {
+                "mode": {
+                  "enum": ["whole", "each"]
+                },
+                "rounds": {
+                  "type": "number"
+                }
+              },
+              "required": ["mode", "rounds"],
+              "additionalProperties": false
+            },
             "minimum": {
               "type": "number"
             },
@@ -4293,6 +4306,19 @@
         "gate": {
           "type": "object",
           "properties": {
+            "qa": {
+              "type": "object",
+              "properties": {
+                "mode": {
+                  "enum": ["whole", "each"]
+                },
+                "rounds": {
+                  "type": "number"
+                }
+              },
+              "required": ["mode", "rounds"],
+              "additionalProperties": false
+            },
             "minimum": {
               "type": "number"
             },
@@ -5814,6 +5840,9 @@
         "result": {
           "type": "object",
           "properties": {
+            "qa": {
+              "const": true
+            },
             "review": {
               "type": "string"
             },

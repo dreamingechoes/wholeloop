@@ -284,15 +284,31 @@ export const reviewRounds = (root: string, store: string): number | null => {
 /** What a build that starts now has to reach before its commit, or null when nobody asks (#523). */
 export function buildGate(root: string, store: string, env: NodeJS.ProcessEnv): Gate | null {
   const layers = gateLayers(root, store)
-  if (!held(layers)) return null
+  const qa = settingIn(layers.shared, 'qa') ?? settingIn(layers.person, 'qa') ?? 'off'
+  if (!held(layers) && qa === 'off') return null
   const plan = anglePlan(root, store, env)
   requireAngles(plan)
   const angles = plan.angles.map(({ angle }) => angle)
-  return gateOf(
+  const gate = gateOf(
     [asks('repository', layers.shared, angles), asks('user', layers.person, angles)],
     angles.map(({ name }) => name),
     roundsIn(layers),
   )
+  if (qa === 'off') return gate
+  const rounds = Number(
+    settingIn(layers.shared, 'qa-rounds') ??
+      settingIn(layers.person, 'qa-rounds') ??
+      SETTINGS['qa-rounds'].default,
+  )
+  return {
+    ...(gate ?? {
+      minimum: 0,
+      rounds: roundsIn(layers),
+      angles: angles.map(({ name }) => ({ angle: name, minimum: 0 })),
+      from: 'user' as const,
+    }),
+    qa: { mode: qa === 'each' ? ('each' as const) : ('whole' as const), rounds },
+  }
 }
 
 /** What the spec of a plan that starts now has to reach before its approval, or null (#527). */

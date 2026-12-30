@@ -26,6 +26,8 @@ all of yours, with `--user`. *Only you* is about you, and no repository can deci
 | `review-angles` | The [questions of a review](../../guides/angles.md#review-a-change-once). Yours are added to the ones of the team | Names with commas, 8 at most, as in `correctness,security` | `correctness,security,guidelines,tests` | Anyone |
 | `review-minimum` | The score, up to 10, that every question needs [before the commit](../../guides/angles.md#hold-a-build-back-until-it-is-good-enough). The highest one counts | A number, as in `8`, or `none` | `none` | Anyone |
 | `review-rounds` | How many times that review runs before it stops for you | A whole number, as in `4` | `3` | Anyone |
+| `qa` | Run [QA](../../steps/qa.md) after the checks and before review | `off`, `on` or `each` | `off` | Anyone |
+| `qa-rounds` | Rounds of QA across all corrections before the person decides | A whole number from `1` | `4` | Anyone |
 | `qa-readers` | Independent readers of the whole change in [QA](../../steps/qa.md) | From `1` to `8` | `3` | Anyone |
 | `review-parallel` | How many readers work at the same time | From `1` to `8` | `4` | Anyone |
 
