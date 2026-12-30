@@ -18,6 +18,16 @@ all of yours, with `--user`. *Only you* is about you, and no repository can deci
 - [Examples](#examples)
 <!-- end of the contents -->
 
+## Which settings win
+
+An explicit value in any layer wins over a default supplied by `flow`. For example, if the team
+sets `flow full`, you can still set `wl config set plan-minimum none --user` to skip the plan
+minimum. The same applies to `review-minimum none` and `qa off`.
+
+To require a minimum for everyone, set the minimum itself in the shared file. For example,
+`wl config set plan-minimum 9 --shared` requires at least 9 even if you chose `none` or 8.
+When both sides set a score, the higher score wins.
+
 ## The review of a build
 
 | Setting | What it decides | Takes | Default | Who |
