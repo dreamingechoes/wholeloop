@@ -2774,6 +2774,9 @@
         "type": {
           "const": "plan.started"
         },
+        "flow": {
+          "enum": ["light", "full"]
+        },
         "tracker": {
           "type": "object",
           "properties": {

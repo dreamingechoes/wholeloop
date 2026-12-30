@@ -22,6 +22,7 @@ export function startOf(first: RunEvent | undefined): RunState | null {
     id: first.run,
     repo: first.repo,
     slug: first.slug,
+    ...(plan?.flow ? { flow: plan.flow } : {}),
     workType: plan?.workType ?? 'feat',
     issue: plan?.issue ?? written?.issue ?? null,
     ...(plan?.tracker ? { tracker: plan.tracker } : {}),

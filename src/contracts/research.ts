@@ -31,6 +31,14 @@ export const placeFields = {
   about: optional(string),
 }
 export const researchPlace = object(placeFields)
+
+/** The sources at the start are the ones the brief has to account for. */
+export const researchStart = {
+  slug: string,
+  question: string,
+  budget: number,
+  sources: optional(array(researchPlace)),
+}
 /** Where the findings of a finished brief come from, as the client's records say. */
 export const researchSources = object({
   used: strings,

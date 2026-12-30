@@ -23,6 +23,7 @@ import { type Angle, MAX_ANGLES, MAX_MINIMUM } from '../review/angles.js'
 import { type Asks, type Gate, gateOf } from '../review/gate.js'
 import { CliError, EXIT, usageError } from '../shared/errors.js'
 import { findOnPath } from '../shared/path-command.js'
+import type { RunState } from '../state/run-state.js'
 import { readUserConfig } from '../state/store.js'
 import {
   type Choice,
@@ -262,14 +263,22 @@ const asks = (
   }
 }
 
-const gateLayers = (root: string, store: string) => {
+type Flow = NonNullable<RunState['flow']>
+
+/** Snapshot just the selector. Explicit settings still belong to their own layers. */
+export function flowOf(root: string, store: string): Flow {
+  const flow = resolvedSetting('flow', readConfig(root), readUserConfig(store))
+  return flow.value === 'full' ? 'full' : 'light'
+}
+
+const gateLayers = (root: string, store: string, flow?: Flow) => {
   const shared = readSharedConfig(root)
   const person = { ...readUserConfig(store), ...readProjectConfig(root) }
-  return { shared, person }
+  return { shared, person, change: flow ? { flow } : null }
 }
 type GateLayers = ReturnType<typeof gateLayers>
-const minimumChoice = ({ shared, person }: GateLayers, kind: Reviewed) =>
-  resolvedSetting(`${kind}-minimum`, shared, person)
+const minimumChoice = ({ change, shared, person }: GateLayers, kind: Reviewed) =>
+  resolvedSetting(`${kind}-minimum`, change, shared, person)
 
 const held = (layers: GateLayers, kind: Reviewed = 'review') =>
   minimumChoice(layers, kind).flow ||
@@ -327,8 +336,13 @@ export function buildGate(root: string, store: string, env: NodeJS.ProcessEnv): 
 }
 
 /** What the spec of a plan that starts now has to reach before its approval, or null (#527). */
-export function specGate(root: string, store: string, env: NodeJS.ProcessEnv): Gate | null {
-  const layers = gateLayers(root, store)
+export function specGate(
+  root: string,
+  store: string,
+  env: NodeJS.ProcessEnv,
+  flow?: Flow,
+): Gate | null {
+  const layers = gateLayers(root, store, flow)
   if (!held(layers, 'plan')) return null
   const plan = specAngles(root, store, env)
   requireAngles(plan, 'plan')

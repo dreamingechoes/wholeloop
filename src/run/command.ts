@@ -1,5 +1,7 @@
 // wl run <slug>: goes on with a run under its policy, from the terminal of a person or of a client.
+
 import { loadRun, type RunContext, requireOwnPlan } from '../build/context.js'
+import { changeFlow } from '../contracts/shared.js'
 import { modelLine } from '../cost/models.js'
 import { moveCards } from '../factory/move.js'
 import { inOwnTerminal } from '../person/place.js'
@@ -31,7 +33,7 @@ import { modelSteps } from './stage.js'
 import { turnLine } from './turn-line.js'
 
 const IDEA =
-  'wl run --idea "<text>" --type <kind> [--client <id>] [--model <id>] [--guide <name>] [--json]'
+  'wl run --idea "<text>" --type <kind> [--flow light|full] [--client <id>] [--model <id>] [--guide <name>] [--json]'
 
 /**
  * What a run did and why it ended. The stop goes last with its next step, because it is what the
@@ -68,6 +70,7 @@ async function initiativeSlug(
   starting: () => void,
   { until, integration }: Pick<Policy, 'until' | 'integration'>,
   replying: boolean,
+  flow?: RunState['flow'],
 ) {
   const integrationBase = integration ?? undefined
   const { root, store, run } = context
@@ -99,6 +102,7 @@ async function initiativeSlug(
     starting()
     await startPlan(['--in', run.slug, '--', ready.slice.slug, ready.slice.delivers], io, {
       integrationBase,
+      flow,
     })
   }
   return ready.slice.slug
@@ -121,6 +125,7 @@ export const runCommand: Command = {
     },
   ],
   options: {
+    flow: 'Choose light or full for this change only, before its plan starts.',
     reply:
       'Your answer to the question that stopped it. It is a decision, so only you can give it.',
     client: 'The client for this time. Without it, the one of your settings.',
@@ -138,6 +143,7 @@ export const runCommand: Command = {
       {
         idea: { type: 'string' },
         type: { type: 'string' },
+        flow: { type: 'string' },
         reply: { type: 'string' },
         client: { type: 'string' },
         model: { type: 'string' },
@@ -147,6 +153,8 @@ export const runCommand: Command = {
       USAGE,
       true,
     )
+    const flow = changeFlow.enum.find((value) => value === values.flow)
+    if (values.flow !== undefined && !flow) throw usageError('flow must be light or full.', USAGE)
     const idea = values.idea?.trim()
     if (
       extra.length ||
@@ -181,7 +189,7 @@ export const runCommand: Command = {
         return ask(`The policy does not cover ${values.type} work.`)
       applyBudget(grant, store, io.env)
       starting()
-      await startPlan(['--type', values.type, '--', slug, idea], quiet)
+      await startPlan(['--type', values.type, '--', slug, idea], quiet, { flow })
     } else if (findRun(store, root, slug)?.kind === 'initiative') {
       applyBudget(grant, store, io.env)
       slug = await initiativeSlug(
@@ -190,6 +198,7 @@ export const runCommand: Command = {
         starting,
         grant,
         values.reply !== undefined,
+        flow,
       )
     }
     const notes: string[] = []

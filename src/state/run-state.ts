@@ -37,6 +37,7 @@ import type { releaseLaunch, rollout } from '../contracts/rollout.js'
 import type { Value } from '../contracts/schema.js'
 import type { actionSeenRecord } from '../contracts/seen.js'
 import type {
+  changeFlow,
   ignoredFiles,
   reservedCheck,
   reservedStanding,
@@ -89,6 +90,8 @@ export interface RunState {
   id: string
   repo: string
   slug: string
+  /** Earlier changes still use the current defaults at the start of each step. */
+  flow?: Value<typeof changeFlow>
   workType: WorkType
   issue: number | null
   tracker?: Value<typeof trackerItem>
