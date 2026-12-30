@@ -134,4 +134,7 @@ it.concurrent.each([
     readings === 2 ? [false, true] : [true],
   )
   expect(run.gate?.qa?.reviews.at(-1)?.tree).toBe(run.committedTree)
+  const body = f.pullRequests().find(({ head }) => head === run.branch)?.body ?? ''
+  // The reader insists after the correction, and a case that passes now proves nothing in favour.
+  expect(body).toContain('No conclusive evidence for')
 })

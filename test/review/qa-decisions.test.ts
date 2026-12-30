@@ -1,15 +1,19 @@
 // Only the person can go on with a demonstrated failure, and each choice has to let the build advance.
+
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { refusedElsewhere } from '../helpers/elsewhere.js'
 import { finds } from '../run/held-fixture.js'
+import { grant } from '../run/recovery-fixture.js'
 import { stateOf } from '../run/review-fixture.js'
 import { failure } from './qa-fixture.js'
 import { enabled, evidence } from './qa-gate-fixture.js'
 
 it('stops at the limit and rejects an unattended acceptance', async () => {
   const { f, slug } = await enabled('on', 1)
+  // The widest policy there is: it approves the spec and the result, and goes as far as a ready change.
+  await grant(f, 'ready', '--points', 'spec,result', '--attempts', '9')
   const result = await f.invoke(['run', slug], evidence({ ...failure, command: 'test -f fixed' }))
   expect(stateOf(f, slug).commit, result.err).toBeNull()
   expect(stateOf(f, slug).headless?.stop, JSON.stringify(result.result.stop)).toMatchObject({
@@ -20,6 +24,7 @@ it('stops at the limit and rejects an unattended acceptance', async () => {
     (await f.invoke(['review', 'accept', slug, '--note', 'skip'], { WHOLELOOP_HEADLESS: 'turn' }))
       .code,
   ).not.toBe(0)
+  expect(stateOf(f, slug).gate?.qa?.accepted).toBeUndefined()
   expect(await f.text(['build', 'finish', slug])).toContain('test -f fixed')
 })
 
