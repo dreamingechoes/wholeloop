@@ -17,6 +17,7 @@ import { isQuestion } from '../run/reply.js'
 import { aimedAt } from '../shared/aimed.js'
 import { count } from '../shared/count.js'
 import { withoutSecrets } from '../shared/secrets.js'
+import { pendingGate } from '../state/areas/rounds.js'
 import type { RunEvent } from '../state/events.js'
 import { momentOf } from '../state/moment.js'
 import type { RunState } from '../state/run-state.js'
@@ -155,12 +156,17 @@ function failures({ store, state, document }: StoppedInput): Cause[] {
 
 /** What the last review left open. */
 function findings({ state }: StoppedInput): Cause[] {
-  const review = state.gate?.reviews.at(-1)
+  const review = pendingGate(state)?.reviews.at(-1)
   if (!review || review.passed) return []
   return review.findings.map((finding): Cause => {
     const score = review.scores.find(({ angle }) => angle === finding.angle)
     return {
-      ...{ kind: 'finding', state: 'to correct', text: finding.note, tree: review.tree },
+      ...{
+        kind: 'finding',
+        state: 'to correct',
+        text: review.qa ? (finding.note.split('\nCommand:')[0] ?? finding.note) : finding.note,
+        tree: review.tree,
+      },
       ...(score && score.score !== null
         ? { now: `${score.angle} gives ${score.score} of 10, and needs ${score.minimum}.` }
         : {}),
@@ -213,7 +219,7 @@ const alike = (text = '') => text.replace(/\d+(?:\.\d+)?/g, '0')
 function beforeOf({ state, events }: StoppedInput, cause: Cause): string | null {
   if (cause.kind === 'finding') {
     const { place, text } = cause
-    const previous = state.gate?.reviews.at(-2)
+    const previous = pendingGate(state)?.reviews.at(-2)
     if (!previous) return null
     return previous.findings.some(({ file, note }) => file === place?.file && note === text)
       ? 'The round before said it too.'
@@ -290,7 +296,8 @@ const some = (value: number, one: string) =>
   `${value > 0 ? count(value) : 'no'} ${one}${value === 1 ? '' : 's'}`
 
 function leftOf({ state, allowed }: StoppedInput, cause: Cause): string[] {
-  const { gate, limit, attempts, headless } = state
+  const { limit, attempts, headless } = state
+  const gate = pendingGate(state)
   const lines: string[] = []
   if (state.specHash && limit)
     lines.push(`${some(limit - attempts, 'attempt')} of ${limit}`.replace(/^no/, 'No'))
@@ -357,7 +364,7 @@ function canOf({ state, asked, attention }: StoppedInput, cause: Cause): Can[] {
     cause.kind === 'cannot run'
       ? [headless ? `wl run ${slug}` : `wl check --for ${slug}`]
       : cause.kind === 'finding'
-        ? choicesFor(slug, state.gate?.rounds ?? 0).map((line) => line.split('  ')[0] ?? '')
+        ? choicesFor(slug, pendingGate(state)?.rounds ?? 0).map((line) => line.split('  ')[0] ?? '')
         : phase === 'blocked'
           ? [`wl build start ${slug} --limit ${limit + 2}`]
           : []

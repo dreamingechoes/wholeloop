@@ -1,7 +1,6 @@
 // The files in schemas/ are a distribution of the same contracts used by the CLI and the store.
 
 import eventV1 from '../../schemas/event@1.json' with { type: 'json' }
-import qaV1 from '../../schemas/qa@1.json' with { type: 'json' }
 import { conventionSchema } from './conventions.js'
 import { eventSchema, eventSchemaName } from './events.js'
 import { recipeSchema } from './integrations.js'
@@ -39,7 +38,6 @@ export function publishedSchemas() {
         { $schema: 'https://json-schema.org/draft/2020-12/schema', title: name, ...schema },
       ]),
     ),
-    'qa@1.json': qaV1 as unknown as Schema & { title: string; $schema: string },
     'event@1.json': eventV1 as unknown as Schema & { title: string; $schema: string },
   }
 }

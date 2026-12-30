@@ -85,8 +85,18 @@ export function buildBody(
     .filter((item) => item.target === `run:${run.slug}`)
   if (!readings.length) return generated
   const tree = git(root, ['rev-parse', `${head}^{tree}`])
-  const report = readings.find((item) => item.tree === tree && item.report)?.report
-  return withAcceptanceNotices(generated, report)
+  const report = readings.find(
+    (item) =>
+      item.tree === tree &&
+      item.report &&
+      (!run.gate?.qa || run.gate.qa.reviews.at(-1)?.review === item.id),
+  )?.report
+  const waiver = run.gate?.qa?.accepted
+  const accepted =
+    waiver?.tree === tree && waiver.review === report?.id
+      ? `${generated}\n\n## Acceptance decision\n\nAccepted by the person: ${waiver.note}`
+      : generated
+  return withAcceptanceNotices(accepted, report)
 }
 
 /**

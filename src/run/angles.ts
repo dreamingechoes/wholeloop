@@ -9,12 +9,13 @@ import { levelOf, reviewPlanRound } from '../plan/review.js'
 import { checkedText } from '../plan/standing.js'
 import { decidesAlone } from '../policy/decision.js'
 import { ask, type Policy, usageFor } from '../policy/policy.js'
+import { inspectBuild } from '../review/acceptance.js'
 import { choiceLines, waitingLine } from '../review/angle-lines.js'
 import { type ReviewGate, startersOf } from '../review/gate.js'
 import { heldGate } from '../review/held.js'
 import { editedAngles, openAngles, withPaths } from '../review/open-angles.js'
 import { pinTree } from '../review/pinned.js'
-import { openRound, recordRound, reviewBase } from '../review/round.js'
+import { needsQa, openRound, recordRound, reviewBase } from '../review/round.js'
 import { type AngleTurn, runAngles } from '../review/run-angles.js'
 import { answered, countedFindings, resultOf, silentOf } from '../review/score.js'
 import { patience } from '../shared/clock.js'
@@ -107,7 +108,7 @@ function checkedChange({ root, store, run, work }: RunContext) {
   }
 }
 
-/** What the policy leaves for the turns of a review, which end one by one and are counted as they do. */
+/** Reserve outstanding work and charge each finished turn to the same policy. */
 function allowance(
   { root, store, run }: RunContext,
   policy: Policy,
@@ -306,6 +307,39 @@ export async function reviewFromAngles(
   try {
     const reviewed = gate ? { change: checkedChange(context) } : committedChange(context)
     const { change: prepared, earlier } = { earlier: undefined, ...reviewed }
+    if (gate?.qa && needsQa(run, treeOf(root, prepared.head))) {
+      const releaseQa = takeRepositoryTask(store, root, 'acceptance readings')
+      if (!releaseQa) return halt('refused', 'Another acceptance reading is running.')
+      try {
+        const report = await inspectBuild(
+          context,
+          io,
+          { ...prepared, text: readRunFile(store, run.id, 'spec.md') ?? '' },
+          (record, parallel) => {
+            turns = allowance(context, policy, io, {
+              review: record.id,
+              parallel,
+              missing: record.criteria.length + record.readers + 1,
+              step: 'build',
+            })
+            return turns
+          },
+        )
+        const used = turns?.limited()
+        if (used) return spentStop(slug, used, halt)
+        if (report.state === 'unable')
+          return halt(
+            'refused',
+            `QA could not run. ${report.notices.join(' ')} Restore the project environment and readers, then retry.`,
+          )
+        for (const entry of report.criteria)
+          if (entry.status === 'cannot tell') io.err(`Unproven criterion: ${entry.criterion}`)
+        io.err(`${slug}, QA ${report.state}, round ${report.round} of ${gate.qa.rounds}.`)
+        return null
+      } finally {
+        releaseQa()
+      }
+    }
     const change = withPaths(root, prepared)
     const plan = planFor(change, gate)
     requireAngles(plan)

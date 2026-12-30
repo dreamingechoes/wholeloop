@@ -28,7 +28,7 @@
           "type": "number"
         },
         "state": {
-          "enum": ["passed", "failed", "unable"]
+          "enum": ["passed", "failed", "unable", "unproven"]
         },
         "mode": {
           "enum": ["whole", "each"]

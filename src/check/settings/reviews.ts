@@ -56,6 +56,22 @@ const roundsSetting = (key: string, rounds: number, what: string) => ({
 })
 
 export const reviewsSettings = {
+  qa: {
+    when: 'Review',
+    who: 'any layer',
+    default: 'off',
+    help: 'check acceptance before review: off, on for the whole change, or each for one reader per criterion',
+    parse: (value: string): Parsed =>
+      ['off', 'on', 'each'].includes(value)
+        ? { value }
+        : { problem: 'qa must be off, on or each.' },
+  },
+  'qa-rounds': {
+    ...roundsSetting('qa-rounds', 4, 'a build'),
+    help: 'how many QA rounds one change gets before the person decides',
+    when: 'Review',
+    who: 'any layer',
+  },
   'qa-client': {
     ...clientSetting('the readers of acceptance criteria'),
     when: 'Review',

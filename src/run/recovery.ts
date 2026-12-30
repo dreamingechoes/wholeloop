@@ -19,6 +19,7 @@ import { hostFor } from '../hosts/index.js'
 import { checkedDiff, reviewedTree } from '../policy/decision.js'
 import { approvalRestriction, type Policy } from '../policy/policy.js'
 import { pullRequest } from '../pr/open.js'
+import { recoverQa } from '../review/qa-read.js'
 import { findReview } from '../review/records.js'
 import { settleAngles } from '../review/run-angles.js'
 import { systemClock } from '../shared/clock.js'
@@ -26,6 +27,7 @@ import { CliError, EXIT } from '../shared/errors.js'
 import { git, revision, uncommittedPaths } from '../shared/git.js'
 import type { Io } from '../shared/io.js'
 import { stopGroup } from '../shared/processes.js'
+import { readQa, saveQa } from '../state/qa.js'
 import { checkedTree, type RunState } from '../state/run-state.js'
 import { appendEvent, closePartialEvent, readRun, takeRepositoryTask } from '../state/store.js'
 import { checkoutPath } from '../workspace/paths.js'
@@ -291,6 +293,49 @@ export async function recoverRun(slug: string, io: Io, grant: Policy): Promise<S
   }
 }
 
+// A dead controller loses its worker handles. Durable turns have already been charged.
+async function settleReview(
+  root: string,
+  store: string,
+  io: Io,
+  opened: Of<'headless.turn-started'>,
+  review: string,
+  record: (event: Parameters<typeof appendEvent>[3]) => void,
+) {
+  const { reserved } = opened
+  const ended = (angle: string, turn: Parameters<typeof turnOfAngle>[2]) =>
+    record({
+      type: 'headless.turn',
+      turn: {
+        ...turnOfAngle(
+          review,
+          angle,
+          turn,
+          reserved.tokens,
+          opened.step === 'plan' ? 'plan' : 'build',
+        ),
+        interrupted: true,
+      },
+    })
+  const readings = review.startsWith('qa-') ? readQa(store, root) : []
+  const kept = readings.find((entry) => entry.id === review)
+  if (kept) {
+    const choice = { client: kept.client, model: kept.model }
+    await recoverQa({
+      root,
+      store,
+      env: io.env,
+      record: kept,
+      choice,
+      save: () => saveQa(store, root, readings, kept),
+      budget: { mayStart: () => ({ limit: 0 }), ended },
+    })
+  } else {
+    const record = findReview(store, root, review)
+    if (record) await settleAngles({ root, store, io, ended }, record)
+  }
+}
+
 /** Settle a run whose controller is gone, for a caller that already holds the run. */
 export async function settleRun(slug: string, io: Io, grant: Policy): Promise<Stop | null> {
   const context = loadRun(io, slug, USAGE)
@@ -334,31 +379,7 @@ export async function settleRun(slug: string, io: Io, grant: Policy): Promise<St
   try {
     let client: Awaited<ReturnType<typeof stopGroup>> = 'gone'
     if (opened?.angles && opened.review) {
-      const { review, reserved } = opened
-      const kept = findReview(store, root, review)
-      if (kept)
-        await settleAngles(
-          {
-            root,
-            store,
-            io,
-            ended: (angle, turn) =>
-              record({
-                type: 'headless.turn',
-                turn: {
-                  ...turnOfAngle(
-                    review,
-                    angle,
-                    turn,
-                    reserved.tokens,
-                    opened.step === 'plan' ? 'plan' : 'build',
-                  ),
-                  interrupted: true,
-                },
-              }),
-          },
-          kept,
-        )
+      await settleReview(root, store, io, opened, opened.review, record)
       found.push('The review from several angles had no recorded end.')
       done.push('Kept the answers it already had.')
     } else if (opened) {

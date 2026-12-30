@@ -55,6 +55,11 @@ Each angle starts at 10. `wl` counts, and never the model:
 
 A 10 means that nobody confirmed a serious or important problem. It does not mean that there is none.
 
+QA runs between the project checks and the code review when `qa` is `on` or `each`.
+With that setting, a correction from either phase requires fresh checks and a new reading of
+all criteria. A finding at the same file and line keeps all its angles and counts in each score.
+The [QA round limit](../steps/qa.md) covers the whole change.
+
 ## The rounds
 
 With a [minimum](../guides/angles.md#hold-a-build-back-until-it-is-good-enough), a build is reviewed until each angle

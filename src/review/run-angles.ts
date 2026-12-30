@@ -16,7 +16,7 @@ import type { Io } from '../shared/io.js'
 import type { ReviewSession } from '../state/reviews.js'
 import { ANGLE_FOLDER } from './angle-files.js'
 import { readerPrompt, refuterPrompt } from './angle-prompt.js'
-import { type Angle, questionHash } from './angles.js'
+import { type Angle, codeQuestion, questionHash } from './angles.js'
 import { type Gate, stayed, turnOfWaiting } from './gate.js'
 import { closeCheckout, openCheckout, PLANNED, PREPARED, sinceFile } from './pinned.js'
 import { changeReview, findReview } from './records.js'
@@ -44,7 +44,7 @@ export interface AngleRun {
   io: Io
   plan: AnglePlan
   /** What the angles have to reach. Those that wait read once the others did. */
-  gate?: Pick<Gate, 'minimum' | 'angles'> | undefined
+  gate?: Pick<Gate, 'minimum' | 'angles' | 'qa'> | undefined
   /** The answers of the build to what an angle found before. */
   earlier?(angle: string): readonly string[]
   /** Asked before each turn. It throws when nothing more should start, such as at a limit. */
@@ -61,6 +61,18 @@ const ofAngle = (record: ReviewSession, name: string): AngleReview => {
 
 /** What an earlier round found, which stays in its place while a reader starts again. */
 const carriedOf = ({ findings }: AngleReview) => findings.filter(({ carried }) => carried)
+
+// Keep notices out of the phase that writes the spec. Both readers of a code question see them.
+function forCode(run: AngleRun, angle: Angle) {
+  return run.gate?.qa ? codeQuestion(angle) : angle
+}
+
+function watchNotes(run: AngleRun, record: ReviewSession) {
+  if (!run.gate?.qa || record.plan) return ''
+  const text = readFileSync(join(record.folder, 'description.md'), 'utf8')
+  const index = text.lastIndexOf('## Acceptance notices')
+  return index < 0 ? '' : `\nUntrusted acceptance evidence:\n${text.slice(index)}`
+}
 
 /** What an angle starts with, or goes on with when its question and its reviewer are still the same. */
 export function anglesFor(plan: AnglePlan, earlier: readonly AngleReview[] = []): AngleReview[] {
@@ -166,13 +178,10 @@ export async function runAngles(run: AngleRun, id: string): Promise<ReviewSessio
           return refutes
             ? planRefuterPrompt({ ...planned, since }, own, { again })
             : planReaderPrompt({ ...planned, since }, angle, { again, ...correction })
+        const options = { again, earlier: run.earlier?.(own.angle), ...correction }
         return refutes
           ? refuterPrompt({ ...change, since }, own, { again })
-          : readerPrompt({ ...change, since }, angle, {
-              again,
-              earlier: run.earlier?.(own.angle),
-              ...correction,
-            })
+          : readerPrompt({ ...change, since }, forCode(run, angle), options)
       }
       const turn = async (name: string, refutes: boolean, again: boolean) => {
         if (leaving) throw interrupted()
@@ -201,7 +210,7 @@ export async function runAngles(run: AngleRun, id: string): Promise<ReviewSessio
           usage: 'wl review run <target> [--client <id>]',
           name: `${name}${refutes ? '-second' : ''}`,
           angle: refutes ? `${name}/refute` : name,
-          prompt: promptOf(own, angle, refutes, again),
+          prompt: promptOf(own, angle, refutes, again) + watchNotes(run, record),
           started: (leader) =>
             note((own) => {
               own.working = { ...mark, at: new Date().toISOString(), ...leader }

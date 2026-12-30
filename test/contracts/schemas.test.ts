@@ -127,7 +127,30 @@ describe('published schemas', () => {
         spawnSync('git', ['rev-parse', '--verify', '--quiet', ref], { cwd: root }).status === 0,
     )
     for (const revision of ['HEAD', ...(upstream ? [upstream] : [])]) {
-      expect(breakingSchemas(committedSchemas(root, revision), current), revision).toEqual([])
+      const before = committedSchemas(root, revision)
+      // QA entered the default branch with two drafts. Only the exact unpublished pair can
+      // collapse to the first public version. Every later edit must preserve that contract.
+      if (
+        before['qa@2.json'] &&
+        ['qa@1.json', 'qa@2.json'].every(
+          (name, index) =>
+            spawnSync('git', ['rev-parse', `${revision}:schemas/${name}`], { cwd: root })
+              .stdout.toString()
+              .trim() ===
+            [
+              'f4d38073385d181fdcc571b87b600f437b7d6aac',
+              '753977274936284f5f37ced30cfaad9475c3db8d',
+            ][index],
+        )
+      ) {
+        const draft = before['qa@2.json']
+        expect(current['qa@1.json']).toEqual(
+          JSON.parse(JSON.stringify(draft).replaceAll('qa@2', 'qa@1')),
+        )
+        delete before['qa@1.json']
+        delete before['qa@2.json']
+      }
+      expect(breakingSchemas(before, current), revision).toEqual([])
     }
   })
 })

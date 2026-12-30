@@ -10,8 +10,10 @@ import { askedFor } from '../policy/decision.js'
 import type { Policy } from '../policy/policy.js'
 import type { proposalNow } from '../policy/proposal.js'
 import { feedbackFor, forCurrentHead } from '../pr/status.js'
+import { acceptanceLines } from '../review/acceptance.js'
 import { choicesFor as gateChoices, type Standing, stopText } from '../review/gate.js'
 import { unreproducedText } from '../signals/proof.js'
+import { pendingGate } from '../state/areas/rounds.js'
 import type { RunEvent } from '../state/events.js'
 import { checkedTree, isUncommittedBuild, type RunState } from '../state/run-state.js'
 import type { HeadlessStep, RunStep } from './guard.js'
@@ -192,14 +194,38 @@ function buildStep(facts: Facts, rework: boolean): RunStep | Stop {
         ? 'Review the remaining authorization with wl policy show.'
         : `Review the failed checks with wl build finish ${run.slug}.`,
     )
-  if (held === 'review') return 'review'
-  if (held === 'stopped' && run.gate)
+  const qa = run.gate?.qa
+  if (
+    held === 'review' &&
+    qa &&
+    qa.used >= qa.rounds &&
+    (qa.accepted?.tree ?? qa.reviews.at(-1)?.tree) !== run.lastCheck?.tree
+  )
     return {
       ...needsPerson(
         run.slug,
         'build',
-        `${stopText(run.gate)} Nothing was committed.`,
-        `Look at it with wl review show ${run.slug}. Then choose one: ${gateChoices(run.slug, run.gate.rounds).join('; ')}.`,
+        `QA used ${qa.used} rounds. Nothing was committed.`,
+        `wl build start ${run.slug} --review-rounds ${qa.used + 1}`,
+      ),
+      held: true,
+    }
+  if (held === 'review') return 'review'
+  const stoppedGate = pendingGate(run)
+  if (held === 'stopped' && run.gate?.qa?.stopped) {
+    const lines = acceptanceLines(run.slug, run.gate.qa)
+    return {
+      ...needsPerson(run.slug, 'build', lines.join('\n'), `wl build finish ${run.slug}`),
+      held: true,
+    }
+  }
+  if (held === 'stopped' && stoppedGate)
+    return {
+      ...needsPerson(
+        run.slug,
+        'build',
+        `${stopText(stoppedGate)} Nothing was committed.`,
+        `Look at it with wl review show ${run.slug}. Then choose one: ${gateChoices(run.slug, stoppedGate.rounds).join('; ')}.`,
       ),
       held: true,
     }

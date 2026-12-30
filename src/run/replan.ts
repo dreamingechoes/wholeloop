@@ -5,6 +5,7 @@ import type { Value } from '../contracts/schema.js'
 import type { Spec } from '../plan/spec.js'
 import { decidedAlone } from '../plan/tracker-questions.js'
 import { heldGate } from '../review/held.js'
+import { pendingGate } from '../state/areas/rounds.js'
 import type { RunState } from '../state/run-state.js'
 import { SPEC_CHANGE } from './reply.js'
 import { SETTLE } from './settle.js'
@@ -13,7 +14,7 @@ type Replanned = Value<typeof replanned>
 
 /** The open findings that the build cannot correct under this spec, with what it said about each. */
 export function specWanted(run: RunState): Replanned | null {
-  const gate = heldGate(run)
+  const gate = heldGate(run) && pendingGate(run)
   const last = gate?.used && run.specHash ? gate.reviews.at(-1) : undefined
   const findings = (last?.answers ?? []).flatMap(({ finding, reason, spec }) => {
     const found = last?.findings[finding - 1]

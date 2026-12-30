@@ -11,6 +11,7 @@ import { CliError, EXIT, usageError } from '../shared/errors.js'
 import { treeOf } from '../shared/git.js'
 import type { Io } from '../shared/io.js'
 import { printJson } from '../shared/output.js'
+import { pendingGate } from '../state/areas/rounds.js'
 import type { ReviewSession } from '../state/reviews.js'
 import { checkedTree, type RunState } from '../state/run-state.js'
 import { appendEvent, readRun, takeRepositoryTask } from '../state/store.js'
@@ -18,7 +19,7 @@ import { choiceLines, spentLine, waitingLine } from './angle-lines.js'
 import { type ReviewGate, type Standing, startersOf } from './gate.js'
 import { gateReport, nextLines } from './gate-lines.js'
 import { type Changed, editedAngles, type Prepared, withPaths } from './open-angles.js'
-import { openRound, recordRound, standingNow } from './round.js'
+import { needsQa, openRound, recordRound, standingNow } from './round.js'
 import { type AngleRun, runAngles } from './run-angles.js'
 import { answered, resultOf, silentOf } from './score.js'
 
@@ -85,7 +86,7 @@ function printHeld(
   if (json && record)
     printJson(io, 'wholeloop/review-run@1', {
       review: record,
-      result: resultOf(record.angles ?? []),
+      result: resultOf(record.angles ?? [], Boolean(gate.qa)),
       ...{ gate, standing, next: next.join('\n') },
     })
   else
@@ -119,6 +120,12 @@ export async function reviewHeld(
   const context = loadRun(io, slug, ACCEPT)
   const { root, store } = context
   const tree = treeOf(root, prepared.head)
+  if (needsQa(context.run, tree))
+    throw new CliError(
+      'Acceptance evidence is needed before review.',
+      EXIT.refused,
+      `wl qa run ${slug}`,
+    )
   const last = (run: RunState) => records.find(({ id }) => id === run.gate?.reviews.at(-1)?.review)
   if (standingNow(root, context.run, tree) !== 'review')
     return printHeld(io, context, tree, json, last(context.run))
@@ -133,7 +140,7 @@ export async function reviewHeld(
     // Another command can have finished the round while this one waited to start.
     const now = loadRun(io, slug, ACCEPT)
     const gate = heldGate(now.run)
-    if (!gate || standingNow(root, now.run, tree) !== 'review')
+    if (!gate || needsQa(now.run, tree) || standingNow(root, now.run, tree) !== 'review')
       return printHeld(io, now, tree, json, last(now.run))
     const change = withPaths(root, prepared)
     const plan = heldPlan(context, gate, io.env, { given, change })
@@ -175,7 +182,7 @@ export function acceptReview(args: string[], io: Io): number {
   if (!positionals[0] || positionals.length !== 1 || !note || note.includes('\n'))
     throw usageError('Name the build and say why in one quoted line.', ACCEPT)
   const { root, store, run, work } = loadRun(io, positionals[0], ACCEPT)
-  const gate = heldGate(run)
+  const gate = heldGate(run) && pendingGate(run)
   const last = gate?.reviews.at(-1)
   if (!gate || !last)
     throw new CliError(

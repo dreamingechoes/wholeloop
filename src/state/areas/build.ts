@@ -48,7 +48,17 @@ export const buildEvents = {
     state.limit = event.limit
     state.approvals = event.approvals ?? state.approvals
     state.verify = event.verify ?? state.verify
-    if (event.gate) state.gate ??= { ...event.gate, used: 0, reviews: [] }
+    if (event.gate && !state.gate) {
+      const { qa, ...gate } = event.gate
+      state.gate = {
+        ...gate,
+        used: 0,
+        reviews: [],
+        ...(qa
+          ? { qa: { ...qa, minimum: 1, angles: [], from: gate.from, used: 0, reviews: [] } }
+          : {}),
+      }
+    }
     if (event.setupCommit) state.setupCommits.push(event.setupCommit)
     state.phase = 'building'
   },
