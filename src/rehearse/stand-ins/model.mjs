@@ -48,6 +48,36 @@ if (existsSync(at(`pause-${step}`))) {
   while (existsSync(at('paused'))) await new Promise((resolve) => setTimeout(resolve, 25))
 }
 
+// The invented change meets both requirements. Let wl assign the parts and count the readers.
+const reader = env.WHOLELOOP_HEADLESS_CHECK
+if (step === 'reserve' && /^(split|tests|(?:reader|criterion)-[0-9]+)$/.test(reader)) {
+  const { requested } = JSON.parse(prompt.split('<evidence>\n')[1].split('\n')[0])
+  if (reader === 'split')
+    end(JSON.stringify({ criteria: requested.map(({ id, text }) => ({ id, parts: [text] })) }))
+  readFileSync('titles.js', 'utf8')
+  readFileSync('titles.test.js', 'utf8')
+  if (reader === 'tests')
+    end(
+      JSON.stringify({
+        tests: requested.files.map((file) => ({
+          file,
+          mistake: 'Leaving the spaces at the ends.',
+          evidence: 'The trim test compares the title.',
+        })),
+      }),
+    )
+  end(
+    JSON.stringify({
+      answers: requested.parts.map(({ part }) => ({
+        part,
+        status: 'met',
+        evidence: 'titles.js trims and collapses spaces.',
+        example: 'A blank title.',
+      })),
+    }),
+  )
+}
+
 if (step === 'angle') {
   wl('review', 'finish', env.WHOLELOOP_HEADLESS)
   end()
