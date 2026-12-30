@@ -265,17 +265,26 @@ const asks = (
 const gateLayers = (root: string, store: string) => {
   const shared = readSharedConfig(root)
   const person = { ...readUserConfig(store), ...readProjectConfig(root) }
-  // An implied minimum belongs to the person. Keep the team's request
-  // separate so gateOf still compares both sides, including angle floors.
-  for (const key of ['review-minimum', 'plan-minimum'] as const) {
-    const choice = resolvedSetting(key, shared, person)
-    if (choice.source === 'flow') person[key] = choice.value
-  }
   return { shared, person }
 }
 type GateLayers = ReturnType<typeof gateLayers>
-const held = ({ shared, person }: GateLayers, kind: Reviewed = 'review') =>
-  [shared, person].some((config) => minimumIn(config, kind) !== undefined)
+const minimumChoice = ({ shared, person }: GateLayers, kind: Reviewed) =>
+  resolvedSetting(`${kind}-minimum`, shared, person)
+
+const held = (layers: GateLayers, kind: Reviewed = 'review') =>
+  minimumChoice(layers, kind).source === 'flow' ||
+  [layers.shared, layers.person].some((config) => minimumIn(config, kind) !== undefined)
+
+// Keep both sets of angle floors even when the flow supplies the overall score.
+const requests = (layers: GateLayers, angles: Angle[], kind: Reviewed) => {
+  const choice = minimumChoice(layers, kind)
+  const own = asks('user', layers.person, angles, kind)
+  if (choice.source === 'flow') {
+    own.from = 'flow'
+    own.minimum = Number(choice.value)
+  }
+  return [asks('repository', layers.shared, angles, kind), own]
+}
 const roundsIn = ({ shared, person }: GateLayers, kind: Reviewed = 'review') => {
   const key = `${kind}-rounds` as const
   return Number(settingIn(shared, key) ?? settingIn(person, key) ?? SETTINGS[key].default)
@@ -296,7 +305,7 @@ export function buildGate(root: string, store: string, env: NodeJS.ProcessEnv): 
   requireAngles(plan)
   const angles = plan.angles.map(({ angle }) => angle)
   const gate = gateOf(
-    [asks('repository', layers.shared, angles), asks('user', layers.person, angles)],
+    requests(layers, angles, 'review'),
     angles.map(({ name }) => name),
     roundsIn(layers),
   )
@@ -325,10 +334,7 @@ export function specGate(root: string, store: string, env: NodeJS.ProcessEnv): G
   requireAngles(plan, 'plan')
   const angles = plan.angles.map(({ angle }) => angle)
   return gateOf(
-    [
-      asks('repository', layers.shared, angles, 'plan'),
-      asks('user', layers.person, angles, 'plan'),
-    ],
+    requests(layers, angles, 'plan'),
     angles.map(({ name }) => name),
     roundsIn(layers, 'plan'),
   )

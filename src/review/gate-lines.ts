@@ -11,7 +11,7 @@ import {
   stopText,
 } from './gate.js'
 
-const FROM = { repository: 'the repository', user: 'you' }
+const FROM = { repository: 'the repository', user: 'you', flow: 'flow' }
 const shown = (score: number | null) => (score === null ? '–' : String(score))
 const place = ({ file, line }: { file: string; line: number }) => `${file}:${line}`
 
