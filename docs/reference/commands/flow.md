@@ -1,0 +1,78 @@
+<!-- trail: npm run docs writes it -->
+[wholeloop](../../../README.md) › [Documentation](../../README.md) › [Reference](../../pages.md#reference) › [Commands](../commands.md) › **wl flow**
+
+# wl flow
+
+> **In short.** See who works in each phase before you spend anything. This reads the current settings
+> without starting a client.
+
+<!-- generated: usage -->
+
+```text
+wl flow [--json]
+```
+
+<!-- end: usage -->
+
+<!-- contents: npm run docs writes them -->
+## Table of contents
+
+- [When you use it](#when-you-use-it)
+- [In your client](#in-your-client)
+- [In a terminal](#in-a-terminal)
+- [Options](#options)
+- [How it ends](#how-it-ends)
+<!-- end of the contents -->
+
+## When you use it
+
+Run it before choosing [a flow](../settings/reviews.md#choose-a-flow) or after changing a minimum.
+Read down the page to see how many readers can work at once, what sends work back and which setting
+decides it. A phase marked off runs only if you ask for it.
+
+## In your client
+
+Ask for `wl flow` to see the settings of this repository. A particular change can narrow the list of
+angles by difficulty or by the files it touches.
+
+## In a terminal
+
+```text
+$ wl flow
+```
+
+With `--json`, read `phases` in order. Each entry gives the readers, the parallel limit, the rule
+that sends work back and the setting with its value and source.
+
+## Options
+
+<!-- generated: options -->
+
+| Option | What it does | When you want it |
+| --- | --- | --- |
+| `--json` | Print one object for a script. | A script reads it |
+
+`--json` prints `wholeloop/flow@1`.
+
+<!-- end: options -->
+
+## How it ends
+
+<!-- generated: codes -->
+
+| Code | What it means | What to do |
+| --- | --- | --- |
+| 0 | It was done. | Go on |
+| 2 | It was not called as it should. The message has the form that fits. | Look at the form that the message shows |
+| 3 | It could not start: something has to come first, and the message says what. | Do what the message says first, then run it again |
+| 4 | A fault of `wl`. | [Tell us](../../../CONTRIBUTING.md), with what `wl doctor` prints |
+
+<!-- end: codes -->
+
+**Related:** [wl config](config.md) · [wl setup](setup.md)
+
+<!-- navigation: npm run docs writes it -->
+
+---
+
+[← wl config](config.md) · [All the pages](../../pages.md) · [wl guides →](guides.md)

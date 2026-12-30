@@ -132,6 +132,7 @@ describe('the examples of the reference', () => {
     await f.wl('wl config bind metric.questions-about-dates person "the inbox of support"')
     await f.wl('wl config add-check syntax "node --check dates.js"')
     await f.wl('wl config show')
+    await f.wl('wl flow')
     writeFileSync(join(f.root, 'AGENTS.md'), '# Rules\n\n- A date is never written by hand.\n')
     await f.wl('wl rules')
     await f.wl('wl guides')

@@ -11,12 +11,32 @@ all of yours, with `--user`. *Only you* is about you, and no repository can deci
 <!-- contents: npm run docs writes them -->
 ## Table of contents
 
+- [Choose a flow](#choose-a-flow)
+- [Which settings win](#which-settings-win)
 - [The review of a build](#the-review-of-a-build)
 - [The review of a plan](#the-review-of-a-plan)
 - [The checks that a builder does not see](#the-checks-that-a-builder-does-not-see)
 - [One question at a time](#one-question-at-a-time)
 - [Examples](#examples)
 <!-- end of the contents -->
+
+## Choose a flow
+
+| Setting | What it decides | Takes | Default | Who |
+| --- | --- | --- | --- | --- |
+| `flow` | Which defaults fill gaps in the settings of research and review | `light` or `full` | `light` | Anyone |
+
+Run [`wl flow`](../commands/flow.md) to see the choices here. With `light`, or without this setting,
+each step uses its usual defaults. `wl config set flow full` supplies four defaults:
+
+- `research-angles on` asks one reader per source, up to `research-parallel` at once.
+- `plan-minimum 8` holds the spec for review from three angles by default.
+- `qa on` checks the whole change against its acceptance criteria after the project checks.
+- `review-minimum 8` holds the commit for review from four angles by default.
+
+The extra readers can cost several times more. Project checks, approvals and policy limits still apply.
+A policy that cannot cover a phase stops the run. Changing back to `light` removes the four defaults.
+Use `wl config show` to see which values come from `flow`.
 
 ## Which settings win
 

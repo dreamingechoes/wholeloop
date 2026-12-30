@@ -41,6 +41,9 @@ wl config detect
 | To connect a tracker, a metric, a flag or a message | `wl config detect` and `wl config apply`, or `wl config bind` |
 | To take your settings out of the file of the team | `wl config personal` |
 
+A value marked `(flow)` comes from [the flow](../settings/reviews.md#choose-a-flow).
+In JSON its `source` is `flow`. An explicit value in any layer takes its place.
+
 ## In your client
 
 Say what you want to be different, and not the name of the setting:
@@ -60,7 +63,7 @@ hand by a model.
 $ wl config show
 Changed
   approvals  spec  (.wholeloop/config.json)
-109 settings keep their default. wl config show --all lists them.
+110 settings keep their default. wl config show --all lists them.
 
 Headless plan: claude with its default model (the default client).
 Headless build: claude with its default model (the default client).
@@ -97,7 +100,7 @@ wl build start commits this file on its own before the build when it is the only
 $ wl config bind metric.questions-about-dates person "the inbox of support"
 Changed
   approvals  spec  (.wholeloop/config.json)
-109 settings keep their default. wl config show --all lists them.
+110 settings keep their default. wl config show --all lists them.
 
 Headless plan: claude with its default model (the default client).
 Headless build: claude with its default model (the default client).
@@ -272,4 +275,4 @@ wl config detect [--json]
 
 ---
 
-[← wl signals](signals.md) · [All the pages](../../pages.md) · [wl guides →](guides.md)
+[← wl signals](signals.md) · [All the pages](../../pages.md) · [wl flow →](flow.md)
