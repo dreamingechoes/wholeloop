@@ -176,6 +176,7 @@ export const runCommand: Command = {
     )
       throw usageError('Name one slug or describe one new idea with its type.', USAGE)
     if (values.reply !== undefined) ownTerminal(io)
+    if (flow) ownTerminal(io)
     const root = requireRoot(io.cwd)
     const store = storeRoot(io.env)
     const current = named ? findRun(store, root, named) : null

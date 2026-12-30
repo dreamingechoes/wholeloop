@@ -26,3 +26,14 @@ it('resumes factory work in a session under its first flow and a later explicit 
   expect(change.gate?.qa).toBeUndefined()
   expect(change.commit).toBeTruthy()
 })
+
+it('refuses a factory override before intake', async () => {
+  const f = watchFixture()
+  const [item] = QUEUE
+  await configureFactory(f, [item])
+  await f.scripted('policy', 'grant', '--until', 'planned')
+  const result = await f.command(['factory', '--flow', 'full', '--json'])
+  expect(result.code).toBe(2)
+  expect(result.output).toContain('--flow')
+  expect(() => f.runFor(String(item.number))).toThrow()
+})
