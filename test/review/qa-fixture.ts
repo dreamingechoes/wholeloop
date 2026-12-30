@@ -32,6 +32,7 @@ export async function project(
   readers = 3,
   options: {
     criteria?: string[]
+    titleScript?: string
     parallel?: number
     setup?: string
     env?: NodeJS.ProcessEnv
@@ -39,7 +40,7 @@ export async function project(
 ) {
   const f = await branch()
   git(f.root, ['switch', '-q', BRANCH])
-  writeFileSync(join(f.root, 'titles.sh'), 'echo broken\n')
+  writeFileSync(join(f.root, 'titles.sh'), options.titleScript ?? 'echo broken\n')
   writeFileSync(join(f.root, 'test.sh'), 'true\n')
   if (options.setup) {
     const path = join(f.root, '.wholeloop', 'config.json')

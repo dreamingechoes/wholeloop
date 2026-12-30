@@ -36,6 +36,12 @@ The command runs proposed assertions with the permissions of project checks. For
 the project has already run those checks. For an outside pull request, confirm that you trust
 its code first.
 
+Readers can inspect files. Only the command they propose can edit its disposable copy and run
+the project tests there. It must stay inside the copy, offline and free of credentials.
+To show that a required test is missing, the command introduces the mistake and runs the tests
+that should catch it. It exits with 1 if they still pass, 0 if they catch it and 125 if the
+experiment cannot run.
+
 Each copy has a private index, temporary folder and store. Setup and the proposed case use
 the same tool versions, home directory, user settings and allowed variables as the checks.
 Use an isolated project environment to restrict access to the machine and the network.
