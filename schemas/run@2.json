@@ -1,10 +1,10 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "wholeloop/run@1",
+  "title": "wholeloop/run@2",
   "type": "object",
   "properties": {
     "schema": {
-      "const": "wholeloop/run@1"
+      "const": "wholeloop/run@2"
     },
     "run": {
       "type": "string"

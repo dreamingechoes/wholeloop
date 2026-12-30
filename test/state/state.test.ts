@@ -53,7 +53,7 @@ describe('event log', () => {
     const events = readRun(store, 'run-1')
     expect(events.map((event) => event.type)).toEqual(everyEvent.map((event) => event.type))
     expect(events[2]).toEqual({
-      schema: 'wholeloop/event@2',
+      schema: 'wholeloop/event@3',
       at: at(2).toISOString(),
       run: 'run-1',
       repo: '/repo',
@@ -325,7 +325,7 @@ describe('wl status', () => {
     const io = memoryIo(alpha, env)
     await runCli(['status', '--json'], io)
     const payload = JSON.parse(io.stdout.join(''))
-    expect(payload.schema).toBe('wholeloop/status@2')
+    expect(payload.schema).toBe('wholeloop/status@3')
     expect(payload.scope).toBe('repository')
     // A removed or renamed field breaks every consumer, so the set of keys is pinned here.
     expect(Object.keys(payload.runs[0]).sort()).toEqual(

@@ -109,14 +109,14 @@ export const runCommand: Command = {
   forms: [
     {
       usage: USAGE,
-      schemas: ['run@1'],
+      schemas: ['run@2'],
       does: 'Take one piece of work as far as the policy allows, with nobody at the keyboard.',
       example: 'wl run clear-dates',
     },
     {
       name: '--idea',
       usage: IDEA,
-      schemas: ['run@1'],
+      schemas: ['run@2'],
       does: 'Start from an idea that nobody planned yet.',
     },
   ],
@@ -200,7 +200,7 @@ export const runCommand: Command = {
     }).finally(() => moveCards({ root, store, io, notes, byHand: true }, slug))
     keepProofs({ root, store, env: io.env, now: io.clock?.now() ?? Date.now() }, notes)
     for (const note of notes) io.err(note)
-    if (values.json) printJson(io, 'wholeloop/run@1', report)
+    if (values.json) printJson(io, 'wholeloop/run@2', report)
     else io.out(reportLines(report).join('\n'))
     return report.stop?.reason === 'endpoint' ? EXIT.ok : EXIT.refused
   },

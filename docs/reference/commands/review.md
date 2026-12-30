@@ -117,7 +117,7 @@ wl review run <slug|branch|pull request> [--angles <name,name>] [--client <id>] 
 | `--model <id>` | The model for this time. Without it, the one of your settings. | This piece of work needs a better model, or a cheaper one |
 | `--json` | Print one object for a script. | A script reads it |
 
-`--json` prints `wholeloop/review-run@1`.
+`--json` prints `wholeloop/review-run@2`.
 
 ### wl review show
 
@@ -131,7 +131,7 @@ wl review show <slug|branch|pull request|id> [--json]
 | --- | --- | --- |
 | `--json` | Print one object for a script. | A script reads it |
 
-`--json` prints `wholeloop/review-run@1`.
+`--json` prints `wholeloop/review-run@2`.
 
 ### wl review angles
 

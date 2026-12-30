@@ -1,10 +1,10 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "wholeloop/status@2",
+  "title": "wholeloop/status@3",
   "type": "object",
   "properties": {
     "schema": {
-      "const": "wholeloop/status@2"
+      "const": "wholeloop/status@3"
     },
     "factory": {
       "type": "object",

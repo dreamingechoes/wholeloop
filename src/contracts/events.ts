@@ -118,7 +118,7 @@ import {
 } from './shared.js'
 import { signalOrigin, unreproduced } from './signals.js'
 
-export const eventSchemaName = 'wholeloop/event@2'
+export const eventSchemaName = 'wholeloop/event@3'
 
 function event<const T extends string, const F extends Shape>(type: T, fields: F) {
   return object({

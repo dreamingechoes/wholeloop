@@ -92,7 +92,7 @@ wl status [--all] [--json]
 | `--all` | The work of every repository, and not only of this one. | You work in several projects at the same time |
 | `--json` | Print one object for a script. | A script reads it |
 
-`--json` prints `wholeloop/status@2`.
+`--json` prints `wholeloop/status@3`.
 
 ### wl status <slug>
 
@@ -106,7 +106,7 @@ wl status <slug> [--json]
 | --- | --- | --- |
 | `--json` | Print one object for a script. | A script reads it |
 
-`--json` prints `wholeloop/status@2`.
+`--json` prints `wholeloop/status@3`.
 
 <!-- end: options -->
 

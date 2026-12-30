@@ -1,12 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "wholeloop/config@1",
+  "title": "wholeloop/config@2",
   "anyOf": [
     {
       "type": "object",
       "properties": {
         "schema": {
-          "const": "wholeloop/config@1"
+          "const": "wholeloop/config@2"
         },
         "file": {
           "type": "string"
@@ -351,7 +351,7 @@
       "type": "object",
       "properties": {
         "schema": {
-          "const": "wholeloop/config@1"
+          "const": "wholeloop/config@2"
         },
         "file": {
           "type": "string"

@@ -103,7 +103,7 @@ export async function seededReview(
   const tokens = minimum ? '400000,800000' : '80000,160000'
   await fixture.scripted('policy', 'grant', ...grant, '--tokens', tokens, '--hours', '1')
   const { output } = await fixture.command(['run', SLUG, ...args, '--json'])
-  const report = JSON.parse(output) as JsonOutput<'wholeloop/run@1'>
+  const report = JSON.parse(output) as JsonOutput<'wholeloop/run@2'>
   const turns = report.turns.filter(({ review }) => review || minimum)
   const { gate, base } = fixture.status(SLUG) ?? {}
   const record = readReviews(fixture.store, realpathSync(fixture.project)).at(-1)

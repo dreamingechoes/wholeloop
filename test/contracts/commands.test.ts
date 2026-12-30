@@ -102,7 +102,7 @@ function reading({ repo, env }: Fixture, angle: string, refutes = false) {
 const EARLIER = ['learn', 'start', 'first-titles', '--change', '', 'Titles are easy to read']
 
 const cases: Case[] = [
-  { name: name('setup'), args: ['setup'] },
+  { name: 'wholeloop/setup@2', args: ['setup'] },
   { name: name('setup-try'), args: ['setup', '--try'] },
   { name: name('install'), args: ['install', client] },
   { name: name('doctor'), args: ['doctor'], code: 1 },
@@ -110,7 +110,7 @@ const cases: Case[] = [
   { name: name('uninstall'), args: ['uninstall', client] },
   { name: name('uninstall'), args: ['uninstall', client] },
   { name: name('flow'), args: ['flow'] },
-  { name: name('config'), args: ['config', 'show'] },
+  { name: 'wholeloop/config@2', args: ['config', 'show'] },
   { name: name('rules'), args: ['rules'] },
   { name: name('guides'), args: ['guides'] },
   { name: name('guides'), args: ['guides', 'standard', 'build'] },
@@ -164,13 +164,13 @@ const cases: Case[] = [
     },
   },
   { name: name('factory'), args: ['factory', 'report'] },
-  { name: 'wholeloop/status@2', args: ['status'] },
+  { name: 'wholeloop/status@3', args: ['status'] },
   {
-    name: name('config'),
+    name: 'wholeloop/config@2',
     args: ['config', 'bind', 'comms.readers', 'repository-skill', 'reader-notes', '--user'],
   },
   {
-    name: name('config'),
+    name: 'wholeloop/config@2',
     args: [
       ...['config', 'bind', 'tasks.queue', 'command'],
       `printf '{"id":"%s","title":"Titles","body":"","blockedBy":[%s]}\\n' 1 '' 2 1 7 ''`,
@@ -183,7 +183,7 @@ const cases: Case[] = [
     decides: 'factory/accept 1',
     args: ['factory', 'accept', '1'],
   },
-  { name: name('config'), args: ['config', 'set', 'queue-authors', 'anyone', '--user'] },
+  { name: 'wholeloop/config@2', args: ['config', 'set', 'queue-authors', 'anyone', '--user'] },
   { name: name('factory-service-check'), args: ['factory', 'service', 'check'] },
   {
     name: name('factory-service'),
@@ -198,10 +198,10 @@ const cases: Case[] = [
   },
   { name: name('config-detect'), args: ['config', 'detect'] },
   { name: name('config-apply'), args: ['config', 'apply', 'http-page-weight'] },
-  { name: name('config'), args: ['config', 'add-check', 'test', 'node --test'] },
-  { name: name('config'), args: ['config', 'set', 'site', '<site>'] },
+  { name: 'wholeloop/config@2', args: ['config', 'add-check', 'test', 'node --test'] },
+  { name: 'wholeloop/config@2', args: ['config', 'set', 'site', '<site>'] },
   {
-    name: name('config'),
+    name: 'wholeloop/config@2',
     args: ['config', 'bind', 'metric.signups', 'person', 'the weekly report'],
   },
   { name: name('check-list'), args: ['check', '--list'] },
@@ -212,7 +212,7 @@ const cases: Case[] = [
   },
   { name: name('discover-check'), args: ['discover', 'check', brief] },
   {
-    name: name('config'),
+    name: 'wholeloop/config@2',
     args: ['config', 'bind', 'research.usage', 'command', 'echo 40', '--about', 'Weekly use'],
   },
   {
@@ -396,15 +396,18 @@ New styles.
     },
   },
   { name: name('plan-approve'), args: ['plan', 'approve', initiative] },
-  { name: name('config'), args: ['config', 'bind', 'tasks.track', 'person', 'the team board'] },
+  {
+    name: 'wholeloop/config@2',
+    args: ['config', 'bind', 'tasks.track', 'person', 'the team board'],
+  },
   { name: name('plan-publish'), args: ['plan', 'publish', initiative] },
   {
     name: name('plan-publish'),
     decides: 'publication/command 1',
     args: ['plan', 'publish', initiative, '--create'],
   },
-  { name: name('config'), args: ['config', 'bind', 'tasks.track', 'none'] },
-  { name: 'wholeloop/status@2', args: ['status', initiative] },
+  { name: 'wholeloop/config@2', args: ['config', 'bind', 'tasks.track', 'none'] },
+  { name: 'wholeloop/status@3', args: ['status', initiative] },
   {
     name: name('plan-start'),
     args: ['plan', 'start', SLUG, '--in', initiative, 'Collapse spaces in titles'],
@@ -431,7 +434,7 @@ New styles.
   },
   {
     // The same text was already reviewed, so no client has to start.
-    name: name('plan-review'),
+    name: 'wholeloop/plan-review@2',
     args: ['plan', 'review', SLUG],
     before({ repo, env }) {
       const store = env.WHOLELOOP_HOME ?? ''
@@ -604,7 +607,7 @@ New styles.
   { name: name('review'), args: ['review', 'start', `fix/${SLUG}`] },
   {
     // One question that was already answered, so no client has to start.
-    name: name('review-run'),
+    name: 'wholeloop/review-run@2',
     args: ['review', 'show', 'review-angles'],
     before({ repo, env }) {
       const store = env.WHOLELOOP_HOME ?? ''
@@ -650,7 +653,7 @@ New styles.
       })
     },
   },
-  { name: name('run'), args: ['run', SLUG] },
+  { name: 'wholeloop/run@2', args: ['run', SLUG] },
   {
     name: name('pr'),
     args: ['pr', SLUG],
@@ -821,7 +824,7 @@ Flag: flag.checkout
     args: ['plan', 'start', 'signup-form', '--in', SCOPED, 'Add the form'],
   },
   { name: name('next'), args: ['next'] },
-  { name: 'wholeloop/status@2', args: ['status', '--all'] },
+  { name: 'wholeloop/status@3', args: ['status', '--all'] },
   { name: name('log'), args: ['log', 'email-signup'] },
   { name: name('view'), args: ['view'] },
   { name: name('proof'), args: ['view', SLUG, '--json'] },
@@ -838,7 +841,7 @@ Flag: flag.checkout
   { name: name('log'), args: ['log'] },
   { name: name('log'), args: ['log', 'parked-change'] },
   {
-    name: name('config'),
+    name: 'wholeloop/config@2',
     args: [
       ...['config', 'bind', 'maintenance.licenses', 'command'],
       `echo '${JSON.stringify(['a', 'b', 'c'].map((id) => ({ id, title: `Renew ${id}`, body: 'Type: docs', url: 'https://example.com/' })))}'`,
@@ -854,14 +857,14 @@ Flag: flag.checkout
   { name: name('plan-start'), args: ['maintain', 'start', 'licenses', 'a'] },
   { name: name('maintenance'), args: ['maintain', 'licenses'] },
   {
-    name: name('config'),
+    name: 'wholeloop/config@2',
     args: [
       ...['config', 'bind', 'signals.errors', 'command'],
       `echo '${JSON.stringify(['E-1', 'E-2', 'E-3'].map((id) => ({ id, title: `Failure ${id}`, count: 2, people: 1, firstSeen: '2027-01-11', lastSeen: '2027-01-12', location: 'src/a.js:1', url: 'https://example.com/', labels: ['web'], details: 'at a.js', ...(id === 'E-3' ? { task: '7' } : {}) })))}'`,
       '--user',
     ],
   },
-  { name: name('config'), args: ['config', 'set', 'signals.errors.when', 'count >= 1'] },
+  { name: 'wholeloop/config@2', args: ['config', 'set', 'signals.errors.when', 'count >= 1'] },
   { name: name('signals'), args: ['signals'] },
   { name: name('signal-explained'), args: ['signals', '--explain', 'E-1'] },
   { name: name('signal'), args: ['signals', 'show', 'errors', 'E-1'] },
@@ -884,7 +887,7 @@ Flag: flag.checkout
   },
   { name: name('signals'), args: ['signals', 'errors'] },
   { name: name('policy'), args: ['policy', 'grant', '--maintain', 'licenses=1'] },
-  { name: 'wholeloop/status@2', args: ['status'] },
+  { name: 'wholeloop/status@3', args: ['status'] },
   { name: name('goal-start'), args: ['goal', 'start', goal, 'A light page'] },
   {
     name: name('goal-check'),
@@ -935,7 +938,7 @@ Flag: flag.checkout
       writeDoc(repo, goal, 'goal.md', goalText({ gain: 'Smallest gain: 1' }))
     },
   },
-  { name: 'wholeloop/status@2', args: ['status'] },
+  { name: 'wholeloop/status@3', args: ['status'] },
   { name: name('clean-folders'), args: ['clean'] },
   { name: name('error'), args: ['build', 'start', 'absent-slug'], code: 3 },
   {

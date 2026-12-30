@@ -209,7 +209,7 @@ function show(
     // Consumers of config@1 still see the original metric fields and channel values.
     const metrics = bindings.filter(isMetricBinding)
     const integrations = bindings.filter((binding) => !isMetricBinding(binding))
-    printJson(io, 'wholeloop/config@1', {
+    printJson(io, 'wholeloop/config@2', {
       file,
       settings,
       checks,
@@ -363,7 +363,7 @@ async function addCheck(args: string[], io: Io): Promise<number> {
   const file = targetName(target)
   const checks = configuredChecks(result.config) ?? []
   if (values.json) {
-    printJson(io, 'wholeloop/config@1', { file, checks })
+    printJson(io, 'wholeloop/config@2', { file, checks })
     return EXIT.ok
   }
   io.out(
@@ -570,7 +570,7 @@ async function copyChecks(args: string[], io: Io): Promise<number> {
   const added = missingChecks(current(root), local)
   const checks = [...(configuredChecks(local) ?? []), ...added]
   if (added.length) writeTarget(work, 'shared', { ...current(work, readSharedConfig), checks })
-  if (values.json) printJson(io, 'wholeloop/config@1', { file: CONFIG_PATH, checks })
+  if (values.json) printJson(io, 'wholeloop/config@2', { file: CONFIG_PATH, checks })
   else
     io.out(
       added.length

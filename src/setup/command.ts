@@ -160,7 +160,7 @@ function page(look: Look): string {
 
 function look(io: Io, root: string, json: boolean | undefined): number {
   const found = lookAt(root, io)
-  if (json) printJson(io, 'wholeloop/setup@1', report(found))
+  if (json) printJson(io, 'wholeloop/setup@2', report(found))
   else io.out(page(found))
   return found.blocked.length ? EXIT.negative : EXIT.ok
 }
@@ -189,13 +189,13 @@ async function apply(io: Io, root: string, args: string[], options: Options): Pr
   if (preview) {
     noteShown(root, io, summary(plan, shared))
     const planned = { ...planReport(found, plan), ...(plan.policy ? { policy: plan.policy } : {}) }
-    if (json) printJson(io, 'wholeloop/setup@1', { ...report(found), preview: planned })
+    if (json) printJson(io, 'wholeloop/setup@2', { ...report(found), preview: planned })
     else io.out(`${summary(plan, shared)}\nNothing was written.`)
     return EXIT.ok
   }
   if (changesNothing(plan)) {
     if (json)
-      printJson(io, 'wholeloop/setup@1', {
+      printJson(io, 'wholeloop/setup@2', {
         ...report(found),
         applied: { settings: [], recipes: [], outside: [] },
       })
@@ -242,7 +242,7 @@ async function write(
     ...(readings.length ? { readings } : {}),
   }
   if (json) {
-    printJson(io, 'wholeloop/setup@1', { ...report(found), applied })
+    printJson(io, 'wholeloop/setup@2', { ...report(found), applied })
     return EXIT.ok
   }
   const [main] = plan.clients
@@ -446,14 +446,14 @@ export const setupCommand: Command = {
   forms: [
     {
       usage: LOOK,
-      schemas: ['setup@1'],
+      schemas: ['setup@2'],
       does: 'Read the repository and ask what it does not say. It writes nothing before you accept.',
       example: 'wl setup',
     },
     {
       name: '--apply',
       usage: APPLY,
-      schemas: ['setup@1'],
+      schemas: ['setup@2'],
       does: 'Write the answers to the questions, as a client does after asking you.',
       options: { shared: 'Keep them in .wholeloop/config.json, for everyone who works here.' },
     },

@@ -3031,7 +3031,7 @@
               "type": "number"
             },
             "from": {
-              "enum": ["repository", "user", "flow"]
+              "enum": ["repository", "user"]
             },
             "rounds": {
               "type": "number"
@@ -4323,7 +4323,7 @@
               "type": "number"
             },
             "from": {
-              "enum": ["repository", "user", "flow"]
+              "enum": ["repository", "user"]
             },
             "rounds": {
               "type": "number"

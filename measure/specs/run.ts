@@ -45,7 +45,7 @@ async function review(work: string, name: string, client: 'claude' | 'opencode',
     ...['plan', 'review', name, '--client', client, '--model', model, '--json'],
   ])
   const seconds = Math.round((Date.now() - started) / 1000)
-  const { review, result } = JSON.parse(output) as JsonOutput<'wholeloop/plan-review@1'>
+  const { review, result } = JSON.parse(output) as JsonOutput<'wholeloop/plan-review@2'>
   const angles = review.angles ?? []
   const turns = angles.flatMap(({ turns }) => turns)
   return {

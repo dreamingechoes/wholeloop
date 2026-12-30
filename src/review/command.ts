@@ -129,12 +129,12 @@ export const reviewCommand: Command = {
   forms: [
     {
       usage: RUN,
-      schemas: ['review-run@1'],
+      schemas: ['review-run@2'],
       does: 'Review a change with a reader for each question, each one with its score.',
     },
     {
       usage: SHOW,
-      schemas: ['review-run@1'],
+      schemas: ['review-run@2'],
       does: 'Show the last review of a change, or the one with that id.',
     },
     {

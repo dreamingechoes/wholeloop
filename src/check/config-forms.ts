@@ -23,35 +23,35 @@ export const PERSONAL = 'wl config personal [--json]'
 export const CONFIG_FORMS: readonly Form[] = [
   {
     usage: ADD_CHECK,
-    schemas: ['config@1'],
+    schemas: ['config@2'],
     does: 'Declare a check of the repository, with the command that runs it.',
     example: 'wl config add-check syntax "node --check dates.js"',
   },
   {
     usage: SET,
-    schemas: ['config@1'],
+    schemas: ['config@2'],
     does: 'Change a setting. wl config show --all has their names.',
     example: 'wl config set approvals spec',
   },
   {
     usage: SHOW,
-    schemas: ['config@1'],
+    schemas: ['config@2'],
     does: 'Show what was changed and which file changes it.',
     example: 'wl config show',
   },
   {
     usage: PERSONAL,
-    schemas: ['config@1'],
+    schemas: ['config@2'],
     does: 'Keep as yours the shared settings that nobody committed.',
   },
   {
     usage: COPY,
-    schemas: ['config@1'],
+    schemas: ['config@2'],
     does: 'Bring to a build the checks that were declared after it started.',
   },
   {
     usage: BIND,
-    schemas: ['config@1'],
+    schemas: ['config@2'],
     does: 'Say where wl reads or sends something, such as a metric or the tasks.',
     example: 'wl config bind metric.questions-about-dates person "the inbox of support"',
   },

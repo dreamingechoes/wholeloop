@@ -335,7 +335,7 @@ export async function planReview(args: string[], io: Io): Promise<number> {
       ? nextOf(now, standing, now.planReviews)
       : [`run wl plan review ${slug} again. It asks only for the answers that are missing.`]
     if (values.json)
-      printJson(io, 'wholeloop/plan-review@1', {
+      printJson(io, 'wholeloop/plan-review@2', {
         ...{ run: now.id, slug, review: record, result },
         reviews: now.planReviews ?? { used: 0, reviews: [] },
         ...(standing ? { standing } : {}),

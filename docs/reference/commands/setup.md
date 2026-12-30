@@ -102,7 +102,7 @@ wl setup [--page | --json]
 | `--page` | Print what it found and its questions, without asking them here. | A script or a client shows the questions |
 | `--json` | Print one object for a script. | A script reads it |
 
-`--json` prints `wholeloop/setup@1`.
+`--json` prints `wholeloop/setup@2`.
 
 ### wl setup --apply
 
@@ -120,7 +120,7 @@ wl setup --apply <code> [<choice>=<value>|<choice>=none ...] [--shared] [--previ
 | `--preview` | Show what the answers would write, and write nothing. | You want to see what would be written first |
 | `--json` | Print one object for a script. | A script reads it |
 
-`--json` prints `wholeloop/setup@1`.
+`--json` prints `wholeloop/setup@2`.
 
 ### wl setup --try
 

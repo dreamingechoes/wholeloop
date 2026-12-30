@@ -287,7 +287,7 @@ describe('wl config add-check', () => {
     const json = memoryIo(dir, checkEnv())
     expect(await run(['config', 'add-check', 'lint', 'npm run lint', '--json'], json)).toBe(0)
     expect(JSON.parse(json.stdout.join(''))).toEqual({
-      schema: 'wholeloop/config@1',
+      schema: 'wholeloop/config@2',
       file: '.wholeloop/config.json',
       checks: [
         { name: 'test', command: 'npm test' },

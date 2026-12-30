@@ -1,10 +1,10 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "wholeloop/review-run@1",
+  "title": "wholeloop/review-run@2",
   "type": "object",
   "properties": {
     "schema": {
-      "const": "wholeloop/review-run@1"
+      "const": "wholeloop/review-run@2"
     },
     "review": {
       "type": "object",

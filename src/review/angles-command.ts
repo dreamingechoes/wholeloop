@@ -52,7 +52,7 @@ function printReview(io: Io, record: ReviewSession, target: string, json: boolea
       ? `To post it from your terminal, run wl review finish ${record.id} --post.`
       : undefined
   if (json)
-    printJson(io, 'wholeloop/review-run@1', { review: record, result, ...(next ? { next } : {}) })
+    printJson(io, 'wholeloop/review-run@2', { review: record, result, ...(next ? { next } : {}) })
   else
     io.out(
       [
@@ -173,7 +173,7 @@ export function showReview(args: string[], io: Io): number {
       `wl review run ${name}`,
     )
   if (values.json) {
-    printJson(io, 'wholeloop/review-run@1', {
+    printJson(io, 'wholeloop/review-run@2', {
       review: record,
       result: resultOf(record.angles ?? []),
     })

@@ -164,7 +164,7 @@ it('reports what it applied, and that nothing is left, in its published shape', 
     { settings: [], recipes: [], outside: [] },
   ]) {
     const { schema, ...result } = JSON.parse((await f.apply(repo, '--json')).out)
-    expect(schema).toBe('wholeloop/setup@1')
+    expect(schema).toBe('wholeloop/setup@2')
     expect(matches(setupReport, result)).toBe(true)
     expect(result.applied).toMatchObject(applied)
   }

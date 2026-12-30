@@ -24,7 +24,7 @@ export const settingsOutputs = {
       }),
     ),
   }),
-  'wholeloop/config@1': union(
+  'wholeloop/config@2': union(
     object({
       file: string,
       settings: array(

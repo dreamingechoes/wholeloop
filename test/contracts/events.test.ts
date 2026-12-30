@@ -2,6 +2,7 @@
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
+import prior from '../../schemas/event@2.json' with { type: 'json' }
 import { run } from '../../src/cli/run.js'
 import { eventSchema } from '../../src/contracts/events.js'
 import type { Schema } from '../../src/contracts/schema.js'
@@ -31,9 +32,11 @@ it('reads every recorded event shape against the published event contract', () =
   expect([...new Set(records.map(({ type }) => type))].sort()).toEqual(
     eventSchema.anyOf.map(({ properties }) => properties.type.const).sort(),
   )
-  // Types added after the first schema was frozen are recorded only under the current one.
+  // Types added after the first schema was frozen are recorded in the second version of this fixture.
   for (const record of records)
-    expect(matches(record.schema === event.title ? event : eventSchema, record)).toBe(true)
+    expect(
+      matches(record.schema === event.title ? event : (prior as unknown as Schema), record),
+    ).toBe(true)
   const kept = appendEvent(store, run, '/fixture', {
     type: 'check.recorded',
     attempt: 2,
@@ -49,7 +52,7 @@ it('reads every recorded event shape against the published event contract', () =
       },
     ],
   })
-  expect(kept.schema).toBe('wholeloop/event@2')
+  expect(kept.schema).toBe('wholeloop/event@3')
   expect(matches(eventSchema, kept)).toBe(true)
   expect(readRun(store, run, invalid)).toEqual([...records, kept])
   expect(invalid).toEqual([])

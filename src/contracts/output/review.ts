@@ -22,7 +22,7 @@ export const reviewOutputs = {
     next: optional(string),
   }),
   'wholeloop/review-angles@1': object({ angles: array(angleEntry), problems: strings }),
-  'wholeloop/review-run@1': object({
+  'wholeloop/review-run@2': object({
     review: reviewSession,
     result: reviewResult,
     /** The build that this review holds back, with every round that it had (#523). */
@@ -31,7 +31,7 @@ export const reviewOutputs = {
     next: optional(string),
   }),
   /** Every angle of the review of a plan, and what follows (#527). */
-  'wholeloop/plan-review@1': object({
+  'wholeloop/plan-review@2': object({
     ...run,
     review: reviewSession,
     result: reviewResult,
