@@ -109,6 +109,7 @@ const cases: Case[] = [
   { name: name('doctor'), args: ['doctor', client], code: 1 },
   { name: name('uninstall'), args: ['uninstall', client] },
   { name: name('uninstall'), args: ['uninstall', client] },
+  { name: name('flow'), args: ['flow'] },
   { name: name('config'), args: ['config', 'show'] },
   { name: name('rules'), args: ['rules'] },
   { name: name('guides'), args: ['guides'] },

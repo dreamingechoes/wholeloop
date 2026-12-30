@@ -30,7 +30,7 @@
                 ]
               },
               "source": {
-                "enum": ["default", "file"]
+                "enum": ["default", "file", "flow"]
               },
               "sourceFile": {
                 "type": "string"

@@ -10,6 +10,20 @@ import { strings } from '../shared.js'
 import { check, run } from './common.js'
 
 export const settingsOutputs = {
+  'wholeloop/flow@1': object({
+    flow: string,
+    phases: array(
+      object({
+        name: string,
+        readers: array(string),
+        parallel: number,
+        back: string,
+        setting: string,
+        source: string,
+        value: union(string, number),
+      }),
+    ),
+  }),
   'wholeloop/config@1': union(
     object({
       file: string,

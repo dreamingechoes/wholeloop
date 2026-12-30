@@ -32,6 +32,7 @@ import { qaCommand } from '../review/qa-command.js'
 import { rolloutCommand } from '../rollout/command.js'
 import { rulesCommand } from '../rules/command.js'
 import { runCommand } from '../run/command.js'
+import { flowCommand } from '../run/flow-command.js'
 import { setupCommand } from '../setup/command.js'
 import type { Command } from '../shared/command.js'
 import { signalsCommand } from '../signals/command.js'
@@ -68,7 +69,7 @@ export const MOMENTS: readonly { title: string; commands: readonly string[] }[] 
     title: 'Let it work alone',
     commands: ['policy', 'run', 'factory', 'answer', 'maintain', 'signals'],
   },
-  { title: 'Settings', commands: ['config', 'guides', 'rules', 'template', 'repo'] },
+  { title: 'Settings', commands: ['config', 'flow', 'guides', 'rules', 'template', 'repo'] },
 ]
 
 /**
@@ -106,6 +107,7 @@ export const COMMANDS: Record<string, Command> = {
   done: doneCommand,
   drop: dropCommand,
   factory: factoryCommand,
+  flow: flowCommand,
   frame: frameCommand,
   goal: goalCommand,
   guides: guidesCommand,

@@ -89,3 +89,38 @@ it('names the flow in both views without writing implied choices', async () => {
     source: 'default',
   })
 })
+
+it('describes the five phases without starting a client', async () => {
+  const who = person()
+  const root = tempRepo()
+  const show = (...args: string[]) => who.wl(root, 'flow', ...args)
+  const before = JSON.parse(await show('--json'))
+  expect(before.flow).toBe('light')
+  expect(before.phases.map((phase: { name: string }) => phase.name)).toEqual([
+    'Research',
+    'Plan',
+    'Build',
+    'QA',
+    'Review',
+  ])
+  expect(before.phases.map((phase: { parallel: number }) => phase.parallel)).toEqual([
+    1, 1, 1, 0, 0,
+  ])
+  expect(await show()).toContain('Research: in the session')
+  await who.wl(root, 'config', 'set', 'flow', 'full')
+  await who.wl(root, 'config', 'set', 'review-parallel', '2')
+  await who.wl(root, 'config', 'set', 'plan-minimum', '9', '--user')
+  const after = JSON.parse(await show('--json'))
+  expect(after.phases[1]).toMatchObject({ setting: 'plan-minimum', readers: expect.any(Array) })
+  expect(after.phases[1].back).toContain('9')
+  expect(after.phases[3].readers).toHaveLength(3)
+  expect(after.phases[4]).toMatchObject({ parallel: 2, source: 'flow' })
+  expect(after.phases[4].readers).toHaveLength(4)
+  const lines = await show()
+  for (const phase of after.phases) {
+    expect(lines).toContain(phase.name)
+    expect(lines).toContain(phase.setting)
+    expect(lines).toContain(phase.back)
+    for (const reader of phase.readers) expect(lines).toContain(reader)
+  }
+})
