@@ -1,5 +1,4 @@
 // Recorded events are the source of truth for projection. Optional fields keep older logs readable.
-
 import { caseEnded, casePoint, caseSettles, caseStarted, decisionOption } from './against.js'
 import { boardContent } from './board.js'
 import { checkpoint, flagRemoval, impactRow, nextTask } from './checkpoints.js'

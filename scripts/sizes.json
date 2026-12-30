@@ -1,7 +1,7 @@
 {
   "files": {
     "src/check/config-command.ts": 601,
-    "src/contracts/events.ts": 665,
+    "src/contracts/events.ts": 664,
     "src/hosts/github.ts": 726,
     "src/log/story.ts": 668,
     "src/view/page/page.css": 991

@@ -1,5 +1,4 @@
 // Values that cross both the JSON output and event boundaries use the same schema.
-
 import {
   array,
   boolean,

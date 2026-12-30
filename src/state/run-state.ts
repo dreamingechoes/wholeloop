@@ -1,6 +1,5 @@
 // The state of a run as every reader sees it: the terminal, the skills and the page. The projection of
 // its events fills it, and nothing else writes it.
-
 import type { recordedBoard } from '../contracts/board.js'
 import type {
   checkpoints,

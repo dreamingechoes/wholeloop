@@ -1,7 +1,6 @@
 // wl discover: research a question into a short, sourced brief within a token budget (#254). wl cannot
 // stop a client, so it measures what the research spent from the client's own records and says when to
 // write up and when to stop; the agent's word is not asked. Another model can then check it (#456).
-
 import { existsSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { researchBudget } from '../check/chosen.js'

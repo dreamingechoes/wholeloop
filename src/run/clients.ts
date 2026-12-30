@@ -1,6 +1,5 @@
 // Read the choice of client and model from the settings, and refuse to start work that a later step
 // could not finish because its client is missing.
-
 import { ADAPTERS, DEFAULT_ADAPTER } from '../../adapters/index.js'
 import { clientModules } from '../../adapters/registry.js'
 import { agentEnvironment, requireProjectEnvironment } from '../agent/environment.js'

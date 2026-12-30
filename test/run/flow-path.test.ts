@@ -1,5 +1,4 @@
 // A brief, its change and the checked tree must all exist before the preset counts.
-
 import { expect, it } from 'vitest'
 import { QUEUE } from '../../measure/smoke/factory.js'
 import { startPlan } from '../../src/plan/start.js'

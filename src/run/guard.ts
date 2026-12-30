@@ -1,5 +1,4 @@
 // A scheduled prompt cannot answer for the person, or select a different run or step.
-
 import { ADAPTERS } from '../../adapters/index.js'
 import { detectSession } from '../agent/session.js'
 import type { headlessStep } from '../contracts/headless.js'
