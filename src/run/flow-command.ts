@@ -1,4 +1,5 @@
 // A preview must use the same choices as a new change without starting any client.
+import { loadRun } from '../build/context.js'
 import {
   CONFIG_PATH,
   PROJECT_CONFIG,
@@ -13,10 +14,12 @@ import { resolveBindings } from '../integrations/bindings.js'
 import { USER_CONFIG } from '../rules/order.js'
 import { parse } from '../shared/args.js'
 import type { Command } from '../shared/command.js'
+import { usageError } from '../shared/errors.js'
 import { printJson } from '../shared/output.js'
 import { requireRoot } from '../shared/root.js'
 import { wrap } from '../shared/text.js'
 import { storeRoot } from '../state/location.js'
+import type { RunState } from '../state/run-state.js'
 import { readUserConfig } from '../state/store.js'
 import { type Choice, choiceName } from './choice.js'
 import {
@@ -32,12 +35,13 @@ import {
   specGate,
 } from './clients.js'
 
-const usage = 'wl flow [--json]'
+const usage = 'wl flow [<slug>] [--json]'
 
-function decisions(root: string, store: string, env: NodeJS.ProcessEnv) {
+function decisions(root: string, store: string, env: NodeJS.ProcessEnv, run?: RunState) {
   const repo = readConfig(root)
   const user = readUserConfig(store)
-  const setting = (key: SettingKey) => resolvedSetting(key, repo, user)
+  const saved = run?.flow ? { flow: run.flow } : null
+  const setting = (key: SettingKey) => resolvedSetting(key, saved, repo, user)
   const shared = readSharedConfig(root)
   const personal = readProjectConfig(root)
   const fileOf = (key: SettingKey, personOnly = false) => {
@@ -46,9 +50,15 @@ function decisions(root: string, store: string, env: NodeJS.ProcessEnv) {
     return USER_CONFIG
   }
   const choices = currentChoices(root, store, env)
-  const ways = researchWays(root, store)
-  const plan = specGate(root, store, env)
-  const build = buildGate(root, store, env)
+  const ways = researchWays(root, store, run?.flow)
+  // Reopen the gate the change actually saw, including an explicit absence.
+  // Reading today's minimum here would promise a check the build cannot run.
+  const plan =
+    run?.flow && run.kind === 'change'
+      ? (run.planReviews?.gate ?? null)
+      : specGate(root, store, env, run?.flow)
+  const build =
+    run?.branch || run?.gate ? (run.gate ?? null) : buildGate(root, store, env, run?.flow)
   const mode = build?.minimum ? 'angles' : reviewModeOf(root, store)
   const phase = (
     name: string,
@@ -59,10 +69,22 @@ function decisions(root: string, store: string, env: NodeJS.ProcessEnv) {
     display: { who: string; reason: string; workers: [string, Choice][]; detail?: string[] },
   ) => {
     const choice = setting(key)
+    const frozenPlan = run?.flow && run.kind === 'change' && key === 'plan-minimum'
+    const frozenBuild = run?.branch && (key === 'review-minimum' || key === 'qa')
     const minimum = key === 'review-minimum' ? build : key === 'plan-minimum' ? plan : null
-    const { value, source } = minimum?.minimum
-      ? { value: minimum.minimum, source: minimum.flow ? 'flow' : minimum.from }
-      : choice
+    const qa = !build?.qa ? 'off' : build.qa.mode === 'each' ? 'each' : 'on'
+    const value =
+      minimum?.minimum ||
+      (key === 'qa' && frozenBuild ? qa : frozenPlan || frozenBuild ? 'none' : choice.value)
+    // An explicit choice can have changed files since the gate was recorded.
+    const source =
+      minimum?.flow || (choice.flow && value === choice.value)
+        ? 'flow'
+        : frozenPlan || frozenBuild
+          ? 'change'
+          : minimum?.minimum
+            ? minimum.from
+            : choice.source
     return {
       name,
       display,
@@ -71,7 +93,7 @@ function decisions(root: string, store: string, env: NodeJS.ProcessEnv) {
         : {}),
       setting: key,
       value,
-      source: choice.flow ? 'flow' : source,
+      source,
       readers,
       parallel: Math.min(readers.length, limit),
       back,
@@ -80,55 +102,56 @@ function decisions(root: string, store: string, env: NodeJS.ProcessEnv) {
   return { setting, fileOf, choices, ways, plan, build, mode, phase, repo }
 }
 
-function preview(root: string, store: string, env: NodeJS.ProcessEnv) {
-  const { setting, fileOf, choices, ways, plan, build, mode, phase, repo } = decisions(
-    root,
-    store,
-    env,
-  )
-  function research() {
-    if (!ways.on)
-      return phase(
-        'Research',
-        'research-angles',
-        ['in the session'],
-        1,
-        'Missing evidence goes back to the sources.',
-        { who: 'in the session', reason: 'Missing evidence', workers: [] },
-      )
-    const all = placesOf(resolveBindings(root, store))
-    const sources = withRequired(all, chosenPlaces(all, repo), ways.required)
-    const files = [...standingAngles(root, env).values()]
-    const readers = readerChoices(
-      root,
-      store,
-      env,
-      sources.map(
-        ({ name }) => files.find((file) => file.source === name && !file.when) ?? { name },
-      ),
-    )
+function research(
+  root: string,
+  store: string,
+  env: NodeJS.ProcessEnv,
+  { ways, phase, repo }: ReturnType<typeof decisions>,
+) {
+  if (!ways.on)
     return phase(
       'Research',
       'research-angles',
-      readers.map((reader, i) => {
-        const source = sources[i]
-        return `${source?.name}: ${source?.channel === 'person' ? 'a person' : choiceName(reader)}`
-      }),
-      ways.parallel,
-      'A missing required source holds the brief.',
-      {
-        who: '1 per source',
-        reason: 'Source missing',
-        workers: readers.flatMap((reader, i): [string, Choice][] => {
-          const source = sources[i]
-          return !source || source.channel === 'person' ? [] : [[source.name, reader]]
-        }),
-        detail: sources
-          .filter((source) => source.channel === 'person')
-          .map((source) => `${source.name}: a person`),
-      },
+      ['in the session'],
+      1,
+      'Missing evidence goes back to the sources.',
+      { who: 'in the session', reason: 'Missing evidence', workers: [] },
     )
-  }
+  const all = placesOf(resolveBindings(root, store))
+  const sources = withRequired(all, chosenPlaces(all, repo), ways.required)
+  const files = [...standingAngles(root, env).values()]
+  const readers = readerChoices(
+    root,
+    store,
+    env,
+    sources.map(({ name }) => files.find((file) => file.source === name && !file.when) ?? { name }),
+  )
+  return phase(
+    'Research',
+    'research-angles',
+    readers.map((reader, i) => {
+      const source = sources[i]
+      return `${source?.name}: ${source?.channel === 'person' ? 'a person' : choiceName(reader)}`
+    }),
+    ways.parallel,
+    'A missing required source holds the brief.',
+    {
+      who: '1 per source',
+      reason: 'Source missing',
+      workers: readers.flatMap((reader, i): [string, Choice][] => {
+        const source = sources[i]
+        return !source || source.channel === 'person' ? [] : [[source.name, reader]]
+      }),
+      detail: sources
+        .filter((source) => source.channel === 'person')
+        .map((source) => `${source.name}: a person`),
+    },
+  )
+}
+
+function preview(root: string, store: string, env: NodeJS.ProcessEnv, run?: RunState) {
+  const here = decisions(root, store, env, run)
+  const { setting, fileOf, choices, plan, build, mode, phase } = here
   function angles(name: string, key: SettingKey, task: AnglePlan, gate: typeof plan) {
     const readers = task.angles.map(({ angle, choice }) => {
       const score = gate?.angles.find((item) => item.angle === angle.name)?.minimum
@@ -186,12 +209,18 @@ function preview(root: string, store: string, env: NodeJS.ProcessEnv) {
     }
   }
   return {
-    ...(setting('flow').source === 'file' ? { sourceFile: fileOf('flow') } : {}),
+    ...(run ? { slug: run.slug } : {}),
+    ...(!run?.flow && setting('flow').source === 'file' ? { sourceFile: fileOf('flow') } : {}),
     flow: String(setting('flow').value),
     phases: [
-      research(),
+      research(root, store, env, here),
       plan
-        ? angles('Plan', 'plan-minimum', specAngles(root, store, env), plan)
+        ? angles(
+            'Plan',
+            'plan-minimum',
+            specAngles(root, store, env, { names: plan.angles.map(({ angle }) => angle) }),
+            plan,
+          )
         : phase(
             'Plan',
             'plan-minimum',
@@ -213,7 +242,9 @@ function preview(root: string, store: string, env: NodeJS.ProcessEnv) {
         ? angles(
             'Review',
             build?.minimum ? 'review-minimum' : 'run-review',
-            anglePlan(root, store, env),
+            anglePlan(root, store, env, {
+              names: build?.minimum ? build.angles.map(({ angle }) => angle) : undefined,
+            }),
             build?.minimum ? build : null,
           )
         : phase(
@@ -230,7 +261,7 @@ function preview(root: string, store: string, env: NodeJS.ProcessEnv) {
   }
 }
 
-function table({ flow, sourceFile, phases }: ReturnType<typeof preview>) {
+function table({ flow, sourceFile, phases, slug }: ReturnType<typeof preview>) {
   // Group by the resolved pair. Reader labels can contain punctuation or a score.
   const roles = new Map<string, { choice: Choice; names: string[] }>()
   for (const { name, display } of phases) {
@@ -271,7 +302,7 @@ function table({ flow, sourceFile, phases }: ReturnType<typeof preview>) {
       .join(gap)
       .trimEnd()
   return [
-    `Flow: ${flow} (${sourceFile ?? 'default'})`,
+    `Flow: ${flow} (${slug ?? sourceFile ?? 'default'})`,
     ...origins,
     ...(usual ? [wrap(`Client: ${choiceName(usual.choice)}`, 100)] : []),
     ...others.map(({ choice, names }) => {
@@ -303,8 +334,18 @@ export const flowCommand: Command = {
     },
   ],
   async run(args, io) {
-    const { values } = parse(args, { json: { type: 'boolean' } }, usage)
-    const result = preview(requireRoot(io.cwd), storeRoot(io.env), io.env)
+    const {
+      values,
+      positionals: [slug, ...extra],
+    } = parse(args, { json: { type: 'boolean' } }, usage, true)
+    if (extra.length) throw usageError('Name at most one change.', usage)
+    const root = requireRoot(io.cwd)
+    const run =
+      slug === undefined
+        ? undefined
+        : loadRun(io, slug, usage, { allowDropped: true, allowOutside: true, allowQuestion: true })
+            .run
+    const result = preview(root, storeRoot(io.env), io.env, run)
     if (values.json) {
       const phases = result.phases.map(({ display: _display, ...phase }) => phase)
       printJson(io, 'wholeloop/flow@1', { ...result, phases })
