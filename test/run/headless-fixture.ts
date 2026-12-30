@@ -78,6 +78,7 @@ const reuse = (approvals: string) =>
     ({ root, remote, store, log, gh }) => [root, remote, store, dirname(log), gh.bin],
   )
 const standard = reuse('spec')
+const automatic = reuse('none')
 const strict = reuse('spec-and-result')
 export const fixture = (approvals = 'spec') =>
-  approvals === 'spec-and-result' ? strict() : standard()
+  approvals === 'spec-and-result' ? strict() : approvals === 'none' ? automatic() : standard()
