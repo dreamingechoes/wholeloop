@@ -15,6 +15,7 @@ import { markdownSection } from '../shared/markdown-headings.js'
 import { checkedTree } from '../state/run-state.js'
 import { findRun } from '../state/runs.js'
 import type { Prepared } from './open-angles.js'
+import { NO_RECORDED_CHECKS } from './qa-prompt.js'
 
 function outside(text: string) {
   const heading =
@@ -64,7 +65,7 @@ export function requested(root: string, store: string, io: Io, prepared: Prepare
     )
   const checks = run?.lastCheck?.checks.map(
     (check) => check.name + (check.passed ? ' passed' : ' failed'),
-  ) ?? ['No recorded checks for this outside change.']
+  ) ?? [NO_RECORDED_CHECKS]
   const goal =
     spec.sections.get('Goal') ??
     (approved ? spec.title : (text.split(/^#{1,6}\s+Acceptance criteria/im)[0] ?? ''))
