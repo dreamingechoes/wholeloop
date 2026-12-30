@@ -272,15 +272,15 @@ const minimumChoice = ({ shared, person }: GateLayers, kind: Reviewed) =>
   resolvedSetting(`${kind}-minimum`, shared, person)
 
 const held = (layers: GateLayers, kind: Reviewed = 'review') =>
-  minimumChoice(layers, kind).source === 'flow' ||
+  minimumChoice(layers, kind).flow ||
   [layers.shared, layers.person].some((config) => minimumIn(config, kind) !== undefined)
 
 // Keep both sets of angle floors even when the flow supplies the overall score.
 const requests = (layers: GateLayers, angles: Angle[], kind: Reviewed) => {
   const choice = minimumChoice(layers, kind)
   const own = asks('user', layers.person, angles, kind)
-  if (choice.source === 'flow') {
-    own.from = 'flow'
+  if (choice.flow) {
+    own.flow = true
     own.minimum = Number(choice.value)
   }
   return [asks('repository', layers.shared, angles, kind), own]

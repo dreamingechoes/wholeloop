@@ -149,7 +149,7 @@ node --test
     ...(await modelArgs(fixture, client, model, models)),
     '--json',
   ])
-  const run = JSON.parse(result.output) as JsonOutput<'wholeloop/run@2'>
+  const run = JSON.parse(result.output) as JsonOutput<'wholeloop/run@1'>
   const state = fixture.status(REVIEW_SLUG)
   const after = JSON.parse(
     await fixture.scripted('pr', REVIEW_SLUG, '--status', '--json'),

@@ -39,13 +39,13 @@ function preview(root: string, store: string, env: NodeJS.ProcessEnv) {
     const choice = setting(key)
     const minimum = key === 'review-minimum' ? build : key === 'plan-minimum' ? plan : null
     const { value, source } = minimum?.minimum
-      ? { value: minimum.minimum, source: minimum.from }
+      ? { value: minimum.minimum, source: minimum.flow ? 'flow' : minimum.from }
       : choice
     return {
       name,
       setting: key,
       value,
-      source,
+      source: choice.flow ? 'flow' : source,
       readers,
       parallel: Math.min(readers.length, limit),
       back,

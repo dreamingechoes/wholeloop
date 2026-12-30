@@ -80,7 +80,7 @@ wl run <slug> [--reply "<answer>"] [--client <id>] [--model <id>] [--guide <name
 | `--guide <name>` | The guide that the model reads for this step. Without it, the one of its settings. | This change needs more care, or less |
 | `--json` | Print one object for a script. | A script reads it |
 
-`--json` prints `wholeloop/run@2`.
+`--json` prints `wholeloop/run@1`.
 
 ### wl run --idea
 
@@ -99,7 +99,7 @@ wl run --idea "<text>" --type <kind> [--client <id>] [--model <id>] [--guide <na
 | `--guide <name>` | The guide that the model reads for this step. Without it, the one of its settings. | This change needs more care, or less |
 | `--json` | Print one object for a script. | A script reads it |
 
-`--json` prints `wholeloop/run@2`.
+`--json` prints `wholeloop/run@1`.
 
 <!-- end: options -->
 

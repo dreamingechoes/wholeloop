@@ -29,7 +29,7 @@ import { signalExplained, signalItem, signalsReport, signalUse } from '../signal
 import { run } from './common.js'
 
 export const factoryOutputs = {
-  'wholeloop/run@2': headlessReport,
+  'wholeloop/run@1': headlessReport,
   'wholeloop/factory@1': factoryReport,
   'wholeloop/factory-next@1': factoryNext,
   'wholeloop/factory-accept@1': factoryAccept,

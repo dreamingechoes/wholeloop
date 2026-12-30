@@ -79,14 +79,14 @@ export const statusCommand: Command = {
   forms: [
     {
       usage: USAGE,
-      schemas: ['status@3'],
+      schemas: ['status@2'],
       does: 'List the open work of this repository, what needs you first.',
       example: 'wl status',
     },
     {
       name: '<slug>',
       usage: ONE_USAGE,
-      schemas: ['status@3'],
+      schemas: ['status@2'],
       does: 'Show one piece of work: its attempts, its checks, its reviews and what is next.',
       example: 'wl status clear-dates',
     },
@@ -157,7 +157,7 @@ export const statusCommand: Command = {
       ? escalationsOf(store, openRuns(store, root, recorded), now).filter(({ ended }) => !ended)
       : []
     if (values.json) {
-      printJson(io, 'wholeloop/status@3', {
+      printJson(io, 'wholeloop/status@2', {
         ...(policy?.policy ? { policy } : {}),
         ...(factory ? { factory } : {}),
         ...(service ? { factoryService: service } : {}),

@@ -1,6 +1,8 @@
 // The forms of wl config, and what each option of them decides.
 import { APPLY, DETECT } from '../integrations/apply.js'
+import { USER_CONFIG } from '../rules/order.js'
 import type { Explained, Form } from '../shared/command.js'
+import { CONFIG_PATH } from './config.js'
 import { SETTINGS } from './settings.js'
 
 export const ADD_CHECK = 'wl config add-check <name> "<command>" [--replace] [--shared] [--json]'
@@ -23,35 +25,35 @@ export const PERSONAL = 'wl config personal [--json]'
 export const CONFIG_FORMS: readonly Form[] = [
   {
     usage: ADD_CHECK,
-    schemas: ['config@2'],
+    schemas: ['config@1'],
     does: 'Declare a check of the repository, with the command that runs it.',
     example: 'wl config add-check syntax "node --check dates.js"',
   },
   {
     usage: SET,
-    schemas: ['config@2'],
+    schemas: ['config@1'],
     does: 'Change a setting. wl config show --all has their names.',
     example: 'wl config set approvals spec',
   },
   {
     usage: SHOW,
-    schemas: ['config@2'],
+    schemas: ['config@1'],
     does: 'Show what was changed and which file changes it.',
     example: 'wl config show',
   },
   {
     usage: PERSONAL,
-    schemas: ['config@2'],
+    schemas: ['config@1'],
     does: 'Keep as yours the shared settings that nobody committed.',
   },
   {
     usage: COPY,
-    schemas: ['config@2'],
+    schemas: ['config@1'],
     does: 'Bring to a build the checks that were declared after it started.',
   },
   {
     usage: BIND,
-    schemas: ['config@2'],
+    schemas: ['config@1'],
     does: 'Say where wl reads or sends something, such as a metric or the tasks.',
     example: 'wl config bind metric.questions-about-dates person "the inbox of support"',
   },
@@ -88,3 +90,14 @@ export const CONFIG_OPTIONS: Explained = {
   about: 'What a source of research knows, for whoever chooses where to look.',
   repeatable: 'The command can run again without doing things twice, so wl can retry it.',
 }
+
+export interface Shown {
+  key: string
+  value: string | number
+  source: 'file' | 'default'
+  flow?: true
+  sourceFile?: string
+}
+/** Mark an implied default even though it has no entry in a file. */
+export const settingLine = ({ key, value, source, sourceFile, flow }: Shown, width: number) =>
+  `  ${key.padEnd(width)}  ${value === '' ? 'unset' : value}  (${flow ? 'flow' : source !== 'file' ? source : sourceFile === USER_CONFIG ? 'your settings for every repository' : (sourceFile ?? CONFIG_PATH)})`

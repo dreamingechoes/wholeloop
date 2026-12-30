@@ -1,6 +1,7 @@
 // A preset must leave room for every explicit choice, including a refusal.
 import { expect, it } from 'vitest'
 import { settingIn, settingValues } from '../../src/check/settings.js'
+import { gateReport } from '../../src/review/gate-lines.js'
 import { buildGate, researchWays, specGate } from '../../src/run/clients.js'
 import { person } from '../helpers/own-folder.js'
 import { tempRepo } from '../helpers/temp.js'
@@ -8,9 +9,7 @@ import { tempRepo } from '../helpers/temp.js'
 it('supplies only missing defaults and identifies their source', () => {
   const full = settingValues({ flow: 'full' })
   expect(
-    Object.fromEntries(
-      full.filter((item) => item.source === 'flow').map((item) => [item.key, item.value]),
-    ),
+    Object.fromEntries(full.filter((item) => item.flow).map((item) => [item.key, item.value])),
   ).toEqual({
     'research-angles': 'on',
     'plan-minimum': 8,
@@ -54,8 +53,26 @@ it.each(places.flatMap((flow) => places.map((choice) => [flow, choice])))(
     const research = () => who.here(() => researchWays(root, who.store))
     await set(flow, 'flow', 'full')
     expect(research().on).toBe(true)
-    expect(plan()).toMatchObject({ minimum: 8, from: 'flow' })
-    expect(build()).toMatchObject({ minimum: 8, from: 'flow', qa: { mode: 'whole' } })
+    expect(plan()).toMatchObject({ minimum: 8, from: 'user', flow: true })
+    expect(build()).toMatchObject({ minimum: 8, from: 'user', flow: true, qa: { mode: 'whole' } })
+    for (const gate of [plan(), build()]) {
+      if (!gate) throw new Error('Missing minimum')
+      expect(
+        gateReport(
+          'example',
+          {
+            minimum: gate.minimum,
+            from: gate.from,
+            angles: gate.angles,
+            rounds: gate.rounds,
+            flow: gate.flow,
+            used: 0,
+            reviews: [],
+          },
+          'review',
+        )[0],
+      ).toContain('set by flow')
+    }
     await set(choice, 'qa', 'off')
     await set(choice, 'research-angles', 'off')
     await set(choice, 'review-minimum', 'none')
@@ -80,7 +97,8 @@ it('names the flow in both views without writing implied choices', async () => {
   expect(JSON.parse(await show('--json')).settings).toContainEqual({
     key: 'qa',
     value: 'on',
-    source: 'flow',
+    source: 'default',
+    flow: true,
   })
   await who.wl(root, 'config', 'set', 'flow', 'light', '--shared')
   expect(JSON.parse(await show('--json')).settings).toContainEqual({

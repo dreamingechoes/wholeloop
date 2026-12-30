@@ -84,7 +84,7 @@ function printHeld(
   const incomplete = record && !record.finished
   const next = nextLines(run.slug, gate, standing)
   if (json && record)
-    printJson(io, 'wholeloop/review-run@2', {
+    printJson(io, 'wholeloop/review-run@1', {
       review: record,
       result: resultOf(record.angles ?? [], Boolean(gate.qa)),
       ...{ gate, standing, next: next.join('\n') },

@@ -66,7 +66,7 @@ export async function standaloneRun(
   const base = fixture.head()
   const args = ['run', SLUG, '--client', client, ...(model ? ['--model', model] : []), '--json']
   const shell = await fixture.command(args)
-  const report = JSON.parse(shell.output) as JsonOutput<'wholeloop/run@2'>
+  const report = JSON.parse(shell.output) as JsonOutput<'wholeloop/run@1'>
   if (!report.turns || !report.stop) throw new SmokeStop('Run: no controller report was returned.')
   steps.push({
     name: 'Approve the fixture spec and drive the run',

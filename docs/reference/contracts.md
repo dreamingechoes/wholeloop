@@ -8,7 +8,7 @@ What a script can read from wl, and how it changes between versions.
 ## Schemas and versions
 
 Commands with `--json` print one object, identified by its `schema` field, such as
-`wholeloop/status@3` or `wholeloop/error@1`. The package ships the matching JSON Schemas
+`wholeloop/status@2` or `wholeloop/error@1`. The package ships the matching JSON Schemas
 under [`schemas/`](../../schemas/), one file per versioned name. A schema describes every field
 that version can emit, including which ones may be absent.
 
@@ -17,10 +17,13 @@ type or meaning, requires the next version. A command may offer both versions fo
 release when a consumer needs time to switch. Readers can ignore optional fields introduced
 after the schema copy they use.
 
-New events use `wholeloop/event@3`. A minimum can come from `flow`, which also appears in
-`status@3`, `run@2`, `review-run@2` and `plan-review@2`. Both older event formats remain readable
-against their published schemas. `config@2` adds `flow` as a source and `setup@2` as a question.
-If a line fails validation, it is skipped during
+A review minimum supplied by `flow` keeps `from: "user"` and adds `flow: true`.
+A setting supplied by the same default keeps `source: "default"` and adds `flow: true`.
+Earlier records omit the field. The closed list of question names in `setup@1` requires
+`setup@2` for the new question.
+
+New events use `wholeloop/event@2`, which adds the `kept` sensitivity result. Existing
+`wholeloop/event@1` lines remain readable against their original schema. If a line fails validation, it is skipped during
 projection. `wl status` and `wl doctor` report the run and line, also under `invalidEvents`
 in JSON. An incomplete final line from an interrupted append is tolerated.
 

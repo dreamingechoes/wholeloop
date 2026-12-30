@@ -182,7 +182,7 @@ wl plan review <slug> [--rounds <n>] [--client <id>] [--model <id>] [--json]
 | `--model <id>` | The model for this time. Without it, the one of your settings. | This piece of work needs a better model, or a cheaper one |
 | `--json` | Print one object for a script. | A script reads it |
 
-`--json` prints `wholeloop/plan-review@2`.
+`--json` prints `wholeloop/plan-review@1`.
 
 ### wl plan reserve
 

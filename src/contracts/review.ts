@@ -248,7 +248,8 @@ const acceptance = { mode: oneOf('whole', 'each'), rounds: number }
 export const reviewGate = object({
   qa: optional(object(acceptance)),
   minimum: number,
-  from: oneOf('repository', 'user', 'flow'),
+  from: oneOf('repository', 'user'),
+  flow: optional(literal(true)),
   rounds: number,
   angles: array(object({ angle: string, minimum: number })),
 })
@@ -328,7 +329,8 @@ export const replanned = object({
 /** The minimum of a build with everything that happened at it. */
 const series = {
   minimum: number,
-  from: oneOf('repository', 'user', 'flow'),
+  from: oneOf('repository', 'user'),
+  flow: optional(literal(true)),
   rounds: number,
   angles: array(object({ angle: string, minimum: number })),
   used: number,

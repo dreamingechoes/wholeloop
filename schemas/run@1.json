@@ -1,10 +1,10 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "wholeloop/run@2",
+  "title": "wholeloop/run@1",
   "type": "object",
   "properties": {
     "schema": {
-      "const": "wholeloop/run@2"
+      "const": "wholeloop/run@1"
     },
     "run": {
       "type": "string"
@@ -627,7 +627,10 @@
               "type": "number"
             },
             "from": {
-              "enum": ["repository", "user", "flow"]
+              "enum": ["repository", "user"]
+            },
+            "flow": {
+              "const": true
             },
             "rounds": {
               "type": "number"

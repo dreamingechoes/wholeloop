@@ -42,7 +42,7 @@ wl config detect
 | To take your settings out of the file of the team | `wl config personal` |
 
 A value marked `(flow)` comes from [the flow](../settings/reviews.md#choose-a-flow).
-In JSON its `source` is `flow`. An explicit value in any layer takes its place.
+In JSON it has `source: "default"` and `flow: true`. An explicit value in any layer takes its place.
 
 ## In your client
 
@@ -132,7 +132,7 @@ wl config add-check <name> "<command>" [--replace] [--shared] [--json]
 | `--shared` | For everyone who works here, once .wholeloop/config.json is committed. | It is for the whole team |
 | `--json` | Print one object for a script. | A script reads it |
 
-`--json` prints `wholeloop/config@2`.
+`--json` prints `wholeloop/config@1`.
 
 ### wl config set
 
@@ -149,7 +149,7 @@ wl config set <setting> <value> [--user | --shared] [--json]
 | `--shared` | For everyone who works here, once .wholeloop/config.json is committed. | It is for the whole team |
 | `--json` | Print one object for a script. | A script reads it |
 
-`--json` prints `wholeloop/config@2`.
+`--json` prints `wholeloop/config@1`.
 
 ### wl config show
 
@@ -164,7 +164,7 @@ wl config show [--all] [--json]
 | `--all` | All the settings, also the ones that keep their default. | You are looking for a setting, and do not know its name |
 | `--json` | Print one object for a script. | A script reads it |
 
-`--json` prints `wholeloop/config@2`.
+`--json` prints `wholeloop/config@1`.
 
 ### wl config personal
 
@@ -178,7 +178,7 @@ wl config personal [--json]
 | --- | --- | --- |
 | `--json` | Print one object for a script. | A script reads it |
 
-`--json` prints `wholeloop/config@2`.
+`--json` prints `wholeloop/config@1`.
 
 ### wl config copy-checks
 
@@ -193,7 +193,7 @@ wl config copy-checks [--for <slug>] [--json]
 | `--for <slug>` | The build that needs them. Without it, the one of this folder. | You are not in the folder of that build |
 | `--json` | Print one object for a script. | A script reads it |
 
-`--json` prints `wholeloop/config@2`.
+`--json` prints `wholeloop/config@1`.
 
 ### wl config bind
 
@@ -219,7 +219,7 @@ wl config bind <point> <channel> ["<source>"] [--args '<json>'] [--value '<path|
 | `--shared` | For everyone who works here, once .wholeloop/config.json is committed. | It is for the whole team |
 | `--json` | Print one object for a script. | A script reads it |
 
-`--json` prints `wholeloop/config@2`.
+`--json` prints `wholeloop/config@1`.
 
 ### wl config apply
 

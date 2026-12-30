@@ -18,7 +18,6 @@ import {
 } from 'node:fs'
 import { dirname, join } from 'node:path'
 import eventV1 from '../../schemas/event@1.json' with { type: 'json' }
-import eventV2 from '../../schemas/event@2.json' with { type: 'json' }
 import { eventSchema, eventSchemaName } from '../contracts/events.js'
 import type { Schema } from '../contracts/schema.js'
 import { matches, valid } from '../contracts/validate.js'
@@ -135,12 +134,6 @@ export function invalidEventLine({ run, line }: InvalidEvent): string {
   return `Run ${run}, line ${line} of events.jsonl: invalid event skipped.`
 }
 
-// Validate older lines against the frozen choices of their own version.
-function isRunEvent(value: unknown): value is RunEvent {
-  if (matches(eventSchema, value)) return true
-  return valid(eventV2 as unknown as Schema, value) || valid(eventV1 as unknown as Schema, value)
-}
-
 /**
  * The events of a run in their order. A line that is not a valid event is left out and named in
  * `invalid`. A last line that was cut halfway is left out in silence, because its command never
@@ -160,7 +153,9 @@ export function readRun(store: string, run: string, invalid?: InvalidEvent[]): R
       // Only a missing final newline can indicate an append interrupted before the line ended.
       if (index === lines.length - 1) continue
     }
-    if (isRunEvent(value)) events.push(value)
+    if (matches(eventSchema, value)) events.push(value)
+    // The v1 schema is frozen: every valid v1 shape is also a v2 shape apart from its tag.
+    else if (valid(eventV1 as unknown as Schema, value)) events.push(value as RunEvent)
     else invalid?.push({ run, line: index + 1 })
   }
   return events
@@ -180,7 +175,7 @@ export function readRunTypes(
     if (!line || (index && !types.has(TYPE.exec(line)?.[1] as RunEvent['type']))) return []
     try {
       const value: unknown = JSON.parse(line)
-      return isRunEvent(value) ? [value] : []
+      return matches(eventSchema, value) ? [value] : []
     } catch {
       return []
     }

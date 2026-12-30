@@ -1,12 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "wholeloop/config@2",
+  "title": "wholeloop/config@1",
   "anyOf": [
     {
       "type": "object",
       "properties": {
         "schema": {
-          "const": "wholeloop/config@2"
+          "const": "wholeloop/config@1"
         },
         "file": {
           "type": "string"
@@ -30,7 +30,10 @@
                 ]
               },
               "source": {
-                "enum": ["default", "file", "flow"]
+                "enum": ["default", "file"]
+              },
+              "flow": {
+                "const": true
               },
               "sourceFile": {
                 "type": "string"
@@ -351,7 +354,7 @@
       "type": "object",
       "properties": {
         "schema": {
-          "const": "wholeloop/config@2"
+          "const": "wholeloop/config@1"
         },
         "file": {
           "type": "string"

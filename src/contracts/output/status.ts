@@ -114,7 +114,7 @@ export const statusOutputs = {
     args: optional(string),
     otherSession: optional(literal(true)),
   }),
-  'wholeloop/status@3': object({
+  'wholeloop/status@2': object({
     factory: optional(factoryState),
     factoryService: optional(factoryService),
     parked: optional(array(escalation)),

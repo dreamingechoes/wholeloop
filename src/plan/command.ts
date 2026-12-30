@@ -28,7 +28,7 @@ export const planCommand: Command = {
     },
     {
       usage: REVIEW_USAGE,
-      schemas: ['plan-review@2'],
+      schemas: ['plan-review@1'],
       does: 'Have other readers look for problems in it before you approve it.',
     },
     {

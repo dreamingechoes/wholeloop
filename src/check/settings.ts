@@ -154,7 +154,7 @@ export function resolvedSetting(key: SettingKey, ...layers: (Config | null)[]) {
   if (value !== undefined) return { key, value, source: 'file' as const }
   const preset = full[key]
   if (preset !== undefined && explicit('flow') === 'full')
-    return { key, value: preset, source: 'flow' as const }
+    return { key, value: preset, source: 'default' as const, flow: true as const }
   return { key, value: SETTINGS[key].default, source: 'default' as const }
 }
 

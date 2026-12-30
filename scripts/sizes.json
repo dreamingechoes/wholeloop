@@ -1,6 +1,6 @@
 {
   "files": {
-    "src/check/config-command.ts": 606,
+    "src/check/config-command.ts": 601,
     "src/contracts/events.ts": 668,
     "src/hosts/github.ts": 726,
     "src/log/story.ts": 668,
@@ -9,7 +9,7 @@
   "functions": {
     "src/build/attempts.ts checkForBuild": 279,
     "src/build/sensitivity.ts verifySensitivity": 173,
-    "src/check/config-command.ts show": 179,
+    "src/check/config-command.ts show": 172,
     "src/check/config-command.ts set": 155,
     "src/factory/choose.ts chooseItems": 165,
     "src/factory/command.ts intake": 240,

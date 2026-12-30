@@ -5,7 +5,17 @@ import { angleSource, checkSource, reviewSource, stepSource } from '../headless.
 import { integrationBinding, recipeProposal, recipeSource } from '../integrations.js'
 import { metricBinding } from '../metrics.js'
 import { preparation, repositoryRule, ruleConflict, skillHandoff, unreadRule } from '../rules.js'
-import { array, nullable, number, object, oneOf, optional, string, union } from '../schema.js'
+import {
+  array,
+  literal,
+  nullable,
+  number,
+  object,
+  oneOf,
+  optional,
+  string,
+  union,
+} from '../schema.js'
 import { strings } from '../shared.js'
 import { check, run } from './common.js'
 
@@ -24,14 +34,15 @@ export const settingsOutputs = {
       }),
     ),
   }),
-  'wholeloop/config@2': union(
+  'wholeloop/config@1': union(
     object({
       file: string,
       settings: array(
         object({
           key: string,
           value: union(string, number),
-          source: oneOf('default', 'file', 'flow'),
+          source: oneOf('default', 'file'),
+          flow: optional(literal(true)),
           sourceFile: optional(string),
         }),
       ),
