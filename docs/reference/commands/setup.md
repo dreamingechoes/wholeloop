@@ -37,6 +37,7 @@ wl setup --try
 When nobody has set `flow`, setup asks once how much review you want. It explains the extra cost
 before you choose. Answer `flow=light` or `flow=full` with `--apply`. The answer saves only
 [`flow`](../settings/reviews.md#choose-a-flow), so you can still choose each setting separately.
+The answer applies to new work. A change keeps the flow it began with.
 
 ## In your client
 

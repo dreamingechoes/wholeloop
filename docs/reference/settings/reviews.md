@@ -36,6 +36,15 @@ each step uses its usual defaults. `wl config set flow full` supplies four defau
 
 The extra readers can cost several times more. Project checks, approvals and policy limits still apply.
 A policy that cannot cover a phase stops the run. Changing back to `light` removes the four defaults.
+A question records its flow when research starts. A change records its own when its plan
+starts, even when the default is `light`. Choose `full` before starting research if you want
+parallel readers. Starting a change from an idea goes straight to planning.
+
+A choice with [wl run](../commands/run.md) wins over the flow in any settings file for that
+change. Resuming it in another session or in the factory keeps the choice. The plan fixes its
+minimum at the start. The build reads the other settings when it starts, using the saved flow
+for defaults. Older changes without a recorded flow continue to read the settings as before.
+
 Use `wl config show` to see which values come from `flow`.
 
 ## Which settings win

@@ -35,6 +35,15 @@ wl run --idea
 
 For many tasks, one after another, use the [factory](factory.md).
 
+To choose more review for one idea, run `wl run --idea "Trim titles" --type fix --flow full`.
+When a named initiative starts a new slice, you can also use `wl run <slug> --flow full`.
+Only a person at the terminal can choose `--flow light` or `--flow full`. The choice gives
+[defaults](../settings/reviews.md#choose-a-flow) for this change and grants no approvals.
+
+Once the plan starts, omit the flag or repeat the recorded choice. A different choice stops the
+command before it takes your answer. Resume older changes that have no recorded choice without
+the flag. Use [wl flow](flow.md) with the name to see what the change uses.
+
 ## In your client
 
 It is made for a terminal. From a client, the [skill of the step](../skills.md) does the same with you there. Nobody has
@@ -69,11 +78,13 @@ model, and it takes 5)
 Take one piece of work as far as the policy allows, with nobody at the keyboard.
 
 ```text
-wl run <slug> [--reply "<answer>"] [--client <id>] [--model <id>] [--guide <name>] [--json]
+wl run <slug> [--flow light|full] [--reply "<answer>"] [--client <id>] [--model <id>]
+       [--guide <name>] [--json]
 ```
 
 | Option | What it does | When you want it |
 | --- | --- | --- |
+| `--flow light\|full` | Choose light or full for this change only, before its plan starts. | This change needs different defaults |
 | `--reply "<answer>"` | Your answer to the question that stopped it. It is a decision, so only you can give it. | It stopped with a question |
 | `--client <id>` | The client for this time. Without it, the one of your settings. | Another client does this kind of work better |
 | `--model <id>` | The model for this time. Without it, the one of your settings. | This piece of work needs a better model, or a cheaper one |
@@ -87,13 +98,15 @@ wl run <slug> [--reply "<answer>"] [--client <id>] [--model <id>] [--guide <name
 Start from an idea that nobody planned yet.
 
 ```text
-wl run --idea "<text>" --type <kind> [--client <id>] [--model <id>] [--guide <name>] [--json]
+wl run --idea "<text>" --type <kind> [--flow light|full] [--client <id>] [--model <id>]
+       [--guide <name>] [--json]
 ```
 
 | Option | What it does | When you want it |
 | --- | --- | --- |
 | `--idea "<text>"` | What should change. | There is no plan yet |
 | `--type <kind>` | The kind of change, such as fix or feat. The policy has to allow it. | It is not a feature |
+| `--flow light\|full` | Choose light or full for this change only, before its plan starts. | This change needs different defaults |
 | `--client <id>` | The client for this time. Without it, the one of your settings. | Another client does this kind of work better |
 | `--model <id>` | The model for this time. Without it, the one of your settings. | This piece of work needs a better model, or a cheaper one |
 | `--guide <name>` | The guide that the model reads for this step. Without it, the one of its settings. | This change needs more care, or less |
