@@ -36,3 +36,18 @@ it('rejects unknown values before it creates a change', async () => {
   expect(invalid.code).toBe(2)
   expect(JSON.stringify(invalid.result)).toContain('light or full')
 })
+
+it('refuses another choice before recording a turn or consuming an answer', async () => {
+  const f = await fixture()
+  await grant(f, 'planned')
+  const first = await f.invoke(idea)
+  const { slug } = only(f)
+  const before = eventsOf(f)
+  const refused = await f.invoke(['run', slug, '--flow', 'full', '--reply', 'A new choice'])
+  expect(refused.code).toBe(3)
+  expect(refused.result.message).toContain('flow light')
+  expect(eventsOf(f)).toEqual(before)
+  const same = await f.invoke(['run', slug, '--flow', 'light'])
+  expect(same.result.slug).toBe(first.result.slug)
+  expect(only(f).flow).toBe('light')
+})

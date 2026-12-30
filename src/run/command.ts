@@ -64,6 +64,16 @@ function ideaSlug(text: string) {
   return newRunId(stem)
 }
 
+function requireSameFlow(run: RunState | null, requested: RunState['flow']) {
+  if (!run || !requested || requested === run.flow) return
+  const reason = run.flow ? `started with flow ${run.flow}` : 'started before the flow was recorded'
+  throw new CliError(
+    `${run.slug} ${reason} and cannot change it now.`,
+    EXIT.refused,
+    `resume with wl run ${run.slug} without --flow.`,
+  )
+}
+
 async function initiativeSlug(
   io: Io,
   context: RunContext,
@@ -98,6 +108,7 @@ async function initiativeSlug(
       ? asking
       : open.filter(({ run: current }) => !waits(store, current, until))
   if (!ready) return ask('The initiative has no next slice with all prerequisites recorded.')
+  requireSameFlow(ready.run, flow)
   if (!ready.run) {
     starting()
     await startPlan(['--in', run.slug, '--', ready.slice.slug, ready.slice.delivers], io, {
@@ -167,6 +178,8 @@ export const runCommand: Command = {
     if (values.reply !== undefined) ownTerminal(io)
     const root = requireRoot(io.cwd)
     const store = storeRoot(io.env)
+    const current = named ? findRun(store, root, named) : null
+    if (current?.kind !== 'initiative') requireSameFlow(current, flow)
     const grant = activePolicy(store, root)
     const quiet: Io = { ...io, unattended: true, out() {}, err() {} }
     // Before anything is recorded, so a refusal leaves no run behind.
@@ -190,7 +203,7 @@ export const runCommand: Command = {
       applyBudget(grant, store, io.env)
       starting()
       await startPlan(['--type', values.type, '--', slug, idea], quiet, { flow })
-    } else if (findRun(store, root, slug)?.kind === 'initiative') {
+    } else if (current?.kind === 'initiative') {
       applyBudget(grant, store, io.env)
       slug = await initiativeSlug(
         quiet,
