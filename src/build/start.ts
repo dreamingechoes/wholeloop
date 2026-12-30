@@ -30,7 +30,7 @@ export async function start(args: string[], io: Io): Promise<number> {
   const options = optionsOf(context, values, io)
   const { reopening, selected, settings, preferences, limit, rounds } = options
   // Read before anything is created, because an angle that cannot be used has to be corrected first.
-  const gate = run.branch || run.gate ? null : buildGate(root, store, io.env)
+  const gate = run.branch || run.gate ? null : buildGate(root, store, io.env, run.flow)
   const extend = () => {
     if (rounds !== null) appendEvent(store, run.id, root, { type: 'review.extended', rounds })
   }

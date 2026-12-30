@@ -118,7 +118,7 @@ function covered({ initial, given, grant, io }: Opened) {
   if (run.kind !== 'change' || !grant.kinds.includes(run.workType))
     return ask(`The policy does not cover ${run.workType} ${run.kind} work.`)
   // With a minimum the review comes before the commit, whatever the setting for advice says.
-  const gated = run.branch ? Boolean(run.gate) : buildGate(root, store, io.env) !== null
+  const gated = run.branch ? Boolean(run.gate) : buildGate(root, store, io.env, run.flow) !== null
   const mode = gated ? 'angles' : reviewModeOf(root, store)
   const reviewing = mode !== 'off'
   if (

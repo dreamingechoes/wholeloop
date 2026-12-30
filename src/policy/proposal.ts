@@ -23,7 +23,7 @@ function refusal(
   if (!gate) return 'This plan started without a minimum for its review.'
   if (lower(granted, gate))
     return 'This plan started with a lower minimum, or fewer angles, than the policy.'
-  const problem = specGrantProblem(granted, root, store, env)
+  const problem = specGrantProblem(granted, root, store, env, run.flow)
   if (problem) return problem
   const last = reviews.at(-1)
   return last?.passed && last.hash === hash
@@ -40,10 +40,11 @@ export const specGrantProblem = (
   root: string,
   store: string,
   env: NodeJS.ProcessEnv,
+  flow?: RunContext['run']['flow'],
 ) =>
   grantProblem(
     granted,
-    () => specGate(root, store, env),
+    () => specGate(root, store, env, flow),
     'criteria that wl proposes are not accepted',
   )
 

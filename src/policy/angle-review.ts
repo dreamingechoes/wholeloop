@@ -72,7 +72,7 @@ export function angleReview(
   if (!gate) return { problem: 'This build started without a minimum for its review.' }
   if (lower(granted, gate))
     return { problem: 'This build started with a lower minimum, or fewer angles, than the policy.' }
-  const problem = grantProblem(granted, () => buildGate(root, store, env))
+  const problem = grantProblem(granted, () => buildGate(root, store, env, run.flow))
   if (problem) return { problem }
   const last = gate.reviews.at(-1)
   // What the person accepted below the minimum is their decision, and not a review that passed.

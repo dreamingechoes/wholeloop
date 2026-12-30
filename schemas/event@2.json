@@ -33,6 +33,9 @@
         "type": {
           "const": "discover.started"
         },
+        "flow": {
+          "enum": ["light", "full"]
+        },
         "slug": {
           "type": "string"
         },
