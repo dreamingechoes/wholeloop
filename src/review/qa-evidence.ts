@@ -51,7 +51,7 @@ export function testsOf(files: string[], value: unknown): QaCheck[] | null {
   return value.tests.every(
     (test) => files.includes(test.file) && text(test.evidence) && text(test.mistake),
   )
-    ? value.tests
+    ? value.tests.filter((test) => test.mistake.trim().toLowerCase() !== 'no tests')
     : null
 }
 
