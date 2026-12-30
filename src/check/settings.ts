@@ -137,26 +137,32 @@ const full: Partial<Record<SettingKey, string | number>> = {
   'review-minimum': 8,
 }
 
-/** Resolve defaults after explicit choices, keeping their provenance. */
-export function settingValues(
-  config: Config | null,
-): { key: SettingKey; value: string | number; source: 'file' | 'default' | 'flow' }[] {
-  return SETTING_KEYS.map((key) => {
-    const stored = config?.[key]
-    const valid =
-      (typeof stored === 'string' || typeof stored === 'number') &&
-      !('problem' in SETTINGS[key].parse(String(stored)))
-    if (valid) return { key, value: stored, source: 'file' as const }
-    const preset = config?.flow === 'full' ? full[key] : undefined
-    if (preset !== undefined) return { key, value: preset, source: 'flow' as const }
-    return { key, value: SETTINGS[key].default, source: 'default' as const }
-  })
+/** Return only an explicit, valid value so a file cannot hide a choice in another layer. */
+export function settingIn(config: Config | null, key: SettingKey) {
+  const stored = config?.[key]
+  return (typeof stored === 'string' || typeof stored === 'number') &&
+    !('problem' in SETTINGS[key].parse(String(stored)))
+    ? stored
+    : undefined
 }
 
-/** The valid value of one setting in one file, or nothing when that file does not decide it. */
-export const settingIn = (config: Config | null, key: SettingKey) => {
-  const found = settingValues(config).find((setting) => setting.key === key)
-  return found?.source === 'file' ? found.value : undefined
+/** Resolve one choice across layers in priority order, before applying the flow. */
+export function resolvedSetting(key: SettingKey, ...layers: (Config | null)[]) {
+  const explicit = (name: SettingKey) =>
+    layers.map((layer) => settingIn(layer, name)).find((value) => value !== undefined)
+  const value = explicit(key)
+  if (value !== undefined) return { key, value, source: 'file' as const }
+  const preset = full[key]
+  if (preset !== undefined && explicit('flow') === 'full')
+    return { key, value: preset, source: 'flow' as const }
+  return { key, value: SETTINGS[key].default, source: 'default' as const }
+}
+
+/** Resolve defaults after explicit choices, keeping their provenance. */
+export function settingValues(config: Config | null, user: Config | null = null) {
+  return SETTING_KEYS.map((key) =>
+    resolvedSetting(key, config, key === 'flow' || key in full ? user : null),
+  )
 }
 
 type PersonalKey = {
