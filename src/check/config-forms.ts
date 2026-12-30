@@ -1,6 +1,5 @@
 // The forms of wl config, and what each option of them decides.
 import { APPLY, DETECT } from '../integrations/apply.js'
-import { USER_CONFIG } from '../rules/order.js'
 import type { Explained, Form } from '../shared/command.js'
 import { CONFIG_PATH } from './config.js'
 import { SETTINGS } from './settings.js'
@@ -99,5 +98,9 @@ export interface Shown {
   sourceFile?: string
 }
 /** Mark an implied default even though it has no entry in a file. */
-export const settingLine = ({ key, value, source, sourceFile, flow }: Shown, width: number) =>
-  `  ${key.padEnd(width)}  ${value === '' ? 'unset' : value}  (${flow ? 'flow' : source !== 'file' ? source : sourceFile === USER_CONFIG ? 'your settings for every repository' : (sourceFile ?? CONFIG_PATH)})`
+export const settingLine = (
+  { key, value, source, sourceFile, flow }: Shown,
+  width: number,
+  userFile: string,
+) =>
+  `  ${key.padEnd(width)}  ${value === '' ? 'unset' : value}  (${flow ? 'flow' : source !== 'file' ? source : sourceFile === userFile ? 'your settings for every repository' : (sourceFile ?? CONFIG_PATH)})`

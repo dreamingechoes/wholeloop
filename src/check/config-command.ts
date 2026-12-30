@@ -243,13 +243,13 @@ function show(
                     (keys.includes('plan-angles') && angleSetting(key)?.kind === 'plan') ||
                     (keys.includes('signals-action') && signalSetting(key) !== null),
                 )
-                .map((setting) => settingLine(setting, width)),
+                .map((setting) => settingLine(setting, width, USER_CONFIG)),
             ]),
           ]
         : [
             'Changed',
             ...(changed.length
-              ? changed.map((setting) => settingLine(setting, widthOf(changed)))
+              ? changed.map((setting) => settingLine(setting, widthOf(changed), USER_CONFIG))
               : ['  Nothing.']),
             `${same} settings keep their default. wl config show --all lists them.`,
             '',

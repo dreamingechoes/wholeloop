@@ -9,6 +9,9 @@
     "flow": {
       "type": "string"
     },
+    "sourceFile": {
+      "type": "string"
+    },
     "phases": {
       "type": "array",
       "items": {
@@ -33,6 +36,9 @@
             "type": "string"
           },
           "source": {
+            "type": "string"
+          },
+          "sourceFile": {
             "type": "string"
           },
           "value": {

@@ -30,6 +30,11 @@ Run it before choosing [a flow](../settings/reviews.md#choose-a-flow) or after c
 Read down the page to see how many readers can work at once, what sends work back and which setting
 decides it. A phase marked off runs only if you ask for it.
 
+The client above the table applies to all roles except the ones named beside another client.
+`Max` is the number working at once. The writer goes first and the refuter checks the findings
+after the angles finish. An inactive phase shows how to turn it on. When a file name would take
+a row past 100 columns, its short name appears beside the file above the table.
+
 ## In your client
 
 Ask for `wl flow` to see the settings of this repository. A particular change can narrow the list of
@@ -43,6 +48,9 @@ $ wl flow
 
 With `--json`, read `phases` in order. Each entry gives the readers, the parallel limit, the rule
 that sends work back and the setting with its value and source.
+
+For an explicit choice, `sourceFile` identifies the settings file. A value from `flow` takes its
+origin from the flow named above the phases. The readers keep their individual names and scores.
 
 ## Options
 

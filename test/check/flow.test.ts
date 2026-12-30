@@ -124,7 +124,17 @@ it('describes the five phases without starting a client', async () => {
   expect(before.phases.map((phase: { parallel: number }) => phase.parallel)).toEqual([
     1, 1, 1, 0, 0,
   ])
-  expect(await show()).toContain('Research: in the session')
+  const light = await show()
+  expect(light).toMatch(/Research +in the session +1/)
+  expect(light).toMatch(/QA +off +wl config set qa on/)
+  expect(light).toMatch(/Review +off +wl config set run-review on/)
+  expect(light).not.toContain('Up to 0')
+  expect(
+    light
+      .trim()
+      .split('\n')
+      .every((line) => line.length <= 100),
+  ).toBe(true)
   await who.wl(root, 'config', 'set', 'flow', 'full')
   await who.wl(root, 'config', 'set', 'review-parallel', '2')
   await who.wl(root, 'config', 'set', 'plan-minimum', '9', '--user')
@@ -135,10 +145,54 @@ it('describes the five phases without starting a client', async () => {
   expect(after.phases[4]).toMatchObject({ parallel: 2, source: 'flow' })
   expect(after.phases[4].readers).toHaveLength(4)
   const lines = await show()
-  for (const phase of after.phases) {
-    expect(lines).toContain(phase.name)
-    expect(lines).toContain(phase.setting)
-    expect(lines).toContain(phase.back)
-    for (const reader of phase.readers) expect(lines).toContain(reader)
+  const rows = lines.split('\n').filter((line) => /^(Research|Plan|Build|QA|Review) +/.test(line))
+  expect(rows).toHaveLength(5)
+  for (const [i, phase] of after.phases.entries()) {
+    expect(rows[i]).toContain(phase.name)
+    expect(rows[i]).toContain(phase.setting)
+    expect(rows[i]).toContain(String(phase.parallel))
+    expect(rows[i]).toContain(String(phase.value))
+    expect(phase.back.length).toBeGreaterThan(0)
   }
+  expect(rows[1]).toContain('per-user config.json')
+  expect(rows[4]).toContain('(flow)')
+  expect(
+    lines
+      .trim()
+      .split('\n')
+      .every((line) => line.length <= 100),
+  ).toBe(true)
+  expect(lines.split(after.phases[2].readers[0])).toHaveLength(2)
+  expect(after.phases[4].readers[0]).toContain(after.phases[2].readers[0])
+})
+
+it('identifies files and singles out the reader with another model', async () => {
+  const who = person()
+  const root = tempRepo()
+  const set = (key: string, value: string, ...flags: string[]) =>
+    who.wl(root, 'config', 'set', key, value, ...flags)
+  await set('research-angles', 'on')
+  await set('flow', 'full', '--shared')
+  await set('qa', 'off', '--user')
+  await set('review.security.model', 'fixture/security', '--user')
+  const rows = await who.wl(root, 'flow')
+  expect(rows).toContain('.wholeloop/config.json')
+  expect(rows).toMatch(/Research .*\(project\)/)
+  expect(rows).toContain('project = your settings for this repository')
+  expect(rows).toMatch(/QA +off .*per-user config.json/)
+  const base = rows.split('Client: ')[1]?.split(' ')[0]
+  if (!base) throw new Error('Missing client')
+  expect(rows.split(base)).toHaveLength(2)
+  expect(rows.match(/fixture\/security/g)).toHaveLength(1)
+  expect(rows).toMatch(/Review.*security.*fixture\/security/)
+  expect(
+    rows
+      .trim()
+      .split('\n')
+      .every((line) => line.length <= 100),
+  ).toBe(true)
+  const json = JSON.parse(await who.wl(root, 'flow', '--json'))
+  expect(json.phases[0].sourceFile).toBe('your settings for this repository')
+  expect(json.phases[3].sourceFile).toBe('per-user config.json')
+  expect(json.phases[4].readers.join(' ')).toContain('fixture/security')
 })

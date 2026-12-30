@@ -22,6 +22,7 @@ import { check, run } from './common.js'
 export const settingsOutputs = {
   'wholeloop/flow@1': object({
     flow: string,
+    sourceFile: optional(string),
     phases: array(
       object({
         name: string,
@@ -30,6 +31,7 @@ export const settingsOutputs = {
         back: string,
         setting: string,
         source: string,
+        sourceFile: optional(string),
         value: union(string, number),
       }),
     ),
