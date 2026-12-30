@@ -21,7 +21,7 @@ export const setupChoice = object({
 /** What nobody has decided and the repository does not say (#627). */
 export const setupQuestion = object({
   /** The choice that takes the answer, as in <choice>=<value>. */
-  name: oneOf('work', 'client', 'tasks', 'recipes'),
+  name: oneOf('work', 'flow', 'client', 'tasks', 'recipes'),
   ask: string,
   options: array(
     object({

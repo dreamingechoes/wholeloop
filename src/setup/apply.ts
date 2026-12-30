@@ -66,6 +66,7 @@ const NAMES: readonly Name[] = [
     'tests',
     'decides',
     'work',
+    'flow',
     'client',
     'tasks',
     'approvals',
@@ -213,6 +214,9 @@ export function planSetup(look: Look, picks: Picks, shared: boolean, again = fal
     if (chosen !== String(known ?? standard)) set(key, chosen, own)
   }
 
+  // Save the answer itself. Expanding it would freeze the defaults and hide later choices.
+  const flow = value('flow')
+  if (flow) set('flow', flow, own)
   const checks: Plan['checks'] = []
   // A second answer takes the place of the one that did not work.
   if (again) configs[own] = { ...layers[own], checks: [] }

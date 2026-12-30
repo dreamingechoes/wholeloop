@@ -119,7 +119,7 @@
         "type": "object",
         "properties": {
           "name": {
-            "enum": ["work", "client", "tasks", "recipes"]
+            "enum": ["work", "flow", "client", "tasks", "recipes"]
           },
           "ask": {
             "type": "string"

@@ -37,17 +37,18 @@ function terminal(clients = ['claude'], extra: NodeJS.ProcessEnv = {}) {
 const titles = (out: string) => [...out.matchAll(/^\d of \d {2}(.+)$/gm)].map(([, title]) => title)
 const bare = { 'package.json': '{"scripts":{"test":"node --test"}}\n' }
 
-it('asks four questions at most, and writes nothing until the summary is accepted', async () => {
+it('asks five questions at most, and writes nothing until the summary is accepted', async () => {
   const f = terminal(['claude', 'codex'])
   const repo = project()
   const before = f.everything(repo)
-  const no = await f.talk(repo, '', '', '1', '', '', 'n')
+  const no = await f.talk(repo, '', '', '1', '', '', '', 'n')
   expect(no.code).toBe(1)
   expect(titles(no.out)).toEqual([
     'How do you want to work?',
     'Which clients can work in this project?',
     'Where are the tasks?',
     expect.stringMatching(/^Which of these should wl read\? Found: package-lock\.json/),
+    expect.stringContaining('several times more'),
   ])
   expect(no.out).toContain('This will be set, only for you')
   expect(no.out).toContain('Nothing was written.')
@@ -63,12 +64,12 @@ it('ends in the same settings as the commands, and in no file of the repository'
   const f = terminal(['claude', 'opencode'])
   const repo = project(bare)
   const { code, out, err, left } = await f.talk(
-    ...([repo, 'x', '1', 'opencode', '2', 'fixture/one', 'github-issues', 'y', 'n'] as const),
+    ...([repo, 'x', '1', 'opencode', '2', 'fixture/one', 'github-issues', '', 'y', 'n'] as const),
   )
   expect(code, out + err).toBe(0)
   expect(left).toEqual([])
   expect(out).toContain('Write a number from 1 to 3.')
-  expect(titles(out)).toHaveLength(3)
+  expect(titles(out)).toHaveLength(4)
   expect(out).toMatch(/run-client +opencode\n +run-model +fixture\/one\n/)
   expect(out).toMatch(/recipe +github-issues/)
   // Its gh answers nothing, and that is not an empty queue.
@@ -82,6 +83,7 @@ it('ends in the same settings as the commands, and in no file of the repository'
   await byHand.wl(other, 'config', 'set', 'run-client', 'opencode')
   await byHand.wl(other, 'config', 'set', 'run-model', 'fixture/one')
   await byHand.wl(other, 'config', 'apply', 'github-issues')
+  await byHand.wl(other, 'config', 'set', 'flow', 'light')
   expect(byHand.settings(other)).toEqual(written)
   expect((await f.talk(repo)).out).not.toContain('Which clients')
 })
@@ -94,7 +96,7 @@ it('uses only the chosen clients, each for its part, and leaves other repositori
   await f.wl(repo, 'config', 'set', 'build-hard-model', 'fixture/costly', '--user')
   const parts = ['', 'opencode:fixture/small:7b', 'gemini', '', '', 'opencode']
   const { code, out, err } = await f.talk(
-    ...([repo, '2', 'codex,opencode', '3', ...parts, 'none', 'y', 'n'] as const),
+    ...([repo, '2', 'codex,opencode', '3', ...parts, 'none', '', 'y', 'n'] as const),
   )
   expect(code, out + err).toBe(0)
   expect(out).toContain('Choose one of codex, opencode')
@@ -120,7 +122,7 @@ it('uses only the chosen clients, each for its part, and leaves other repositori
 it('gives a policy only after its limits, and never to a team', async () => {
   const f = terminal()
   const repo = project(bare)
-  const { code, out, err } = await f.talk(repo, '3', '1', '1', 'github-issues', 'y', 'n')
+  const { code, out, err } = await f.talk(repo, '3', '1', '1', 'github-issues', '', 'y', 'n')
   expect(code, out + err).toBe(0)
   const [before = '', after = ''] = out.split('Set review-minimum')
   for (const limit of [/3 attempts, 300 changed lines, 60k tokens/, /ends in 7 days/, /8 or more/])
@@ -148,7 +150,7 @@ it('proposes the last answers in the next repository, without its policy and aft
   const f = terminal(['claude', 'codex', 'opencode'])
   const first = project(bare)
   const parts = ['', 'opencode:fixture/small', '', '', '']
-  await f.talk(first, '3', '2,3', '3', ...parts, 'none', 'y', 'n')
+  await f.talk(first, '3', '2,3', '3', ...parts, 'none', '', 'y', 'n')
   expect(f.policy(first)).not.toBeNull()
 
   const next = project(bare)
@@ -156,7 +158,7 @@ it('proposes the last answers in the next repository, without its policy and aft
   expect(asked.out).toMatch(/3 {2}Alone .+ \(recommended\)/)
   expect(f.policy(next)).toBeNull()
   // Enter takes each proposal, and only the yes at the end gives another policy.
-  const { code, out, err } = await f.talk(next, '', '', '', '', 'y', 'n')
+  const { code, out, err } = await f.talk(next, '', '', '', '', '', 'y', 'n')
   expect(code, out + err).toBe(0)
   expect(out).toContain('As in your last repository: easy tasks with opencode:fixture/small')
   expect(f.settings(next)).toMatchObject({
@@ -170,7 +172,7 @@ it('proposes the last answers in the next repository, without its policy and aft
     writeTarget(team, 'shared', { approvals: 'spec-and-result', 'run-client': 'claude' }),
   )
   const { questions } = await f.look(team)
-  expect(questions.map(({ name }: { name: string }) => name)).toEqual(['tasks'])
+  expect(questions.map(({ name }: { name: string }) => name)).toEqual(['tasks', 'flow'])
 })
 
 it('keeps the page without a terminal and with --page, and gives the questions as data', async () => {
@@ -189,7 +191,7 @@ it('keeps the page without a terminal and with --page, and gives the questions a
   const { schema: _, ...value } = report
   expect(matches(setupReport, value)).toBe(true)
   expect(report.questions.map(({ name }: { name: string }) => name)).toEqual([
-    ...['work', 'client', 'tasks', 'recipes'],
+    ...['work', 'client', 'tasks', 'recipes', 'flow'],
   ])
   const answers = ['work=alone', 'client=claude', 'tasks=github-milestone']
   const preview = (...more: string[]) =>
@@ -216,14 +218,16 @@ it('answers again after an answer that cannot apply, or when the person changes 
     'markdown-list',
     '',
     '',
+    '',
     '2',
     '1',
     '1',
     'none',
+    '',
     'c',
   )
   expect(list.out).toContain('markdown-list needs file')
-  expect(list.out.match(/1 of 3/g)).toHaveLength(3)
+  expect(list.out.match(/1 of 4/g)).toHaveLength(3)
   expect(list.code).toBe(1)
   writeFileSync(join(repo, 'notes.md'), 'Another file changes nothing here.\n')
   expect(f.settings(repo)).toBeNull()
@@ -271,4 +275,19 @@ it('names a missing key by its variable, and never says or keeps a value', async
   expect(out).toMatch(/POSTHOG_API_KEY +a personal key that can read queries, for posthog-signups/)
   expect(out).not.toContain('POSTHOG_HOST')
   expect(out + JSON.stringify(f.settings(repo))).not.toContain('analytics.example.invalid')
+})
+
+it('warns before choosing full and saves just the flow', async () => {
+  const f = terminal()
+  const repo = project(bare)
+  const { questions, code } = await f.look(repo)
+  const flow = questions.filter(({ name }: { name: string }) => name === 'flow')
+  expect(flow).toHaveLength(1)
+  expect(flow[0].ask).toContain('several times more')
+  const result = await f.call(repo, ['--apply', code, 'flow=full'])
+  expect(result.code, result.out).toBe(0)
+  expect(f.settings(repo)).toEqual({ flow: 'full' })
+  expect((await f.look(repo)).questions).not.toContainEqual(
+    expect.objectContaining({ name: 'flow' }),
+  )
 })
