@@ -128,18 +128,28 @@ export function withSetting(
   return { config: { ...config, [key]: parsed.value } }
 }
 
-/** Each setting's value and whether it comes from the file or the default. */
+// Keep presets out of settingIn: an implied value in one file must never
+// mask an explicit choice in another layer.
+const full: Partial<Record<SettingKey, string | number>> = {
+  'research-angles': 'on',
+  'plan-minimum': 8,
+  qa: 'on',
+  'review-minimum': 8,
+}
+
+/** Resolve defaults after explicit choices, keeping their provenance. */
 export function settingValues(
   config: Config | null,
-): { key: SettingKey; value: string | number; source: 'file' | 'default' }[] {
+): { key: SettingKey; value: string | number; source: 'file' | 'default' | 'flow' }[] {
   return SETTING_KEYS.map((key) => {
     const stored = config?.[key]
     const valid =
       (typeof stored === 'string' || typeof stored === 'number') &&
       !('problem' in SETTINGS[key].parse(String(stored)))
-    return valid
-      ? { key, value: stored, source: 'file' as const }
-      : { key, value: SETTINGS[key].default, source: 'default' as const }
+    if (valid) return { key, value: stored, source: 'file' as const }
+    const preset = config?.flow === 'full' ? full[key] : undefined
+    if (preset !== undefined) return { key, value: preset, source: 'flow' as const }
+    return { key, value: SETTINGS[key].default, source: 'default' as const }
   })
 }
 
