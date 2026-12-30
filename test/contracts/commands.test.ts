@@ -102,13 +102,14 @@ function reading({ repo, env }: Fixture, angle: string, refutes = false) {
 const EARLIER = ['learn', 'start', 'first-titles', '--change', '', 'Titles are easy to read']
 
 const cases: Case[] = [
-  { name: name('setup'), args: ['setup'] },
+  { name: 'wholeloop/setup@2', args: ['setup'] },
   { name: name('setup-try'), args: ['setup', '--try'] },
   { name: name('install'), args: ['install', client] },
   { name: name('doctor'), args: ['doctor'], code: 1 },
   { name: name('doctor'), args: ['doctor', client], code: 1 },
   { name: name('uninstall'), args: ['uninstall', client] },
   { name: name('uninstall'), args: ['uninstall', client] },
+  { name: name('flow'), args: ['flow'] },
   { name: name('config'), args: ['config', 'show'] },
   { name: name('rules'), args: ['rules'] },
   { name: name('guides'), args: ['guides'] },

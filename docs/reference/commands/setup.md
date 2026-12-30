@@ -34,6 +34,10 @@ wl setup --try
 | To know whether a build can work here, without starting one | `wl setup --try` |
 | To answer from a script or from a client | `wl setup --apply` |
 
+When nobody has set `flow`, setup asks once how much review you want. It explains the extra cost
+before you choose. Answer `flow=light` or `flow=full` with `--apply`. The answer saves only
+[`flow`](../settings/reviews.md#choose-a-flow), so you can still choose each setting separately.
+
 ## In your client
 
 It has a skill. It asks you the same questions in the conversation, and explains each one if you ask:
@@ -98,7 +102,7 @@ wl setup [--page | --json]
 | `--page` | Print what it found and its questions, without asking them here. | A script or a client shows the questions |
 | `--json` | Print one object for a script. | A script reads it |
 
-`--json` prints `wholeloop/setup@1`.
+`--json` prints `wholeloop/setup@2`.
 
 ### wl setup --apply
 
@@ -116,7 +120,7 @@ wl setup --apply <code> [<choice>=<value>|<choice>=none ...] [--shared] [--previ
 | `--preview` | Show what the answers would write, and write nothing. | You want to see what would be written first |
 | `--json` | Print one object for a script. | A script reads it |
 
-`--json` prints `wholeloop/setup@1`.
+`--json` prints `wholeloop/setup@2`.
 
 ### wl setup --try
 

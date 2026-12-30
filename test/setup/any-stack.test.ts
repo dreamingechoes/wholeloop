@@ -54,7 +54,7 @@ it('asks first which command proves a change, and wl check runs the answer', asy
   const repo = unknown()
   const before = f.everything(repo)
   const { code, out, err, left } = await f.talk(
-    ...([repo, '', '1', './collect.sh', 'none', '2', '', '', 'none', 'y', 'y', ''] as const),
+    ...([repo, '', '1', './collect.sh', 'none', '2', '', '', 'none', '', 'y', 'y', ''] as const),
   )
   expect(code, out + err).toBe(0)
   expect(left).toEqual([])
@@ -89,7 +89,7 @@ it('asks first which command proves a change, and wl check runs the answer', asy
 it('asks again when the trial says that a command was wrong', async () => {
   const f = terminal()
   const repo = unknown()
-  const answers = ['./prove-all', 'none', '', '', '', '', 'none', 'y', 'y']
+  const answers = ['./prove-all', 'none', '', '', '', '', 'none', '', 'y', 'y']
   const { code, out, err, left } = await f.talk(
     ...[repo, ...answers, 'y', './prove.sh', './collect.sh', 'y', '', 'n'],
   )
@@ -107,12 +107,12 @@ it('asks again when the trial says that a command was wrong', async () => {
 it('goes on without a command, and says that nothing can be built', async () => {
   const f = terminal()
   const repo = unknown({ 'main.zz': 'title := trim text\n' })
-  const { code, out } = await f.talk(repo, 'none', '2', '', '', 'none', 'y', 'n')
+  const { code, out } = await f.talk(repo, 'none', '2', '', '', 'none', '', 'y', 'n')
   expect(code, out).toBe(0)
   expect(out).toContain('Write a command, as you run it yourself.')
   expect(out).toContain('Nothing can be built here until a command proves a change.')
   expect(out).not.toContain('Does anything have to run first')
-  expect(out).toContain('2 of 4  How do you want to work?')
+  expect(out).toContain('2 of 5  How do you want to work?')
   expect(out).toContain('Still in the way:\n  Checks: No command proves that a change works.')
   expect(f.settings(repo)).not.toHaveProperty('checks')
 })
@@ -169,7 +169,7 @@ it('asks for the command when the one of a convention does not work', async () =
   const f = terminal()
   const repo = unknown({ ...UNKNOWN, Makefile: 'check:\n\t./prove-it-all\n' })
   const { code, out, err, left } = await f.talk(
-    ...([repo, '', '', '', 'none', 'y', 'y', 'y', './prove.sh', './collect.sh', 'y'] as const),
+    ...([repo, '', '', '', 'none', '', 'y', 'y', 'y', './prove.sh', './collect.sh', 'y'] as const),
   )
   expect(code, out + err).toBe(0)
   expect(left).toEqual([])
@@ -218,7 +218,7 @@ const FORMAT = 'passed=DONE {name} in {any};failed=BROKEN {name} in {any}'
 it('asks how to read the tests, and keeps only a way that reads one', async () => {
   const f = terminal()
   const repo = unknown(TOOL)
-  const ready = ['./prove.sh', 'none', '1', '2', '', '', 'none', 'y', 'y']
+  const ready = ['./prove.sh', 'none', '1', '2', '', '', 'none', '', 'y', 'y']
   const wrong = ['2', 'OK {name}', 'KO {name}', '1', 'out/report.xml']
   const right = ['2', 'DONE {name} in {any}', 'BROKEN {name} in {any}']
   const { code, out, err, left } = await f.talk(repo, ...ready, ...wrong, ...right)

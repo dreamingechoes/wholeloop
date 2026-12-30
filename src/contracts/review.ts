@@ -249,6 +249,7 @@ export const reviewGate = object({
   qa: optional(object(acceptance)),
   minimum: number,
   from: oneOf('repository', 'user'),
+  flow: optional(literal(true)),
   rounds: number,
   angles: array(object({ angle: string, minimum: number })),
 })
@@ -329,6 +330,7 @@ export const replanned = object({
 const series = {
   minimum: number,
   from: oneOf('repository', 'user'),
+  flow: optional(literal(true)),
   rounds: number,
   angles: array(object({ angle: string, minimum: number })),
   used: number,

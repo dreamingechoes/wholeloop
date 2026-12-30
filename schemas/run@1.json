@@ -629,6 +629,9 @@
             "from": {
               "enum": ["repository", "user"]
             },
+            "flow": {
+              "const": true
+            },
             "rounds": {
               "type": "number"
             },

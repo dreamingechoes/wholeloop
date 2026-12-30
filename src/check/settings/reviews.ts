@@ -56,6 +56,16 @@ const roundsSetting = (key: string, rounds: number, what: string) => ({
 })
 
 export const reviewsSettings = {
+  flow: {
+    when: 'Plan',
+    who: 'any layer',
+    default: 'light',
+    help: 'light keeps existing defaults, full adds parallel research, plan review, quality assurance and review',
+    parse: (value: string): Parsed =>
+      value === 'light' || value === 'full'
+        ? { value }
+        : { problem: 'flow must be light or full.' },
+  },
   qa: {
     when: 'Review',
     who: 'any layer',

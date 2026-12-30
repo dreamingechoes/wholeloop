@@ -404,6 +404,7 @@ export function lookAt(root: string, io: Io): Look {
     () =>
       openQuestions(
         {
+          flow: config?.flow === undefined && readUserConfig(store)?.flow === undefined,
           work: !worksAlready(root, io.env, config),
           clients: found.open ?? [],
           queue: resolveBindings(root, store).some(({ point }) => point === 'tasks.queue'),

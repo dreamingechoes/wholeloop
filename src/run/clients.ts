@@ -15,7 +15,7 @@ import {
   sharedConfigAt,
   withProjectConfig,
 } from '../check/config.js'
-import { SETTINGS, settingIn } from '../check/settings.js'
+import { resolvedSetting, SETTINGS, settingIn } from '../check/settings.js'
 import type { ClientAdapter } from '../install/adapter.js'
 import { LEVELS, type Level } from '../plan/difficulty.js'
 import { angleFiles, angleProblem, type Reviewed, touches } from '../review/angle-files.js'
@@ -23,7 +23,6 @@ import { type Angle, MAX_ANGLES, MAX_MINIMUM } from '../review/angles.js'
 import { type Asks, type Gate, gateOf } from '../review/gate.js'
 import { CliError, EXIT, usageError } from '../shared/errors.js'
 import { findOnPath } from '../shared/path-command.js'
-import { MAX_RESEARCH_ANGLES } from '../state/research-angles.js'
 import { readUserConfig } from '../state/store.js'
 import {
   type Choice,
@@ -263,13 +262,29 @@ const asks = (
   }
 }
 
-const gateLayers = (root: string, store: string) => ({
-  shared: readSharedConfig(root),
-  person: { ...readUserConfig(store), ...readProjectConfig(root) },
-})
+const gateLayers = (root: string, store: string) => {
+  const shared = readSharedConfig(root)
+  const person = { ...readUserConfig(store), ...readProjectConfig(root) }
+  return { shared, person }
+}
 type GateLayers = ReturnType<typeof gateLayers>
-const held = ({ shared, person }: GateLayers, kind: Reviewed = 'review') =>
-  [shared, person].some((config) => minimumIn(config, kind) !== undefined)
+const minimumChoice = ({ shared, person }: GateLayers, kind: Reviewed) =>
+  resolvedSetting(`${kind}-minimum`, shared, person)
+
+const held = (layers: GateLayers, kind: Reviewed = 'review') =>
+  minimumChoice(layers, kind).flow ||
+  [layers.shared, layers.person].some((config) => minimumIn(config, kind) !== undefined)
+
+// Keep both sets of angle floors even when the flow supplies the overall score.
+const requests = (layers: GateLayers, angles: Angle[], kind: Reviewed) => {
+  const choice = minimumChoice(layers, kind)
+  const own = asks('user', layers.person, angles, kind)
+  if (choice.flow) {
+    own.flow = true
+    own.minimum = Number(choice.value)
+  }
+  return [asks('repository', layers.shared, angles, kind), own]
+}
 const roundsIn = ({ shared, person }: GateLayers, kind: Reviewed = 'review') => {
   const key = `${kind}-rounds` as const
   return Number(settingIn(shared, key) ?? settingIn(person, key) ?? SETTINGS[key].default)
@@ -284,13 +299,13 @@ export const reviewRounds = (root: string, store: string): number | null => {
 /** What a build that starts now has to reach before its commit, or null when nobody asks (#523). */
 export function buildGate(root: string, store: string, env: NodeJS.ProcessEnv): Gate | null {
   const layers = gateLayers(root, store)
-  const qa = settingIn(layers.shared, 'qa') ?? settingIn(layers.person, 'qa') ?? 'off'
+  const qa = resolvedSetting('qa', layers.shared, layers.person).value
   if (!held(layers) && qa === 'off') return null
   const plan = anglePlan(root, store, env)
   requireAngles(plan)
   const angles = plan.angles.map(({ angle }) => angle)
   const gate = gateOf(
-    [asks('repository', layers.shared, angles), asks('user', layers.person, angles)],
+    requests(layers, angles, 'review'),
     angles.map(({ name }) => name),
     roundsIn(layers),
   )
@@ -319,10 +334,7 @@ export function specGate(root: string, store: string, env: NodeJS.ProcessEnv): G
   requireAngles(plan, 'plan')
   const angles = plan.angles.map(({ angle }) => angle)
   return gateOf(
-    [
-      asks('repository', layers.shared, angles, 'plan'),
-      asks('user', layers.person, angles, 'plan'),
-    ],
+    requests(layers, angles, 'plan'),
     angles.map(({ name }) => name),
     roundsIn(layers, 'plan'),
   )
@@ -375,11 +387,9 @@ export const readerChoices = (
 /** How a research asks its sources here: with readers or not, how many at once, and what it needs. */
 export function researchWays(root: string, store: string) {
   const layers = [readSharedConfig(root), readProjectConfig(root), readUserConfig(store)]
-  const chosen = (key: 'research-angles' | 'research-parallel') =>
-    layers.map((layer) => settingIn(layer, key)).find((value) => value !== undefined)
   return {
-    on: chosen('research-angles') === 'on',
-    parallel: Number(chosen('research-parallel') ?? MAX_RESEARCH_ANGLES),
+    on: resolvedSetting('research-angles', ...layers).value === 'on',
+    parallel: Number(resolvedSetting('research-parallel', ...layers).value),
     required: requiredSources(layers),
   }
 }

@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wholeloop/flow@1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "wholeloop/flow@1"
+    },
+    "flow": {
+      "type": "string"
+    },
+    "sourceFile": {
+      "type": "string"
+    },
+    "phases": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "readers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "parallel": {
+            "type": "number"
+          },
+          "back": {
+            "type": "string"
+          },
+          "setting": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "sourceFile": {
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              }
+            ]
+          }
+        },
+        "required": ["name", "readers", "parallel", "back", "setting", "source", "value"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["schema", "flow", "phases"],
+  "additionalProperties": false
+}

@@ -40,7 +40,7 @@ export const setupOutputs = {
     files: strings,
     removed: strings,
   }),
-  'wholeloop/setup@1': setupReport,
+  'wholeloop/setup@2': setupReport,
   'wholeloop/setup-try@1': setupTrial,
   'wholeloop/doctor@1': object({
     host: optional(oneOf('github', 'gitlab')),

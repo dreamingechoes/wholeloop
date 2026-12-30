@@ -75,6 +75,8 @@ import {
   SET,
   SET_SIGNAL,
   SHOW,
+  type Shown,
+  settingLine,
 } from './config-forms.js'
 import {
   angleSetting,
@@ -117,12 +119,7 @@ function show(
   const personal = root ? readProjectConfig(root) : null
   const file = root ? targetName(configTarget(root)) : CONFIG_PATH
   const host = root ? hostChoice(root) : null
-  const settings: {
-    key: string
-    value: string | number
-    source: 'file' | 'default'
-    sourceFile?: string
-  }[] = settingValues(config).map((setting) => {
+  const settings: Shown[] = settingValues(config, user).map((setting) => {
     // Only this command chooses a workspace through its environment, so it is not a setting.
     if (setting.key === 'workspace' && root && setting.source === 'default') {
       const value = String(user?.workspace ?? '')
@@ -224,10 +221,8 @@ function show(
     })
     return EXIT.ok
   }
-  const line = ({ key, value, source, sourceFile }: (typeof settings)[number], width: number) =>
-    `  ${key.padEnd(width)}  ${value === '' ? 'unset' : value}  (${source === 'default' ? 'default' : sourceFile === USER_CONFIG ? 'your settings for every repository' : (sourceFile ?? CONFIG_PATH)})`
   const widthOf = (shown: typeof settings) => Math.max(...shown.map(({ key }) => key.length))
-  const changed = settings.filter(({ source }) => source === 'file')
+  const changed = settings.filter(({ source, flow }) => flow || source !== 'default')
   const same = settings.length - changed.length
   const width = widthOf(settings)
   io.out(
@@ -248,13 +243,13 @@ function show(
                     (keys.includes('plan-angles') && angleSetting(key)?.kind === 'plan') ||
                     (keys.includes('signals-action') && signalSetting(key) !== null),
                 )
-                .map((setting) => line(setting, width)),
+                .map((setting) => settingLine(setting, width, USER_CONFIG)),
             ]),
           ]
         : [
             'Changed',
             ...(changed.length
-              ? changed.map((setting) => line(setting, widthOf(changed)))
+              ? changed.map((setting) => settingLine(setting, widthOf(changed), USER_CONFIG))
               : ['  Nothing.']),
             `${same} settings keep their default. wl config show --all lists them.`,
             '',

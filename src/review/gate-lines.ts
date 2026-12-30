@@ -89,6 +89,7 @@ export function nextLines(slug: string, gate: ReviewGate, standing: Standing): s
 
 /** How the review of a build goes, with what is open and what to do. */
 export function gateReport(slug: string, gate: ReviewGate, standing: Standing): string[] {
+  const origin = gate.flow ? 'flow' : FROM[gate.from]
   const last = gate.reviews.at(-1)
   const minor = last?.aside.filter(({ why }) => why === 'minor').length ?? 0
   const refuted = last?.aside.filter(({ why }) => why === 'refuted').length ?? 0
@@ -98,8 +99,8 @@ export function gateReport(slug: string, gate: ReviewGate, standing: Standing): 
   ].join(', ')
   return [
     last
-      ? `Review of ${slug}, round ${last.round} of ${Math.max(last.round, gate.rounds)} (minimum ${gate.minimum}, set by ${FROM[gate.from]})`
-      : `The review of ${slug} needs ${gate.minimum} from every angle, set by ${FROM[gate.from]}.`,
+      ? `Review of ${slug}, round ${last.round} of ${Math.max(last.round, gate.rounds)} (minimum ${gate.minimum}, set by ${origin})`
+      : `The review of ${slug} needs ${gate.minimum} from every angle, set by ${origin}.`,
     ...roundsTable(gate),
     ...openLines(last),
     ...asideLines(last?.aside ?? [], standing === 'passed' ? 'late' : undefined),

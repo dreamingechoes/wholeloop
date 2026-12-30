@@ -23,6 +23,7 @@ export type GateReview = ReviewGate['reviews'][number]
 /** One of the two places that can ask for a minimum: the repository, or the person. */
 export interface Asks {
   from: Gate['from']
+  flow?: true
   minimum?: number
   /** Its own minimum for single angles, by name. */
   angles: Readonly<Record<string, number>>
@@ -37,9 +38,11 @@ export function gateOf(
   const asking = asks.filter(({ minimum }) => minimum !== undefined)
   if (!asking.length) return null
   const minimum = Math.max(...asking.map(({ minimum = 0 }) => minimum))
+  const winner = asking.find((one) => one.minimum === minimum)
   return {
     minimum,
-    from: asking.find((one) => one.minimum === minimum)?.from ?? 'user',
+    from: winner?.from ?? 'user',
+    ...(winner?.flow ? { flow: true as const } : {}),
     rounds,
     angles: angles.map((angle) => ({
       angle,

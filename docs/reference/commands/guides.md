@@ -86,4 +86,4 @@ wl guides standard build
 
 ---
 
-[← wl config](config.md) · [All the pages](../../pages.md) · [wl rules →](rules.md)
+[← wl flow](flow.md) · [All the pages](../../pages.md) · [wl rules →](rules.md)

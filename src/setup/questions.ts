@@ -24,6 +24,7 @@ const AUTHORS_HELP =
 interface Open {
   /** Nobody chose here when wl waits for the person, and no policy is in force. */
   work: boolean
+  flow: boolean
   /** Clients on the PATH, the proposed one first. Empty when somebody chose one here. */
   clients: string[]
   /** Whether a command already reads the tasks. */
@@ -198,7 +199,7 @@ const tools = ({ value, reason }: SetupChoice): SetupQuestion => ({
   })),
 })
 
-/** Four at most. The order is the one of the work: who decides, who builds, what, and with what. */
+/** Five at most. The order is the one of the work: who decides, who builds, what, and with what. */
 export function openQuestions(
   open: Open,
   known: ReturnType<typeof trackerRecipes>,
@@ -208,5 +209,21 @@ export function openQuestions(
     ...(open.clients.length ? [client(open)] : []),
     ...(open.queue ? [] : [tasks(open, known)]),
     ...(open.recipes ? [tools(open.recipes)] : []),
+    ...(open.flow
+      ? [
+          {
+            name: 'flow' as const,
+            ask: 'How much review do you want? Full can cost several times more than light.',
+            options: [
+              {
+                value: 'light',
+                label: 'Light: keep the current checks and reviews',
+                recommended: true,
+              },
+              { value: 'full', label: 'Full: parallel research, plan review, QA and code review' },
+            ],
+          },
+        ]
+      : []),
   ]
 }

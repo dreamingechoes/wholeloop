@@ -105,3 +105,20 @@ it('reports a complete final object of the wrong shape even without a newline', 
   expect(readRun(store, id, diagnostics)).toHaveLength(1)
   expect(diagnostics).toEqual([{ run: id, line: 2 }])
 })
+
+it('reads a minimum with or without the optional flow marker under event@2', () => {
+  const store = tempDir()
+  const id = 'minimum-origin'
+  const gate = { minimum: 8, from: 'user' as const, rounds: 3, angles: [] }
+  const lines = [gate, { ...gate, flow: true as const }].map((minimum) =>
+    appendEvent(store, id, '/fixture', {
+      type: 'build.started',
+      branch: 'feat/trim',
+      base: 'a',
+      limit: 3,
+      gate: minimum,
+    }),
+  )
+  expect(lines.map((line) => line.schema)).toEqual(['wholeloop/event@2', 'wholeloop/event@2'])
+  expect(readRun(store, id)).toEqual(lines)
+})

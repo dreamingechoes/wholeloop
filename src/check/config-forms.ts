@@ -1,6 +1,7 @@
 // The forms of wl config, and what each option of them decides.
 import { APPLY, DETECT } from '../integrations/apply.js'
 import type { Explained, Form } from '../shared/command.js'
+import { CONFIG_PATH } from './config.js'
 import { SETTINGS } from './settings.js'
 
 export const ADD_CHECK = 'wl config add-check <name> "<command>" [--replace] [--shared] [--json]'
@@ -88,3 +89,18 @@ export const CONFIG_OPTIONS: Explained = {
   about: 'What a source of research knows, for whoever chooses where to look.',
   repeatable: 'The command can run again without doing things twice, so wl can retry it.',
 }
+
+export interface Shown {
+  key: string
+  value: string | number
+  source: 'file' | 'default'
+  flow?: true
+  sourceFile?: string
+}
+/** Mark an implied default even though it has no entry in a file. */
+export const settingLine = (
+  { key, value, source, sourceFile, flow }: Shown,
+  width: number,
+  userFile: string,
+) =>
+  `  ${key.padEnd(width)}  ${value === '' ? 'unset' : value}  (${flow ? 'flow' : source !== 'file' ? source : sourceFile === userFile ? 'your settings for every repository' : (sourceFile ?? CONFIG_PATH)})`

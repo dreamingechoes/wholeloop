@@ -32,6 +32,9 @@
               "source": {
                 "enum": ["default", "file"]
               },
+              "flow": {
+                "const": true
+              },
               "sourceFile": {
                 "type": "string"
               }

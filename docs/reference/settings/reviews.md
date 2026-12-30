@@ -11,12 +11,42 @@ all of yours, with `--user`. *Only you* is about you, and no repository can deci
 <!-- contents: npm run docs writes them -->
 ## Table of contents
 
+- [Choose a flow](#choose-a-flow)
+- [Which settings win](#which-settings-win)
 - [The review of a build](#the-review-of-a-build)
 - [The review of a plan](#the-review-of-a-plan)
 - [The checks that a builder does not see](#the-checks-that-a-builder-does-not-see)
 - [One question at a time](#one-question-at-a-time)
 - [Examples](#examples)
 <!-- end of the contents -->
+
+## Choose a flow
+
+| Setting | What it decides | Takes | Default | Who |
+| --- | --- | --- | --- | --- |
+| `flow` | Which defaults fill gaps in the settings of research and review | `light` or `full` | `light` | Anyone |
+
+Run [`wl flow`](../commands/flow.md) to see the choices here. With `light`, or without this setting,
+each step uses its usual defaults. `wl config set flow full` supplies four defaults:
+
+- `research-angles on` asks one reader per source, up to `research-parallel` at once.
+- `plan-minimum 8` holds the spec for review from three angles by default.
+- `qa on` checks the whole change against its acceptance criteria after the project checks.
+- `review-minimum 8` holds the commit for review from four angles by default.
+
+The extra readers can cost several times more. Project checks, approvals and policy limits still apply.
+A policy that cannot cover a phase stops the run. Changing back to `light` removes the four defaults.
+Use `wl config show` to see which values come from `flow`.
+
+## Which settings win
+
+An explicit value in any layer wins over a default supplied by `flow`. For example, if the team
+sets `flow full`, you can still set `wl config set plan-minimum none --user` to skip the plan
+minimum. The same applies to `review-minimum none` and `qa off`.
+
+To require a minimum for everyone, set the minimum itself in the shared file. For example,
+`wl config set plan-minimum 9 --shared` requires at least 9 even if you chose `none` or 8.
+When both sides set a score, the higher score wins.
 
 ## The review of a build
 

@@ -88,6 +88,7 @@ Every command has a page with its forms, its options and an example. `wl <comman
 | Command | What it does |
 | --- | --- |
 | [`wl config`](commands/config.md) | Declare the checks and set the preferences for this repository |
+| [`wl flow`](commands/flow.md) | Show who works on a change and what sends it back |
 | [`wl guides`](commands/guides.md) | Show the guides of each step and which model reads each one |
 | [`wl rules`](commands/rules.md) | Show the repository's guidance, templates, ownership and skills |
 | [`wl template`](commands/template.md) | Show the template that a spec, PRD, issue or pull request follows |

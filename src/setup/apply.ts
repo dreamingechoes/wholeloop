@@ -66,6 +66,7 @@ const NAMES: readonly Name[] = [
     'tests',
     'decides',
     'work',
+    'flow',
     'client',
     'tasks',
     'approvals',
@@ -178,6 +179,26 @@ function authorsOf(settings: readonly Write[], root: string, store: string): str
   return chosen.length ? chosen : [WRITERS]
 }
 
+function planChecks(
+  picks: Picks,
+  again: boolean,
+  configs: Plan['configs'],
+  layers: Record<Layer, Config | null>,
+  own: Layer,
+) {
+  const checks: Plan['checks'] = []
+  // A second answer takes the place of the one that did not work.
+  if (again) configs[own] = { ...layers[own], checks: [] }
+  for (const check of picks.checks) {
+    const result = withCheck(configs[own] ?? layers[own], check, true)
+    if ('problem' in result)
+      throw new CliError(result.problem, EXIT.refused, 'write it as check.<name>=<command>.')
+    configs[own] = result.config
+    checks.push({ ...check, layer: own })
+  }
+  return checks
+}
+
 /** What the choices of the page, with the ones given instead, would write. */
 export function planSetup(look: Look, picks: Picks, shared: boolean, again = false): Plan {
   const { root, context, config } = look
@@ -213,16 +234,10 @@ export function planSetup(look: Look, picks: Picks, shared: boolean, again = fal
     if (chosen !== String(known ?? standard)) set(key, chosen, own)
   }
 
-  const checks: Plan['checks'] = []
-  // A second answer takes the place of the one that did not work.
-  if (again) configs[own] = { ...layers[own], checks: [] }
-  for (const check of picks.checks) {
-    const result = withCheck(configs[own] ?? layers[own], check, true)
-    if ('problem' in result)
-      throw new CliError(result.problem, EXIT.refused, 'write it as check.<name>=<command>.')
-    configs[own] = result.config
-    checks.push({ ...check, layer: own })
-  }
+  const checks = planChecks(picks, again, configs, layers, own)
+  // Save the answer itself. Expanding it would freeze the defaults and hide later choices.
+  const flow = value('flow')
+  if (flow) set('flow', flow, own)
   const prepare = value('prepare')
   if (prepare || (again && given.has('prepare'))) set('setup', prepare ?? 'none', own)
 

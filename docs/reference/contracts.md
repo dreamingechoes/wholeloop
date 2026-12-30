@@ -17,6 +17,11 @@ type or meaning, requires the next version. A command may offer both versions fo
 release when a consumer needs time to switch. Readers can ignore optional fields introduced
 after the schema copy they use.
 
+A review minimum supplied by `flow` keeps `from: "user"` and adds `flow: true`.
+A setting supplied by the same default keeps `source: "default"` and adds `flow: true`.
+Earlier records omit the field. The closed list of question names in `setup@1` requires
+`setup@2` for the new question.
+
 New events use `wholeloop/event@2`, which adds the `kept` sensitivity result. Existing
 `wholeloop/event@1` lines remain readable against their original schema. If a line fails validation, it is skipped during
 projection. `wl status` and `wl doctor` report the run and line, also under `invalidEvents`
