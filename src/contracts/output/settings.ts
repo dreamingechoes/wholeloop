@@ -17,7 +17,7 @@ export const settingsOutputs = {
         object({
           key: string,
           value: union(string, number),
-          source: oneOf('default', 'file'),
+          source: oneOf('default', 'file', 'flow'),
           sourceFile: optional(string),
         }),
       ),

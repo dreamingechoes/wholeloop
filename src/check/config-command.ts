@@ -120,9 +120,9 @@ function show(
   const settings: {
     key: string
     value: string | number
-    source: 'file' | 'default'
+    source: 'file' | 'default' | 'flow'
     sourceFile?: string
-  }[] = settingValues(config).map((setting) => {
+  }[] = settingValues(config, user).map((setting) => {
     // Only this command chooses a workspace through its environment, so it is not a setting.
     if (setting.key === 'workspace' && root && setting.source === 'default') {
       const value = String(user?.workspace ?? '')
@@ -225,9 +225,9 @@ function show(
     return EXIT.ok
   }
   const line = ({ key, value, source, sourceFile }: (typeof settings)[number], width: number) =>
-    `  ${key.padEnd(width)}  ${value === '' ? 'unset' : value}  (${source === 'default' ? 'default' : sourceFile === USER_CONFIG ? 'your settings for every repository' : (sourceFile ?? CONFIG_PATH)})`
+    `  ${key.padEnd(width)}  ${value === '' ? 'unset' : value}  (${source !== 'file' ? source : sourceFile === USER_CONFIG ? 'your settings for every repository' : (sourceFile ?? CONFIG_PATH)})`
   const widthOf = (shown: typeof settings) => Math.max(...shown.map(({ key }) => key.length))
-  const changed = settings.filter(({ source }) => source === 'file')
+  const changed = settings.filter(({ source }) => source !== 'default')
   const same = settings.length - changed.length
   const width = widthOf(settings)
   io.out(
