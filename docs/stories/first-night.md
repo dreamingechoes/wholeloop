@@ -161,7 +161,8 @@ $ wl factory report
 Factory stopped. Intake stopped at the person’s request.
 - 31 Invoices show the month as a number: draft (40s, 10440 output tokens).
   Models: local-model with its default model (plan, build) 4.8k output tokens in 4 turns;
-  local-model with its default model (review) 5.6k output tokens in 4 turns.
+  local-model with its default model (review: correctness, guidelines, security, tests) 5.6k output
+  tokens in 4 turns.
   Review rounds: 1. The last one reached the minimum of 8.
     Scores of the last one: correctness 10, security 10, guidelines 10, tests 10
   Why now: place 1 in the queue

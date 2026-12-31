@@ -89,6 +89,9 @@ export function modelCosts(
         seconds: (cost?.seconds ?? 0) + seconds,
       })
     }
+  // Readers finish in parallel. Their order belongs to the trace, while the
+  // same set of jobs must give the same cost breakdown whichever ends first.
+  for (const cost of costs.values()) cost.readings?.sort()
   return [...costs.values()]
 }
 
