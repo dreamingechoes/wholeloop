@@ -1,7 +1,7 @@
 // What each client and model spent, from the recorded headless turns. Both reports and wl cost use
 // it, so they never disagree about which model did what.
 import type { headlessTurn, modelCost } from '../contracts/headless.js'
-import type { checkCost } from '../contracts/research.js'
+import type { checkCost, reservedCost } from '../contracts/research.js'
 import type { Value } from '../contracts/schema.js'
 import { qaRole } from '../review/qa-report.js'
 import { choiceName } from '../run/choice.js'
@@ -16,11 +16,11 @@ export function modelCosts(
   /** Checks of briefs, which the person asks for outside any headless run. */
   checks: readonly Value<typeof checkCost>[] = [],
   /** Readers of a research, which the session of the person starts. */
-  readers: readonly Value<typeof checkCost>[] = [],
+  readers: readonly Value<typeof reservedCost>[] = [],
   /** The cases against a decision, which the person or their session asks for. */
   cases: readonly Value<typeof checkCost>[] = [],
   /** The turns that wrote reserved checks for a person. */
-  reserving: readonly Value<typeof checkCost>[] = [],
+  reserving: readonly Value<typeof reservedCost>[] = [],
 ): ModelCost[] {
   const costs = new Map<string, ModelCost>()
   for (const {
@@ -33,6 +33,7 @@ export function modelCosts(
     reserves,
     angle,
     refutes,
+    insteadOf,
   } of turns) {
     if (!client || reserves) continue
     // The review of a plan and the one of its build are apart, as their steps are.
@@ -53,7 +54,8 @@ export function modelCosts(
           ? `second look at ${angle}`
           : angle
       cost.readings ??= []
-      if (!cost.readings.includes(role)) cost.readings.push(role)
+      const label = insteadOf ? `${role} instead of ${choiceName(insteadOf)}` : role
+      if (!cost.readings.includes(label)) cost.readings.push(label)
     }
     if (!cost.steps.includes(step)) cost.steps.push(step)
     cost.turns += 1
@@ -69,21 +71,28 @@ export function modelCosts(
       'reserved',
       [
         // A step of their own (#684), whoever asked for them.
-        ...turns.flatMap(({ client, model = null, tokens, seconds, reserves }) =>
-          client && reserves ? [{ client, model, tokens, seconds }] : [],
+        ...turns.flatMap(({ client, model = null, tokens, seconds, reserves, insteadOf }) =>
+          client && reserves ? [{ client, model, tokens, seconds, insteadOf }] : [],
         ),
         ...reserving,
       ],
     ] as const,
   ])
-    for (const { client, model, tokens, seconds } of spent) {
+    for (const turn of spent) {
+      const { client, model, tokens, seconds } = turn
       const key = JSON.stringify([client, model, name])
       const cost = costs.get(key)
+      const readings = cost?.readings ?? []
+      if ('insteadOf' in turn && turn.insteadOf) {
+        const label = `instead of ${choiceName(turn.insteadOf)}`
+        if (!readings.includes(label)) readings.push(label)
+      }
       costs.set(key, {
         client,
         model,
         steps: [],
         [name]: true as const,
+        ...(readings.length ? { readings } : {}),
         turns: (cost?.turns ?? 0) + 1,
         tokens: cost?.tokens === null || tokens === null ? null : (cost?.tokens ?? 0) + tokens,
         seconds: (cost?.seconds ?? 0) + seconds,
@@ -108,11 +117,25 @@ function reviewLabel(cost: DisplayCost) {
     : `${phase}: ${cost.readings.join(', ')}`
 }
 
+function costRole(cost: DisplayCost) {
+  if (cost.review) return reviewLabel(cost)
+  const role = cost.check
+    ? 'check of the brief'
+    : cost.reader
+      ? 'readers of a research'
+      : cost.against
+        ? 'case against a decision'
+        : cost.reserved
+          ? 'reserved checks'
+          : cost.steps.join(', ')
+  return cost.readings?.length ? `${role}: ${cost.readings.join(', ')}` : role
+}
+
 /** Printed reports read back from JSON are read-only, so this accepts them too. */
 export const modelLine = (costs: readonly DisplayCost[]) =>
   `Models: ${costs
     .map(
       (cost) =>
-        `${choiceName(cost)} (${cost.check ? 'check of the brief' : cost.reader ? 'readers of a research' : cost.against ? 'case against a decision' : cost.reserved ? 'reserved checks' : cost.review ? reviewLabel(cost) : cost.steps.join(', ')}) ${cost.tokens === null ? 'unknown' : count(cost.tokens)} output tokens in ${cost.turns} ${cost.turns === 1 ? 'turn' : 'turns'}`,
+        `${choiceName(cost)} (${costRole(cost)}) ${cost.tokens === null ? 'unknown' : count(cost.tokens)} output tokens in ${cost.turns} ${cost.turns === 1 ? 'turn' : 'turns'}`,
     )
     .join('; ')}.`

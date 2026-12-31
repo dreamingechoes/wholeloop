@@ -117,6 +117,7 @@ function measureTurn(
     step: opened.step,
     ...(opened.review ? { review: opened.review } : {}),
     ...(opened.reserves ? { reserves: opened.reserves } : {}),
+    ...(opened.insteadOf ? { insteadOf: opened.insteadOf } : {}),
     at: opened.at,
     seconds: readable ? seconds : opened.reserved.seconds,
     tokens: readable

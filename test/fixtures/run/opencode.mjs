@@ -165,7 +165,13 @@ if (step === wave && env.WHOLELOOP_TEST_RUN_WAVE) {
 if (mode === 'timeout') await new Promise((resolve) => setTimeout(resolve, 10_000))
 // Where a test names a file, the client works again once that file is gone.
 if (
-  mode === 'client' &&
+  (mode === 'client' ||
+    (client === 'opencode' &&
+      (step === 'reserve' && ['writer', 'reader'].includes(env.WHOLELOOP_TEST_DENIED_QUESTION)
+        ? env.WHOLELOOP_TEST_DENIED_QUESTION ===
+          (prompt.startsWith('Another model wrote') ? 'reader' : 'writer')
+        : env.WHOLELOOP_HEADLESS_CHECK &&
+          env.WHOLELOOP_TEST_DENIED_QUESTION === env.WHOLELOOP_HEADLESS_CHECK))) &&
   (!env.WHOLELOOP_TEST_RUN_DOWN || existsSync(env.WHOLELOOP_TEST_RUN_DOWN))
 ) {
   console.log(

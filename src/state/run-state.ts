@@ -22,7 +22,13 @@ import type {
 } from '../contracts/policy.js'
 import type { knownError, repairOrigin } from '../contracts/product-errors.js'
 import type { publication } from '../contracts/publication.js'
-import type { briefCount, checkCost, doneWithout, researchPlace } from '../contracts/research.js'
+import type {
+  briefCount,
+  checkCost,
+  doneWithout,
+  researchPlace,
+  reservedCost,
+} from '../contracts/research.js'
 import type {
   gateState,
   hostComment,
@@ -252,7 +258,7 @@ export interface RunState {
   /** What a model wrote of them for this spec, also when nothing was left (#684). */
   reservedWritten?: Value<typeof reservedWritten>
   /** Its turns, for a person who asked for them outside any headless run. */
-  reserveCosts?: Value<typeof checkCost>[]
+  reserveCosts?: Value<typeof reservedCost>[]
   /** The goal that it is an attempt of, with when it started (#605). */
   goalOf?: Value<typeof goalRun>
   /** Why the last check could not say whether it helps its goal. */

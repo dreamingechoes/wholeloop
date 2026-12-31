@@ -11,7 +11,7 @@ import {
   string,
   type Value,
 } from './schema.js'
-import { changeFlow, clientSession, strings } from './shared.js'
+import { changeFlow, clientSession, intendedReader, strings } from './shared.js'
 
 export const sourceResult = oneOf('supported', 'unsupported', 'unchecked')
 export type SourceResult = Value<typeof sourceResult>
@@ -69,6 +69,9 @@ export const checkCost = object({
   tokens: nullable(number),
 })
 
+/** A manual second look may use an alternative picked after the writer finished. */
+export const reservedCost = object({ ...checkCost.properties, insteadOf: optional(intendedReader) })
+
 export const checkStarted = {
   check: string,
   client: string,
@@ -109,6 +112,7 @@ export const researchTurn = object({
   refutes: optional(literal(true)),
   client: string,
   model: nullable(string),
+  insteadOf: optional(intendedReader),
   at: string,
   seconds: number,
   tokens: nullable(number),
@@ -137,6 +141,7 @@ export const researchAngleFields = {
       refutes: optional(literal(true)),
       client: string,
       model: nullable(string),
+      insteadOf: optional(intendedReader),
       at: string,
       pid: number,
       process: optional(string),
@@ -170,6 +175,7 @@ export const angleReading = {
   refutes: optional(literal(true)),
   client: string,
   model: nullable(string),
+  insteadOf: optional(intendedReader),
   pid: number,
   process: optional(string),
 }
@@ -191,6 +197,7 @@ export const angleTurnEnded = {
   refutes: optional(literal(true)),
   client: string,
   model: nullable(string),
+  insteadOf: optional(intendedReader),
   /** When it started. */
   started: string,
   seconds: number,

@@ -19,7 +19,7 @@ import { launchLines, type ReleaseLaunch } from '../release/launch.js'
 import { gateMarkdown, lateMarkdown } from '../review/gate-lines.js'
 import { movedLine } from '../run/escalation.js'
 import { replannedLines } from '../run/replan.js'
-import { unwrap } from '../shared/text.js'
+import { codeLabel, unwrap } from '../shared/text.js'
 import type { RehearsalResult } from '../state/events.js'
 import type { RunState } from '../state/run-state.js'
 import { parseSummary, TRY } from './summary.js'
@@ -39,6 +39,7 @@ export interface PullRequest {
   shared?: { slug: string; branch: string }[]
   /** Follow-up commits after the first build commit, oldest first (#76, #82). */
   followUps?: Commit[]
+  replacements?: string[]
   beforeChange?: RehearsalResult[]
   launch?: ReleaseLaunch | null
   /** What the build wrote for the reviewer (#562). Without it, the reason of the commit is shown. */
@@ -265,6 +266,26 @@ function decidedLine(decisions: NonNullable<RunState['policyDecisions']>): strin
   return alone.length ? [`Decided by a policy, and not by a person: ${alone.join(', ')}.`] : []
 }
 
+function reservedLines(run: RunState, reserved: NonNullable<PullRequest['reserved']>) {
+  return reserved.length
+    ? [
+        '### Checks that the builder did not see',
+        ...reserved.map(
+          ({ text, passed, accepted }) =>
+            `- [${passed ? 'x' : ' '}] ${text}${accepted ? ` — failed, and the person took the change: ${plain(accepted)}` : ''}`,
+        ),
+        ...reservedNotes(run),
+        '',
+      ]
+    : run.reservedWritten && !run.reserved
+      ? [
+          '### Checks that the builder did not see',
+          'There are none. A model looked for them, and none of what it wrote could be used.',
+          '',
+        ]
+      : []
+}
+
 /** Where the turns ran, when a person chose an environment for them (#609). */
 function placeLines(run: RunState): string[] {
   const turns = (run.headless?.turns ?? []).filter(({ client }) => client)
@@ -288,6 +309,7 @@ export function pullRequestBody({
   setup = [],
   shared = [],
   followUps = [],
+  replacements = [],
   beforeChange,
   launch,
   trackerReference,
@@ -328,23 +350,7 @@ export function pullRequestBody({
       : []),
     ...proposedLines(run),
     ...criteria(spec, run),
-    ...(reserved.length
-      ? [
-          '### Checks that the builder did not see',
-          ...reserved.map(
-            ({ text, passed, accepted }) =>
-              `- [${passed ? 'x' : ' '}] ${text}${accepted ? ` — failed, and the person took the change: ${plain(accepted)}` : ''}`,
-          ),
-          ...reservedNotes(run),
-          '',
-        ]
-      : run.reservedWritten && !run.reserved
-        ? [
-            '### Checks that the builder did not see',
-            'There are none. A model looked for them, and none of what it wrote could be used.',
-            '',
-          ]
-        : []),
+    ...reservedLines(run, reserved),
     ...(run.taskNote ? [`**Task:** ${run.taskNote}`, ''] : []),
     ...(altered.length
       ? ['### How it is checked', ALTERS, ...altered.map((item) => `- ${alteredLine(item)}`), '']
@@ -373,6 +379,9 @@ export function pullRequestBody({
     ...(run.lastCheck?.checksChanged ? [checksChangedLine(run.lastCheck.checksChanged), ''] : []),
     attempts(run),
     '',
+    ...(replacements.length
+      ? ['## Reader changes', '', ...replacements.map((line) => `- ${codeLabel(line)}`), '']
+      : []),
     ...gateMarkdown(run.gate, run.committedTree),
     ...lateMarkdown(run.planReviews?.reviews.at(-1)?.aside ?? [], 'the plan'),
     ...(beforeChange?.length

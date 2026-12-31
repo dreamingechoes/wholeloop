@@ -21,7 +21,7 @@ import {
   headlessStep,
   headlessStop,
   headlessTurn,
-  reservesTurn,
+  readerMark,
   stepChoice,
   stepChoices,
 } from './headless.js'
@@ -54,13 +54,13 @@ import {
   angleTurnEnded,
   briefCount,
   briefResults,
-  checkCost,
   checkEnded,
   checkResultFields,
   checkStarted,
   doneWithout,
   researchSources,
   researchStart,
+  reservedCost,
 } from './research.js'
 import {
   acceptedReview,
@@ -374,7 +374,7 @@ export const eventSchema = union(
     /** Why there are none, when its turns could not end. Nothing was decided about the task then. */
     problem: optional(string),
     /** Its turns, when no headless run has them. */
-    turns: optional(array(checkCost)),
+    turns: optional(array(reservedCost)),
   }),
   event('reserved.accepted', { tree: string, note: string }),
   // Files changed in both rounds of an attempt, so its result was about none of them (#703).
@@ -463,8 +463,7 @@ export const eventSchema = union(
     review: optional(string),
     /** How many questions the review still asks. Their turns end one by one after this. */
     angles: optional(number),
-    /** It works for the checks that the builder does not see, with a choice of its own. */
-    reserves: optional(reservesTurn),
+    ...readerMark,
     using: optional(stepChoice),
     reserved: object({ tokens: number, seconds: number }),
   }),

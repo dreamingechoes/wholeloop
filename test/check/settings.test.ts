@@ -13,6 +13,17 @@ import { person } from '../helpers/own-folder.js'
 import { run as sh, tempDir, tempRepo } from '../helpers/temp.js'
 
 describe('withSetting', () => {
+  it('keeps the order and the model of each replacement reader and rejects a missing client', () => {
+    expect(withSetting({}, 'reader-fallback', 'first, next:local/fine:4')).toEqual({
+      config: { 'reader-fallback': 'first,next:local/fine:4' },
+    })
+    for (const bad of ['one,', ':model', 'one:', 'one,,two', 'one,--bad', 'one:two words']) {
+      expect(withSetting({}, 'reader-fallback', bad)).toMatchObject({
+        problem: expect.stringContaining('reader-fallback'),
+      })
+    }
+  })
+
   it.each([
     ['approvals', 'spec', { approvals: 'spec' }],
     ['approvals', 'none', { approvals: 'none' }],
@@ -49,7 +60,7 @@ describe('withSetting', () => {
     [
       'colour',
       'blue',
-      'Unknown setting colour. The settings are approvals, branch, verify, limit, research-budget, research-sources, plan-budget, prd-budget, goal-readings, goal-patience, goal-files, chain, checkpoints, site, preview-header, run-client, run-model, plan-client, plan-model, build-client, build-model, build-easy-client, build-easy-model, build-hard-client, build-hard-model, escalate, guides, run-review, flow, qa, qa-rounds, qa-client, qa-model, qa-tests-client, qa-tests-model, qa-refute-client, qa-refute-model, qa-readers, review-client, review-model, review-angles, review-parallel, review-minimum, review-rounds, reserved-rounds, reserve-client, reserve-model, reserved-limit, reserved-for, plan-angles, plan-minimum, plan-rounds, decision-against, against-client, against-model, review-refute-client, review-refute-model, verify-research, research-angles, research-parallel, research-required, research-client, research-model, worktrees, workspace, spec-template, prd-template, pr-template, issue-template, signal-template, attribution, signals-action, signals-details, signals-interval, queue-order, queue-priorities, queue-incomplete, queue-states, queue-assigned, queue-authors, queue-signals, queue-goals, factory-interval, factory-parallel, factory-restarts, factory-pause-after, factory-fallback, merge-method, merge-wait, merge-watch, expose-wait, expose-interval, policy-person, policy-rehearsal, proof-folder, notify-about, notify-before, notify-quiet, notify-summary, terminal, agent-programs, setup, format, worktree-links, turn-env, check-files, rewritten-files, test-paths, test-report, test-format, host, app-start, app-ready, app-timeout, test-sensitivity.',
+      'Unknown setting colour. The settings are approvals, branch, verify, limit, research-budget, research-sources, plan-budget, prd-budget, goal-readings, goal-patience, goal-files, chain, checkpoints, site, preview-header, run-client, run-model, plan-client, plan-model, build-client, build-model, build-easy-client, build-easy-model, build-hard-client, build-hard-model, escalate, guides, run-review, flow, qa, qa-rounds, qa-client, qa-model, qa-tests-client, qa-tests-model, qa-refute-client, qa-refute-model, qa-readers, reader-fallback, review-client, review-model, review-angles, review-parallel, review-minimum, review-rounds, reserved-rounds, reserve-client, reserve-model, reserved-limit, reserved-for, plan-angles, plan-minimum, plan-rounds, decision-against, against-client, against-model, review-refute-client, review-refute-model, verify-research, research-angles, research-parallel, research-required, research-client, research-model, worktrees, workspace, spec-template, prd-template, pr-template, issue-template, signal-template, attribution, signals-action, signals-details, signals-interval, queue-order, queue-priorities, queue-incomplete, queue-states, queue-assigned, queue-authors, queue-signals, queue-goals, factory-interval, factory-parallel, factory-restarts, factory-pause-after, factory-fallback, merge-method, merge-wait, merge-watch, expose-wait, expose-interval, policy-person, policy-rehearsal, proof-folder, notify-about, notify-before, notify-quiet, notify-summary, terminal, agent-programs, setup, format, worktree-links, turn-env, check-files, rewritten-files, test-paths, test-report, test-format, host, app-start, app-ready, app-timeout, test-sensitivity.',
     ],
   ])('refuses %s %s', (key, value, problem) => {
     expect(withSetting(null, key, value)).toEqual({ problem })
@@ -213,6 +224,7 @@ describe('wl config set and show', () => {
         '  qa-refute-client      unset  (default)',
         '  qa-refute-model       unset  (default)',
         '  qa-readers            3  (default)',
+        '  reader-fallback       unset  (default)',
         '  review-client         unset  (default)',
         '  review-model          unset  (default)',
         '  review-angles         correctness,security,guidelines,tests  (default)',
@@ -303,6 +315,7 @@ describe('wl config set and show', () => {
       { key: 'qa-refute-client', value: '', source: 'default' },
       { key: 'qa-refute-model', value: '', source: 'default' },
       { key: 'qa-readers', value: 3, source: 'default' },
+      { key: 'reader-fallback', value: '', source: 'default' },
       { key: 'review-client', value: '', source: 'default' },
       { key: 'review-model', value: '', source: 'default' },
       { key: 'review-angles', value: 'correctness,security,guidelines,tests', source: 'default' },

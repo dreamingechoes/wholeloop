@@ -67,6 +67,7 @@ When both sides set a score, the higher score wins.
 | `review-rounds` | How many times that review runs before it stops for you | A whole number, as in `4` | `3` | Anyone |
 | `qa` | Run [QA](../../steps/qa.md) after the checks and before review | `off`, `on` or `each` | `off` | Anyone |
 | `qa-rounds` | Rounds of QA across all corrections before the person decides | A whole number from `1` | `4` | Anyone |
+| `reader-fallback` | Other readers to try, in order, when one reaches its limit or loses its sign-in | Client ids separated by commas, as in `second,third:provider/model` | Unset | Anyone |
 | `qa-readers` | Independent readers of the whole change in [QA](../../steps/qa.md) | From `1` to `8` | `3` | Anyone |
 | `review-parallel` | How many readers work at the same time | From `1` to `8` | `4` | Anyone |
 
@@ -126,6 +127,31 @@ wl config set plan-minimum 8 --user
 
 Other readers look for criteria that can be understood in two ways, before the plan reaches you. You read it later, and
 it needs fewer corrections.
+
+### A reader reached its limit
+
+List the clients you trust with the same material, in the order you want them tried:
+
+```sh
+wl config set reader-fallback second,third:provider/model --user
+```
+
+Replace `second` and `third` with installed client ids. Each entry can have a model after a
+colon. A client on its own uses its default model. The first list found in the repository
+or your settings wins as a whole. A source, question or phase still chooses the first reader.
+
+A replacement gets a turn only when the previous client reports an account limit or a lost
+sign-in. It has the same permissions, checkout rules and remaining allowance as the reading.
+A wrong answer, a timeout and an unavailable service follow the normal rules. Each client
+gets one place for this reading. A missing list leaves existing runs with their usual choice.
+
+This applies to research sources, plan and review angles, acceptance and the second look at
+reserved checks. The build always keeps its own choice. The alternatives for new factory
+tasks have [their own setting](factory.md).
+
+When a reader changes, the run names both choices. `wl cost` charges each turn to the client
+that ran it and says who was meant to read. The pull request lists replacements for that change.
+The reader of a research source needs its own access to the source.
 
 ### The reviews take too long
 

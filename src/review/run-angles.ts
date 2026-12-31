@@ -7,9 +7,10 @@ import { join } from 'node:path'
 import { treeSnapshot } from '../build/tree.js'
 import { planReaderPrompt, planRefuterPrompt } from '../plan/review-prompt.js'
 import { rulesFor, rulesLines } from '../rules/inventory.js'
-import { choiceName } from '../run/choice.js'
+import { type Choice, choiceName } from '../run/choice.js'
 import type { AnglePlan } from '../run/clients.js'
 import { withoutSessions } from '../run/guard.js'
+import { accountBlocked, nextReader, readerFallback } from '../run/reader-fallback.js'
 import { atOnce } from '../shared/at-once.js'
 import { CliError, EXIT } from '../shared/errors.js'
 import type { Io } from '../shared/io.js'
@@ -118,12 +119,105 @@ export async function settleAngles(
   }
 }
 
+// Pin the material once. A client switch changes who answers, never what
+// the first reader and the second look are allowed to see.
+function promptsFor(run: AngleRun, record: ReviewSession, dir: string, folder: string) {
+  const { root, io } = run
+  const { id } = record
+  const [text] = record.plan ? [PLANNED[1]] : PREPARED
+  const files = {
+    id,
+    rules: [
+      ...rulesLines(
+        rulesFor(
+          root,
+          withoutSessions(io.env),
+          record.plan ? 'plan' : 'review',
+          readFileSync(join(record.folder, text), 'utf8'),
+          record.paths,
+        ),
+      ),
+      ...(existsSync(join(dir, ANGLE_FOLDER)) ? [OTHERS] : []),
+    ],
+  }
+  const change = {
+    ...files,
+    description: `${folder}/description.md`,
+    diff: `${folder}/change.diff`,
+  }
+  const planned = { ...files, asked: `${folder}/asked.md`, spec: `${folder}/spec.md` }
+  return (own: AngleReview, angle: Angle, refutes: boolean, again: boolean) => {
+    const since = `${folder}/${sinceFile(own)}`
+    const { small, since: read } = own
+    const correction = own.look
+      ? { correction: carriedOf(own), bounded: read !== undefined, ...(small ? { small } : {}) }
+      : {}
+    if (record.plan)
+      return refutes
+        ? planRefuterPrompt({ ...planned, since }, own, { again })
+        : planReaderPrompt({ ...planned, since }, angle, { again, ...correction })
+    const options = { again, earlier: run.earlier?.(own.angle), ...correction }
+    return refutes
+      ? refuterPrompt({ ...change, since }, own, { again })
+      : readerPrompt({ ...change, since }, forCode(run, angle), options)
+  }
+}
+
+// A second look is a separate question, even when it uses the same client.
+// Keep ordinary retries on the last reader. A refused start costs policy
+// allowance but is not one of the attempts to get a well-formed answer.
+async function readAngle({
+  name,
+  io,
+  alternatives,
+  current,
+  clear,
+  turn,
+}: {
+  name: string
+  io: Io
+  alternatives: Choice[]
+  current: () => AngleReview
+  clear: () => Promise<unknown>
+  turn: (
+    name: string,
+    refutes: boolean,
+    again: boolean,
+    choice: Choice,
+    wanted: Choice,
+  ) => Promise<AngleTurn>
+}) {
+  for (const refutes of [false, true]) {
+    const own = current()
+    const wanted = refutes ? own.refuter : { client: own.client, model: own.model }
+    const tried: Choice[] = []
+    const missing = () => (refutes ? unanswered(current()).length > 0 : !current().read)
+    let tries = 0
+    while (missing() && tries < TRIES) {
+      // A partial answer left before a refusal must not seed the next one.
+      if (!refutes) await clear()
+      const done = await turn(name, refutes, tries > 0, tried.at(-1) ?? wanted, wanted)
+      if (!missing()) break
+      const next = nextReader(wanted, tried, done.project, alternatives)
+      if (next) {
+        io.err(`${name}: ${choiceName(next)} instead of ${choiceName(wanted)}.`)
+        tried.push(next)
+      } else {
+        if (alternatives.length && accountBlocked(done.project)) return
+        tries++
+      }
+    }
+    if (missing()) return
+  }
+}
+
 /**
  * Runs what a prepared review still needs and returns it as it was recorded. An angle that does not
  * answer leaves it incomplete. Nothing here decides what a finding means for the work.
  */
 export async function runAngles(run: AngleRun, id: string): Promise<ReviewSession> {
   const { root, store, io, plan } = run
+  const alternatives = readerFallback(root, store)
   const save = (edit: (record: ReviewSession) => void) => changeReview(store, root, id, edit)
   const current = () => {
     const record = findReview(store, root, id)
@@ -146,49 +240,18 @@ export async function runAngles(run: AngleRun, id: string): Promise<ReviewSessio
     const { dir, folder } = openCheckout(root, record)
     try {
       const before = treeSnapshot(dir)
-      const [text] = record.plan ? [PLANNED[1]] : PREPARED
-      const files = {
-        id,
-        rules: [
-          ...rulesLines(
-            rulesFor(
-              root,
-              withoutSessions(io.env),
-              record.plan ? 'plan' : 'review',
-              readFileSync(join(record.folder, text), 'utf8'),
-              record.paths,
-            ),
-          ),
-          ...(existsSync(join(dir, ANGLE_FOLDER)) ? [OTHERS] : []),
-        ],
-      }
-      const change = {
-        ...files,
-        description: `${folder}/description.md`,
-        diff: `${folder}/change.diff`,
-      }
-      const planned = { ...files, asked: `${folder}/asked.md`, spec: `${folder}/spec.md` }
-      const promptOf = (own: AngleReview, angle: Angle, refutes: boolean, again: boolean) => {
-        const since = `${folder}/${sinceFile(own)}`
-        const { small, since: read } = own
-        const correction = own.look
-          ? { correction: carriedOf(own), bounded: read !== undefined, ...(small ? { small } : {}) }
-          : {}
-        if (record.plan)
-          return refutes
-            ? planRefuterPrompt({ ...planned, since }, own, { again })
-            : planReaderPrompt({ ...planned, since }, angle, { again, ...correction })
-        const options = { again, earlier: run.earlier?.(own.angle), ...correction }
-        return refutes
-          ? refuterPrompt({ ...change, since }, own, { again })
-          : readerPrompt({ ...change, since }, forCode(run, angle), options)
-      }
-      const turn = async (name: string, refutes: boolean, again: boolean) => {
+      const promptOf = promptsFor(run, record, dir, folder)
+      const turn = async (
+        name: string,
+        refutes: boolean,
+        again: boolean,
+        choice: Choice,
+        wanted: Choice,
+      ) => {
         if (leaving) throw interrupted()
         const limit = run.mayStart?.()?.limit ?? readerLimit(io.env)
         const own = ofAngle(current(), name)
         const angle = plan.angles.find((item) => item.angle.name === name)?.angle as Angle
-        const choice = refutes ? own.refuter : { client: own.client, model: own.model }
         const mark = refutes ? { refutes: true as const } : {}
         // The start and the conversation are said while the turn runs, and nothing there can wait.
         let saving: Promise<unknown> = Promise.resolve()
@@ -213,7 +276,14 @@ export async function runAngles(run: AngleRun, id: string): Promise<ReviewSessio
           prompt: promptOf(own, angle, refutes, again) + watchNotes(run, record),
           started: (leader) =>
             note((own) => {
-              own.working = { ...mark, at: new Date().toISOString(), ...leader }
+              own.working = {
+                ...mark,
+                at: new Date().toISOString(),
+                ...leader,
+                ...(choice !== wanted
+                  ? { using: { client: choice.client, model: choice.model } }
+                  : {}),
+              }
             }),
           conversation: (session) =>
             note((own) => {
@@ -229,6 +299,7 @@ export async function runAngles(run: AngleRun, id: string): Promise<ReviewSessio
         const ok = !read.interrupted && !changed && answer()
         shown?.end(ok)
         const done = recordedTurn(choice, read, ok, changed, refutes)
+        if (choice !== wanted) done.insteadOf = wanted
         await save((record) => {
           const own = ofAngle(record, name)
           delete own.working
@@ -252,27 +323,25 @@ export async function runAngles(run: AngleRun, id: string): Promise<ReviewSessio
             EXIT.refused,
             'run it again, or choose another client for the review.',
           )
-        return ok
+        return done
       }
       const read = (angles: readonly AngleReview[]) =>
         atOnce(
           angles.map(({ angle }) => angle),
           plan.parallel,
-          async (name) => {
-            for (let tries = 1; !ofAngle(current(), name).read; tries += 1) {
-              if (tries > TRIES) return
-              // What was said before an answer was finished may be half of it.
-              await save((record) => {
-                const own = ofAngle(record, name)
-                own.findings = carriedOf(own)
-              })
-              await turn(name, false, tries > 1)
-            }
-            for (let tries = 1; unanswered(ofAngle(current(), name)).length; tries += 1) {
-              if (tries > TRIES) return
-              await turn(name, true, tries > 1)
-            }
-          },
+          (name) =>
+            readAngle({
+              name,
+              io,
+              alternatives,
+              turn,
+              current: () => ofAngle(current(), name),
+              clear: () =>
+                save((record) => {
+                  const own = ofAngle(record, name)
+                  own.findings = carriedOf(own)
+                }),
+            }),
         )
       await read(left.filter(({ waits }) => !waits))
       const waiting = left.filter(({ waits }) => waits)

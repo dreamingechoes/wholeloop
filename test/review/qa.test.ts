@@ -74,13 +74,15 @@ it.each([
 })
 
 it('names the silent reader after one retry and keeps the disagreement', async () => {
-  const { run } = await project()
+  const { f, run } = await project()
+  await f.invoke(['config', 'set', 'reader-fallback', 'claude', '--user'])
   const result = await run({
     'reader-2': { answers: [{ ...ok, evidence: '' }] },
     'reader-3': { answers: [failure] },
     judge: { scope: 'extra', reason: 'Invented input.' },
   })
   expect(result.missing).toContain('reader-2')
+  expect(result.turns.every(({ turn }) => !turn.insteadOf)).toBe(true)
   expect(result.turns.filter((entry) => entry.name === 'reader-2')).toHaveLength(2)
   expect(result.criteria[0]?.status).toBe('cannot tell')
   expect(result.notices.join(' ')).toMatch(/disagree/)
@@ -152,4 +154,38 @@ it('uses the selected test reader and second look and pins their identities on r
     client: 'claude',
     model: 'coverage',
   })
+})
+
+it('moves only the tests to an alternative and keeps both clients in the reading', async () => {
+  const { f, run } = await project('opencode', 1, {
+    env: {
+      WHOLELOOP_TEST_DENIED_QUESTION: 'tests',
+      WHOLELOOP_TEST_RUN_ERROR: 'You have hit your usage limit.',
+    },
+  })
+  const setting = await f.invoke(['config', 'set', 'reader-fallback', 'claude:separate', '--user'])
+  expect(setting.code).toBe(0)
+  const report = await run({})
+  expect(report.turns.filter(({ name }) => name === 'tests').map(({ turn }) => turn)).toMatchObject(
+    [
+      { client: 'opencode', project: { kind: 'limit' } },
+      {
+        client: 'claude',
+        model: 'separate',
+        insteadOf: { client: 'opencode', model: 'fixture/reader' },
+      },
+    ],
+  )
+  expect(report.missing).toEqual([])
+  expect(
+    report.turns
+      .filter(({ name }) => name !== 'tests')
+      .every(({ turn }) => turn.client === 'opencode'),
+  ).toBe(true)
+  expect(withAcceptanceNotices('Body', report)).toContain(
+    'claude separate instead of opencode fixture/reader',
+  )
+  expect(await f.text(['qa', 'show', '7'])).toContain(
+    'claude separate instead of opencode fixture/reader',
+  )
 })

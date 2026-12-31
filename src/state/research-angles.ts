@@ -32,7 +32,15 @@ function next(angle: ResearchAngle, event: AngleEvent): ResearchAngle {
     case 'discover.angle-reading': {
       const { refutes, client, model, at, pid, process } = event
       const mark = refutes ? { refutes } : {}
-      const working = { ...mark, client, model, at, pid, ...(process ? { process } : {}) }
+      const working = {
+        ...mark,
+        client,
+        model,
+        at,
+        pid,
+        ...(event.insteadOf ? { insteadOf: event.insteadOf } : {}),
+        ...(process ? { process } : {}),
+      }
       if (refutes) return { ...angle, working }
       const { read: _, missing: __, ...rest } = angle
       return { ...rest, findings: [], working }
@@ -60,7 +68,14 @@ function next(angle: ResearchAngle, event: AngleEvent): ResearchAngle {
       const { refutes, client, model, started, seconds, tokens, conversation, problem } = event
       const turn: ResearchTurn = {
         ...(refutes ? { refutes } : {}),
-        ...{ client, model, at: started, seconds, tokens },
+        ...{
+          client,
+          model,
+          at: started,
+          seconds,
+          tokens,
+          ...(event.insteadOf ? { insteadOf: event.insteadOf } : {}),
+        },
         ...(conversation ? { conversation } : {}),
         ...(problem ? { problem } : {}),
       }

@@ -11,7 +11,7 @@ import {
   optional,
   string,
 } from './schema.js'
-import { clientSession, strings } from './shared.js'
+import { clientSession, intendedReader, strings } from './shared.js'
 
 export const hostComment = object({
   id: string,
@@ -90,6 +90,7 @@ const foundByAngle = {
 export const angleFinding = object(foundByAngle)
 /** One turn of an angle: the reader, or the second reviewer that tries to refute what it found. */
 export const angleTurn = object({
+  insteadOf: optional(intendedReader),
   refutes: optional(literal(true)),
   client: string,
   model: nullable(string),
@@ -106,6 +107,7 @@ export const angleTurn = object({
 })
 // A recorded process belongs to its reader, even if the command that started it is gone.
 export const workingReader = object({
+  using: optional(intendedReader),
   refutes: optional(literal(true)),
   at: string,
   pid: number,

@@ -7,6 +7,7 @@ import { attentionBetween, otherCommits, treeChanges } from '../build/changes.js
 import { settingsDescription } from '../build/settings-commit.js'
 import { sharedSettings } from '../build/shared-settings.js'
 import { CONFIG_PATH } from '../check/config.js'
+import { reviewTurns } from '../cost/angles.js'
 import { hostFor } from '../hosts/index.js'
 import { trackerReference } from '../plan/issue.js'
 import { reservedResults } from '../plan/reserved.js'
@@ -14,12 +15,14 @@ import { parseSpec } from '../plan/spec.js'
 import { publishedReference } from '../publication/reference.js'
 import { type ReleaseLaunch, readLaunch } from '../release/launch.js'
 import { withAcceptanceNotices } from '../review/qa-report.js'
+import { choiceName } from '../run/choice.js'
 import { CliError, EXIT } from '../shared/errors.js'
 import { git } from '../shared/git.js'
 import type { Io } from '../shared/io.js'
 import { markdownSection } from '../shared/markdown-headings.js'
 import type { Heard, RehearsalResult } from '../state/events.js'
 import { readQa } from '../state/qa.js'
+import { readReviews } from '../state/reviews.js'
 import type { RunState } from '../state/run-state.js'
 import { listRuns } from '../state/runs.js'
 import { readRunFile, writeRunFile } from '../state/store.js'
@@ -56,7 +59,25 @@ export function buildBody(
   const spec = parseSpec(specText)
   const from = `${first}^`
   const { files } = treeChanges(root, from, head)
+  const turns = run.headless?.turns ?? []
+  const replacements = new Set<string>()
+  for (const turn of [...turns, ...reviewTurns(readReviews(store, root), turns, [], run)]) {
+    // QA has its own tree-bound receipt below. A previous report may have
+    // read a different build, even if it belongs to the same run.
+    if (!turn.insteadOf || !turn.client || turn.review?.startsWith('qa-')) continue
+    const role = turn.reserves
+      ? 'reserved checks'
+      : `${turn.step} ${turn.refutes ? 'second look at ' : ''}${turn.angle ?? 'review'}`
+    const actual = choiceName({ client: turn.client, model: turn.model ?? null })
+    replacements.add(`${role}: ${actual} instead of ${choiceName(turn.insteadOf)}`)
+  }
+  for (const turn of run.reserveCosts ?? [])
+    if (turn.insteadOf)
+      replacements.add(
+        `reserved checks: ${choiceName(turn)} instead of ${choiceName(turn.insteadOf)}`,
+      )
   const body = pullRequestBody({
+    replacements: [...replacements],
     spec,
     specText,
     run: build,

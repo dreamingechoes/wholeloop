@@ -1,4 +1,5 @@
 // The order in which a step's client and model are chosen, without running anything.
+
 import { describe, expect, it } from 'vitest'
 import {
   buildChoice,
@@ -14,6 +15,7 @@ import {
   resolveReaders,
   reviewMode,
 } from '../../src/run/choice.js'
+import { nextReader } from '../../src/run/reader-fallback.js'
 
 const fallback = { client: 'claude', from: 'the default client' }
 type Files = { repository?: Record<string, string>; user?: Record<string, string> }
@@ -489,4 +491,28 @@ describe('the readers of a research', () => {
       expected,
     )
   })
+})
+
+describe('the next reader after a known client stop', () => {
+  const first = { client: 'one', model: 'writer/standard' }
+  const others = [
+    { client: 'one', model: 'different' },
+    { client: 'two', model: null },
+    { client: 'two', model: 'again' },
+    { client: 'three', model: 'own:model' },
+  ]
+  it.each(['limit', 'sign-in'] as const)('uses each client once on %s and then waits', (kind) => {
+    const problem = { kind, client: 'one' }
+    expect(nextReader(first, [], problem, [])).toBeUndefined()
+    expect(nextReader(first, [], problem, others)).toEqual({ client: 'two', model: null })
+    const tried = [{ client: 'two', model: null }]
+    expect(nextReader(first, tried, { kind, client: 'two' }, others)).toEqual(others.at(-1))
+    expect(nextReader(first, others, { kind, client: 'three' }, others)).toBeUndefined()
+  })
+  it.each([undefined, { kind: 'service' as const }, { kind: 'base' as const }])(
+    'does not move the reading on a task or environment error: %j',
+    (problem) => {
+      expect(nextReader(first, [], problem, others)).toBeUndefined()
+    },
+  )
 })

@@ -4,7 +4,7 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { expect, it } from 'vitest'
 import { writeExecutable } from '../../measure/smoke/executable.js'
-import { appendEvent } from '../../src/state/store.js'
+import { appendEvent, readRunFile } from '../../src/state/store.js'
 import { alive, crashDuring } from '../helpers/crash.js'
 import { repeatFixture } from '../helpers/temp.js'
 import { asked, heard, told } from '../review/angles-fixture.js'
@@ -22,6 +22,78 @@ const reviewed = repeatFixture(
   },
   ({ f }) => [f.root, f.remote, f.store, dirname(f.log), f.gh.bin],
 )
+
+it('charges a replacement only to the angle that reached its account limit', async () => {
+  const { f, slug } = await reviewed()
+  const bin = dirname(f.log)
+  const program = readFileSync('test/fixtures/run/opencode.mjs', 'utf8')
+  writeExecutable(join(bin, 'claude'), program)
+  const args = {
+    WHOLELOOP_TEST_DENIED_QUESTION: 'tests',
+    WHOLELOOP_TEST_RUN_ERROR: 'You have hit your usage limit.',
+  }
+  const configured = await f.invoke([
+    'config',
+    'set',
+    'reader-fallback',
+    'claude:separate',
+    '--user',
+  ])
+  expect(configured.code, configured.err).toBe(0)
+  const { result, err } = await f.invoke(['run', slug], args)
+  expect(result.endpoint, JSON.stringify(result.stop)).toBe('draft')
+  const rows = result.turns.filter(({ angle }: { angle?: string }) => angle === 'tests')
+  expect(rows).toMatchObject([
+    { client: 'opencode', model: 'fixture/reader', tokens: 0 },
+    {
+      client: 'claude',
+      model: 'separate',
+      tokens: 6,
+      insteadOf: { client: 'opencode', model: 'fixture/reader' },
+    },
+  ])
+  expect(
+    result.turns.filter(({ angle }: { angle?: string }) => angle === 'correctness'),
+  ).toHaveLength(1)
+  expect(err).toContain('claude separate instead of opencode fixture/reader')
+  const body = readRunFile(f.store, only(f).id, 'pr-generated.md')
+  expect(body).toContain('build tests: claude separate instead of opencode fixture/reader')
+  const cost = await f.invoke(['cost', slug])
+  expect(cost.result.models).toEqual(result.models)
+  expect(cost.result.models).toContainEqual(
+    expect.objectContaining({
+      client: 'claude',
+      readings: ['tests instead of opencode fixture/reader'],
+      turns: 1,
+    }),
+  )
+  const charged = result.turns.reduce(
+    (sum: number, turn: { tokens: number }) => sum + turn.tokens,
+    0,
+  )
+  expect((await f.invoke(['policy', 'show'])).result.usage.tokens).toBe(charged)
+})
+
+it.each([
+  [undefined, 2],
+  ['opencode:another', 1],
+] as const)('leaves the run waiting when the list is %s', async (list, attempts) => {
+  const { f, slug } = await reviewed()
+  const args = {
+    WHOLELOOP_TEST_DENIED_QUESTION: 'tests',
+    WHOLELOOP_TEST_RUN_ERROR: 'You have hit your usage limit.',
+  }
+  if (list) await f.invoke(['config', 'set', 'reader-fallback', list, '--user'])
+  const { result } = await f.invoke(['run', slug], args)
+  expect(result.stop).toMatchObject({
+    reason: 'client',
+    project: { client: 'opencode', kind: 'limit' },
+  })
+  expect(result.turns.filter(({ angle }: { angle?: string }) => angle === 'tests')).toHaveLength(
+    attempts,
+  )
+  expect(result.turns.some((turn: { insteadOf?: unknown }) => turn.insteadOf)).toBe(false)
+})
 
 it('opens the draft after a clear review, and counts every turn', async () => {
   const { f, slug } = await reviewed()
@@ -102,6 +174,7 @@ it('sends what survives back once, and asks each angle again with its own answer
 
 it('keeps the commit and stops when an angle has no answer, and then asks only that one', async () => {
   const { f, slug } = await reviewed()
+  await f.invoke(['config', 'set', 'reader-fallback', 'claude', '--user'])
   const plan = told({ tests: { silent: 2 } })
   const stopped = await f.invoke(['run', slug], plan)
   expect(stopped.result).toMatchObject({
@@ -109,6 +182,7 @@ it('keeps the commit and stops when an angle has no answer, and then asks only t
     stop: { reason: 'client', review: true, step: 'build' },
   })
   expect(stopped.result.stop.message).toContain('No answer from tests.')
+  expect(stopped.result.turns.every((turn: { insteadOf?: unknown }) => !turn.insteadOf)).toBe(true)
   const { commit } = stateOf(f, slug)
   const { result } = await f.invoke(['run', slug], plan)
   expect(result.endpoint, JSON.stringify(result.stop)).toBe('draft')

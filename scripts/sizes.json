@@ -1,7 +1,7 @@
 {
   "files": {
     "src/check/config-command.ts": 601,
-    "src/contracts/events.ts": 664,
+    "src/contracts/events.ts": 663,
     "src/hosts/github.ts": 726,
     "src/log/story.ts": 668,
     "src/view/page/page.css": 991
@@ -21,11 +21,11 @@
     "src/plan/budget.ts planCheck": 214,
     "src/plan/reserve-command.ts reservePlan": 198,
     "src/policy/grant.ts proposedPolicy": 193,
-    "src/pr/body.ts pullRequestBody": 184,
+    "src/pr/body.ts pullRequestBody": 172,
     "src/rehearse/world.ts openWorld": 249,
     "src/release/release.ts release": 221,
-    "src/review/run-angles.ts runAngles": 178,
-    "src/run/reserve.ts writeReserved": 171,
+    "src/review/run-angles.ts runAngles": 154,
+    "src/run/reserve.ts writeReserved": 161,
     "src/setup/apply.ts planSetup": 213,
     "src/status/command.ts run": 161,
     "src/status/next.ts actionLevels": 213,

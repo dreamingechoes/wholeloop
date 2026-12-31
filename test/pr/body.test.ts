@@ -24,6 +24,18 @@ const request = (changes: Partial<PullRequest> = {}, state: Partial<RunState> = 
     ...changes,
   })
 
+it('shows who replaced a reader even when a client name contains Markdown', () => {
+  const body = request({
+    replacements: [
+      'second look at scope: backup own instead of first requested',
+      'reserved checks: next `name` instead of first requested',
+    ],
+  })
+  expect(body).toContain('## Reader changes')
+  expect(body).toContain('second look at scope: backup own instead of first requested')
+  expect(body).toContain('`` reserved checks: next `name` instead of first requested ``')
+})
+
 const approvals = '**Approvals:** The person approved the spec, and the result before the commit.'
 
 const details = `${approvals}
