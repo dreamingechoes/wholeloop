@@ -5011,6 +5011,9 @@
           "workType": {
             "enum": ["feat", "fix", "refactor", "perf", "docs", "test", "build", "ci", "chore"]
           },
+          "flow": {
+            "enum": ["light", "full"]
+          },
           "partOf": {
             "anyOf": [
               {

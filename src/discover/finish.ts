@@ -183,7 +183,7 @@ export function finish(args: string[], io: Io): number {
   const named = !plain(places.all, places.chosen)
   const events = readRun(store, run.id)
   const records = readRecords(places.chosen, events, io.env, root)
-  const ways = researchWays(root, store)
+  const ways = researchWays(root, store, run.flow)
   const angles = briefAngles(root, io, run, ways.on)
   const asked = new Map(records.asked)
   for (const { source, read } of angles) if (read) asked.set(source, 'answered')

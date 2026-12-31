@@ -1,5 +1,4 @@
 // Recorded events are the source of truth for projection. Optional fields keep older logs readable.
-
 import { caseEnded, casePoint, caseSettles, caseStarted, decisionOption } from './against.js'
 import { boardContent } from './board.js'
 import { checkpoint, flagRemoval, impactRow, nextTask } from './checkpoints.js'
@@ -60,8 +59,8 @@ import {
   checkResultFields,
   checkStarted,
   doneWithout,
-  researchPlace,
   researchSources,
+  researchStart,
 } from './research.js'
 import {
   acceptedReview,
@@ -97,6 +96,7 @@ import {
   alteredCheck,
   baselineCheck,
   buildSettingsDecision,
+  changeFlow,
   checkResult,
   clientSession,
   criterionResult,
@@ -133,12 +133,7 @@ function event<const T extends string, const F extends Shape>(type: T, fields: F
 }
 
 export const eventSchema = union(
-  event('discover.started', {
-    slug: string,
-    question: string,
-    budget: number,
-    sources: optional(array(researchPlace)),
-  }),
+  event('discover.started', researchStart),
   event('discover.asked', { source: string, answered: boolean }),
   event('discover.checked', { spent: nullable(number), budget: number }),
   event('discover.finished', {
@@ -219,6 +214,7 @@ export const eventSchema = union(
   event('decision.case-ended', caseEnded),
   // Older plans recorded only the slug. Naming, links and budgets were added later.
   event('plan.started', {
+    flow: optional(changeFlow),
     tracker: optional(trackerItem),
     requeuedFrom: optional(runLink),
     /** Why it went before the rest of the queue (#545). */

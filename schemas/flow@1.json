@@ -9,6 +9,9 @@
     "flow": {
       "type": "string"
     },
+    "slug": {
+      "type": "string"
+    },
     "sourceFile": {
       "type": "string"
     },

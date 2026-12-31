@@ -1,5 +1,6 @@
 // wl run <slug>: goes on with a run under its policy, from the terminal of a person or of a client.
 import { loadRun, type RunContext, requireOwnPlan } from '../build/context.js'
+import { changeFlow } from '../contracts/shared.js'
 import { modelLine } from '../cost/models.js'
 import { moveCards } from '../factory/move.js'
 import { inOwnTerminal } from '../person/place.js'
@@ -31,7 +32,7 @@ import { modelSteps } from './stage.js'
 import { turnLine } from './turn-line.js'
 
 const IDEA =
-  'wl run --idea "<text>" --type <kind> [--client <id>] [--model <id>] [--guide <name>] [--json]'
+  'wl run --idea "<text>" --type <kind> [--flow light|full] [--client <id>] [--model <id>] [--guide <name>] [--json]'
 
 /**
  * What a run did and why it ended. The stop goes last with its next step, because it is what the
@@ -62,12 +63,23 @@ function ideaSlug(text: string) {
   return newRunId(stem)
 }
 
+function requireSameFlow(run: RunState | null, requested: RunState['flow']) {
+  if (!run || !requested || requested === run.flow) return
+  const reason = run.flow ? `started with flow ${run.flow}` : 'started before the flow was recorded'
+  throw new CliError(
+    `${run.slug} ${reason} and cannot change it now.`,
+    EXIT.refused,
+    `resume with wl run ${run.slug} without --flow.`,
+  )
+}
+
 async function initiativeSlug(
   io: Io,
   context: RunContext,
   starting: () => void,
   { until, integration }: Pick<Policy, 'until' | 'integration'>,
   replying: boolean,
+  flow?: RunState['flow'],
 ) {
   const integrationBase = integration ?? undefined
   const { root, store, run } = context
@@ -95,10 +107,12 @@ async function initiativeSlug(
       ? asking
       : open.filter(({ run: current }) => !waits(store, current, until))
   if (!ready) return ask('The initiative has no next slice with all prerequisites recorded.')
+  requireSameFlow(ready.run, flow)
   if (!ready.run) {
     starting()
     await startPlan(['--in', run.slug, '--', ready.slice.slug, ready.slice.delivers], io, {
       integrationBase,
+      flow,
     })
   }
   return ready.slice.slug
@@ -121,6 +135,7 @@ export const runCommand: Command = {
     },
   ],
   options: {
+    flow: 'Choose light or full for this change only, before its plan starts.',
     reply:
       'Your answer to the question that stopped it. It is a decision, so only you can give it.',
     client: 'The client for this time. Without it, the one of your settings.',
@@ -138,6 +153,7 @@ export const runCommand: Command = {
       {
         idea: { type: 'string' },
         type: { type: 'string' },
+        flow: { type: 'string' },
         reply: { type: 'string' },
         client: { type: 'string' },
         model: { type: 'string' },
@@ -147,6 +163,8 @@ export const runCommand: Command = {
       USAGE,
       true,
     )
+    const flow = changeFlow.enum.find((value) => value === values.flow)
+    if (values.flow !== undefined && !flow) throw usageError('flow must be light or full.', USAGE)
     const idea = values.idea?.trim()
     if (
       extra.length ||
@@ -157,8 +175,11 @@ export const runCommand: Command = {
     )
       throw usageError('Name one slug or describe one new idea with its type.', USAGE)
     if (values.reply !== undefined) ownTerminal(io)
+    if (flow) ownTerminal(io)
     const root = requireRoot(io.cwd)
     const store = storeRoot(io.env)
+    const current = named ? findRun(store, root, named) : null
+    if (current?.kind !== 'initiative') requireSameFlow(current, flow)
     const grant = activePolicy(store, root)
     const quiet: Io = { ...io, unattended: true, out() {}, err() {} }
     // Before anything is recorded, so a refusal leaves no run behind.
@@ -181,8 +202,8 @@ export const runCommand: Command = {
         return ask(`The policy does not cover ${values.type} work.`)
       applyBudget(grant, store, io.env)
       starting()
-      await startPlan(['--type', values.type, '--', slug, idea], quiet)
-    } else if (findRun(store, root, slug)?.kind === 'initiative') {
+      await startPlan(['--type', values.type, '--', slug, idea], quiet, { flow })
+    } else if (current?.kind === 'initiative') {
       applyBudget(grant, store, io.env)
       slug = await initiativeSlug(
         quiet,
@@ -190,6 +211,7 @@ export const runCommand: Command = {
         starting,
         grant,
         values.reply !== undefined,
+        flow,
       )
     }
     const notes: string[] = []

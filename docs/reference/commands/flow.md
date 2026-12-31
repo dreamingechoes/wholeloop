@@ -9,7 +9,7 @@
 <!-- generated: usage -->
 
 ```text
-wl flow [--json]
+wl flow [<slug>] [--json]
 ```
 
 <!-- end: usage -->
@@ -34,6 +34,10 @@ The client above the table applies to all roles except the ones named beside ano
 `Max` is the number working at once. The writer goes first and the refuter checks the findings
 after the angles finish. An inactive phase shows how to turn it on. When a file name would take
 a row past 100 columns, its short name appears beside the file above the table.
+
+Use `wl flow <slug>` for a change. It reads the flow recorded at the start, the plan minimum
+fixed then and the reviews fixed when the build began. Before the build starts it shows what
+the build would use now. With `--json`, the result includes the name in `slug`.
 
 ## In your client
 

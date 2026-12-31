@@ -1,5 +1,4 @@
 // What the commands about settings, guides, rules, templates and recipes print.
-
 import { guideList } from '../guides.js'
 import { angleSource, checkSource, reviewSource, stepSource } from '../headless.js'
 import { integrationBinding, recipeProposal, recipeSource } from '../integrations.js'
@@ -22,6 +21,7 @@ import { check, run } from './common.js'
 export const settingsOutputs = {
   'wholeloop/flow@1': object({
     flow: string,
+    slug: optional(string),
     sourceFile: optional(string),
     phases: array(
       object({

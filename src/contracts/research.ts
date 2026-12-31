@@ -11,7 +11,7 @@ import {
   string,
   type Value,
 } from './schema.js'
-import { clientSession, strings } from './shared.js'
+import { changeFlow, clientSession, strings } from './shared.js'
 
 export const sourceResult = oneOf('supported', 'unsupported', 'unchecked')
 export type SourceResult = Value<typeof sourceResult>
@@ -31,6 +31,15 @@ export const placeFields = {
   about: optional(string),
 }
 export const researchPlace = object(placeFields)
+
+/** The sources at the start are the ones the brief has to account for. */
+export const researchStart = {
+  flow: optional(changeFlow),
+  slug: string,
+  question: string,
+  budget: number,
+  sources: optional(array(researchPlace)),
+}
 /** Where the findings of a finished brief come from, as the client's records say. */
 export const researchSources = object({
   used: strings,

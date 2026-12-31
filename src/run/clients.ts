@@ -1,6 +1,5 @@
 // Read the choice of client and model from the settings, and refuse to start work that a later step
 // could not finish because its client is missing.
-
 import { ADAPTERS, DEFAULT_ADAPTER } from '../../adapters/index.js'
 import { clientModules } from '../../adapters/registry.js'
 import { agentEnvironment, requireProjectEnvironment } from '../agent/environment.js'
@@ -23,6 +22,7 @@ import { type Angle, MAX_ANGLES, MAX_MINIMUM } from '../review/angles.js'
 import { type Asks, type Gate, gateOf } from '../review/gate.js'
 import { CliError, EXIT, usageError } from '../shared/errors.js'
 import { findOnPath } from '../shared/path-command.js'
+import type { RunState } from '../state/run-state.js'
 import { readUserConfig } from '../state/store.js'
 import {
   type Choice,
@@ -262,14 +262,22 @@ const asks = (
   }
 }
 
-const gateLayers = (root: string, store: string) => {
+type Flow = NonNullable<RunState['flow']>
+
+/** Snapshot just the selector. Explicit settings still belong to their own layers. */
+export function flowOf(root: string, store: string): Flow {
+  const flow = resolvedSetting('flow', readConfig(root), readUserConfig(store))
+  return flow.value === 'full' ? 'full' : 'light'
+}
+
+const gateLayers = (root: string, store: string, flow?: Flow) => {
   const shared = readSharedConfig(root)
   const person = { ...readUserConfig(store), ...readProjectConfig(root) }
-  return { shared, person }
+  return { shared, person, change: flow ? { flow } : null }
 }
 type GateLayers = ReturnType<typeof gateLayers>
-const minimumChoice = ({ shared, person }: GateLayers, kind: Reviewed) =>
-  resolvedSetting(`${kind}-minimum`, shared, person)
+const minimumChoice = ({ change, shared, person }: GateLayers, kind: Reviewed) =>
+  resolvedSetting(`${kind}-minimum`, change, shared, person)
 
 const held = (layers: GateLayers, kind: Reviewed = 'review') =>
   minimumChoice(layers, kind).flow ||
@@ -297,9 +305,14 @@ export const reviewRounds = (root: string, store: string): number | null => {
 }
 
 /** What a build that starts now has to reach before its commit, or null when nobody asks (#523). */
-export function buildGate(root: string, store: string, env: NodeJS.ProcessEnv): Gate | null {
-  const layers = gateLayers(root, store)
-  const qa = resolvedSetting('qa', layers.shared, layers.person).value
+export function buildGate(
+  root: string,
+  store: string,
+  env: NodeJS.ProcessEnv,
+  flow?: Flow,
+): Gate | null {
+  const layers = gateLayers(root, store, flow)
+  const qa = resolvedSetting('qa', layers.change, layers.shared, layers.person).value
   if (!held(layers) && qa === 'off') return null
   const plan = anglePlan(root, store, env)
   requireAngles(plan)
@@ -327,8 +340,13 @@ export function buildGate(root: string, store: string, env: NodeJS.ProcessEnv): 
 }
 
 /** What the spec of a plan that starts now has to reach before its approval, or null (#527). */
-export function specGate(root: string, store: string, env: NodeJS.ProcessEnv): Gate | null {
-  const layers = gateLayers(root, store)
+export function specGate(
+  root: string,
+  store: string,
+  env: NodeJS.ProcessEnv,
+  flow?: Flow,
+): Gate | null {
+  const layers = gateLayers(root, store, flow)
   if (!held(layers, 'plan')) return null
   const plan = specAngles(root, store, env)
   requireAngles(plan, 'plan')
@@ -385,10 +403,10 @@ export const readerChoices = (
   })
 
 /** How a research asks its sources here: with readers or not, how many at once, and what it needs. */
-export function researchWays(root: string, store: string) {
+export function researchWays(root: string, store: string, flow?: Flow) {
   const layers = [readSharedConfig(root), readProjectConfig(root), readUserConfig(store)]
   return {
-    on: resolvedSetting('research-angles', ...layers).value === 'on',
+    on: resolvedSetting('research-angles', flow ? { flow } : null, ...layers).value === 'on',
     parallel: Number(resolvedSetting('research-parallel', ...layers).value),
     required: requiredSources(layers),
   }

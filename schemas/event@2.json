@@ -33,6 +33,9 @@
         "type": {
           "const": "discover.started"
         },
+        "flow": {
+          "enum": ["light", "full"]
+        },
         "slug": {
           "type": "string"
         },
@@ -2773,6 +2776,9 @@
         },
         "type": {
           "const": "plan.started"
+        },
+        "flow": {
+          "enum": ["light", "full"]
         },
         "tracker": {
           "type": "object",

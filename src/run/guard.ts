@@ -1,5 +1,4 @@
 // A scheduled prompt cannot answer for the person, or select a different run or step.
-
 import { ADAPTERS } from '../../adapters/index.js'
 import { detectSession } from '../agent/session.js'
 import type { headlessStep } from '../contracts/headless.js'
@@ -99,7 +98,17 @@ export const stepLimits = (
   [SECONDS]: String(policy.seconds.run),
 })
 
-const inspect = new Set(['status', 'log', 'rules', 'next', 'cost', 'doctor', 'guides', 'view'])
+const inspect = new Set([
+  'flow',
+  'status',
+  'log',
+  'rules',
+  'next',
+  'cost',
+  'doctor',
+  'guides',
+  'view',
+])
 
 /** What only the person says, in a place where they can say it. */
 export function ownTerminal(

@@ -73,6 +73,10 @@ PRD or a message to people.
 what a real project only meets by accident: a task that somebody closes in the middle, a policy that you take away, an
 answer that never arrives.
 
+The trial starts from a task. It uses your flow, review minimums, QA mode, rounds and number
+of readers. Scripts read the invented change, so the trial can show where a grant stops without
+starting your clients.
+
 ```text
 $ wl policy rehearse --until draft --points spec,result --review angles
 An invented project, with your settings. Nothing of yours is changed.

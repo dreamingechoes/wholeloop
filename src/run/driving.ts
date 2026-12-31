@@ -27,7 +27,7 @@ import type { Stop } from './stops.js'
 import type { Reply } from './turn-request.js'
 
 export const USAGE =
-  'wl run <slug> [--reply "<answer>"] [--client <id>] [--model <id>] [--guide <name>] [--json]'
+  'wl run <slug> [--flow light|full] [--reply "<answer>"] [--client <id>] [--model <id>] [--guide <name>] [--json]'
 
 export type HeadlessReport = Value<typeof headlessReport>
 

@@ -245,3 +245,17 @@ it('refuses when two sessions are named and nothing says which one asks', () => 
   const io = f.io({ CLAUDE_CODE_SESSION_ID: 'one', CODEX_THREAD_ID: 'two' })
   expect(whereFrom(io)).toEqual({ is: 'client', program: 'a client' })
 })
+
+it('takes a flow only from the person before any policy lookup or new record', async () => {
+  const f = project()
+  for (const flow of ['light', 'full']) {
+    await refusedElsewhere(
+      'run/command 2',
+      ['run', '--idea', 'Trim titles', '--type', 'fix', '--flow', flow, '--json'],
+      f.io(),
+    )
+    await refusedElsewhere('run/command 2', ['run', SLUG, '--flow', flow], f.io())
+  }
+  expect(findRun(f.env.WHOLELOOP_HOME, f.repo, SLUG)).toBeNull()
+  expect(f.stored()).toBeNull()
+})

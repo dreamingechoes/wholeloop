@@ -22,6 +22,10 @@ A setting supplied by the same default keeps `source: "default"` and adds `flow:
 Earlier records omit the field. The closed list of question names in `setup@1` requires
 `setup@2` for the new question.
 
+The starting events for a question and a plan can carry `flow` (`light` or `full`).
+Its absence leaves older runs on their original settings lookup. A named preview adds
+`slug` to `wholeloop/flow@1`.
+
 New events use `wholeloop/event@2`, which adds the `kept` sensitivity result. Existing
 `wholeloop/event@1` lines remain readable against their original schema. If a line fails validation, it is skipped during
 projection. `wl status` and `wl doctor` report the run and line, also under `invalidEvents`

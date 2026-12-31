@@ -19,7 +19,7 @@ import type { Lesson } from '../learn/lessons.js'
 import { ask } from '../policy/policy.js'
 import { repairFrom } from '../product-errors/repair.js'
 import { publishedIssue } from '../publication/reference.js'
-import { specGate } from '../run/clients.js'
+import { flowOf, specGate } from '../run/clients.js'
 import { CliError, EXIT, usageError } from '../shared/errors.js'
 import { changedFiles } from '../shared/git.js'
 import type { Io } from '../shared/io.js'
@@ -42,6 +42,7 @@ import { originRun, requireFreeSlug } from './start-shared.js'
 
 /** What the factory knows of the work that it takes, which nobody types. */
 export interface Source {
+  flow?: RunState['flow']
   tracker?: Value<typeof trackerItem>
   integrationBase?: string
   requeuedFrom?: RunState['requeuedFrom']
@@ -125,7 +126,7 @@ export function originsOf(asked: Asked, io: Io) {
 
 /** What earlier work says to this plan: what was released, found, learned and kept. */
 function historyOf(
-  { root, store, values }: Asked,
+  { root, store, values, source }: Asked,
   slice: ReturnType<typeof sliceToStart> | null,
   io: Io,
 ) {
@@ -157,7 +158,8 @@ function historyOf(
       : currentLesson(withLessonFiles(root, io.env, lessons), values.lesson)
   const template = planTemplate(root, io.env, 'spec')
   // Read before anything is created, because an angle that cannot be used has to be corrected first.
-  const gate = specGate(root, store, io.env)
+  const flow = source.flow ?? flowOf(root, store)
+  const gate = specGate(root, store, io.env, flow)
   const picked = io.unattended
     ? null
     : pickGuide({ root, store, env: io.env }, 'plan', { given: values.guide })
@@ -174,6 +176,7 @@ function historyOf(
     replaced,
     adopted,
     template,
+    flow,
     gate,
     picked,
   }

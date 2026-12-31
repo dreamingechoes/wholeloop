@@ -18,10 +18,12 @@ export function startOf(first: RunEvent | undefined): RunState | null {
   const scope = first.type === 'scope.started' ? first : null
   const outcome = first.type === 'outcome.started' ? first : null
   const written = first.type === 'branch.started' ? first : null
+  const flow = plan?.flow ?? question?.flow
   return {
     id: first.run,
     repo: first.repo,
     slug: first.slug,
+    ...(flow ? { flow } : {}),
     workType: plan?.workType ?? 'feat',
     issue: plan?.issue ?? written?.issue ?? null,
     ...(plan?.tracker ? { tracker: plan.tracker } : {}),

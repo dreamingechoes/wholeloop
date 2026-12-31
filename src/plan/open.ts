@@ -53,6 +53,7 @@ export function openPlan(
   registerRepo(store, root, remoteUrl(root))
   appendEvent(store, run, root, {
     type: 'plan.started',
+    flow: from.flow,
     slug,
     idea,
     workType,

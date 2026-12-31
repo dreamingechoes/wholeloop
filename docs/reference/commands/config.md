@@ -43,6 +43,7 @@ wl config detect
 
 A value marked `(flow)` comes from [the flow](../settings/reviews.md#choose-a-flow).
 In JSON it has `source: "default"` and `flow: true`. An explicit value in any layer takes its place.
+Changing `flow` affects new work. Use `wl flow <slug>` to inspect a change already in progress.
 
 ## In your client
 

@@ -1,5 +1,4 @@
 // What the commands that tell where the work is print, and the ones that end it.
-
 import { decisionOption, opposingCase } from '../against.js'
 import { recordedBoard } from '../board.js'
 import { checkpoints, flagRemoval, impactRow, nextTaskRecord } from '../checkpoints.js'
@@ -58,6 +57,7 @@ import {
   afterRun,
   baseline,
   buildSettingsDecision,
+  changeFlow,
   clientSession,
   frameDecision,
   rehearsalGap,
@@ -209,6 +209,7 @@ export const statusOutputs = {
         scopes: optional(array(scope)),
         scopeOf: optional(runLink),
         workType: workType,
+        flow: optional(changeFlow),
         partOf: nullable(runLink),
         why: nullable(string),
         specHash: nullable(string),

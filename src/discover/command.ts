@@ -1,7 +1,6 @@
 // wl discover: research a question into a short, sourced brief within a token budget (#254). wl cannot
 // stop a client, so it measures what the research spent from the client's own records and says when to
 // write up and when to stop; the agent's word is not asked. Another model can then check it (#456).
-
 import { existsSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { researchBudget } from '../check/chosen.js'
@@ -14,7 +13,7 @@ import { noticeAccess } from '../install/access.js'
 import { resolveBindings } from '../integrations/bindings.js'
 import { slugProblem } from '../plan/naming.js'
 import { guidanceFile } from '../rules/inventory.js'
-import { researchWays } from '../run/clients.js'
+import { flowOf, researchWays } from '../run/clients.js'
 import { openAngle, openCheck } from '../run/guard.js'
 import { parse } from '../shared/args.js'
 import type { Command } from '../shared/command.js'
@@ -81,7 +80,8 @@ function start(args: string[], io: Io): number {
   const budget = researchBudget(config)
   const site = siteOrigin(config?.site)
   const all = placesOf(resolveBindings(root, store))
-  const ways = researchWays(root, store)
+  const flow = flowOf(root, store)
+  const ways = researchWays(root, store, flow)
   const chosen = withRequired(all, chosenPlaces(all, config, values.sources), ways.required)
   const sources = plain(all, chosen) ? undefined : chosen
   // Read before anything is created, because a guide that cannot be used has to be corrected first.
@@ -92,6 +92,7 @@ function start(args: string[], io: Io): number {
   registerRepo(store, root, remoteUrl(root))
   appendEvent(store, run, root, {
     type: 'discover.started',
+    flow,
     slug,
     question,
     budget,

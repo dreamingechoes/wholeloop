@@ -1,5 +1,4 @@
 // Values that cross both the JSON output and event boundaries use the same schema.
-
 import {
   array,
   boolean,
@@ -14,6 +13,7 @@ import {
 import { WORK_TYPES } from './work-types.js'
 
 export const strings = array(string)
+export const changeFlow = oneOf('light', 'full')
 export const workType = oneOf(...WORK_TYPES)
 export const runLink = object({ run: string, slug: string })
 export const clientSession = object({ client: string, id: string })

@@ -8,6 +8,7 @@ import type { Angle } from '../review/angles.js'
 import { readUserConfig } from '../state/store.js'
 
 const CARRIED: readonly SettingKey[] = [
+  ...(['flow', 'qa', 'qa-rounds', 'qa-readers'] as const),
   ...(['approvals', 'limit', 'branch', 'verify', 'worktrees', 'test-sensitivity'] as const),
   ...([
     'run-review',
