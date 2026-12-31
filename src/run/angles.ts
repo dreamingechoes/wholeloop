@@ -15,6 +15,7 @@ import { type ReviewGate, startersOf } from '../review/gate.js'
 import { heldGate } from '../review/held.js'
 import { editedAngles, openAngles, withPaths } from '../review/open-angles.js'
 import { pinTree } from '../review/pinned.js'
+import { qaReaders } from '../review/qa-report.js'
 import { needsQa, openRound, recordRound, reviewBase } from '../review/round.js'
 import { type AngleTurn, runAngles } from '../review/run-angles.js'
 import { answered, countedFindings, resultOf, silentOf } from '../review/score.js'
@@ -325,6 +326,7 @@ export async function reviewFromAngles(
             return turns
           },
         )
+        for (const reader of qaReaders(report)) io.err(`  ${reader}`)
         const used = turns?.limited()
         if (used) return spentStop(slug, used, halt)
         if (report.state === 'unable')

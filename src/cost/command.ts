@@ -11,6 +11,7 @@ import { EXIT, usageError } from '../shared/errors.js'
 import { printJson } from '../shared/output.js'
 import { requireRoot } from '../shared/root.js'
 import { storeRoot } from '../state/location.js'
+import { readQa } from '../state/qa.js'
 import { readReviews } from '../state/reviews.js'
 import { listRuns } from '../state/runs.js'
 import { readRun } from '../state/store.js'
@@ -111,8 +112,9 @@ export const costCommand: Command = {
     }
     const steps = new Map(runs.map((run) => [run.id, runSteps(readRun(store, run.id))]))
     const reviews = readReviews(store, root)
+    const readings = readQa(store, root).filter((record) => record.target.startsWith('run:'))
     if (selected) {
-      const report = costReport(selected, context, steps, reviews)
+      const report = costReport(selected, context, steps, reviews, readings)
       const forecasts = forecastResults(readRun(store, selected.id))
       if (values.json)
         printJson(io, 'wholeloop/cost@1', {
@@ -133,11 +135,11 @@ export const costCommand: Command = {
           ),
         )
     } else {
-      const reports = runs.map((run) => costReport(run, context, steps, reviews))
+      const reports = runs.map((run) => costReport(run, context, steps, reviews, readings))
       const total = costTotal(reports.flatMap((report) => report.steps))
       const turns = runs.flatMap(({ headless }) => headless?.turns ?? [])
       const models = modelCosts(
-        [...turns, ...reviewTurns(reviews, turns)],
+        [...turns, ...reviewTurns(reviews, turns, readings)],
         runs.flatMap(({ research }) => research?.checkCosts ?? []),
         runs.flatMap(({ research }) => readerTurns(research?.angles)),
         runs.flatMap(({ cases }) => cases ?? []),

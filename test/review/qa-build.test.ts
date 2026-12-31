@@ -14,10 +14,19 @@ import { enabled, evidence } from './qa-gate-fixture.js'
 
 it('reads the checked build again after a review correction and pins its commit', async () => {
   const { f, slug } = await enabled('each')
+  await f.invoke(['config', 'set', 'qa-tests-model', 'fixture/coverage', '--user'])
   const result = await f.invoke(['run', slug], { ...evidence(), ...finds(true) })
   const run = stateOf(f, slug)
   expect(run.commit, JSON.stringify(result.result.stop)).toBeTruthy()
   expect(run.gate?.qa?.reviews.map((x) => x.tree)).toEqual(run.gate?.reviews.map((x) => x.tree))
+  const tested = expect.objectContaining({
+    model: 'fixture/coverage',
+    readings: ['QA tests'],
+    turns: 2,
+  })
+  expect(result.result.models).toContainEqual(tested)
+  expect((await f.invoke(['cost', slug])).result.models).toContainEqual(tested)
+  expect(await f.text(['cost', slug])).toContain('fixture/coverage (QA tests)')
   expect(run.gate?.qa?.reviews).toHaveLength(2)
   expect(run.gate?.qa?.reviews.at(-1)?.tree).toBe(run.committedTree)
 })
@@ -109,6 +118,10 @@ it('refuses release to the commit in a session before both questions are answere
   expect((await commit()).result.next).toContain('wl qa run')
   expect((await f.invoke(['review', 'run', slug], evidence())).code).toBe(3)
   expect((await f.invoke(['qa', 'run', slug], evidence())).code).toBe(0)
+  const spent = (await f.invoke(['cost', slug])).result.models
+  expect(spent).toContainEqual(
+    expect.objectContaining({ readings: expect.arrayContaining(['QA tests', 'QA criteria']) }),
+  )
   appendFileSync(join(folder, 'titles.js'), '// Different files.\n')
   expect((await commit()).code).toBe(3)
   expect((await check()).code).toBe(0)

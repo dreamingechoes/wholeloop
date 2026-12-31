@@ -3,6 +3,7 @@
 import type { headlessTurn, modelCost } from '../contracts/headless.js'
 import type { checkCost } from '../contracts/research.js'
 import type { Value } from '../contracts/schema.js'
+import { qaRole } from '../review/qa-report.js'
 import { choiceName } from '../run/choice.js'
 import { count } from '../shared/count.js'
 
@@ -22,7 +23,17 @@ export function modelCosts(
   reserving: readonly Value<typeof checkCost>[] = [],
 ): ModelCost[] {
   const costs = new Map<string, ModelCost>()
-  for (const { client, model = null, step, tokens, seconds, review, reserves } of turns) {
+  for (const {
+    client,
+    model = null,
+    step,
+    tokens,
+    seconds,
+    review,
+    reserves,
+    angle,
+    refutes,
+  } of turns) {
     if (!client || reserves) continue
     // The review of a plan and the one of its build are apart, as their steps are.
     const key = JSON.stringify([client, model, review ? step : null])
@@ -34,6 +45,15 @@ export function modelCosts(
       turns: 0,
       tokens: 0,
       seconds: 0,
+    }
+    if (review && angle) {
+      const role = review.startsWith('qa-')
+        ? qaRole(angle)
+        : refutes
+          ? `second look at ${angle}`
+          : angle
+      cost.readings ??= []
+      if (!cost.readings.includes(role)) cost.readings.push(role)
     }
     if (!cost.steps.includes(step)) cost.steps.push(step)
     cost.turns += 1
@@ -72,13 +92,24 @@ export function modelCosts(
   return [...costs.values()]
 }
 
+type DisplayCost = Omit<ModelCost, 'steps' | 'readings'> & {
+  readonly steps: readonly string[]
+  readonly readings?: readonly string[]
+}
+
+function reviewLabel(cost: DisplayCost) {
+  const phase = cost.steps.includes('plan') ? 'review of the plan' : 'review'
+  if (!cost.readings?.length) return phase
+  return cost.readings.every((part) => part.startsWith('QA '))
+    ? cost.readings.join(', ')
+    : `${phase}: ${cost.readings.join(', ')}`
+}
+
 /** Printed reports read back from JSON are read-only, so this accepts them too. */
-export const modelLine = (
-  costs: readonly (Omit<ModelCost, 'steps'> & { readonly steps: readonly string[] })[],
-) =>
+export const modelLine = (costs: readonly DisplayCost[]) =>
   `Models: ${costs
     .map(
       (cost) =>
-        `${choiceName(cost)} (${cost.check ? 'check of the brief' : cost.reader ? 'readers of a research' : cost.against ? 'case against a decision' : cost.reserved ? 'reserved checks' : cost.review ? (cost.steps.includes('plan') ? 'review of the plan' : 'review') : cost.steps.join(', ')}) ${cost.tokens === null ? 'unknown' : count(cost.tokens)} output tokens in ${cost.turns} ${cost.turns === 1 ? 'turn' : 'turns'}`,
+        `${choiceName(cost)} (${cost.check ? 'check of the brief' : cost.reader ? 'readers of a research' : cost.against ? 'case against a decision' : cost.reserved ? 'reserved checks' : cost.review ? reviewLabel(cost) : cost.steps.join(', ')}) ${cost.tokens === null ? 'unknown' : count(cost.tokens)} output tokens in ${cost.turns} ${cost.turns === 1 ? 'turn' : 'turns'}`,
     )
     .join('; ')}.`

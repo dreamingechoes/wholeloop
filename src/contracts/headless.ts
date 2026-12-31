@@ -76,6 +76,8 @@ export const modelCost = object({
   reserved: optional(literal(true)),
   /** These turns reviewed builds, which costs apart from making them. */
   review: optional(literal(true)),
+  /** The work each reviewer actually attempted. Earlier summaries have no breakdown. */
+  readings: optional(strings),
   /** These turns checked the findings of a brief, and belong to no step of a headless run. */
   check: optional(literal(true)),
   /** These turns read the sources of a research, outside any headless run. */

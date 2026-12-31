@@ -106,6 +106,11 @@ the person can give more with `wl build start clear-dates --review-rounds 6`, ch
 or use `wl review accept clear-dates --note "<reason>"`. This lets that tree go to review.
 The pull request includes the reason.
 
+The report and the pull request name the readers that actually answered or attempted a turn.
+Look for the breakdown of the criteria, the independent readings, the tests and the second look
+at a demonstrated case. A retry with the same reader adds to its cost. A reader that never ran
+has no entry. The pull request leaves out the readers' replies, commands and output.
+
 ## Situations that you will meet
 
 If a command stops during a round, run it again to continue with the answers it saved.
