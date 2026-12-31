@@ -125,3 +125,26 @@ it.each(['claude', 'codex'])(
     expect(report.turns.filter((item) => item.name.startsWith('reader-'))).toHaveLength(1)
   },
 )
+
+it('uses the selected test reader and second look and pins their identities on resume', async () => {
+  const { f, run } = await project('opencode', 1)
+  const set = async (key: string, value: string) => {
+    const saved = await f.invoke(['config', 'set', key, value, '--user'])
+    expect(saved.code, saved.err).toBe(0)
+  }
+  await set('qa-tests-client', 'claude')
+  await set('qa-refute-model', 'judge')
+  const cases = { 'reader-1': { answers: [failure] } }
+  const report = await run(cases)
+  const who = (name: string) => report.turns.find((item) => item.name.startsWith(name))?.turn
+  expect(who('reader-')).toMatchObject({ client: 'opencode', model: 'fixture/reader' })
+  expect(who('tests')).toMatchObject({ client: 'claude', model: null })
+  expect(who('judge-')).toMatchObject({ client: 'opencode', model: 'judge' })
+  await set('qa-tests-model', 'coverage')
+  const next = await run(cases)
+  expect(next.id).not.toBe(report.id)
+  expect(next.turns.find(({ name }) => name === 'tests')?.turn).toMatchObject({
+    client: 'claude',
+    model: 'coverage',
+  })
+})

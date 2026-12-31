@@ -52,6 +52,10 @@ client of the session.
 | `reserve-model` | Who writes [reserved checks](../../guides/reserved-checks.md#write-them). Once one of the two is set, `wl run` and the factory have them | A model, as in `provider/model` | Unset | Anyone |
 | `qa-client` | The acceptance readers | An installed client, as in `codex` | Unset | Anyone |
 | `qa-model` | The acceptance readers | A model, as in `provider/model` | Unset | Anyone |
+| `qa-tests-client` | The reader of changed tests | An installed client, as in `codex` | Unset | Anyone |
+| `qa-tests-model` | The reader of changed tests | A model, as in `provider/model` | Unset | Anyone |
+| `qa-refute-client` | The second look at a demonstrated failure | An installed client, as in `codex` | Unset | Anyone |
+| `qa-refute-model` | The second look at a demonstrated failure | A model, as in `provider/model` | Unset | Anyone |
 | `against-client` | The case against a decision | A client, as in `codex` | Unset | Anyone |
 | `against-model` | The case against a decision | A model, as in `provider/model` | Unset | Anyone |
 

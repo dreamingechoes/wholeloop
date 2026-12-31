@@ -7,6 +7,7 @@ export const NO_RECORDED_CHECKS = 'No recorded checks for this outside change.'
 
 export interface Request {
   guide: string
+  testsGuide?: string
   goal: string
   criteria: string[]
   checks: string[]
@@ -41,7 +42,7 @@ export function question(input: Request, kind: keyof typeof cut, focus: unknown)
           'Passing belongs to the project checks. For "Tested", inspect what the tests exercise. Missing recorded results alone are no reason for doubt. Keep a doubt when only another platform or environment can establish the requested result.',
         ]
       : []),
-    ...(short ? [] : [input.guide]),
+    ...(short ? [] : [kind === 'tests' ? (input.testsGuide ?? input.guide) : input.guide]),
     inspect,
     kind === 'judge' ? 'Judge scope without guessing the expected verdict.' : '',
     cut[kind],

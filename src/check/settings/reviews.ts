@@ -92,6 +92,26 @@ export const reviewsSettings = {
     when: 'Review',
     who: 'any layer',
   },
+  'qa-tests-client': {
+    ...clientSetting('the reader of changed tests'),
+    when: 'Review',
+    who: 'any layer',
+  },
+  'qa-tests-model': {
+    ...modelSetting('the reader of changed tests'),
+    when: 'Review',
+    who: 'any layer',
+  },
+  'qa-refute-client': {
+    ...clientSetting('the second look at a demonstrated failure'),
+    when: 'Review',
+    who: 'any layer',
+  },
+  'qa-refute-model': {
+    ...modelSetting('the second look at a demonstrated failure'),
+    when: 'Review',
+    who: 'any layer',
+  },
   'qa-readers': {
     when: 'Review',
     who: 'any layer',
