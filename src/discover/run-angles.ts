@@ -11,6 +11,7 @@ import { type Choice, choiceName, type Resolved } from '../run/choice.js'
 import { clientAdapter } from '../run/clients.js'
 import { CHECK, RESEARCH, STEP, withoutSessions } from '../run/guard.js'
 import { readOnlyTurn } from '../run/reader.js'
+import { nextReader, readerFallback } from '../run/reader-fallback.js'
 import { reachTool } from '../run/turn-tool.js'
 import { atOnce } from '../shared/at-once.js'
 import { patience } from '../shared/clock.js'
@@ -113,10 +114,57 @@ async function settle({ root, store, id }: Pick<ResearchRun, 'root' | 'store' | 
     const { refutes, client, model, at } = working
     appendEvent(store, id, root, {
       type: 'discover.angle-turn',
-      ...{ angle, ...(refutes ? { refutes } : {}), client, model, started: at },
+      ...{
+        angle,
+        ...(refutes ? { refutes } : {}),
+        client,
+        model,
+        ...(working.insteadOf ? { insteadOf: working.insteadOf } : {}),
+        started: at,
+      },
       // Nobody saw it end, so nobody knows what it spent.
       ...{ seconds: 0, tokens: null, problem: INTERRUPTED },
     })
+  }
+}
+
+// The replacement must reach the same source with its own grants.
+async function turn(
+  { root, work, io }: ResearchRun,
+  original: Reader,
+  refutes: boolean,
+  attempt: (
+    reader: Reader,
+    refutes: boolean,
+    requested: Choice,
+    tried: Choice[],
+  ) => Promise<Choice | undefined>,
+) {
+  const { angle, place, choice } = original
+  const requested = { client: choice.client, model: choice.model }
+  const tried: Choice[] = []
+  let reader = original
+  for (;;) {
+    const next = await attempt(reader, refutes, requested, tried)
+    if (!next) return
+    tried.push(next)
+    // Tool grants belong to a client. Resolve the same source again.
+    const [replacement] = await readersOf(
+      [
+        {
+          angle,
+          place,
+          choice: {
+            ...next,
+            clientFrom: 'reader-fallback',
+            modelFrom: next.model ? 'reader-fallback' : null,
+          },
+        },
+      ],
+      { root, work, env: io.env },
+    )
+    if (!replacement || replacement.session) return
+    reader = replacement
   }
 }
 
@@ -148,9 +196,12 @@ export async function runReaders(run: ResearchRun): Promise<Ran> {
   const before = treeSnapshot(work)
   const limit = patience(io.env, 'WHOLELOOP_RESEARCH_MS', LIMIT_MS)
 
-  const turn = async (
+  const alternatives = readerFallback(root, store)
+  const attempt = async (
     { angle: { angle: name }, place, choice, tool }: Reader,
     refutes: boolean,
+    requested: Choice,
+    tried: Choice[],
   ) => {
     if (leaving) throw interrupted()
     if (overBudget()) {
@@ -159,7 +210,11 @@ export async function runReaders(run: ResearchRun): Promise<Ran> {
     }
     const angle = current(name)
     const { client, model }: Choice = choice
-    const mark = refutes ? { refutes: true as const } : {}
+    const mark = {
+      ...(refutes ? { refutes: true as const } : {}),
+      ...(tried.length ? { insteadOf: requested } : {}),
+    }
+    if (tried.length) io.err(`${name}: ${choiceName(choice)} instead of ${choiceName(requested)}.`)
     const reader = refutes ? `${name}/refute` : name
     const again = angle.turns.some(
       (turn) => Boolean(turn.refutes) === refutes && turn.problem !== undefined,
@@ -206,7 +261,14 @@ export async function runReaders(run: ResearchRun): Promise<Ran> {
     const own = current(name)
     const unasked = asked === 'never' || asked === 'failed'
     const done = refutes ? !unlooked(own).length : Boolean(own.read)
-    if (refutes && unasked)
+    // A partial answer belongs to its author. Do not mix it with another
+    // account's verdicts or mark a pending second look as unchecked too soon.
+    const empty = refutes ? unlooked(own).length === wanted.length : !own.findings.length
+    const next =
+      !done && empty && !read.interrupted && !before.changed()
+        ? nextReader(requested, tried, read.project, alternatives)
+        : undefined
+    if (!next && refutes && unasked)
       // It said something about a place that it did not visit.
       for (const number of wanted)
         appendEvent(store, id, root, {
@@ -230,6 +292,7 @@ export async function runReaders(run: ResearchRun): Promise<Ran> {
     })
     shown?.end(!problem)
     if (read.interrupted) throw interrupted()
+    return next
   }
 
   // Each running turn ends itself at a signal. This keeps the next one from starting after it.
@@ -239,9 +302,9 @@ export async function runReaders(run: ResearchRun): Promise<Ran> {
       readers.filter(({ session }) => !session),
       run.parallel,
       async (reader) => {
-        if (!current(reader.angle.angle).read) await turn(reader, false)
+        if (!current(reader.angle.angle).read) await turn(run, reader, false, attempt)
         const now = current(reader.angle.angle)
-        if (now.read && unlooked(now).length) await turn(reader, true)
+        if (now.read && unlooked(now).length) await turn(run, reader, true, attempt)
       },
     )
   } finally {

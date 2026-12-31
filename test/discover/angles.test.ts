@@ -44,6 +44,28 @@ async function printed(f: Fixture, ...args: string[]) {
   return [...io.stderr, ...io.stdout].join('\n')
 }
 
+it('retries only the blocked research question and records the reader who asked its source', async () => {
+  const f = await twoAngles()
+  const bin = dirname(f.log)
+  copyFileSync(join(bin, 'opencode'), join(bin, 'claude'))
+  await f.invoke(['config', 'set', 'reader-fallback', 'claude:separate', '--user'])
+  const { code, err } = await read(
+    f,
+    { code: CODE, numbers: USAGE },
+    {
+      WHOLELOOP_TEST_DENIED_QUESTION: 'numbers',
+      WHOLELOOP_TEST_RUN_ERROR: 'You have hit your usage limit.',
+    },
+  )
+  expect(code, err).toBe(0)
+  expect(angleOf(f, 'numbers')?.turns).toMatchObject([
+    { client: 'opencode', problem: expect.any(String) },
+    { client: 'claude', model: 'separate', insteadOf: { client: 'opencode' } },
+    { client: 'opencode', refutes: true },
+  ])
+  expect(angleOf(f, 'code')?.turns).toHaveLength(2)
+})
+
 it('gives each reader its own question and its own source, at the same time', async () => {
   const f = await twoAngles()
   const bin = dirname(f.log)

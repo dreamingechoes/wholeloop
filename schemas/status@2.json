@@ -5293,6 +5293,26 @@
                               }
                             ]
                           },
+                          "insteadOf": {
+                            "type": "object",
+                            "properties": {
+                              "client": {
+                                "type": "string"
+                              },
+                              "model": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": ["client", "model"],
+                            "additionalProperties": false
+                          },
                           "at": {
                             "type": "string"
                           },
@@ -5348,6 +5368,26 @@
                               "type": "null"
                             }
                           ]
+                        },
+                        "insteadOf": {
+                          "type": "object",
+                          "properties": {
+                            "client": {
+                              "type": "string"
+                            },
+                            "model": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": ["client", "model"],
+                          "additionalProperties": false
                         },
                         "at": {
                           "type": "string"

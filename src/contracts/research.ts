@@ -112,6 +112,7 @@ export const researchTurn = object({
   refutes: optional(literal(true)),
   client: string,
   model: nullable(string),
+  insteadOf: optional(intendedReader),
   at: string,
   seconds: number,
   tokens: nullable(number),
@@ -140,6 +141,7 @@ export const researchAngleFields = {
       refutes: optional(literal(true)),
       client: string,
       model: nullable(string),
+      insteadOf: optional(intendedReader),
       at: string,
       pid: number,
       process: optional(string),
@@ -173,6 +175,7 @@ export const angleReading = {
   refutes: optional(literal(true)),
   client: string,
   model: nullable(string),
+  insteadOf: optional(intendedReader),
   pid: number,
   process: optional(string),
 }
@@ -194,6 +197,7 @@ export const angleTurnEnded = {
   refutes: optional(literal(true)),
   client: string,
   model: nullable(string),
+  insteadOf: optional(intendedReader),
   /** When it started. */
   started: string,
   seconds: number,
