@@ -75,6 +75,40 @@ it('starts the client and model of each step, and reports what each one spent', 
   expect(again).toMatch(/- build: \S.* \(opencode small, \d+s, 4 output tokens\)\./)
 })
 
+it('records three separate clients from the plan to the review of the draft', async () => {
+  const f = await twoClients()
+  writeExecutable(
+    join(dirname(f.log), 'codex'),
+    readFileSync('test/fixtures/run/opencode.mjs', 'utf8'),
+  )
+  await set(f, 'run-review', 'on')
+  await set(f, 'review-client', 'codex')
+  await set(f, 'review-model', 'independent')
+  await grant(f, 'draft')
+  const { slug } = (await f.invoke(idea)).result
+  const { code, result, err } = await f.invoke(['run', slug, '--reply', APPROVE])
+  expect(code, err + JSON.stringify(result.stop)).toBe(0)
+  expect(result.stop).toMatchObject({ reason: 'endpoint' })
+  const clients = [
+    { client: 'claude', model: 'large', steps: ['plan'], turns: 2 },
+    { client: 'opencode', model: 'small', steps: ['build'], turns: 1 },
+    { client: 'codex', model: 'independent', steps: ['build'], review: true, turns: 1, tokens: 3 },
+  ]
+  expect(started(f)).toEqual([
+    'plan: claude large',
+    'plan: claude large',
+    'build: opencode small',
+    'review: codex independent',
+  ])
+  expect(
+    only(f)
+      .headless?.turns.filter(({ client }) => client)
+      .map(({ client }) => client),
+  ).toEqual(['claude', 'claude', 'opencode', 'codex'])
+  expect(result.models).toMatchObject(clients)
+  expect((await f.invoke(['cost', slug])).result.models).toMatchObject(clients)
+})
+
 it('never gives a client the model of another one', async () => {
   const f = await twoClients()
   await grant(f, 'planned')
