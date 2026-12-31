@@ -161,7 +161,11 @@ export function qaRole(name: string): string {
 export function qaReaders(report: QaReport, render: (name: string) => string = (name) => name) {
   return [
     ...new Set(
-      report.turns.map(({ name, turn }) => `${qaRole(name)}: ${render(choiceName(turn))}`),
+      report.turns.map(({ name, turn }) => {
+        const who = choiceName(turn)
+        const label = turn.insteadOf ? `${who} instead of ${choiceName(turn.insteadOf)}` : who
+        return `${qaRole(name)}: ${render(label)}`
+      }),
     ),
   ]
 }

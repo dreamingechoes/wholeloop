@@ -6,6 +6,7 @@ import type { QaReading, QaReport } from '../contracts/qa.js'
 import { projectRunner } from '../integrations/project-runner.js'
 import { turnEnv } from '../policy/variables.js'
 import { qaPlan, requireClients } from '../run/clients.js'
+import { readerFallback } from '../run/reader-fallback.js'
 import { HEADLESS } from '../shared/headless.js'
 import type { Io } from '../shared/io.js'
 import { checkVariables, withCheckNames } from '../shared/variables.js'
@@ -133,6 +134,7 @@ export async function readAcceptance(
       record,
       choice,
       roles,
+      alternatives: readerFallback(root, store),
       input,
       options,
       env: io.env,
