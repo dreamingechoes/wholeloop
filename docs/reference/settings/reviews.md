@@ -67,7 +67,7 @@ When both sides set a score, the higher score wins.
 | `review-rounds` | How many times that review runs before it stops for you | A whole number, as in `4` | `3` | Anyone |
 | `qa` | Run [QA](../../steps/qa.md) after the checks and before review | `off`, `on` or `each` | `off` | Anyone |
 | `qa-rounds` | Rounds of QA across all corrections before the person decides | A whole number from `1` | `4` | Anyone |
-| `reader-fallback` | Other readers to try, in order, when one reaches its limit or loses its sign-in | Client ids separated by commas, each with an optional `:model` | Unset | Anyone |
+| `reader-fallback` | Other readers to try, in order, when one reaches its limit or loses its sign-in | Client ids separated by commas, as in `second,third:provider/model` | Unset | Anyone |
 | `qa-readers` | Independent readers of the whole change in [QA](../../steps/qa.md) | From `1` to `8` | `3` | Anyone |
 | `review-parallel` | How many readers work at the same time | From `1` to `8` | `4` | Anyone |
 
