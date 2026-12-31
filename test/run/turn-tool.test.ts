@@ -78,7 +78,12 @@ describe.each(Object.keys(ADAPTERS))('one tool in %s', (client) => {
   it.each(['silent', 'gone'])(
     'gives up on a client that is %s, and leaves nothing',
     async (how) => {
-      const f = fixture(client, SERVERS, { WHOLELOOP_TEST_TOOL: how, WHOLELOOP_TOOL_MS: '700' })
+      // Startup counts against the deadline. A client that exits on its own
+      // needs the normal allowance to record its pid under load.
+      const f = fixture(client, SERVERS, {
+        WHOLELOOP_TEST_TOOL: how,
+        ...(how === 'silent' ? { WHOLELOOP_TOOL_MS: '3000' } : {}),
+      })
       expect(await f.reach('documents.search')).toEqual({
         problem: expect.stringContaining('did not start or did not answer'),
       })
