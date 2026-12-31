@@ -12,6 +12,7 @@ import {
 import { MAX_RESEARCH_ANGLES } from '../../state/research-angles.js'
 import {
   clientSetting,
+  fallbackList,
   modelSetting,
   type Parsed,
   type Setting,
@@ -121,6 +122,13 @@ export const reviewsSettings = {
       /^[1-9]$/.test(raw) && Number(raw) <= MAX_ANGLES
         ? { value: Number(raw) }
         : { problem: `qa-readers must be a whole number from 1 to ${MAX_ANGLES}.` },
+  },
+  'reader-fallback': {
+    when: 'Review',
+    who: 'any layer',
+    default: '',
+    help: 'the next readers after a client reaches its limit or loses its sign-in, in order as client or client:model',
+    parse: fallbackList('reader-fallback'),
   },
   'review-client': {
     ...clientSetting('reviews and the check of briefs'),

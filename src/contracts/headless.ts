@@ -106,6 +106,7 @@ export const refusedLooks = object({
 /** Refused reads and searches of files, which changed nothing. The run went on after them. */
 export const refusedReads = object({ count: number, first: string })
 export const headlessTurn = object({
+  insteadOf: optional(stepChoice),
   step: headlessStep,
   /** The id of the review, when the turn read a build instead of making it. */
   review: optional(string),

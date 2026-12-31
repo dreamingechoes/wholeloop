@@ -17,6 +17,8 @@ export const changeFlow = oneOf('light', 'full')
 export const workType = oneOf(...WORK_TYPES)
 export const runLink = object({ run: string, slug: string })
 export const clientSession = object({ client: string, id: string })
+/** The choice a reader replaced, without any information about its sign-in. */
+export const intendedReader = object({ client: string, model: nullable(string) })
 export const heard = oneOf('yes', 'unknown', 'no session')
 export const frameDecision = oneOf('go', 'hold', 'drop')
 export const learnDecision = oneOf('keep', 'iterate', 'remove')

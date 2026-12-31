@@ -24,7 +24,7 @@
     "src/pr/body.ts pullRequestBody": 184,
     "src/rehearse/world.ts openWorld": 249,
     "src/release/release.ts release": 221,
-    "src/review/run-angles.ts runAngles": 178,
+    "src/review/run-angles.ts runAngles": 154,
     "src/run/reserve.ts writeReserved": 171,
     "src/setup/apply.ts planSetup": 213,
     "src/status/command.ts run": 161,

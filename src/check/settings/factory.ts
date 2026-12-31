@@ -3,7 +3,7 @@
 import { isAbsolute } from 'node:path'
 import { LATER_POINTS, MERGE_METHODS } from '../../contracts/policy.js'
 import { NOTICE_KINDS, quietHours } from '../../factory/notice-rules.js'
-import { type Parsed, type Setting, wholeNumber } from './setting.js'
+import { fallbackList, type Parsed, type Setting, wholeNumber } from './setting.js'
 
 const REHEARSAL = ['offer', 'require'] as const
 
@@ -47,15 +47,7 @@ export const factorySettings = {
     who: 'any layer',
     default: '',
     help: 'the clients that a new task uses while the one of your settings has no sign-in or reached its limit, in order and separated by commas, each one with its model after a colon if you want',
-    parse: (value: string): Parsed => {
-      const given = value.split(',').map((entry) => entry.trim())
-      return given.every((entry) => /^[a-z][a-z0-9-]*(?::\S+)?$/.test(entry))
-        ? { value: given.join(',') }
-        : {
-            problem:
-              'factory-fallback needs client ids separated by commas, each one with its model after a colon if you want.',
-          }
-    },
+    parse: fallbackList('factory-fallback'),
   },
   'merge-method': {
     when: 'Factory',

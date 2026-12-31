@@ -48,7 +48,7 @@ export function turnLine(turn: Value<typeof headlessTurn>) {
     turn.recorded.join(', ') ||
     (turn.reserves ? 'read the plan' : turn.review ? 'read the build' : 'no recorded step')
   const client = turn.client
-    ? `${choiceName({ client: turn.client, model: turn.model ?? null })}${turn.environment ? ` in ${turn.environment}` : ''}, `
+    ? `${choiceName({ client: turn.client, model: turn.model ?? null })}${turn.insteadOf ? ` instead of ${choiceName(turn.insteadOf)}` : ''}${turn.environment ? ` in ${turn.environment}` : ''}, `
     : ''
   const allowance = turn.allowance
     ? ', all it was allowed, because the client recorded no usage'

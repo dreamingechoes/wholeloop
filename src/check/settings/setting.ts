@@ -37,6 +37,19 @@ export const modelSetting = (use: string) => ({
       : { problem: 'Name a model or omit --model to use the client default.' },
 })
 
+/** A client id is a program known to wl. A model can include a provider and
+ * more colons, so only the first colon belongs to the setting. */
+export const fallbackList =
+  (name: string) =>
+  (value: string): Parsed => {
+    const given = value.split(',').map((entry) => entry.trim())
+    return given.every((entry) => /^[a-z][a-z0-9-]*(?::\S+)?$/.test(entry))
+      ? { value: given.join(',') }
+      : {
+          problem: `${name} needs client ids separated by commas, each one with its model after a colon if you want.`,
+        }
+  }
+
 export const wholeNumber =
   (key: string, least: number) =>
   (raw: string): Parsed => {

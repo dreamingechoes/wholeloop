@@ -34,7 +34,7 @@ type Working = NonNullable<AngleReview['working']>
 export async function recoverReader(
   { root, store, id }: Place,
   envOfRun: NodeJS.ProcessEnv,
-  choice: Choice,
+  wanted: Choice,
   working: Working,
 ): Promise<AngleTurn> {
   if (!(await stopGroup(working)))
@@ -46,6 +46,7 @@ export async function recoverReader(
   await endLeftovers(root, store, id, envOfRun)
   const from = Date.parse(working.at)
   const env = withoutSessions(envOfRun)
+  const choice = working.using ?? wanted
   const entries = working.session
     ? sessionEntries(choice.client, working.session, {
         home: env.HOME || homedir(),
@@ -57,6 +58,7 @@ export async function recoverReader(
   const last = Math.max(from, ...(used ?? []).map(({ at }) => Date.parse(at)))
   return {
     ...(working.refutes ? { refutes: true as const } : {}),
+    ...(working.using ? { insteadOf: wanted } : {}),
     client: choice.client,
     model: choice.model,
     at: working.at,

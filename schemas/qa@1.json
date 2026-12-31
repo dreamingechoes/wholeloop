@@ -231,6 +231,26 @@
               "turn": {
                 "type": "object",
                 "properties": {
+                  "insteadOf": {
+                    "type": "object",
+                    "properties": {
+                      "client": {
+                        "type": "string"
+                      },
+                      "model": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": ["client", "model"],
+                    "additionalProperties": false
+                  },
                   "refutes": {
                     "const": true
                   },

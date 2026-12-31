@@ -56,6 +56,7 @@ export function turnOfAngle(
     step,
     review,
     angle,
+    ...(turn.insteadOf ? { insteadOf: turn.insteadOf } : {}),
     ...(refutes ? { refutes } : {}),
     at,
     seconds,
