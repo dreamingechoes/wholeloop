@@ -177,3 +177,30 @@ it.each([
     expect(trace(read, end)).toBe(true)
   },
 )
+
+it('keeps the answer after a search prints source and the last pattern misses', () => {
+  const command = 'cat reader.ts; rg absent'
+  const output = 'const denied = permissionRefused(error)\nconst rejected = false'
+  const events = [
+    { type: 'command_execution', command, aggregated_output: output, exit_code: 1 },
+    { type: 'agent_message', text: 'Complete answer' },
+  ].map((item) => JSON.stringify({ type: 'item.completed', item }))
+  expect(BUNDLED_ADAPTERS.codex?.headless.trace(events.join('\n'), context)).toMatchObject({
+    commands: [{ command, refused: false }],
+    message: 'Complete answer',
+  })
+})
+
+it('keeps a shell denial with exit code one', () => {
+  expect(
+    command('codex', {
+      type: 'item.completed',
+      item: {
+        type: 'command_execution',
+        command: 'cat private',
+        exit_code: 1,
+        aggregated_output: 'cat: private: Permission denied',
+      },
+    }),
+  ).toEqual([{ command: 'cat private', refused: true }])
+})

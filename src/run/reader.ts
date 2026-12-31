@@ -124,7 +124,7 @@ export async function readOnlyTurn(turn: ReaderTurn): Promise<Read> {
       ? `It reached its limit of ${duration(Math.round(limit / 1000))}.`
       : error
         ? `Its client stopped: ${short(error)}`
-        : refused
+        : refused && !trace.message
           ? `It ended after it asked for ${short(refused.command)}, which it cannot run.`
           : undefined
   return {

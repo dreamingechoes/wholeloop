@@ -19,6 +19,18 @@ const PLAIN = /^[\w-]+$/
 /** Servers that come with an account or a plugin have no table of their own to turn off. */
 const NO_EXTRAS = ['-c', 'features.apps=false', '-c', 'features.plugins=false']
 
+// A final search can miss after printing source. A missing status or a
+// sandbox failure is ambiguous, so keep the stricter rule for those traces.
+function commandRefused(item: Record<string, unknown> | undefined) {
+  if (item?.exit_code === 0) return false
+  if (permissionRefused(item?.error)) return true
+  const output = string(item?.aggregated_output)?.trim() ?? ''
+  if (item?.exit_code !== 1) return permissionRefused(output)
+  return /^(?:permission denied|access denied|rejected by user|user rejected|.*: permission denied)|blocked by policy|sandboxdenied|denied by policy/im.test(
+    output,
+  )
+}
+
 const onlyTool = ({ server, tool, others }: TurnTool) => [
   ...NO_EXTRAS,
   ...[
@@ -136,8 +148,7 @@ export const headless: HeadlessClient = {
       if (event.type === 'item.completed' && item?.type === 'agent_message')
         report.message = string(item.text)?.trim() || report.message
       if (event.type === 'item.completed' && command) {
-        // What a command that worked printed can have those words, as a guide or the code of a project does.
-        const refused = item?.exit_code !== 0 && permissionRefused(item?.aggregated_output)
+        const refused = commandRefused(item)
         report.commands.push({
           command: refused ? refusedCommand(command, context) : command,
           refused,
