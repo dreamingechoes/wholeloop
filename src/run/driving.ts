@@ -19,6 +19,7 @@ import { buildChoice, type choicesFor, type ModelStep } from './choice.js'
 import type { Correction } from './correction.js'
 import { buildLevel } from './escalation.js'
 import type { RunStep } from './guard.js'
+import { recordedHistory } from './history.js'
 import { untilSolved } from './project-problem.js'
 import { asksForSpec } from './reply.js'
 import { reviewSummaryOf } from './review.js'
@@ -142,6 +143,7 @@ export function report(
   const { run, root, store } = context
   const warning = policySummary(store, root).warning
   const turns = run.headless?.turns ?? []
+  const history = recordedHistory(run)
   const models = modelCosts(turns)
   const forecasts = forecastResults(readRun(store, run.id))
   const review = reviewSummaryOf(run)
@@ -156,6 +158,7 @@ export function report(
     ...(run.difficulty ? { difficulty: run.difficulty } : {}),
     ...(run.headless?.movedUp ? { movedUp: run.headless.movedUp } : {}),
     turns,
+    ...(history.length ? { history } : {}),
     ...(models.length ? { models } : {}),
     ...(forecasts.length ? { forecasts } : {}),
     ...(run.planReviews?.reviews.length ? { planReviews: run.planReviews } : {}),

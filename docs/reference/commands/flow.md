@@ -44,6 +44,13 @@ Use `wl flow <slug>` for a change. It reads the flow recorded at the start, the 
 fixed then and the reviews fixed when the build began. Before the build starts it shows what
 the build would use now. With `--json`, the result includes the name in `slug`.
 
+Once the build has taken a turn, the terminal shows **Recorded work** on its own.
+Before then you can still see the preview. The rounds appear in the order they ran. A round
+groups its readers and their questions. A return names the finding or score that sent it back.
+An unknown token count stays unknown even if another reader reported usage. Earlier changes
+without turns keep the settings preview. In JSON, `history` is present when there is recorded work.
+It can differ from the preview after a change of settings.
+
 ## In your client
 
 Ask for `wl flow` to see the settings of this repository. A particular change can narrow the list of

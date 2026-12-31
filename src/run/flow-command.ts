@@ -35,6 +35,7 @@ import {
   specAngles,
   specGate,
 } from './clients.js'
+import { historyLines, recordedHistory } from './history.js'
 
 const usage = 'wl flow [<slug>] [--json]'
 
@@ -360,10 +361,26 @@ export const flowCommand: Command = {
         : loadRun(io, slug, usage, { allowDropped: true, allowOutside: true, allowQuestion: true })
             .run
     const result = preview(root, storeRoot(io.env), io.env, run)
+    const history = run ? recordedHistory(run) : []
     if (values.json) {
       const phases = result.phases.map(({ display: _display, ...phase }) => phase)
-      printJson(io, 'wholeloop/flow@1', { ...result, phases })
-    } else io.out(table(result))
+      printJson(io, 'wholeloop/flow@1', {
+        ...result,
+        phases,
+        ...(history.length ? { history } : {}),
+      })
+    } else if (history.length && run?.headless?.turns.some((turn) => turn.step !== 'plan')) {
+      // The three-round account should fit without paging through a second
+      // table of settings. JSON retains the pinned preview for scripts.
+      io.out(['Recorded work', ...historyLines(history)].join('\n'))
+    } else {
+      io.out(
+        [
+          table(result),
+          ...(history.length ? ['', 'Recorded work', ...historyLines(history)] : []),
+        ].join('\n'),
+      )
+    }
     return 0
   },
 }

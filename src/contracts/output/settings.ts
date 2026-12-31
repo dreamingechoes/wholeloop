@@ -1,6 +1,6 @@
 // What the commands about settings, guides, rules, templates and recipes print.
 import { guideList } from '../guides.js'
-import { angleSource, checkSource, reviewSource, stepSource } from '../headless.js'
+import { angleSource, checkSource, recordedPhase, reviewSource, stepSource } from '../headless.js'
 import { integrationBinding, recipeProposal, recipeSource } from '../integrations.js'
 import { metricBinding } from '../metrics.js'
 import { preparation, repositoryRule, ruleConflict, skillHandoff, unreadRule } from '../rules.js'
@@ -23,6 +23,7 @@ export const settingsOutputs = {
     flow: string,
     slug: optional(string),
     sourceFile: optional(string),
+    history: optional(array(recordedPhase)),
     phases: array(
       object({
         name: string,

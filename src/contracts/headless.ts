@@ -228,7 +228,18 @@ export const headlessState = object({
   /** Set when read: a lock that does not say who holds it, for the person to look at. */
   lock: optional(string),
 })
+// Older reports have the turns only. Keep the compact account optional
+// so a saved report does not gain a result that nobody recorded.
+export const recordedPhase = object({
+  phase: string,
+  round: number,
+  readers: strings,
+  result: string,
+  tokens: nullable(number),
+  current: optional(literal(true)),
+})
 export const headlessReport = object({
+  history: optional(array(recordedPhase)),
   run: string,
   slug: string,
   endpoint: string,

@@ -6,6 +6,44 @@
     "schema": {
       "const": "wholeloop/run@1"
     },
+    "history": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "phase": {
+            "type": "string"
+          },
+          "round": {
+            "type": "number"
+          },
+          "readers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "result": {
+            "type": "string"
+          },
+          "tokens": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "current": {
+            "const": true
+          }
+        },
+        "required": ["phase", "round", "readers", "result", "tokens"],
+        "additionalProperties": false
+      }
+    },
     "run": {
       "type": "string"
     },
