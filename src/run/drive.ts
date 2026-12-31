@@ -32,7 +32,7 @@ import { openAttempt } from './interruption.js'
 import { judge, type Result } from './judge.js'
 import { withShare } from './limit.js'
 import { nextStep } from './next-step.js'
-import { announceEnd, announceStart } from './phase-lines.js'
+import { announceEnd, announceStart, type PhaseIo } from './phase-lines.js'
 import { type Moment, prepare, type Turn } from './prepare.js'
 import { publish } from './publish.js'
 import { settleRun } from './recovery.js'
@@ -227,7 +227,7 @@ function holdRun(store: string, root: string, run: string): () => void {
  * what that one left. Two processes never lead the same run, and a step that was done is not
  * repeated.
  */
-export async function drive(slug: string, io: Io, given: Options): Promise<HeadlessReport> {
+export async function drive(slug: string, io: PhaseIo, given: Options): Promise<HeadlessReport> {
   const { root, store, run } = loadRun(io, slug, USAGE)
   if (openAttempt(readRun(store, run.id)) < 0) {
     const restore = quietGit(root, io.env)

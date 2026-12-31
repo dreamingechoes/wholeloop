@@ -9,7 +9,6 @@ import { approvalFor } from '../plan/budget.js'
 import { planFile, readyText } from '../plan/standing.js'
 import { type Policy, policySummary } from '../policy/policy.js'
 import { systemClock } from '../shared/clock.js'
-import type { Io } from '../shared/io.js'
 import type { ClientSession, NewEvent, RunEvent } from '../state/events.js'
 import type { RunState } from '../state/run-state.js'
 import { appendEvent, readRun } from '../state/store.js'
@@ -20,6 +19,7 @@ import type { Correction } from './correction.js'
 import { buildLevel } from './escalation.js'
 import type { RunStep } from './guard.js'
 import { recordedHistory } from './history.js'
+import type { PhaseIo } from './phase-lines.js'
 import { untilSolved } from './project-problem.js'
 import { asksForSpec } from './reply.js'
 import { reviewSummaryOf } from './review.js'
@@ -54,7 +54,7 @@ export interface Drive {
   slug: string
   root: string
   store: string
-  io: Io
+  io: PhaseIo
   options: Options
   /** The policy that the run started with. Another one ends it. */
   grant: Policy

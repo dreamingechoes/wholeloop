@@ -227,11 +227,15 @@ export const runCommand: Command = {
       )
     }
     const notes: string[] = []
-    const report = await drive(slug, io, {
-      ...values,
-      person: Boolean(named && inOwnTerminal(io)),
-      waits: true,
-    }).finally(() => moveCards({ root, store, io, notes, byHand: true }, slug))
+    const report = await drive(
+      slug,
+      { ...io, progress: (line) => io.err(line) },
+      {
+        ...values,
+        person: Boolean(named && inOwnTerminal(io)),
+        waits: true,
+      },
+    ).finally(() => moveCards({ root, store, io, notes, byHand: true }, slug))
     keepProofs({ root, store, env: io.env, now: io.clock?.now() ?? Date.now() }, notes)
     for (const note of notes) io.err(note)
     if (values.json) printJson(io, 'wholeloop/run@1', report)

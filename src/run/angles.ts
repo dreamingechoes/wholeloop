@@ -22,7 +22,6 @@ import { answered, countedFindings, resultOf, silentOf } from '../review/score.j
 import { patience } from '../shared/clock.js'
 import { CliError } from '../shared/errors.js'
 import { headCommit, treeOf } from '../shared/git.js'
-import type { Io } from '../shared/io.js'
 import type { ReviewSession } from '../state/reviews.js'
 import { checkedTree } from '../state/run-state.js'
 import { appendEvent, readRun, readRunFile, takeRepositoryTask } from '../state/store.js'
@@ -36,7 +35,7 @@ import {
   specAngles,
 } from './clients.js'
 import { limitProblem, resumeText } from './limit.js'
-import { announceStart } from './phase-lines.js'
+import { announceStart, type PhaseIo } from './phase-lines.js'
 import { alteredBrief, committedChange, personLines, reviewStop } from './review.js'
 
 type Stop = Value<typeof headlessStop>
@@ -115,7 +114,7 @@ function checkedChange({ root, store, run, work }: RunContext) {
 function allowance(
   { root, store, run }: RunContext,
   policy: Policy,
-  io: Io,
+  io: PhaseIo,
   {
     review,
     parallel,
@@ -206,7 +205,7 @@ const silentProject = (angles: NonNullable<ReviewSession['angles']>) => {
 /** Reviews the spec of a run before its approval (#527). Returns why it has to stop, if it does. */
 export async function reviewSpecFromAngles(
   { context, policy, given }: { context: RunContext; policy: Policy; given: Given },
-  io: Io,
+  io: PhaseIo,
 ): Promise<Stop | null> {
   const { root, store, run } = context
   const { slug } = run
@@ -297,7 +296,7 @@ interface RunAngles {
 /** Reviews the committed build and records what counts. Returns why the run has to stop, if it does. */
 export async function reviewFromAngles(
   { context, policy, planFor }: RunAngles,
-  io: Io,
+  io: PhaseIo,
 ): Promise<Stop | null> {
   const { root, store, run } = context
   const { slug } = run
