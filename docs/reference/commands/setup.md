@@ -39,6 +39,14 @@ before you choose. Answer `flow=light` or `flow=full` with `--apply`. The answer
 [`flow`](../settings/reviews.md#choose-a-flow), so you can still choose each setting separately.
 The answer applies to new work. A change keeps the flow it began with.
 
+When you choose several clients, you can answer just two questions about their work.
+Choose who builds and who reads the change. Spend a stronger model on acceptance criteria,
+correctness and security before repeated code. With one client, this shortcut stays out of the menu.
+
+Use `build=<client>` and `review=<client>` with `--apply`. A part can also name a model as
+`<client>:<model>`. Explicit choices for particular angles and QA readers still win.
+The choice of a reader applies when the phase runs. The flow decides which phases are on.
+
 ## In your client
 
 It has a skill. It asks you the same questions in the conversation, and explains each one if you ask:

@@ -25,7 +25,8 @@ When `wl` refuses, show its message and `Next:` line, then do what that line say
    - `several` lets them choose more than one.
    - `also` says what else they can answer.
    - `parts` is who does each kind of work. Ask for it only when they want more than one client or
-     model: each answer is a client, or a client and its model as `<client>:<model>`.
+     model. With several clients ask who builds and who reads, using `build` and `review`.
+     Each answer is a client or `<client>:<model>`. Give the person the trade-off in the question.
    - `needs` is what the option they chose still has to know.
 
    What is in `project` also takes what they write. `from` is the file that names an option.

@@ -41,7 +41,7 @@ it('asks five questions at most, and writes nothing until the summary is accepte
   const f = terminal(['claude', 'codex'])
   const repo = project()
   const before = f.everything(repo)
-  const no = await f.talk(repo, '', '', '1', '', '', '', 'n')
+  const no = await f.talk(repo, '', '1', '1', '', '', '', 'n')
   expect(no.code).toBe(1)
   expect(titles(no.out)).toEqual([
     'How do you want to work?',
@@ -290,4 +290,37 @@ it('warns before choosing full and saves just the flow', async () => {
   expect((await f.look(repo)).questions).not.toContainEqual(
     expect.objectContaining({ name: 'flow' }),
   )
+})
+
+it('asks who builds and who reads only with several clients, and saves their choices', async () => {
+  const f = terminal(['claude', 'codex', 'opencode'])
+  const repo = project(bare)
+  const { code, out, err, asked, left } = await f.talk(
+    repo,
+    '2',
+    '1,2,3',
+    '4',
+    'codex',
+    'opencode',
+    'none',
+    '',
+    'y',
+    'n',
+  )
+  expect(code, out + err).toBe(0)
+  expect(left).toEqual([])
+  expect(asked).toContain('Who builds?')
+  expect(asked).toContain('Who reads the change?')
+  expect(out).toContain('criteria, correctness and security')
+  expect(out).not.toMatch(/(?:claude|codex|opencode) +\(recommended\)/)
+  expect(out).toContain('repeated code')
+  expect(f.settings(repo)).toMatchObject({
+    'build-client': 'codex',
+    'review-client': 'opencode',
+  })
+  const one = terminal()
+  const simple = await one.talk(project(bare), '2', '1', '1', 'none', '', 'y', 'n')
+  expect(simple.code, simple.out + simple.err).toBe(0)
+  expect(simple.asked).not.toContain('Who builds?')
+  expect(simple.out).not.toContain('Who builds and who reads')
 })
