@@ -21,7 +21,7 @@
     "src/plan/budget.ts planCheck": 214,
     "src/plan/reserve-command.ts reservePlan": 198,
     "src/policy/grant.ts proposedPolicy": 193,
-    "src/pr/body.ts pullRequestBody": 184,
+    "src/pr/body.ts pullRequestBody": 172,
     "src/rehearse/world.ts openWorld": 249,
     "src/release/release.ts release": 221,
     "src/review/run-angles.ts runAngles": 154,

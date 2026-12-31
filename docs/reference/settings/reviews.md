@@ -149,6 +149,10 @@ This applies to research sources, plan and review angles, acceptance and the sec
 reserved checks. The build always keeps its own choice. The alternatives for new factory
 tasks have [their own setting](factory.md).
 
+When a reader changes, the run names both choices. `wl cost` charges each turn to the client
+that ran it and says who was meant to read. The pull request lists replacements for that change.
+The reader of a research source needs its own access to the source.
+
 ### The reviews take too long
 
 ```sh

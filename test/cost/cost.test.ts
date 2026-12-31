@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { parseLine, projectFolder } from '../../adapters/claude/sessions.js'
 import { run } from '../../src/cli/run.js'
-import { modelCosts } from '../../src/cost/models.js'
+import { modelCosts, modelLine } from '../../src/cost/models.js'
 import { measure, runSteps, stepWindows } from '../../src/cost/steps.js'
 import { repoRoot } from '../../src/shared/git.js'
 import type { NewEvent, RunEvent } from '../../src/state/events.js'
@@ -502,4 +502,24 @@ it('keeps the same role list when parallel readers end in the opposite order', (
   const [row] = modelCosts(turns)
   expect(row).toMatchObject({ readings: ['correctness', 'tests'], turns: 3, tokens: 12 })
   expect(modelCosts([...turns].reverse())).toEqual([row])
+})
+
+it('charges each replacement once and names the requested reader in both roles', () => {
+  const change = {
+    step: 'build' as const,
+    at: at(0),
+    client: 'backup',
+    model: 'own',
+    insteadOf: { client: 'first', model: 'requested' },
+    recorded: [],
+    seconds: 1,
+    tokens: 4,
+  }
+  const costs = modelCosts([
+    { ...change, review: 'review-one', angle: 'scope', refutes: true },
+    { ...change, reserves: 'second look' },
+  ])
+  expect(costs.map(({ tokens }) => tokens)).toEqual([4, 4])
+  expect(modelLine(costs).match(/instead of first requested/g)).toHaveLength(2)
+  expect(costs[0]?.readings).toContain('second look at scope instead of first requested')
 })

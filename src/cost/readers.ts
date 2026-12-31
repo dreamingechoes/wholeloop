@@ -11,7 +11,13 @@ export const readerTurns = (
   angles: readonly ResearchAngle[] | undefined,
 ): Value<typeof checkCost>[] =>
   (angles ?? []).flatMap(({ turns }) =>
-    turns.map(({ client, model, seconds, tokens }) => ({ client, model, seconds, tokens })),
+    turns.map(({ client, model, seconds, tokens, insteadOf }) => ({
+      client,
+      model,
+      seconds,
+      tokens,
+      ...(insteadOf ? { insteadOf } : {}),
+    })),
   )
 
 /** One row for each angle and model, because another model can take one up later. */

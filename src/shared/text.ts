@@ -77,3 +77,12 @@ export const quotedLine = (text: string) => `"${text.replaceAll('"', "'")}"`
 
 /** A value inside one cell of a Markdown table. */
 export const cell = (text: string) => text.replaceAll('|', '\\|').replace(/\s*\n\s*/g, ' ')
+
+/** A recorded label cannot end its own code span or start another line of Markdown. */
+export function codeLabel(label: string) {
+  const text = oneLine(label, label.length)
+  const ticks = '`'.repeat(
+    Math.max(0, ...[...text.matchAll(/`+/g)].map((entry) => entry[0].length)) + 1,
+  )
+  return `${ticks} ${text} ${ticks}`
+}

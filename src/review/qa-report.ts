@@ -1,7 +1,7 @@
 // Joining is deterministic. A minority can prove a defect and a majority cannot erase a doubt.
 import type { QaAnswer, QaReading, QaReport } from '../contracts/qa.js'
 import { choiceName } from '../run/choice.js'
-import { oneLine } from '../shared/text.js'
+import { codeLabel as criterionLabel } from '../shared/text.js'
 import { joinPlace } from './join.js'
 import { reply, testsOf } from './qa-evidence.js'
 
@@ -168,14 +168,6 @@ export function qaReaders(report: QaReport, render: (name: string) => string = (
       }),
     ),
   ]
-}
-
-function criterionLabel(criterion: string) {
-  const text = oneLine(criterion, criterion.length)
-  const ticks = '`'.repeat(
-    Math.max(0, ...[...text.matchAll(/`+/g)].map((entry) => entry[0].length)) + 1,
-  )
-  return `${ticks} ${text} ${ticks}`
 }
 
 /** Limit published notices to facts the runner can verify without copying private replies to the host. */

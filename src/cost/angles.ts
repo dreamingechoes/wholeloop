@@ -35,7 +35,8 @@ export function reviewTurns(
     .filter((item) => !run || item.target === target)
     .flatMap(({ id, tasks }) =>
       tasks.flatMap(({ name, turns }) =>
-        turns.map(({ client, model, at, seconds, tokens }) => ({
+        turns.map(({ client, model, at, seconds, tokens, insteadOf }) => ({
+          ...(insteadOf ? { insteadOf } : {}),
           step: 'build' as const,
           review: id,
           angle: name,
@@ -57,7 +58,8 @@ export function reviewTurns(
     )
     .flatMap(({ id, plan, angles }) =>
       (angles ?? []).flatMap(({ angle, turns }) =>
-        turns.map(({ client, model, at, seconds, tokens, refutes }) => ({
+        turns.map(({ client, model, at, seconds, tokens, refutes, insteadOf }) => ({
+          ...(insteadOf ? { insteadOf } : {}),
           ...(refutes ? { refutes } : {}),
           ...{ step: plan ? ('plan' as const) : ('build' as const), review: id, angle },
           ...{ at, seconds, tokens, recorded: [], client, model },

@@ -143,6 +143,7 @@ export const costCommand: Command = {
         runs.flatMap(({ research }) => research?.checkCosts ?? []),
         runs.flatMap(({ research }) => readerTurns(research?.angles)),
         runs.flatMap(({ cases }) => cases ?? []),
+        runs.flatMap(({ reserveCosts }) => reserveCosts ?? []),
       )
       if (values.json)
         printJson(io, 'wholeloop/cost@1', {
