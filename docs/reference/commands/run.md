@@ -67,6 +67,12 @@ clear-dates, plan. Usually: not enough to compare yet (no plans with local-model
 model, and it takes 5)
 ```
 
+As the change runs, the error stream names each phase when it starts and gives its result
+when it ends. Parallel readers share one round. After a correction, look for **Recorded work**
+in the report or run [`wl flow <slug>`](flow.md) again. The output tokens on each row count
+all its turns. An allowance alone cannot tell you what a client spent. The JSON report keeps
+each turn and adds `history` when the run recorded work.
+
 *Next* has the command to answer. With a [policy](policy.md), it goes on by itself up to where you said.
 
 ## Options

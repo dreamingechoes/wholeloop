@@ -27,6 +27,7 @@ import { asked, drive, waits } from './drive.js'
 import { type HeadlessReport, USAGE } from './driving.js'
 import { escalationOn, movedLine } from './escalation.js'
 import { ownTerminal } from './guard.js'
+import { historyLines } from './history.js'
 import { reviewLines } from './review.js'
 import { modelSteps } from './stage.js'
 import { turnLine } from './turn-line.js'
@@ -41,7 +42,18 @@ const IDEA =
 export function reportLines(report: HeadlessReport) {
   return [
     `${report.slug}: ${report.endpoint}.`,
-    ...report.turns.map((turn) => `- ${turnLine(turn)}`),
+    ...(report.history?.some(({ round }) => round > 1)
+      ? [
+          'Recorded work',
+          ...historyLines(report.history),
+          ...report.turns
+            .filter(
+              (turn) =>
+                turn.refused || turn.looks || turn.reads || turn.interrupted || turn.insteadOf,
+            )
+            .map((turn) => `- ${turnLine(turn)}`),
+        ]
+      : report.turns.map((turn) => `- ${turnLine(turn)}`)),
     ...(report.movedUp ? [movedLine(report.movedUp)] : []),
     ...(report.models && report.models.length > 1 ? [modelLine(report.models)] : []),
     ...(report.planReviews
@@ -215,11 +227,15 @@ export const runCommand: Command = {
       )
     }
     const notes: string[] = []
-    const report = await drive(slug, io, {
-      ...values,
-      person: Boolean(named && inOwnTerminal(io)),
-      waits: true,
-    }).finally(() => moveCards({ root, store, io, notes, byHand: true }, slug))
+    const report = await drive(
+      slug,
+      { ...io, progress: (line) => io.err(line) },
+      {
+        ...values,
+        person: Boolean(named && inOwnTerminal(io)),
+        waits: true,
+      },
+    ).finally(() => moveCards({ root, store, io, notes, byHand: true }, slug))
     keepProofs({ root, store, env: io.env, now: io.clock?.now() ?? Date.now() }, notes)
     for (const note of notes) io.err(note)
     if (values.json) printJson(io, 'wholeloop/run@1', report)

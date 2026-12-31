@@ -32,6 +32,7 @@ import { openAttempt } from './interruption.js'
 import { judge, type Result } from './judge.js'
 import { withShare } from './limit.js'
 import { nextStep } from './next-step.js'
+import { announceEnd, announceStart, type PhaseIo } from './phase-lines.js'
 import { type Moment, prepare, type Turn } from './prepare.js'
 import { publish } from './publish.js'
 import { settleRun } from './recovery.js'
@@ -129,6 +130,14 @@ async function take(drive: Drive, talk: Talk, turn: Turn): Promise<Result> {
           },
           io,
         )
+  const phase = review
+    ? 'Review'
+    : step === 'plan'
+      ? 'Plan'
+      : step === 'build'
+        ? 'Build'
+        : 'Pull request'
+  announceStart(io, context.run, phase, choice ? [choiceName(choice)] : [])
   // A turn can take minutes, and what it recorded last says that it goes on.
   const watched = io.live?.step(`${slug}: ${next}`, () =>
     [
@@ -168,9 +177,13 @@ async function advance(admitted: Admitted): Promise<HeadlessReport> {
       continue
     }
     const turn = await prepare(drive, talk, moment, next)
-    if (turn === 'again') continue
-    if ('reason' in turn) return finish(drive, turn)
+    if (turn === 'again' || 'reason' in turn) {
+      announceEnd(drive, moment.context.run)
+      if (turn === 'again') continue
+      return finish(drive, turn)
+    }
     const ended = judge(drive, talk, turn, await take(drive, talk, turn))
+    announceEnd(drive, turn.context.run)
     if (ended) return finish(drive, ended)
   }
 }
@@ -214,7 +227,7 @@ function holdRun(store: string, root: string, run: string): () => void {
  * what that one left. Two processes never lead the same run, and a step that was done is not
  * repeated.
  */
-export async function drive(slug: string, io: Io, given: Options): Promise<HeadlessReport> {
+export async function drive(slug: string, io: PhaseIo, given: Options): Promise<HeadlessReport> {
   const { root, store, run } = loadRun(io, slug, USAGE)
   if (openAttempt(readRun(store, run.id)) < 0) {
     const restore = quietGit(root, io.env)

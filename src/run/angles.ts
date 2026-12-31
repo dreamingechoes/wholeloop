@@ -22,11 +22,10 @@ import { answered, countedFindings, resultOf, silentOf } from '../review/score.j
 import { patience } from '../shared/clock.js'
 import { CliError } from '../shared/errors.js'
 import { headCommit, treeOf } from '../shared/git.js'
-import type { Io } from '../shared/io.js'
 import type { ReviewSession } from '../state/reviews.js'
 import { checkedTree } from '../state/run-state.js'
 import { appendEvent, readRun, readRunFile, takeRepositoryTask } from '../state/store.js'
-import type { Choice, Given } from './choice.js'
+import { type Choice, choiceName, type Given } from './choice.js'
 import {
   type AnglePlan,
   angleNeeds,
@@ -36,6 +35,7 @@ import {
   specAngles,
 } from './clients.js'
 import { limitProblem, resumeText } from './limit.js'
+import { announceStart, type PhaseIo } from './phase-lines.js'
 import { alteredBrief, committedChange, personLines, reviewStop } from './review.js'
 
 type Stop = Value<typeof headlessStop>
@@ -114,7 +114,7 @@ function checkedChange({ root, store, run, work }: RunContext) {
 function allowance(
   { root, store, run }: RunContext,
   policy: Policy,
-  io: Io,
+  io: PhaseIo,
   {
     review,
     parallel,
@@ -205,7 +205,7 @@ const silentProject = (angles: NonNullable<ReviewSession['angles']>) => {
 /** Reviews the spec of a run before its approval (#527). Returns why it has to stop, if it does. */
 export async function reviewSpecFromAngles(
   { context, policy, given }: { context: RunContext; policy: Policy; given: Given },
-  io: Io,
+  io: PhaseIo,
 ): Promise<Stop | null> {
   const { root, store, run } = context
   const { slug } = run
@@ -231,6 +231,12 @@ export async function reviewSpecFromAngles(
         turns = allowance(context, policy, io, {
           ...{ review: opened.id, parallel: plan.parallel, missing: missing.length, step: 'plan' },
         })
+        announceStart(
+          io,
+          run,
+          'Plan review',
+          plan.angles.map(({ angle, choice }) => `${angle.name} ${choiceName(choice)}`),
+        )
         const first = startersOf(opened.angles ?? []).length
         io.err(
           `${slug}, review of the spec from ${first} ${first === 1 ? 'angle' : 'angles'}${gate ? `, round ${used + 1} of ${gate.rounds}` : ''}.`,
@@ -290,7 +296,7 @@ interface RunAngles {
 /** Reviews the committed build and records what counts. Returns why the run has to stop, if it does. */
 export async function reviewFromAngles(
   { context, policy, planFor }: RunAngles,
-  io: Io,
+  io: PhaseIo,
 ): Promise<Stop | null> {
   const { root, store, run } = context
   const { slug } = run
@@ -324,6 +330,7 @@ export async function reviewFromAngles(
               missing: record.criteria.length + record.readers + 1,
               step: 'build',
             })
+            announceStart(io, run, 'QA', [choiceName(record)], record.round)
             return turns
           },
         )
@@ -359,6 +366,12 @@ export async function reviewFromAngles(
       turns = allowance(context, policy, io, {
         ...{ review: opened.id, parallel: plan.parallel, missing: missing.length, step: 'build' },
       })
+      announceStart(
+        io,
+        run,
+        'Review',
+        plan.angles.map(({ angle, choice }) => `${angle.name} ${choiceName(choice)}`),
+      )
       const first = startersOf(opened.angles ?? []).length
       io.err(
         `${slug}, review from ${first} ${first === 1 ? 'angle' : 'angles'}${gate ? `, round ${gate.used + 1} of ${gate.rounds}` : ''}.`,
