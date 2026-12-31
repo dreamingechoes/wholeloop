@@ -4,7 +4,7 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { expect, it } from 'vitest'
 import { writeExecutable } from '../../measure/smoke/executable.js'
-import { appendEvent } from '../../src/state/store.js'
+import { appendEvent, readRunFile } from '../../src/state/store.js'
 import { alive, crashDuring } from '../helpers/crash.js'
 import { repeatFixture } from '../helpers/temp.js'
 import { asked, heard, told } from '../review/angles-fixture.js'
@@ -56,6 +56,17 @@ it('charges a replacement only to the angle that reached its account limit', asy
     result.turns.filter(({ angle }: { angle?: string }) => angle === 'correctness'),
   ).toHaveLength(1)
   expect(err).toContain('claude separate instead of opencode fixture/reader')
+  const body = readRunFile(f.store, only(f).id, 'pr-generated.md')
+  expect(body).toContain('build tests: claude separate instead of opencode fixture/reader')
+  const cost = await f.invoke(['cost', slug])
+  expect(cost.result.models).toEqual(result.models)
+  expect(cost.result.models).toContainEqual(
+    expect.objectContaining({
+      client: 'claude',
+      readings: ['tests instead of opencode fixture/reader'],
+      turns: 1,
+    }),
+  )
   const charged = result.turns.reduce(
     (sum: number, turn: { tokens: number }) => sum + turn.tokens,
     0,
