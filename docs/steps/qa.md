@@ -53,6 +53,12 @@ criterion gets one reader. `review-parallel` limits simultaneous readings and ca
 A shared project wrapper runs cases in order. Choose `qa-client` and
 `qa-model` independently or inherit the review settings. A team can supply `qa.md` in its guide.
 
+Choose `qa-tests-client` and `qa-tests-model` for the reader of the changed tests.
+Choose `qa-refute-client` and `qa-refute-model` for the reader who checks whether a
+demonstration asks for more than the criterion. Both inherit the QA settings. Changing
+the client drops a model that belongs to the previous client. A different reader starts
+a new reading, so an earlier answer cannot be attributed to the new reader.
+
 ## What it leaves
 
 Use `wl qa show clear-dates` or `wl qa show clear-dates --json` for the recorded evidence.
@@ -99,6 +105,11 @@ Set `qa-rounds` before starting the build. When a round resolves nothing or the 
 the person can give more with `wl build start clear-dates --review-rounds 6`, change the spec,
 or use `wl review accept clear-dates --note "<reason>"`. This lets that tree go to review.
 The pull request includes the reason.
+
+The report and the pull request name the readers that actually answered or attempted a turn.
+Look for the breakdown of the criteria, the independent readings, the tests and the second look
+at a demonstrated case. A retry with the same reader adds to its cost. A reader that never ran
+has no entry. The pull request leaves out the readers' replies, commands and output.
 
 ## Situations that you will meet
 

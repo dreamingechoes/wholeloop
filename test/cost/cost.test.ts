@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { parseLine, projectFolder } from '../../adapters/claude/sessions.js'
 import { run } from '../../src/cli/run.js'
+import { modelCosts } from '../../src/cost/models.js'
 import { measure, runSteps, stepWindows } from '../../src/cost/steps.js'
 import { repoRoot } from '../../src/shared/git.js'
 import type { NewEvent, RunEvent } from '../../src/state/events.js'
@@ -484,4 +485,21 @@ describe('reading Claude Code sessions', () => {
     expect(parseLine('not json')).toBeNull()
     expect(parseLine(JSON.stringify({ type: 'summary', timestamp: at(0) }))).toBeNull()
   })
+})
+
+it('keeps the same role list when parallel readers end in the opposite order', () => {
+  const turns = ['tests', 'tests', 'correctness'].map((angle) => ({
+    step: 'build' as const,
+    angle,
+    review: 'review-one',
+    at: at(0),
+    client: 'fixture',
+    model: null,
+    recorded: [],
+    seconds: 1,
+    tokens: 4,
+  }))
+  const [row] = modelCosts(turns)
+  expect(row).toMatchObject({ readings: ['correctness', 'tests'], turns: 3, tokens: 12 })
+  expect(modelCosts([...turns].reverse())).toEqual([row])
 })

@@ -52,6 +52,10 @@ client of the session.
 | `reserve-model` | Who writes [reserved checks](../../guides/reserved-checks.md#write-them). Once one of the two is set, `wl run` and the factory have them | A model, as in `provider/model` | Unset | Anyone |
 | `qa-client` | The acceptance readers | An installed client, as in `codex` | Unset | Anyone |
 | `qa-model` | The acceptance readers | A model, as in `provider/model` | Unset | Anyone |
+| `qa-tests-client` | The reader of changed tests | An installed client, as in `codex` | Unset | Anyone |
+| `qa-tests-model` | The reader of changed tests | A model, as in `provider/model` | Unset | Anyone |
+| `qa-refute-client` | The second look at a demonstrated failure | An installed client, as in `codex` | Unset | Anyone |
+| `qa-refute-model` | The second look at a demonstrated failure | A model, as in `provider/model` | Unset | Anyone |
 | `against-client` | The case against a decision | A client, as in `codex` | Unset | Anyone |
 | `against-model` | The case against a decision | A model, as in `provider/model` | Unset | Anyone |
 
@@ -67,6 +71,13 @@ client of the session.
 | --- | --- | --- |
 | `research.<angle>.client`, `research.<angle>.model` | Who reads one source in a research | As in `research.usage.model` |
 | `client.<id>` | The module of [a client of your own](../../extending/client.md). Only you can set it | A file, as in `./my-client.mjs` |
+
+For a research angle named `usage`, set `research.usage.client` and `research.usage.model`.
+Use the name of the angle even when its source has a different name. The command line wins,
+then the settings of that angle in the repository, then your settings for that angle, then
+the file of the standing question, then `research-client` and `research-model`. Both readings
+use the same choice. A model belongs to its client, so changing clients drops a model chosen
+for another one.
 
 The ones of a single question of a review are in [the settings of the reviews](reviews.md#one-question-at-a-time).
 

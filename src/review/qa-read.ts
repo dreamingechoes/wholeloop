@@ -27,6 +27,7 @@ export interface Reading {
   env: NodeJS.ProcessEnv
   input: Request
   choice: Choice
+  roles: { tests?: Choice; judge?: Choice }
   record: QaReading
   options: RunOptions
   save: () => void
@@ -52,7 +53,12 @@ export async function recoverQa({
 }: Pick<Reading, 'root' | 'store' | 'env' | 'choice' | 'record' | 'save' | 'budget'>) {
   for (const task of record.tasks) {
     if (!task.working) continue
-    const turn = await recoverReader({ root, store, id: record.id }, env, choice, task.working)
+    const turn = await recoverReader(
+      { root, store, id: record.id },
+      env,
+      task.using ?? choice,
+      task.working,
+    )
     task.turns.push(turn)
     delete task.working
     save()
@@ -68,13 +74,16 @@ export async function ask<T>(
   focus: unknown,
   validate: (value: unknown) => T | null,
 ): Promise<T | null> {
-  const { root, store, env, choice, record, save, input } = run
+  const { root, store, env, record, save, input } = run
+  const using = kind === 'tests' || kind === 'judge' ? run.roles[kind] : undefined
   const task: QaReading['tasks'][number] = record.tasks.find((item) => item.name === name) ?? {
     name,
+    ...(using ? { using } : {}),
     turns: [],
   }
   if (task.answer) return validate(reply(task.answer))
   if (!record.tasks.includes(task)) record.tasks.push(task)
+  const choice = task.using ?? run.choice
   const inspect = kind === 'read' || kind === 'tests' || kind === 'test'
   const skipped = 'The trace recorded no file inspection.'
   while (task.turns.filter((turn) => turn.problem !== INTERRUPTED).length < TRIES) {

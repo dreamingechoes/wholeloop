@@ -559,7 +559,7 @@ export function requireClients(
 export function qaPlan(root: string, store: string, env: NodeJS.ProcessEnv) {
   const repo = readConfig(root)
   const user = readUserConfig(store)
-  const choice = resolveQa(repo, user, currentChoices(root, store, env).review)
+  const choices = resolveQa(repo, user, currentChoices(root, store, env).review)
   const readers = Number(
     settingIn(repo, 'qa-readers') ??
       settingIn(user, 'qa-readers') ??
@@ -570,5 +570,5 @@ export function qaPlan(root: string, store: string, env: NodeJS.ProcessEnv) {
     project: readProjectConfig(root),
     user,
   })
-  return { choice, readers, parallel }
+  return { ...choices, readers, parallel }
 }

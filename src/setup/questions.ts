@@ -123,12 +123,21 @@ export const PART_NAMES = Object.keys(PARTS) as Part[]
 
 const client = ({ clients, last }: Open): SetupQuestion => ({
   name: 'client',
-  ask: 'Which clients can work in this project?',
+  ask:
+    clients.length > 1
+      ? [
+          'Which clients can work in this project?',
+          '  Choose who builds and who reads. Give the stronger model to acceptance',
+          '  criteria, correctness and security before repeated code.',
+        ].join('\n')
+      : 'Which clients can work in this project?',
   ...(clients.length > 1 ? { several: true } : {}),
-  options: clients.map((value, index) => ({
+  options: clients.map((value) => ({
     value,
     label: value,
-    ...((last.client?.split(',').includes(value) ?? !index) ? { recommended: true } : {}),
+    ...((last.client?.split(',').includes(value) ?? clients.length === 1)
+      ? { recommended: true }
+      : {}),
   })),
   parts: PART_NAMES.map((name) => ({
     name,

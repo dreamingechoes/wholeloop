@@ -10,6 +10,7 @@ import {
 import { resolvedSetting, type SettingKey, settingIn } from '../check/settings.js'
 import { standingAngles } from '../discover/angle-files.js'
 import { chosenPlaces, placesOf, withRequired } from '../discover/places.js'
+import { englishList } from '../install/client.js'
 import { resolveBindings } from '../integrations/bindings.js'
 import { USER_CONFIG } from '../rules/order.js'
 import { parse } from '../shared/args.js'
@@ -21,7 +22,7 @@ import { wrap } from '../shared/text.js'
 import { storeRoot } from '../state/location.js'
 import type { RunState } from '../state/run-state.js'
 import { readUserConfig } from '../state/store.js'
-import { type Choice, choiceName } from './choice.js'
+import { type Choice, choiceName, sameModel } from './choice.js'
 import {
   type AnglePlan,
   anglePlan,
@@ -67,6 +68,7 @@ function decisions(root: string, store: string, env: NodeJS.ProcessEnv, run?: Ru
     limit: number,
     back: string,
     display: { who: string; reason: string; workers: [string, Choice][]; detail?: string[] },
+    readsOwnWork = false,
   ) => {
     const choice = setting(key)
     const frozenPlan = run?.flow && run.kind === 'change' && key === 'plan-minimum'
@@ -87,6 +89,7 @@ function decisions(root: string, store: string, env: NodeJS.ProcessEnv, run?: Ru
             : choice.source
     return {
       name,
+      ...(readsOwnWork ? { sameModel: true as const } : {}),
       display,
       ...(source === 'file' || source === 'repository' || source === 'user'
         ? { sourceFile: fileOf(key, source === 'user') }
@@ -153,6 +156,7 @@ function preview(root: string, store: string, env: NodeJS.ProcessEnv, run?: RunS
   const here = decisions(root, store, env, run)
   const { setting, fileOf, choices, plan, build, mode, phase } = here
   function angles(name: string, key: SettingKey, task: AnglePlan, gate: typeof plan) {
+    const writer = name === 'Plan' ? choices.plan : choices.build
     const readers = task.angles.map(({ angle, choice }) => {
       const score = gate?.angles.find((item) => item.angle === angle.name)?.minimum
       return `${angle.name}: ${choiceName(choice)}${score ? ` (minimum ${score})` : ''}`
@@ -178,6 +182,8 @@ function preview(root: string, store: string, env: NodeJS.ProcessEnv, run?: RunS
           .filter((angle) => angle.minimum !== gate.minimum)
           .map((angle) => `${angle.angle} minimum ${angle.minimum}`),
       },
+      task.angles.some(({ choice }) => sameModel(writer, choice)) ||
+        sameModel(writer, task.refuter),
     )
   }
   function acceptance() {
@@ -187,7 +193,7 @@ function preview(root: string, store: string, env: NodeJS.ProcessEnv, run?: RunS
         reason: 'wl config set qa on',
         workers: [],
       })
-    const { choice, readers, parallel } = qaPlan(root, store, env)
+    const { choice, tests, refuter, readers, parallel } = qaPlan(root, store, env)
     const each = build.qa.mode === 'each'
     const names = each
       ? [`One per criterion: ${choiceName(choice)}`]
@@ -202,8 +208,13 @@ function preview(root: string, store: string, env: NodeJS.ProcessEnv, run?: RunS
         {
           who: each ? '1 per criterion' : `${readers} readers`,
           reason: `Failure (${build.qa.rounds} rounds)`,
-          workers: [['readers', choice]],
+          workers: [
+            ['readers', choice],
+            ['tests', tests],
+            ['second look', refuter],
+          ],
         },
+        [choice, tests, refuter].some((reader) => sameModel(choices.build, reader)),
       ),
       parallel: each ? parallel : Math.min(parallel, readers),
     }
@@ -256,6 +267,7 @@ function preview(root: string, store: string, env: NodeJS.ProcessEnv, run?: RunS
             mode === 'on'
               ? { who: 'Reviewer', reason: 'Advice only', workers: [['reviewer', choices.review]] }
               : { who: 'off', reason: 'wl config set run-review on', workers: [] },
+            mode === 'on' && sameModel(choices.build, choices.review),
           ),
     ],
   }
@@ -272,6 +284,7 @@ function table({ flow, sourceFile, phases, slug }: ReturnType<typeof preview>) {
       roles.set(client, group)
     }
   }
+  const own = phases.filter((phase) => phase.sameModel).map(({ name }) => name)
   const [usual, ...others] = [...roles.values()].sort((a, b) => b.names.length - a.names.length)
   const rows = phases.map(({ name, display, parallel, setting, value, source, sourceFile }) => [
     name,
@@ -315,6 +328,7 @@ function table({ flow, sourceFile, phases, slug }: ReturnType<typeof preview>) {
     '',
     format(heading),
     ...rows.map(format),
+    ...(own.length ? [`The same model writes and reads in ${englishList(own)}.`] : []),
     ...phases.flatMap(
       ({ name, display }) =>
         display.detail?.map((detail) => wrap(`${name} details: ${detail}`, 100)) ?? [],

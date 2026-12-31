@@ -14,6 +14,7 @@ import { storeRoot } from '../state/location.js'
 import { readQa } from '../state/qa.js'
 import { takeRepositoryTask } from '../state/store.js'
 import { inspectBuild } from './acceptance.js'
+import { qaReaders } from './qa-report.js'
 import { readAcceptance } from './qa-session.js'
 import { underReview } from './under-review.js'
 
@@ -35,6 +36,7 @@ function display(io: Io, report: QaReport, json?: boolean, gate = false) {
     lines.push(
       `QA ${report.state}, round ${report.round}, ${report.tree.slice(0, 10)} (${report.id})`,
     )
+    lines.push(...qaReaders(report))
     for (const item of report.criteria) {
       lines.push(`${item.status} | ${item.criterion}`)
       for (const part of item.parts) {

@@ -34,11 +34,27 @@ export async function readAcceptance(
 ): Promise<QaReport> {
   const { mode, prepared } = config
   const { target, head, base } = prepared
-  const { choice, readers, parallel } = qaPlan(root, store, io.env)
-  requireClients([{ name: 'QA', setting: 'qa', choice }], io.env, RUN, root)
-  const { input, tree } = requested(root, store, io, prepared, choice)
+  const { choice, tests, refuter, readers, parallel } = qaPlan(root, store, io.env)
+  const { input, tree } = requested(root, store, io, prepared, choice, tests)
+  requireClients(
+    [
+      { name: 'QA', setting: 'qa', choice },
+      ...(input.tests.length ? [{ name: 'QA tests', setting: 'qa-tests', choice: tests }] : []),
+      { name: 'QA second look', setting: 'qa-refute', choice: refuter },
+    ],
+    io.env,
+    RUN,
+    root,
+  )
   const { criteria, checks } = input
   const { client, model } = choice
+  // Unset roles must keep the key of a reading made before separate readers.
+  const override = ({ client: id, model: name }: typeof choice) =>
+    id === client && name === model ? undefined : { client: id, model: name }
+  const roles = {
+    tests: input.tests.length ? override(tests) : undefined,
+    judge: override(refuter),
+  }
   const key = createHash('sha256')
     .update(
       JSON.stringify({
@@ -50,6 +66,7 @@ export async function readAcceptance(
         readers,
         client,
         model,
+        ...roles,
         series: config.series,
       }),
     )
@@ -115,6 +132,7 @@ export async function readAcceptance(
       store,
       record,
       choice,
+      roles,
       input,
       options,
       env: io.env,

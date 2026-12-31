@@ -30,7 +30,14 @@ function outside(text: string) {
 }
 
 /** Only an approved list or an explicit outside checklist can supply acceptance criteria. */
-export function requested(root: string, store: string, io: Io, prepared: Prepared, choice: Choice) {
+export function requested(
+  root: string,
+  store: string,
+  io: Io,
+  prepared: Prepared,
+  choice: Choice,
+  testsReader: Choice,
+) {
   const { head, base, text, target } = prepared
   const tree = git(root, ['rev-parse', `${head}^{tree}`])
   const spec = parseSpec(text)
@@ -71,7 +78,10 @@ export function requested(root: string, store: string, io: Io, prepared: Prepare
     (approved ? spec.title : (text.split(/^#{1,6}\s+Acceptance criteria/im)[0] ?? ''))
   const patterns = testPaths(readConfig(root), conventionsIn(root).tests)
   const tests = changedTestFiles(root, base, head).filter((path) => matchesTestPath(path, patterns))
-  const guide = pickGuide({ root, store, env: io.env }, 'qa', { base, reader: choice }).text
+  const guideFor = (reader: Choice) =>
+    pickGuide({ root, store, env: io.env }, 'qa', { base, reader }).text
+  const guide = guideFor(choice)
+  const testsGuide = tests.length ? guideFor(testsReader) : guide
   return {
     tree,
     input: {
@@ -79,6 +89,7 @@ export function requested(root: string, store: string, io: Io, prepared: Prepare
       criteria,
       checks,
       guide,
+      ...(testsGuide !== guide ? { testsGuide } : {}),
       tests,
       diff: git(root, ['diff', '--no-ext-diff', '--no-textconv', '--unified=40', base, head]),
     },

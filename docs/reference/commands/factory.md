@@ -75,7 +75,8 @@ $ wl factory
 Factory stopped. Nothing else in the queue can start now.
 - 31 Invoices show the month as a number: draft (40s, 11200 output tokens).
   Models: local-model with its default model (plan, build) 5.6k output tokens in 3 turns;
-  local-model with its default model (review) 5.6k output tokens in 4 turns.
+  local-model with its default model (review: correctness, guidelines, security, tests) 5.6k output
+  tokens in 4 turns.
   Review rounds: 1. The last one reached the minimum of 8.
     Scores of the last one: correctness 10, security 10, guidelines 10, tests 10
   Why now: place 1 in the queue
@@ -92,7 +93,8 @@ Nothing in the queue can start before a merge. Look first at:
   https://github.com/example/dates/pull/1, which frees 32
 Total: 40s, 11200 output tokens.
 Models: local-model with its default model (plan, build) 5.6k output tokens in 3 turns; local-model
-with its default model (review) 5.6k output tokens in 4 turns.
+with its default model (review: correctness, guidelines, security, tests) 5.6k output tokens in 4
+turns.
 Checking main before anything new starts.
 invoices-show-month-as-number, plan. Usually: not enough to compare yet (no plans with local-model
 and its default model, and it takes 5)
@@ -113,7 +115,8 @@ $ wl factory report
 Factory stopped. Nothing else in the queue can start now.
 - 31 Invoices show the month as a number: draft (40s, 11200 output tokens).
   Models: local-model with its default model (plan, build) 5.6k output tokens in 3 turns;
-  local-model with its default model (review) 5.6k output tokens in 4 turns.
+  local-model with its default model (review: correctness, guidelines, security, tests) 5.6k output
+  tokens in 4 turns.
   Review rounds: 1. The last one reached the minimum of 8.
     Scores of the last one: correctness 10, security 10, guidelines 10, tests 10
   Why now: place 1 in the queue
@@ -130,7 +133,8 @@ Nothing in the queue can start before a merge. Look first at:
   https://github.com/example/dates/pull/1, which frees 32
 Total: 40s, 11200 output tokens.
 Models: local-model with its default model (plan, build) 5.6k output tokens in 3 turns; local-model
-with its default model (review) 5.6k output tokens in 4 turns.
+with its default model (review: correctness, guidelines, security, tests) 5.6k output tokens in 4
+turns.
 ```
 
 `wl factory stop` stops after the step that is running. Nothing is lost, and `wl factory start` lets it go on.

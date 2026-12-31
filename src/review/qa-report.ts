@@ -1,5 +1,6 @@
 // Joining is deterministic. A minority can prove a defect and a majority cannot erase a doubt.
 import type { QaAnswer, QaReading, QaReport } from '../contracts/qa.js'
+import { choiceName } from '../run/choice.js'
 import { oneLine } from '../shared/text.js'
 import { joinPlace } from './join.js'
 import { reply, testsOf } from './qa-evidence.js'
@@ -147,6 +148,24 @@ export function joinQa(
   }
 }
 
+/** Turn the runner's task names into stable roles without publishing a reader's own words. */
+export function qaRole(name: string): string {
+  if (name === 'split') return 'QA breakdown'
+  if (name === 'tests') return 'QA tests'
+  if (name.startsWith('judge-')) return 'QA second look'
+  if (name.startsWith('repair-')) return 'QA replacement case'
+  return 'QA criteria'
+}
+
+/** Group retries without hiding a reader that ran before a change of client. */
+export function qaReaders(report: QaReport, render: (name: string) => string = (name) => name) {
+  return [
+    ...new Set(
+      report.turns.map(({ name, turn }) => `${qaRole(name)}: ${render(choiceName(turn))}`),
+    ),
+  ]
+}
+
 function criterionLabel(criterion: string) {
   const text = oneLine(criterion, criterion.length)
   const ticks = '`'.repeat(
@@ -158,6 +177,15 @@ function criterionLabel(criterion: string) {
 /** Limit published notices to facts the runner can verify without copying private replies to the host. */
 export function withAcceptanceNotices(generated: string, report: QaReport | undefined) {
   if (!report) return generated
+  const readers = qaReaders(report, criterionLabel)
+  if (readers.length)
+    generated = [
+      generated,
+      '',
+      '## Acceptance readers',
+      '',
+      ...readers.map((line) => `- ${line}`),
+    ].join('\n')
   const failures = report.criteria.filter((item) => item.status === 'not met')
   // Only the approved text may leave the machine. Inline code keeps mentions, markup and
   // issue-closing instructions in a criterion from becoming host actions.

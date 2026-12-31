@@ -35,6 +35,11 @@ The client above the table applies to all roles except the ones named beside ano
 after the angles finish. An inactive phase shows how to turn it on. When a file name would take
 a row past 100 columns, its short name appears beside the file above the table.
 
+The note below the table names each phase where a reader shares the writer's model.
+Plan readers are compared with the plan writer. QA and code review are compared with the builder.
+When both models are named, the comparison ignores the provider prefix and case. With a default
+model, it compares the clients. The note leaves the choice with you.
+
 Use `wl flow <slug>` for a change. It reads the flow recorded at the start, the plan minimum
 fixed then and the reviews fixed when the build began. Before the build starts it shows what
 the build would use now. With `--json`, the result includes the name in `slug`.
@@ -51,7 +56,8 @@ $ wl flow
 ```
 
 With `--json`, read `phases` in order. Each entry gives the readers, the parallel limit, the rule
-that sends work back and the setting with its value and source.
+that sends work back and the setting with its value and source. A phase with the note includes
+`sameModel: true`.
 
 For an explicit choice, `sourceFile` identifies the settings file. A value from `flow` takes its
 origin from the flow named above the phases. The readers keep their individual names and scores.

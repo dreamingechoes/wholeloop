@@ -87,9 +87,12 @@ async function partsOf(question: Question, clients: string[], say: Say, read: Re
           },
         ]
       : []),
-    { label: `${main} does everything, with its default model`, answer: [] },
-    { label: `${main} does everything, with a model that I choose`, answer: 'model' as const },
+    { label: 'Use the default model of the first client for everything', answer: [] },
+    { label: 'Use a model I choose for everything', answer: 'model' as const },
     { label: 'I choose for each kind of work', answer: 'parts' as const },
+    ...(clients.length > 1
+      ? [{ label: 'Who builds and who reads the change', answer: 'pair' as const }]
+      : []),
   ].map((option, index) => ({ ...option, ...(index ? {} : { recommended: true }) }))
   say(['\nWho does what?', ...optionLines(options)].join('\n'))
   for (;;) {
@@ -109,10 +112,17 @@ async function partsOf(question: Question, clients: string[], say: Say, read: Re
       `Write a client, as in ${main}, or with a model, as in ${main}:<model>. Enter keeps ${main}.`,
     )
     const answers: string[] = []
-    const width = Math.max(...parts.map(({ label }) => label.length))
-    for (const { name, label } of parts) {
+    // These are already published parts. A short answer must apply exactly as
+    // choosing just those two in the longer list does.
+    const pair = option.answer === 'pair'
+    const selected = pair
+      ? parts.filter(({ name }) => name === 'build' || name === 'review')
+      : parts
+    const width = Math.max(...selected.map(({ label }) => label.length))
+    for (const { name, label } of selected) {
       for (;;) {
-        const who = await read(`  ${label.padEnd(width)}  [${main}] > `)
+        const prompt = name === 'build' ? 'Who builds?' : 'Who reads the change?'
+        const who = await read(pair ? `${prompt} ` : `  ${label.padEnd(width)}  [${main}] > `)
         if (who === null) return null
         if (!who) break
         if (clients.includes(who.split(':')[0]?.trim() ?? '')) {

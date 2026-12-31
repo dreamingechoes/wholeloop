@@ -1,12 +1,14 @@
 // What each question of a review is worth (#521): what it found, what of that was refuted, and what it
 // cost. It cannot count a problem that nobody found.
 import type { headlessTurn } from '../contracts/headless.js'
+import type { QaReading } from '../contracts/qa.js'
 import type { angleRow } from '../contracts/review.js'
 import type { Value } from '../contracts/schema.js'
 import { challenged } from '../review/score.js'
 import { choiceName } from '../run/choice.js'
 import { count } from '../shared/count.js'
 import type { ReviewSession } from '../state/reviews.js'
+import type { RunState } from '../state/run-state.js'
 import { ENOUGH } from './forecast.js'
 
 type AngleRow = Value<typeof angleRow>
@@ -19,18 +21,50 @@ const turnKey = ({ review, angle, at }: Pick<Turn, 'review' | 'angle' | 'at'>) =
  * The turns of reviews that a person asked for. A headless run has its own in its record, and both
  * can have taken part in one review, so each turn is looked for instead of its run.
  */
-export function reviewTurns(records: readonly ReviewSession[], counted: readonly Turn[]): Turn[] {
+export function reviewTurns(
+  records: readonly ReviewSession[],
+  counted: readonly Turn[],
+  readings: readonly QaReading[] = [],
+  run?: Pick<RunState, 'id' | 'slug'>,
+): Turn[] {
   const known = new Set(counted.filter(({ review }) => review).map(turnKey))
-  return records.flatMap(({ id, plan, angles }) =>
-    (angles ?? []).flatMap(({ angle, turns }) =>
-      turns
-        .map(({ client, model, at, seconds, tokens }) => ({
+  // During a held build the person may start QA and the controller can
+  // finish it. A duplicate is the very same task and start in both records.
+  const target = run && `run:${run.slug}`
+  const manual = readings
+    .filter((item) => !run || item.target === target)
+    .flatMap(({ id, tasks }) =>
+      tasks.flatMap(({ name, turns }) =>
+        turns.map(({ client, model, at, seconds, tokens }) => ({
+          step: 'build' as const,
+          review: id,
+          angle: name,
+          client,
+          model,
+          at,
+          seconds,
+          tokens,
+          recorded: [],
+        })),
+      ),
+    )
+  const anglesRead = records
+    .filter(
+      (item) =>
+        !run ||
+        item.plan?.run === run.id ||
+        (item.target === target && (item.run === undefined || item.run === run.id)),
+    )
+    .flatMap(({ id, plan, angles }) =>
+      (angles ?? []).flatMap(({ angle, turns }) =>
+        turns.map(({ client, model, at, seconds, tokens, refutes }) => ({
+          ...(refutes ? { refutes } : {}),
           ...{ step: plan ? ('plan' as const) : ('build' as const), review: id, angle },
           ...{ at, seconds, tokens, recorded: [], client, model },
-        }))
-        .filter((turn) => !known.has(turnKey(turn))),
-    ),
-  )
+        })),
+      ),
+    )
+  return [...anglesRead, ...manual].filter((turn) => !known.has(turnKey(turn)))
 }
 
 /**

@@ -39,3 +39,38 @@ it('rejects unknown or extra names instead of showing the current configuration'
   expect((await f.invoke(['flow', 'missing'])).code).toBe(3)
   expect((await f.invoke(['flow', 'one', 'two'])).code).toBe(2)
 })
+
+it('notes the same writer and reader once, matching the phase and the resolved model', async () => {
+  const f = await fixture()
+  const set = async (key: string, value: string) => {
+    expect((await f.invoke(['config', 'set', key, value, '--user'])).code).toBe(0)
+  }
+  await set('flow', 'full')
+  const noted = async () =>
+    (await f.invoke(['flow'])).result.phases
+      .filter((phase: { sameModel?: boolean }) => phase.sameModel)
+      .map((phase: { name: string }) => phase.name)
+  expect(await noted()).toEqual(['Plan', 'QA', 'Review'])
+  const text = await f.text(['flow'])
+  expect(text.match(/The same model writes and reads.*/g)).toEqual([
+    'The same model writes and reads in Plan, QA and Review.',
+  ])
+  await set('plan-model', 'writer')
+  expect(await noted()).toEqual(['QA', 'Review'])
+  await set('review-model', 'different')
+  expect(await noted()).toEqual([])
+  expect(await f.text(['flow'])).not.toContain('The same model writes and reads')
+  await set('qa-tests-model', 'other/LOCAL')
+  expect(await noted()).toEqual(['QA'])
+  expect(await f.text(['flow'])).toContain('QA tests: other/LOCAL')
+  await set('qa-tests-model', 'coverage')
+  await set('qa-refute-model', 'local')
+  expect(await noted()).toEqual(['QA'])
+  await set('qa', 'off')
+  await set('review-minimum', 'none')
+  await set('run-review', 'on')
+  await set('review-model', 'local')
+  expect(await noted()).toEqual(['Review'])
+  await set('run-review', 'off')
+  expect(await noted()).toEqual([])
+})

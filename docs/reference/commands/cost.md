@@ -30,6 +30,10 @@ wl cost --by
 - You are choosing a model for the plans or for the builds.
 - You are about to give a policy, and want limits that fit.
 
+For a review, the model line names the angles it read and the QA tasks it attempted.
+The optional `readings` list in each model row comes from recorded turns. A QA run you started
+on the same change counts too. When the controller takes over a reading, each turn counts once.
+
 ## In your client
 
 ```text

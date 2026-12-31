@@ -1,4 +1,5 @@
 // A reader can suggest a case. Only the runner writes the execution and the report.
+import { stepChoice } from './headless.js'
 import { angleTurn, workingReader } from './review.js'
 import {
   array,
@@ -36,6 +37,8 @@ export const qaCase = object({
 })
 const task = object({
   name: string,
+  // Recovery may precede loading the settings of the next reading.
+  using: optional(stepChoice),
   turns: array(angleTurn),
   working: optional(workingReader),
   answer: optional(string),

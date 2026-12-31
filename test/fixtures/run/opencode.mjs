@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Emits native records and uses the real CLI so the controller has to observe each recorded step.
-// Called as claude, it speaks that client's formats, so one fixture gives a run two clients.
+// The executable name selects the native session format, so one run can use three clients.
 import { spawn, spawnSync } from 'node:child_process'
 import {
   appendFileSync,
@@ -15,7 +15,8 @@ import { basename, isAbsolute, join, relative } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { pathToFileURL } from 'node:url'
 
-const claude = basename(process.argv[1]) === 'claude'
+const client = basename(process.argv[1])
+const claude = client === 'claude'
 const argv = process.argv.slice(2)
 if (argv.includes('--version')) {
   console.log('opencode run fixture')
@@ -143,7 +144,7 @@ appendFileSync(
     argv,
     cwd: process.cwd(),
     config: env.OPENCODE_CONFIG_CONTENT,
-    client: claude ? 'claude' : 'opencode',
+    client,
     model: argv.includes('--model') ? argv[argv.indexOf('--model') + 1] : null,
     ...(guide ? { guide: readFileSync(guide, 'utf8') } : {}),
   })}\n`,
@@ -197,6 +198,22 @@ if (claude) {
       `${JSON.stringify({ ...line, timestamp, cwd: process.cwd() })}\n`,
     )
   console.log(JSON.stringify({ type: 'system', session_id: session }))
+} else if (client === 'codex' && step === 'review') {
+  // A turn without recorded usage reserves the entire remainder of the policy.
+  const folder = join(env.CODEX_HOME ?? join(env.HOME, '.codex'), 'sessions')
+  mkdirSync(folder, { recursive: true })
+  const timestamp = new Date().toISOString()
+  const usage = { input_tokens: 5, output_tokens: 3, total_tokens: 8 }
+  const lines = [
+    { type: 'session_meta', payload: { id: session, cwd: process.cwd() } },
+    { type: 'event_msg', payload: { type: 'user_message', message: prompt } },
+    { type: 'event_msg', payload: { type: 'token_count', info: { total_token_usage: usage } } },
+  ]
+  writeFileSync(
+    join(folder, `rollout-${session}.jsonl`),
+    `${lines.map((row) => JSON.stringify({ timestamp, ...row })).join('\n')}\n`,
+  )
+  console.log(JSON.stringify({ type: 'thread.started', thread_id: session }))
 } else record()
 function database() {
   if (env.OPENCODE_DB) return env.OPENCODE_DB

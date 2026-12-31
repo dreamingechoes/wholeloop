@@ -1,5 +1,5 @@
 // A research where each source has its own reader (#526), over real processes and a real store.
-import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { expect, it } from 'vitest'
 import { run } from '../../src/cli/run.js'
@@ -46,9 +46,18 @@ async function printed(f: Fixture, ...args: string[]) {
 
 it('gives each reader its own question and its own source, at the same time', async () => {
   const f = await twoAngles()
+  const bin = dirname(f.log)
+  copyFileSync(join(bin, 'opencode'), join(bin, 'claude'))
+  await f.invoke(['config', 'set', 'research.numbers.client', 'claude', '--user'])
+  await f.invoke(['config', 'set', 'research.numbers.model', 'weekly', '--user'])
   const slow = { code: { ...CODE, wait: 400 }, numbers: { ...USAGE, wait: 400 } }
   const { code, result, err } = await read(f, slow)
   expect(code, err).toBe(0)
+  expect(angleOf(f, 'code')?.turns).toMatchObject([{ client: 'opencode' }, { client: 'opencode' }])
+  expect(angleOf(f, 'numbers')?.turns).toMatchObject([
+    { client: 'claude', model: 'weekly' },
+    { client: 'claude', model: 'weekly' },
+  ])
   const [first, second] = turnsOf(f)
   const ended = logged(f).find((line) => line.ended)
   expect(second.at).toBeLessThan(ended.at)

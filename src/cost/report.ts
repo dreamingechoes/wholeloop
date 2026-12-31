@@ -6,6 +6,7 @@ import { ADAPTERS } from '../../adapters/index.js'
 import { sessionEntries } from '../agent/records.js'
 import { detectSession, missingSessionAdapter } from '../agent/session.js'
 import type { stepCost } from '../contracts/forecast.js'
+import type { QaReading } from '../contracts/qa.js'
 import type { angleCost } from '../contracts/research.js'
 import type { Value } from '../contracts/schema.js'
 import { STANDARD } from '../guides/files.js'
@@ -476,6 +477,7 @@ export function costReport(
   context: AdapterContext,
   all: Map<string, Step[]>,
   reviews: readonly ReviewSession[] = [],
+  readings: readonly QaReading[] = [],
 ) {
   const steps = all.get(run.id) ?? []
   const others = [...all].flatMap(([id, found]) =>
@@ -491,17 +493,7 @@ export function costReport(
   )
   const turns = run.headless?.turns ?? []
   const models = modelCosts(
-    [
-      ...turns,
-      ...reviewTurns(
-        reviews.filter(
-          ({ target, plan, run: owner }) =>
-            plan?.run === run.id ||
-            (target === `run:${run.slug}` && (owner === undefined || owner === run.id)),
-        ),
-        turns,
-      ),
-    ],
+    [...turns, ...reviewTurns(reviews, turns, readings, run)],
     run.research?.checkCosts,
     readerTurns(run.research?.angles),
     run.cases,

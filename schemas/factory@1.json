@@ -601,6 +601,12 @@
                     "review": {
                       "const": true
                     },
+                    "readings": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
                     "check": {
                       "const": true
                     },
@@ -995,6 +1001,12 @@
               },
               "review": {
                 "const": true
+              },
+              "readings": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
               },
               "check": {
                 "const": true

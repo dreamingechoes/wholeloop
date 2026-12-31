@@ -27,6 +27,7 @@ export const settingsOutputs = {
       object({
         name: string,
         readers: array(string),
+        sameModel: optional(literal(true)),
         parallel: number,
         back: string,
         setting: string,
