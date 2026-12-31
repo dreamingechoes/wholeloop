@@ -53,10 +53,7 @@ it('gives each reader its own question and its own source, at the same time', as
   const slow = { code: { ...CODE, wait: 400 }, numbers: { ...USAGE, wait: 400 } }
   const { code, result, err } = await read(f, slow)
   expect(code, err).toBe(0)
-  expect(angleOf(f, 'code')?.turns).toMatchObject([
-    { client: 'opencode' },
-    { client: 'opencode' },
-  ])
+  expect(angleOf(f, 'code')?.turns).toMatchObject([{ client: 'opencode' }, { client: 'opencode' }])
   expect(angleOf(f, 'numbers')?.turns).toMatchObject([
     { client: 'claude', model: 'weekly' },
     { client: 'claude', model: 'weekly' },
