@@ -59,11 +59,12 @@ import { CHECK, RESERVE, STEP, withoutSessions } from './guard.js'
 import { limitProblem, resumeText } from './limit.js'
 import { environmentProblem, type ProjectProblem } from './project-problem.js'
 import { type Read, readOnlyTurn } from './reader.js'
+import { nextReader, readerFallback } from './reader-fallback.js'
 
 type Reserves = Value<typeof reservesTurn>
 type Stop = Value<typeof headlessStop>
 type Silent = { problem: string; project?: ProjectProblem }
-type Done = { rules: Written[]; left: Left[] }
+type Done = { rules: Written[]; left: Left[]; checkedBy?: Choice }
 
 const LIMIT_MS = 10 * 60 * 1000
 /** One more try to correct what wl found wrong. A third costs more than a check is worth. */
@@ -123,6 +124,7 @@ interface Writing {
     start: (
       hooks: Pick<Parameters<typeof readOnlyTurn>[0], 'limit' | 'started' | 'conversation'>,
     ) => Promise<Read>,
+    insteadOf?: Choice,
   ): Promise<Read>
 }
 
@@ -131,6 +133,68 @@ const silent = ({ problem, project }: Read): Silent => ({
   problem: problem ?? 'It ended without its answer.',
   ...(project ? { project } : {}),
 })
+
+// Only this inspection can change hands. The policy approved a particular
+// writer independent of the builder. A different writer needs a new decision.
+async function secondLook(
+  wanted: Choice,
+  alternatives: Choice[],
+  checks: Written[],
+  ask: (choice: Choice, again: boolean) => Promise<Read>,
+) {
+  const tried: Choice[] = []
+  let choice = wanted
+  let attempts = 0
+  for (;;) {
+    const read = await ask(choice, attempts > 0)
+    const verdicts = parseVerdicts(read.message ?? '')
+    if (checks.every((_, index) => verdicts.has(index))) return { choice, verdicts }
+    const next = nextReader(wanted, tried, read.project, alternatives)
+    if (next) {
+      tried.push(next)
+      choice = next
+      continue
+    }
+    attempts++
+    if (attempts >= TRIES || read.project)
+      return read.problem
+        ? silent(read)
+        : { problem: 'The second reader did not answer for each check.' }
+  }
+}
+
+// The two roles keep their original prompts and permission marks. Even
+// a replacement starts a fresh process with its own accounting hooks.
+function askAboutChecks({
+  turn,
+  io,
+  root,
+  store,
+  run,
+  work,
+  id,
+}: Pick<Writing, 'turn' | 'io'> & Writing['context'] & { work: string; id: string }) {
+  return async (reserves: Reserves, choice: Choice, prompt: string, insteadOf?: Choice) => {
+    if (insteadOf)
+      io.err(`Reserved checks: ${choiceName(choice)} instead of ${choiceName(insteadOf)}.`)
+    const read = await turn(
+      reserves,
+      choice,
+      (hooks) =>
+        readOnlyTurn({
+          ...{ adapter: clientAdapter(choice.client, 'wl plan reserve <slug> --write') },
+          ...{ model: choice.model, prompt, work, root, store, env: io.env },
+          place: { id: run.id, home: newRunId('reserved') },
+          marks: { [HEADLESS]: run.id, [STEP]: RESERVE, [CHECK]: id },
+          ...hooks,
+        }),
+      insteadOf,
+    )
+    if (read.interrupted)
+      throw new CliError(INTERRUPTED, EXIT.negative, 'the same command starts it again.')
+    return read
+  }
+}
 
 /** What a model wrote and what stayed of it. Nothing is in use yet, and nobody approved it. */
 async function writeReserved({
@@ -170,20 +234,7 @@ async function writeReserved({
       guide: `${checkout.folder}/${GUIDE_FILE}`,
       rules: rulesLines(rulesFor(root, withoutSessions(io.env), 'plan', spec, [])),
     }
-    const answer = async (reserves: Reserves, choice: Choice, prompt: string) => {
-      const read = await turn(reserves, choice, (hooks) =>
-        readOnlyTurn({
-          ...{ adapter: clientAdapter(choice.client, 'wl plan reserve <slug> --write') },
-          ...{ model: choice.model, prompt, work, root, store, env: io.env },
-          place: { id: run.id, home: newRunId('reserved') },
-          marks: { [HEADLESS]: run.id, [STEP]: RESERVE, [CHECK]: id },
-          ...hooks,
-        }),
-      )
-      if (read.interrupted)
-        throw new CliError(INTERRUPTED, EXIT.negative, 'the same command starts it again.')
-      return read
-    }
+    const answer = askAboutChecks({ turn, io, root, store, run, work, id })
     /** What each rule does on the code of today, and why one of them cannot be used. */
     const tried = async (all: Written[]) => {
       const wrong = new Map<Written, string>()
@@ -271,21 +322,24 @@ async function writeReserved({
       if (!rules.some((rule) => fails.includes(rule))) for (const rule of rules) drop(rule, PASSES)
     }
     settle()
+    let checkedBy: Choice = reader
     if (rules.length) {
-      let verdicts = new Map<number, { asked: boolean; why: string }>()
       const asking = rules
-      for (let tries = 1; !asking.every((_, index) => verdicts.has(index)); tries += 1) {
-        const read = await answer('second look', reader, secondLookPrompt(place, asking, tries > 1))
-        verdicts = parseVerdicts(read.message ?? '')
-        if (asking.every((_, index) => verdicts.has(index))) break
-        if (tries >= TRIES || read.project)
-          return {
-            ...silent(read),
-            ...(read.problem
-              ? {}
-              : { problem: 'The second reader did not answer for each check.' }),
-          }
-      }
+      const checked = await secondLook(
+        reader,
+        readerFallback(root, store),
+        asking,
+        (choice, again) =>
+          answer(
+            'second look',
+            choice,
+            secondLookPrompt(place, asking, again),
+            choice === reader ? undefined : plain(reader),
+          ),
+      )
+      if ('problem' in checked) return checked
+      const { verdicts } = checked
+      checkedBy = checked.choice
       for (const [index, rule] of asking.entries()) {
         const verdict = verdicts.get(index)
         if (verdict && !verdict.asked) drop(rule, verdict.why)
@@ -297,7 +351,7 @@ async function writeReserved({
       const note = `A model wrote these checks: ${choiceName(writer)}. Another reader took away what the task does not ask for.\n\n`
       put(store, run.id, `${RESERVED_TEMPLATE(run.slug)}${note}`, rules, all)
     }
-    return { rules, left }
+    return { rules, left, checkedBy }
   } finally {
     clearDraft(store, run.id)
     closeCheckout(root, id)
@@ -310,7 +364,7 @@ const plain = ({ client, model }: Choice): Choice => ({ client, model })
 /** What the record keeps of them, which never has a word of a rule. */
 function writtenEvent(
   { store, run }: Pick<RunContext, 'store' | 'run'>,
-  { rules, left }: Done,
+  { rules, left, checkedBy }: Done,
   { writer, reader }: ReserveChoices,
   builders: readonly Choice[],
 ) {
@@ -319,7 +373,7 @@ function writtenEvent(
     type: 'reserved.written' as const,
     ...{ count: rules.length, left: left.length },
     ...(rules.length && hash ? { hash } : {}),
-    ...{ writer: plain(writer), reader: plain(reader) },
+    ...{ writer: plain(writer), reader: plain(checkedBy ?? reader) },
     ...(builders.some((builder) => sameModel(writer, builder)) ? { sameModel: true as const } : {}),
   }
 }
@@ -364,7 +418,7 @@ export async function reserveForRun(
     const written = await writeReserved({
       ...{ context, choices, io },
       spec: readRunFile(store, run.id, 'spec.md') ?? '',
-      async turn(reserves, choice, start) {
+      async turn(reserves, choice, start, insteadOf) {
         const used = usageFor(policy, store, io.env, run, now())
         limited = limitProblem(policy, used, now())
         if (limited) throw new CliError(limited.problem, EXIT.refused, 'wl policy show')
@@ -379,7 +433,7 @@ export async function reserveForRun(
           ),
         }
         const review = newRunId('reserved')
-        const mark = { review, reserves }
+        const mark = { review, reserves, ...(insteadOf ? { insteadOf } : {}) }
         record({
           type: 'headless.turn-started',
           ...{ step: 'build', ...mark, using: plain(choice), reserved },
@@ -458,8 +512,7 @@ export async function reserveForPerson(context: Writing['context'], io: Io): Pro
   const release = takeRepositoryTask(store, root, `reserved checks of ${run.id}`)
   if (!release)
     throw new CliError('Another command is preparing them.', EXIT.refused, 'wait for it to end.')
-  const turns: { client: string; model: string | null; seconds: number; tokens: number | null }[] =
-    []
+  const turns: (Choice & { seconds: number; tokens: number | null; insteadOf?: Choice })[] = []
   try {
     await endLeftovers(root, store, run.id, io.env)
     const written = await writeReserved({
@@ -467,14 +520,19 @@ export async function reserveForPerson(context: Writing['context'], io: Io): Pro
       spec: run.specHash
         ? (readRunFile(store, run.id, 'spec.md') ?? '')
         : checkedText(context).text,
-      async turn(reserves, choice, start) {
+      async turn(reserves, choice, start, insteadOf) {
         const shown = io.live?.step(
           reserves === 'rules' ? 'the reserved checks' : 'a second look at them',
           () => choiceName(choice),
         )
         const read = await start({ limit: patience(io.env, 'WHOLELOOP_REVIEW_MS', LIMIT_MS) })
         shown?.end(Boolean(read.message))
-        turns.push({ ...plain(choice), seconds: read.seconds, tokens: read.tokens })
+        turns.push({
+          ...plain(choice),
+          seconds: read.seconds,
+          tokens: read.tokens,
+          ...(insteadOf ? { insteadOf } : {}),
+        })
         return read
       },
     })

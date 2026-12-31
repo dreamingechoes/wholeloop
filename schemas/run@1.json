@@ -245,6 +245,9 @@
             "required": ["client", "model"],
             "additionalProperties": false
           },
+          "reserves": {
+            "enum": ["rules", "second look"]
+          },
           "step": {
             "enum": ["plan", "build", "pull request"]
           },
@@ -256,9 +259,6 @@
           },
           "refutes": {
             "const": true
-          },
-          "reserves": {
-            "enum": ["rules", "second look"]
           },
           "at": {
             "type": "string"

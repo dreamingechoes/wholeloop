@@ -1,7 +1,8 @@
 // A policy gets reserved checks from a model that does not build, before the build starts (#684).
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { writeExecutable } from '../../measure/smoke/executable.js'
 import { git } from '../../src/shared/git.js'
 import { reservedFolder } from '../../src/state/reserved.js'
 import { alive, crashDuring } from '../helpers/crash.js'
@@ -57,6 +58,41 @@ const built = async (f: Fixture, given: Answers) => {
 const turnsOf = (f: Fixture) => only(f).headless?.turns ?? []
 
 describe('a policy that needs them', () => {
+  it('can change the second reader after sign-in but never the writer or the build', async () => {
+    const f = await granted()
+    writeExecutable(
+      join(dirname(f.log), 'claude'),
+      readFileSync('test/fixtures/run/opencode.mjs', 'utf8'),
+    )
+    await f.invoke(['config', 'set', 'reader-fallback', 'claude:separate', '--user'])
+    const given = { writer: [every], reader: [asked(1)] }
+    const blocked = { WHOLELOOP_TEST_RUN_ERROR: 'Please sign in again.' }
+    const writer = await run(f, given, { ...blocked, WHOLELOOP_TEST_DENIED_QUESTION: 'writer' })
+    expect(writer.result.stop.reason).toBe('client')
+    expect(turnsOf(f).filter(({ reserves }) => reserves)).toMatchObject([
+      { client: 'opencode', reserves: 'rules' },
+    ])
+    const second = await run(f, given, { ...blocked, WHOLELOOP_TEST_DENIED_QUESTION: 'reader' })
+    expect(second.code, JSON.stringify(second.result.stop)).toBe(0)
+    expect(eventsOf(f).find(({ type }) => type === 'reserved.written')).toMatchObject({
+      writer: { client: 'opencode', model: 'fixture/other' },
+      reader: { client: 'claude', model: 'separate' },
+    })
+    const last = turnsOf(f)
+      .filter(({ reserves }) => reserves)
+      .at(-1)
+    expect(last).toMatchObject({
+      client: 'claude',
+      model: 'separate',
+      insteadOf: { client: 'opencode' },
+    })
+    expect(
+      turnsOf(f)
+        .filter(({ reserves, client }) => !reserves && client)
+        .every(({ client }) => client === 'opencode'),
+    ).toBe(true)
+  })
+
   it('builds only with checks that a second reader kept, and says who wrote them', async () => {
     const f = await granted()
     const { code, result } = await run(f, {

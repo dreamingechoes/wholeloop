@@ -29,6 +29,7 @@ import {
   doneWithout,
   researchAngle,
   researchPlace,
+  reservedCost,
 } from '../research.js'
 import {
   gateState,
@@ -195,7 +196,7 @@ export const statusOutputs = {
         lastCheck: nullable(lastCheck),
         reserved: optional(reservedStanding),
         reservedWritten: optional(reservedWritten),
-        reserveCosts: optional(array(checkCost)),
+        reserveCosts: optional(array(reservedCost)),
         from: optional(runLink),
         goalOf: optional(goalRun),
         unmeasured: optional(goalUnmeasured),

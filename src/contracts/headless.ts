@@ -105,8 +105,14 @@ export const refusedLooks = object({
 })
 /** Refused reads and searches of files, which changed nothing. The run went on after them. */
 export const refusedReads = object({ count: number, first: string })
-export const headlessTurn = object({
+// The same attribution is needed before a turn for crash accounting and
+// after it for the controller, regardless of which question it answered.
+export const readerMark = {
   insteadOf: optional(stepChoice),
+  reserves: optional(reservesTurn),
+}
+export const headlessTurn = object({
+  ...readerMark,
   step: headlessStep,
   /** The id of the review, when the turn read a build instead of making it. */
   review: optional(string),
@@ -114,8 +120,7 @@ export const headlessTurn = object({
   angle: optional(string),
   /** It tried to refute what that angle found. */
   refutes: optional(literal(true)),
-  /** It wrote checks that the builder does not see, or read them a second time (#684). */
-  reserves: optional(reservesTurn),
+
   at: string,
   seconds: number,
   tokens: nullable(number),

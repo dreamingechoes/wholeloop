@@ -167,8 +167,11 @@ if (mode === 'timeout') await new Promise((resolve) => setTimeout(resolve, 10_00
 if (
   (mode === 'client' ||
     (client === 'opencode' &&
-      env.WHOLELOOP_HEADLESS_CHECK &&
-      env.WHOLELOOP_TEST_DENIED_QUESTION === env.WHOLELOOP_HEADLESS_CHECK)) &&
+      (step === 'reserve' && ['writer', 'reader'].includes(env.WHOLELOOP_TEST_DENIED_QUESTION)
+        ? env.WHOLELOOP_TEST_DENIED_QUESTION ===
+          (prompt.startsWith('Another model wrote') ? 'reader' : 'writer')
+        : env.WHOLELOOP_HEADLESS_CHECK &&
+          env.WHOLELOOP_TEST_DENIED_QUESTION === env.WHOLELOOP_HEADLESS_CHECK))) &&
   (!env.WHOLELOOP_TEST_RUN_DOWN || existsSync(env.WHOLELOOP_TEST_RUN_DOWN))
 ) {
   console.log(

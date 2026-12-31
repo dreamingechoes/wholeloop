@@ -11,7 +11,7 @@ import {
   string,
   type Value,
 } from './schema.js'
-import { changeFlow, clientSession, strings } from './shared.js'
+import { changeFlow, clientSession, intendedReader, strings } from './shared.js'
 
 export const sourceResult = oneOf('supported', 'unsupported', 'unchecked')
 export type SourceResult = Value<typeof sourceResult>
@@ -68,6 +68,9 @@ export const checkCost = object({
   seconds: number,
   tokens: nullable(number),
 })
+
+/** A manual second look may use an alternative picked after the writer finished. */
+export const reservedCost = object({ ...checkCost.properties, insteadOf: optional(intendedReader) })
 
 export const checkStarted = {
   check: string,
