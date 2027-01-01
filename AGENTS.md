@@ -101,7 +101,8 @@ repository's own checks, commit exactly what passed, open a pull request. Read i
   gate ends with `CHECK FAIL (environment)` and names it: nothing is skipped because of it.
 - No result depends on the day of the run. A fixture with its own clock takes every date from it, and a
   test with the real clock has no date that arrives. `npm run test:later` runs the tests 400 days
-  ahead. Run it after adding a date to a test. The pipeline runs it too, and the gate does not.
+  ahead. A program that a test starts with an environment of its own needs `NODE_OPTIONS` in it, or it
+  stays in the day of today. Run it after adding a date to a test. The pipeline runs it too, and the gate does not.
 - The oldest Git the gate has passed with is 2.39.5, from Debian 12. A case that needs a newer one
   skips itself with the reason, and only when Git says that it lacks the feature.
 

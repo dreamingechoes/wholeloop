@@ -13,8 +13,10 @@ what we promise that cannot happen, and what we do not promise.
 
 ## Report a problem
 
-**Please do not open a public issue.** Write to **[hi@dreamingecho.es](mailto:hi@dreamingecho.es)** with `wholeloop security`
-in the subject, and tell us:
+**Please do not open a public issue.** [Open a private
+report](https://github.com/dreamingechoes/wholeloop/security/advisories/new), which only you and the people who maintain
+wholeloop can read. If you prefer a message, write to **[hi@dreamingecho.es](mailto:hi@dreamingecho.es)** with
+`wholeloop security` in the subject. Tell us:
 
 1. What somebody could do, and to whom.
 2. How to reproduce it, with the commands and what they printed.
