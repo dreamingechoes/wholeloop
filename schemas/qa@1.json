@@ -44,6 +44,9 @@
               "status": {
                 "enum": ["met", "not met", "cannot tell"]
               },
+              "person": {
+                "type": "boolean"
+              },
               "parts": {
                 "type": "array",
                 "items": {

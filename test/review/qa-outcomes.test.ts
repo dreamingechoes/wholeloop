@@ -219,3 +219,38 @@ it('asks for the notices only when there are any', async () => {
   expect(text).toContain('Every criterion is met.')
   expect(text).not.toContain('notices')
 })
+
+it.each([
+  ['met', 'unproven', 'cannot tell'],
+  ['not met', 'failed', 'not met'],
+])(
+  'leaves a criterion to the person it names when the readers say %s',
+  async (said, state, status) => {
+    const { f, run } = await project('opencode', 1, {
+      criteria: [
+        `${criterion} — checked by test "spaces"`,
+        'It reads well — checked by the person',
+      ],
+    })
+    const split = {
+      criteria: [
+        { id: 1, parts: [criterion] },
+        { id: 2, parts: ['It reads well'] },
+      ],
+    }
+    const second = said === 'met' ? { ...ok, part: 2 } : { ...failure, part: 2 }
+    const report = await run({ split, tests: noFinding, reader: { answers: [ok, second] } })
+    expect(report).toMatchObject({
+      state,
+      criteria: [{ status: 'met' }, { criterion: 'It reads well', status, person: true }],
+    })
+    expect(report.criteria[0]).not.toHaveProperty('person')
+    const text = await f.text(['qa', 'show', '7'])
+    const published = `${withAcceptanceNotices('Body', report)}\n${acceptanceTable(report, false)}`
+    if (said === 'met') {
+      expect(text).toContain('Criterion 2: a person has to confirm it. No reader found it wrong.')
+      expect(published).toContain('A person has to confirm ` It reads well `.')
+      expect(published).toContain('| ` It reads well ` | a person has to confirm it |')
+    } else expect(published).toContain('| ` It reads well ` | not met |')
+  },
+)

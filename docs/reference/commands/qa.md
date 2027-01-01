@@ -77,6 +77,11 @@ wl qa show <target> [--json]
 An enabled build uses the same command after its checks. The recorded mode wins over `--each`.
 A demonstrated failure sends the checked change back for correction. `unproven` carries notices
 into review and the pull request. `unable` leaves the round available to retry.
+
+A criterion *checked by the person* is never met by a reader. When no reader finds it wrong, the
+report and the pull request say that a person has to confirm it, and the run goes on. A
+demonstrated failure of it counts as any other.
+
 The first line of the table counts criteria with missing evidence. A failure takes precedence over
 any trouble starting other cases. The report names the affected criteria before other notices
 in the pull request.
