@@ -75,7 +75,8 @@ something false that it says, so read the change as you would read one from a st
 
 ## What it costs
 
-Each turn has a limit of tokens and time from the policy. When a client records no usage, the turn counts all that it was
+Each turn has a limit of time from the policy. The tokens are counted when a turn ends, and no other starts after the
+limit: what already works finishes, so a run can pass it. When a client records no usage, the turn counts all that it was
 allowed. When its records cannot be read, the cost is unknown and no more work starts.
 
 <!-- navigation: npm run docs writes it -->

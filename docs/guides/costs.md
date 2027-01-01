@@ -60,7 +60,11 @@ your repositories and says so. It is not a limit, and `wl cost <slug>` shows it 
 ## Set a limit
 
 `plan-budget` and `research-budget` say when a session has to stop exploring. A [policy](policy.md) has limits for each
-run and for each day that nothing goes over. See [the settings of budgets](../reference/settings/approvals.md).
+run and for each day. See [the settings of budgets](../reference/settings/approvals.md).
+
+`wl` looks at the tokens of a policy before each turn. When they are used, no other turn starts, and the ones that
+already work finish. So a run can pass its limit, above all when several readers work at once. Leave room for that when your
+plan has a limit of its own.
 
 ## Situations that you will meet
 
@@ -71,8 +75,8 @@ that was not clear. A long plan usually means an idea with several inside: [divi
 says so, and does not guess.
 
 **You want to spend less.** In this order: smaller changes, a smaller model for
-[easy tasks](models.md#choose-the-model-by-how-difficult-the-task-is), fewer readers. Do not begin with the plan. It is
-the cheapest step, and it saves the most expensive one.
+[easy tasks](models.md#choose-the-model-by-how-difficult-the-task-is), fewer readers. Do not begin with the plan. Writing
+it is cheap, and it saves the most expensive step. Its [review](../steps/plan.md) by several readers is not cheap.
 
 ## Questions
 

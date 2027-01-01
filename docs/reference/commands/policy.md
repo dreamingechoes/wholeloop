@@ -144,7 +144,7 @@ wl policy grant [--preset overnight|week]
 | `--attempts <n>` | How many attempts at the checks each build has. | Your checks fail for reasons that a second look solves |
 | `--max-diff <n>` | The most lines that a change can add and delete. | You want small changes, or accept larger ones |
 | `--runs <n>` | How many pieces of work it can start in a day. | You want fewer or more pieces of work in a day |
-| `--tokens <run,day>` | The most output tokens for one piece of work, and for a day, as in 24000,64000. | You pay for the tokens, or your plan has a limit |
+| `--tokens <run,day>` | The output tokens after which no other turn starts, for one piece of work and for a day, as in 24000,64000. | You pay for the tokens, or your plan has a limit |
 | `--hours <run,day>` | The most hours for one piece of work, and for a day, as in 1,4. | The computer has to be free at some hour |
 | `--expires <days>` | How many days it lasts, 30 at most. Without it, 7. | You want it only for tonight, or for a month |
 | `--review person\|angles` | Who reviews: person, or angles, which are other models with a minimum. | Nobody will read the change before it goes on |
