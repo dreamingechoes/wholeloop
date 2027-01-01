@@ -23,7 +23,8 @@ function proof(report: QaReport, parts: QaReport['criteria'][number]['parts']) {
       ...(read ? [`${read} by inspection`] : []),
       ...(ran ? [`${ran} passed case${ran === 1 ? '' : 's'}`] : []),
     ]
-    lines.push(`Part ${part}: ${facts.join(', ') || 'no conclusive proof'}`)
+    // The part number of an unanswered question is internal to the reading.
+    lines.push(facts.length ? `Part ${part}: ${facts.join(', ')}` : 'No conclusive evidence')
   }
   return lines.join('; ') || 'No recorded evidence'
 }
@@ -53,7 +54,11 @@ export function workTable(run: RunState) {
     '',
     '| Phase | Result | Readers | Tokens |',
     '| --- | --- | --- | ---: |',
-    ...rows.map(({ phase, round, result, readers, tokens }) => {
+    ...rows.map(({ phase, round, result, readers, tokens, current }) => {
+      // The body goes to the host inside this turn. Its existence is the receipt. An update on
+      // the same tree must not replace the person's edits just because that turn has now ended.
+      if (phase === 'Pull request' && (current || result === 'pr opened'))
+        return `| ${phase} ${round} | This pull request | wl | 0 |`
       const who = readers.map(label).join(', ') || 'Unknown'
       return `| ${phase} ${round} | ${label(result)} | ${who} | ${tokens ?? 'Unknown'} |`
     }),
