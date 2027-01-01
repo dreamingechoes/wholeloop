@@ -94,6 +94,9 @@ export const RECORDING: ReadonlySet<string> = new Set([
   'signals',
 ])
 
+/** They record nothing, and run the checks of the project, which need what an earlier wl could have left busy. */
+export const STARTING: ReadonlySet<string> = new Set(['check', 'setup'])
+
 export const COMMANDS: Record<string, Command> = {
   answer: answerCommand,
   build: buildCommand,

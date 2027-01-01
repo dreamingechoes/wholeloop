@@ -83,8 +83,16 @@ if (args[0] === 'inspect') console.log('exited:125:')
       .map((line) => JSON.parse(line) as string[])
   const created = () => calls().filter(([command]) => command === 'create')
   const user = ['--user', `${process.getuid?.()}:${process.getgid?.()}`]
+  // The marks of the container are those that the order to remove it looks for.
+  const marks = [
+    '--label',
+    'wholeloop.run=',
+    '--label',
+    expect.stringMatching(/^wholeloop\.turn=wl-check-[0-9a-f]{12}$/),
+  ]
   expect(created()[0]).toEqual([
     'create',
+    ...marks,
     '--pull',
     'never',
     '--network',
@@ -106,9 +114,9 @@ if (args[0] === 'inspect') console.log('exited:125:')
   // The setup alone downloads something, so it alone has a network.
   const options = { cwd: f.root, env: f.env, timeoutMs: 120_000 }
   await runProjectCommand('npm ci', options, runner, 'setup')
-  expect(created().at(-1)?.slice(3, 7)).toEqual(['--network', 'bridge', ...user])
+  expect(created().at(-1)?.slice(7, 11)).toEqual(['--network', 'bridge', ...user])
   await runProjectCommand('npm test', options, runner)
-  expect(created().at(-1)?.slice(3, 7)).toEqual(['--network', 'none', ...user])
+  expect(created().at(-1)?.slice(7, 11)).toEqual(['--network', 'none', ...user])
   // Without root, the user of the container already is the person.
   await runProjectCommand(
     'npm ci',
@@ -116,7 +124,7 @@ if (args[0] === 'inspect') console.log('exited:125:')
     runner,
     'setup',
   )
-  expect(created().at(-1)?.slice(3, 7)).toEqual(['--network', 'bridge', '--env', 'HOME=/tmp'])
+  expect(created().at(-1)?.slice(7, 11)).toEqual(['--network', 'bridge', '--env', 'HOME=/tmp'])
   // A repository can pass a selected variable by name, without exposing its value in argv.
   const source =
     runner.source?.replace('--network "$network"', '--network bridge --env FIXTURE_CREDENTIAL') ??
@@ -170,7 +178,7 @@ it('gives the token of a private registry to the setup alone, as the guide says'
   expect((await run('npm ci', 'setup')).exitCode).toBe(0)
   expect(created().at(-1)).toContain('--network bridge --env NPM_TOKEN --user')
   expect((await run('npm test')).exitCode).toBe(0)
-  expect(created().at(-1)).toContain('--network none --user')
+  expect(created().at(-1)).toMatch(/--network none .*--user/)
   expect(readFileSync(log, 'utf8')).not.toContain('fixture-value')
   await expect(run('npm ci', 'setup', '')).rejects.toThrow('Set NPM_TOKEN to install')
 })

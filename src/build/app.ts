@@ -1,10 +1,9 @@
 // Starts the repository's app for criteria checked by app command, and stops it with every process
 // it started (#411). Criteria share one instance per attempt, so their state carries in spec order.
-import { spawn } from 'node:child_process'
 import { createServer } from 'node:net'
 import type { AppSettings } from '../check/chosen.js'
 import { endWithWl, interrupted } from '../shared/interrupt.js'
-import { program } from '../shared/program.js'
+import { startRecorded } from '../shared/running.js'
 
 interface RunningApp {
   url: string
@@ -60,12 +59,15 @@ export async function startApp(
   if (interrupted()) return { reason: 'wl was interrupted', output: '' }
   // Before the start: a signal that arrives between the two would end wl and leave the app.
   const ended = endWithWl({ end: () => void stop(), kill: () => signalGroup('SIGKILL') })
-  const child = spawn(program('sh', options.env), ['-c', settings.start], {
-    cwd: options.cwd,
-    env: { ...options.env, PORT: String(port), HOST: '127.0.0.1', WHOLELOOP_APP_URL: url },
-    detached: true,
-    stdio: ['ignore', 'pipe', 'pipe'],
-  })
+  const { child, forget } = startRecorded(
+    'sh',
+    ['-c', settings.start],
+    {
+      cwd: options.cwd,
+      env: { ...options.env, PORT: String(port), HOST: '127.0.0.1', WHOLELOOP_APP_URL: url },
+    },
+    { command: 'app-start' },
+  )
   const chunks: Buffer[] = []
   let size = 0
   const keep = (chunk: Buffer) => {
@@ -103,6 +105,7 @@ export async function startApp(
       await exited
       child.stdout.destroy()
       child.stderr.destroy()
+      await forget()
       ended()
     })())
   const output = () => Buffer.concat(chunks).toString('utf8')

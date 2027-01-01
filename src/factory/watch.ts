@@ -5,6 +5,7 @@ import { policySummary } from '../policy/policy.js'
 import { nextUtcDay } from '../shared/clock.js'
 import { EXIT } from '../shared/errors.js'
 import { claimFactory, readFactory, requestStop, saveFactory } from '../state/factory.js'
+import { endLeft, leftLine } from '../state/running.js'
 import { keepProofs } from '../view/proof/keep.js'
 import { cause as causeOf } from './pass.js'
 import { factoryReportFor, printFactory } from './report.js'
@@ -45,6 +46,9 @@ async function keepWatching(watch: Watch) {
     watch.closing ??= ending(watch)
     const due = !watch.closing && now >= watch.next
     if (due) {
+      // A run of this watch can have been ended by the system, which says nothing to the watch.
+      for (const left of await endLeft(watch.store, watch.io.env))
+        if (left.first) say(watch, leftLine(left))
       await openPass(watch, now)
       watch.next = clock.now() + every
     }

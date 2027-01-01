@@ -12,12 +12,13 @@ import type { Io } from '../shared/io.js'
 import { printJson } from '../shared/output.js'
 import { closest, didYouMean, formsOf } from '../shared/suggest.js'
 import { storeRoot, withLocationEnv } from '../state/location.js'
+import { endLeft, keepStarted, leftLine, listRunning } from '../state/running.js'
 import { setEventSession } from '../state/store.js'
 import { probeWrite, writeRefusal } from '../state/writable.js'
 import { laterRefusal, laterVersion } from '../state/written-by.js'
 import { VERSION } from '../version.js'
 import { aim } from './aim.js'
-import { COMMANDS, MOMENTS, RECORDING } from './commands.js'
+import { COMMANDS, MOMENTS, RECORDING, STARTING } from './commands.js'
 import { here } from './here.js'
 import { isRich, richIo } from './terminal.js'
 
@@ -152,8 +153,13 @@ async function dispatch(argv: string[], io: Io, atHome = false): Promise<number>
       const later = records && laterRefusal(storeRoot(io.env))
       if (later) throw later
       guardHeadless(first, rest, io, usageOf(command))
-      if (records) probeWrite(storeRoot(io.env))
-      return await command.run(rest, io, run)
+      const store = storeRoot(io.env)
+      if (records) probeWrite(store)
+      // Before any new work, because what an earlier wl left can hold a port or a file that it needs.
+      // Nothing is waited for without it, because almost no command finds something.
+      if ((records || (!atHome && STARTING.has(first))) && listRunning(store).length)
+        for (const left of await endLeft(store, io.env)) if (left.first) io.err(leftLine(left))
+      return await keepStarted(store, io.env, () => command.run(rest, io, run))
     } catch (error) {
       // A refusal of its own is recorded in the store, unless it is the store that cannot be written.
       if (

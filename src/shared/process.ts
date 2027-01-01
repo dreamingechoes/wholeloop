@@ -1,8 +1,7 @@
 // Runs a shell command in its own process group with a timeout, so a check that hangs or leaves
 // children behind is stopped completely. Output is kept to a bounded tail.
-import { spawn } from 'node:child_process'
 import { endWithWl, interrupted } from './interrupt.js'
-import { program } from './program.js'
+import { type Ending, type Starting, startRecorded } from './running.js'
 
 export interface CommandResult {
   exitCode: number | null
@@ -23,6 +22,8 @@ export interface CommandOptions {
   captureStdout?: boolean
   /** Ends the command, and everything it started, as the timeout does. */
   signal?: AbortSignal
+  /** What the records say of it. With it, the next wl ends what this one could not (#789). */
+  records?: Omit<Starting, 'mark'>
 }
 
 /**
@@ -54,12 +55,7 @@ export function runCommand(command: string, options: CommandOptions): Promise<Co
         letGo()
       },
     })
-    const child = spawn(program('sh', env), ['-c', command], {
-      cwd,
-      env,
-      detached: true,
-      stdio: ['ignore', 'pipe', 'pipe'],
-    })
+    const { child, forget } = startRecorded('sh', ['-c', command], { cwd, env }, options.records)
     const chunks: Buffer[] = []
     const stdout: Buffer[] = []
     let stdoutSize = 0
@@ -107,12 +103,13 @@ export function runCommand(command: string, options: CommandOptions): Promise<Co
     options.signal?.addEventListener('abort', end, { once: true })
     if (options.signal?.aborted) end()
 
-    child.on('close', (code) => {
+    child.on('close', async (code) => {
       clearTimeout(timer)
       if (killTimer) clearTimeout(killTimer)
       options.signal?.removeEventListener('abort', end)
       // Children that outlived the shell still belong to the group; end them too.
       if (killTimer) signalGroup('SIGKILL')
+      await forget()
       ended()
       resolve({
         exitCode: timedOut ? null : code,
@@ -124,4 +121,29 @@ export function runCommand(command: string, options: CommandOptions): Promise<Co
       })
     })
   })
+}
+
+/** Only ends what would never end. Removing a container takes a moment. */
+const END_MS = 60_000
+
+/**
+ * Asks the wrapper of an environment to remove what it started under these names. False when it could not,
+ * so something may go on there.
+ */
+export async function endOutside(
+  { source, directory, run, turn }: Ending,
+  env: NodeJS.ProcessEnv,
+): Promise<boolean> {
+  const { exitCode } = await runCommand(source, {
+    cwd: directory,
+    env: {
+      ...{ ...env, WHOLELOOP_PURPOSE: 'end', WHOLELOOP_RUN: run, WHOLELOOP_TURN: turn },
+      // For a wrapper that does not know this purpose: it has nothing to do.
+      WHOLELOOP_COMMAND: ':',
+      WHOLELOOP_WORKTREE: directory,
+      WHOLELOOP_WRAPPER_ERROR: '/dev/null',
+    },
+    timeoutMs: END_MS,
+  })
+  return exitCode === 0
 }

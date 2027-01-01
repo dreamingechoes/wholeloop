@@ -34,7 +34,15 @@ repository's binding.
 
 The command that takes them there is a *wrapper*. It gets the same environment as a local command, with the command to
 run in `WHOLELOOP_COMMAND` and the actual checkout in `WHOLELOOP_WORKTREE`. `WHOLELOOP_PURPOSE` is `setup` for the
-command that installs the dependencies, `identify` to print the id of its image or nothing, and `command` for any other.
+command that installs the dependencies, `identify` to print the id of its image or nothing, `end` to remove what a
+command left running, and `command` for any other.
+
+`WHOLELOOP_TURN` is a name that only this command has, and `WHOLELOOP_RUN` its run, when it has one. Put both where you can
+find them later, as in the labels of a container.
+
+When `wl` was ended suddenly, the next one calls the wrapper with `end` and the same two names. An exit code other than 0
+says that something could not be removed, and the person is told. Without anything to remove, answer 0. For `end` the
+command to run is `:`, so a wrapper that does not know it does nothing.
 
 It starts in the checkout where the binding was selected, so a repository wrapper script remains the
 same even in the detached trial. The wrapper must use `WHOLELOOP_WORKTREE` for the project command.
@@ -73,7 +81,12 @@ other command receives it:
 ```sh
 # .wholeloop/run-container.sh: runs a project command in a container.
 fail() { printf '%s\n' "$1" > "$WHOLELOOP_WRAPPER_ERROR"; exit 1; }
-set -- --network none
+if [ "$WHOLELOOP_PURPOSE" = end ]; then
+  found=$(docker ps -aq --filter "label=wholeloop.turn=$WHOLELOOP_TURN") || exit 1
+  [ -z "$found" ] || docker rm -f $found >/dev/null
+  exit
+fi
+set -- --network none --label "wholeloop.turn=$WHOLELOOP_TURN"
 if [ "$WHOLELOOP_PURPOSE" = setup ]; then
   [ -n "$NPM_TOKEN" ] || fail 'Set NPM_TOKEN to install the dependencies.'
   set -- --network bridge --env NPM_TOKEN

@@ -33,6 +33,6 @@ it('removes what a controller that died left, and goes on', async () => {
     ],
   })
   // The run and not one turn, because nobody knows how far the other one got.
-  expect(ends(f)[0]).toMatchObject({ run: only(f).id, turn: '' })
+  expect(ends(f)).toContainEqual(expect.objectContaining({ run: only(f).id, turn: '' }))
   expect(left(f)).toEqual([])
 })

@@ -29,6 +29,7 @@ import type { Io } from '../shared/io.js'
 import { stopGroup } from '../shared/processes.js'
 import { readQa, saveQa } from '../state/qa.js'
 import { checkedTree, type RunState } from '../state/run-state.js'
+import { takeEnded } from '../state/running.js'
 import { appendEvent, closePartialEvent, readRun, takeRepositoryTask } from '../state/store.js'
 import { checkoutPath } from '../workspace/paths.js'
 import { turnOfAngle } from './angles.js'
@@ -59,7 +60,8 @@ function measureTurn(
   { root, store, run, work }: RunContext,
   io: Io,
   opened: Of<'headless.turn-started'>,
-  alive: boolean,
+  /** When wl stopped it, or undefined when it ended by itself. */
+  stoppedAt: number | undefined,
 ): Turn {
   // Read again, because the client could record more until it was stopped.
   const events = readRun(store, run.id)
@@ -109,7 +111,7 @@ function measureTurn(
   const readable = inTurn.some(({ usage }) => usage)
   // A client that ended by itself spent no time after the last thing it recorded.
   const last = Math.max(from, ...[...inTurn, ...during].map(({ at }) => Date.parse(at)))
-  const seconds = Math.max(1, Math.ceil(((alive ? now : last) - from) / 1000))
+  const seconds = Math.max(1, Math.ceil(((stoppedAt ?? last) - from) / 1000))
   const recorded = own.map(({ type }) => type)
   if (!usesModel(opened))
     return { step: opened.step, at: opened.at, seconds, tokens: 0, recorded, interrupted: true }
@@ -386,11 +388,17 @@ export async function settleRun(slug: string, io: Io, grant: Policy): Promise<St
     } else if (opened) {
       const leader = latest(attempt.slice(attempt.indexOf(opened)), 'headless.client')
       client = leader ? await stopGroup({ pid: leader.pid, process: leader.process }) : false
+      // The next wl ends what goes on at once, and that can be before this run is looked at.
+      const before = takeEnded(store, run.id).find(({ pid }) => pid === leader?.pid)?.ended
+      if (client === 'gone' && before) client = 'stopped'
       // A container goes on without the program that started it, also after a restart.
       const left = await endLeftovers(root, store, run.id, io.env).catch((error: unknown) => error)
       record({
         type: 'headless.turn',
-        turn: measureTurn(context, io, opened, client !== 'gone'),
+        turn: measureTurn(
+          ...([context, io, opened] as const),
+          client === 'gone' ? undefined : before ? Date.parse(before) : Date.now(),
+        ),
       })
       found.push(`The ${name} turn had no recorded end.`)
       if (left) throw left
