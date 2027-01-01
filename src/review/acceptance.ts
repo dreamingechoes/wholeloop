@@ -11,8 +11,7 @@ import { checkedTree } from '../state/run-state.js'
 import { appendEvent } from '../state/store.js'
 import { roundStop } from './gate.js'
 import type { Prepared } from './open-angles.js'
-import type { Reading } from './qa-read.js'
-import { readAcceptance } from './qa-session.js'
+import { type BeginQa, readAcceptance } from './qa-session.js'
 import { needsQa, standingNow } from './round.js'
 
 function failures(report: QaReport) {
@@ -58,7 +57,7 @@ export async function inspectBuild(
   context: RunContext,
   io: Io,
   prepared: Prepared,
-  begin?: (record: Reading['record'], parallel: number) => Reading['budget'],
+  begin?: BeginQa,
 ) {
   const { root, store, run, work } = context
   const qa = run.gate?.qa

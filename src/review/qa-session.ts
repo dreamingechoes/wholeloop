@@ -18,6 +18,13 @@ import type { Reading } from './qa-read.js'
 import { inspectQa } from './qa-run.js'
 
 const RUN = 'wl qa run <target>'
+/** Announce only the readers needed by the pinned input. A second look depends on a later failure. */
+export type BeginQa = (
+  record: QaReading,
+  parallel: number,
+  tests?: Reading['roles']['tests'],
+) => Reading['budget']
+
 /** The caller owns the repository task. A resumed build must still match its pinned request. */
 export async function readAcceptance(
   root: string,
@@ -30,7 +37,7 @@ export async function readAcceptance(
     series?: string
     feedback?: string
     prior?: string
-    begin?: (record: QaReading, parallel: number) => Reading['budget']
+    begin?: BeginQa
   },
 ): Promise<QaReport> {
   const { mode, prepared } = config
@@ -126,7 +133,7 @@ export async function readAcceptance(
     project: projectRunner(root, io.env),
   }
   save()
-  const budget = config.begin?.(record, parallel)
+  const budget = config.begin?.(record, parallel, roles.tests)
   const report = await inspectQa(
     {
       root,
