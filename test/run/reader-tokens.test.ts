@@ -55,7 +55,8 @@ console.log(JSON.stringify({ type: 'result', subtype: 'success', result: 'Read.'
     started: () => {},
     ...{ adapter, model: null, work: home, root: home, store: tempDir(), limit: 120_000 },
     prompt: 'Read the change.',
-    env: { PATH: bin, HOME: home },
+    // The client writes the day of its answer, so it needs the clock of `npm run test:later` too.
+    env: { PATH: bin, HOME: home, NODE_OPTIONS: process.env.NODE_OPTIONS ?? '' },
     marks: {},
   })
   expect(read).toMatchObject({ message: 'Read.', tokens: 700 })
