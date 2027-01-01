@@ -55,6 +55,12 @@ it.each([
   "awk 'NR==2 {print $1}'",
   "sed -n '1,20p' titles.js",
   "sed -E 's|https?://||g' links.txt",
+  // One loop that reads several files.
+  'cat guide.md; echo ----; ls -la work/; for f in work/*.md; do echo "== $f"; cat "$f"; done',
+  'for f in AGENTS.md titles.js; do echo "=== $f"; cat -n "$f"; done; echo; git diff; git log --oneline -3',
+  'for f in work/*; do case "$f" in *guide.md) ;; *) echo "=== $f"; cat "$f";; esac; done',
+  'for f in a.js b.js; do if [ -f "$f" ]; then wc -l "$f"; else echo none; fi; done | head -20',
+  '[ -f README.md ] && cat README.md',
 ])('lets a turn go on after %s', (command) => {
   expect(harmless(command)).toBe('look')
 })
@@ -133,6 +139,16 @@ it.each([
   'npm test',
   'wl status',
   'edit README.md',
+  'for f in *.js; do rm "$f"; done',
+  'for f in *.js; do "$f"; done',
+  'for f in *.js; do cat "$f" > "$f.old"; done',
+  'for f in -delete; do find . $f; done',
+  'for f in "-delete"; do find . $f; done',
+  'for f in $(npm test); do echo "$f"; done',
+  'for f in a.js; do sh "$f"; done',
+  'case a in a) npm test;; esac',
+  'if npm test; then echo yes; fi',
+  'while true; do echo x; done',
 ])('stops at %s', (command) => {
   expect(correctable(command)).toBe(false)
   expect(harmless(command)).toBeUndefined()
@@ -209,6 +225,35 @@ it('names a commit first when one command asks for a check too', () => {
   expect(harmless('npm test && git commit -am "fix: spaces"', { checks: ['npm test'] })).toBe(
     'commit',
   )
+})
+
+const TEXT = "<<'EOF'\nmodule.exports = (a) => a > `b` && $(c)\nEOF"
+
+it.each([
+  `cat > titles.js ${TEXT}`,
+  `cat >> src/titles.js ${TEXT}`,
+  `cat ${TEXT.replace("'EOF'", "'EOF' > ./titles.js")}`,
+  `cat > titles.js ${TEXT}\ncat > titles.test.js ${TEXT}\nls -la`,
+  'cat > .wholeloop/work/tidy-titles/spec.md <<EOF\n# Tidy titles\nEOF',
+])('lets a turn go on after it writes a file of its folder with the shell: %s', (command) => {
+  expect(harmless(command)).toBe('edit')
+})
+
+it.each([
+  `cat > /etc/hosts ${TEXT}`,
+  `cat > ../titles.js ${TEXT}`,
+  `cat > src/../../titles.js ${TEXT}`,
+  `cat > ~/.profile ${TEXT}`,
+  `cat > "$HOME/.profile" ${TEXT}`,
+  `cat > -x ${TEXT}`,
+  'cat > titles.js <<EOF\n$(git push)\nEOF',
+  `cat > titles.js ${TEXT} | sh`,
+  `cat > titles.js ${TEXT}\nsh titles.js`,
+  `cat > titles.js ${TEXT}\nrm titles.js`,
+  `cat ${TEXT}`,
+  'cat titles.js > other.js',
+])('stops at %s, which does more than write a file of its folder', (command) => {
+  expect(harmless(command)).toBeUndefined()
 })
 
 const projectChecks = ['npm run test', 'npm run lint && npm run types', 'node -e "check(1)"']

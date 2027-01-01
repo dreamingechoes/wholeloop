@@ -151,7 +151,8 @@ async function dispatch(argv: string[], io: Io, atHome = false): Promise<number>
       return await command.run(rest, io, run)
     } catch (error) {
       // A refusal of its own is recorded in the store, which this one says cannot be written.
-      if (error instanceof CliError && error.code === EXIT.refused) recordHeadlessRefusal(io, error)
+      if (error instanceof CliError && error.code === EXIT.refused)
+        recordHeadlessRefusal(io, error, first, rest)
       const failure = error instanceof CliError ? error : storeRefusal(error, io)
       return report(unknownForm(failure, first, rest[0], usageOf(command)) ?? failure, rest, io)
     }

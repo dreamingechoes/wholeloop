@@ -114,7 +114,7 @@ async function runClient(
         })
       }
       const refused = observed.commands.filter((entry) => entry.refused)
-      const seen = refused.filter((entry) => tolerated(entry, project, alone)).length
+      const seen = refused.filter((entry) => tolerated(entry, project, alone, work)).length
       looks += seen
       cut ||= looks >= MAX_LOOKS || refused.length > seen
       checking ||= observed.commands.some(({ command }) => /\bwl check\b/.test(command))

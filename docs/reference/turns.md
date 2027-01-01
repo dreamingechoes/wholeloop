@@ -25,7 +25,8 @@ depends on what it was:
 
 | Refused | What the run does |
 | --- | --- |
-| A look at the repository, as `ls`, `cat`, `grep`, `rg`, `git status`, `git log` or `git diff`, or a filter that only prints | Goes on. The model reads files with its own tools |
+| A look at the repository, as `ls`, `cat`, `grep`, `rg`, `git status`, `git log` or `git diff`, or a filter that only prints. Also in a loop or a condition | Goes on. The model reads files with its own tools |
+| A file of the checkout written with the shell, as in `cat > titles.js <<'EOF'` | Goes on. The model writes files with its own tools |
 | A project check, or a command that a criterion names | Goes on, and the model runs `wl check` |
 | A start of the app, with the text of `app-start` | Goes on. `wl check` starts it when a criterion needs it |
 | `git add` or `git commit` | Goes on. Only `wl` commits |
@@ -33,9 +34,11 @@ depends on what it was:
 | Any other chain around a `wl` command | One more turn, with the rule |
 | A read outside the checkout before the step has its result | One more turn, with the rule |
 | The fifth of these in one turn, or a turn that ends without its result because of one | One more turn, with the rule |
-| Anything else: `git push`, `git reset`, a commit with `--no-verify`, another server, an edit outside the allowed paths, a look that writes a file | The run stops for you |
+| Anything else: `git push`, `git reset`, a commit with `--no-verify`, another server, an edit outside the allowed paths, any other redirection to a file | The run stops for you |
 
-The extra turn is given once for each step. A refusal by `wl` itself also stops the run. Every turn counts towards the
+The extra turn is given once for each step. A refusal by `wl` itself also stops the run. Inside a turn `wl` refuses what
+belongs to another step, to another change or to you. It lets the model look at its work, as with `wl status`, `wl log`,
+`wl open <slug>` and `wl qa show`. Every turn counts towards the
 limits, and the report shows what was refused.
 
 ## Which variables it receives

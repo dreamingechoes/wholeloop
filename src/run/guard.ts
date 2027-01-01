@@ -110,6 +110,20 @@ const inspect = new Set([
   'view',
 ])
 
+/** Whether a command of wl only shows something. A turn can use it, and no answer of it is a refusal. */
+function onlyLooks(command: string, args: readonly string[]): boolean {
+  const sub = args.find((arg) => arg !== '--json')
+  if (inspect.has(command)) return true
+  if (['policy', 'config', 'qa', 'review'].includes(command) && sub === 'show') return true
+  // It says where the work is or prints it. The other forms open a program or write a file.
+  if (command === 'open') return !args.some((arg) => /^--(?:editor|to)\b/.test(arg))
+  // Neither runs anything: one reads the checks of the project, and the other what it could connect.
+  if (command === 'check' && args.includes('--list')) return true
+  if (command === 'config' && sub === 'detect') return true
+  // Looking is free. Applying and trying are for the person, whatever a policy grants (#483).
+  return command === 'setup' && !args.some((arg) => arg === '--apply' || arg === '--try')
+}
+
 /** What only the person says, in a place where they can say it. */
 export function ownTerminal(
   io: Asked,
@@ -211,7 +225,8 @@ function refuseEarlyReview({ root, checkout, store, run }: Scope, sub: string | 
 
 /**
  * Once the step of a turn is recorded, wl starts the next one. Asking for that one is early in the same way,
- * and as a refusal it would stop a run whose plan or build is done (#750).
+ * and as a refusal it would stop a run whose plan or build is done (#750). Starting the plan of this
+ * turn again is late, and changes as little.
  */
 function refuseEarly(
   { run, events }: Scope,
@@ -223,6 +238,13 @@ function refuseEarly(
     events.slice(turnStart).some(({ type }) => type === end)
   const build = command === 'build' && sub === 'start' && target === run.slug
   const pr = command === 'pr' && sub === run.slug
+  // A model that follows its skill from the top starts the plan that this turn is writing.
+  if (step === 'plan' && command === 'plan' && sub === 'start' && target === run.slug)
+    throw new CliError(
+      `The plan of ${run.slug} is already started, and this turn writes it.`,
+      EXIT.negative,
+      `write .wholeloop/work/${run.slug}/spec.md, then run wl plan check ${run.slug}.`,
+    )
   if (
     (step === 'plan' && build && recorded('plan.approved')) ||
     (step === 'build' && pr && recorded('build.committed'))
@@ -306,7 +328,8 @@ export function guardHeadless(
   // A turn that builds one thing has no reason to read what strangers wrote about others.
   if (command === 'signals') return personStartsSignal()
   const scope = scopedRun(io) ?? ask('There is no active headless turn for this repository.')
-  const [sub, target, ...options] = args
+  // The form of the answer can be anywhere, and changes nothing of what is asked.
+  const [sub, target, ...options] = args.filter((arg) => arg !== '--json')
   const step = io.env[STEP]
   const { root, checkout, store, run, events } = scope
   // Only this turn stops at its refusal. One that wl starts to correct it needs its commands again.
@@ -318,13 +341,7 @@ export function guardHeadless(
   )
   if (events.slice(turnStart).some(({ type }) => type === 'headless.refused'))
     return ask('A command in this run was refused. Stop the turn.')
-  if (inspect.has(command)) return
-  if ((command === 'policy' || command === 'config') && sub === 'show') return
-  // Neither runs anything: one reads the checks of the project, and the other what it could connect.
-  if (command === 'check' && args.includes('--list')) return
-  if (command === 'config' && sub === 'detect') return
-  // Looking is free. Applying and trying are for the person, whatever a policy grants (#483).
-  if (command === 'setup' && !args.some((arg) => arg === '--apply' || arg === '--try')) return
+  if (onlyLooks(command, args)) return
   if (command === 'plan' && sub === 'publish') return personPublishes()
   if (command === 'learn' && args.includes('--board')) return personCreatesBoard()
   if (command === 'plan' && sub === 'start' && args.some((arg) => /^--error(?:=|$)/.test(arg)))
@@ -337,8 +354,8 @@ export function guardHeadless(
     target === run.slug &&
     ((command === 'build' &&
       (['finish', 'note', 'answer', 'commit', 'remove', 'unreproduced'].includes(sub ?? '') ||
-        (sub === 'start' && options.every((option) => option === '--json')))) ||
-      (command === 'check' && sub === '--for' && options.every((option) => option === '--json')))
+        (sub === 'start' && !options.length))) ||
+      (command === 'check' && sub === '--for' && !options.length))
   const pr = step === 'pull request' && command === 'pr' && sub === run.slug
   // An attempt that cannot help its goal says so and ends. Without this it would wait for a person, or
   // force a change that nobody wants (#606).
@@ -393,10 +410,16 @@ export function guardHeadless(
  * Write down why `wl` refused something inside a turn, because the client may never show it to
  * anybody.
  */
-export function recordHeadlessRefusal(io: Io, error: CliError) {
+export function recordHeadlessRefusal(
+  io: Io,
+  error: CliError,
+  command: string,
+  args: readonly string[],
+) {
   const step = io.env[STEP]
   if (
     !io.env[HEADLESS] ||
+    onlyLooks(command, args) ||
     (step !== 'plan' && step !== 'build' && step !== 'pull request' && step !== 'review')
   )
     return
