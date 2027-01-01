@@ -27,6 +27,7 @@ import type { RunState } from '../state/run-state.js'
 import { listRuns } from '../state/runs.js'
 import { readRunFile, writeRunFile } from '../state/store.js'
 import { pullRequestBody } from './body.js'
+import { acceptanceTable, workTable } from './recorded.js'
 import { SUMMARY } from './summary.js'
 import { fillTemplate, preserveTemplateEdits, type SectionNote } from './template.js'
 
@@ -100,7 +101,9 @@ export function buildBody(
   const behaviour = [spec.sections.get('Goal'), markdownSection(specText, 'Visible changes')]
     .filter(Boolean)
     .join('\n\n')
-  const generated = template ? fillTemplate(template, body, behaviour) : body
+  const generated = [template ? fillTemplate(template, body, behaviour) : body, workTable(run)]
+    .filter(Boolean)
+    .join('\n\n')
   const readings = readQa(store, root)
     .reverse()
     .filter((item) => item.target === `run:${run.slug}`)
@@ -113,11 +116,15 @@ export function buildBody(
       (!run.gate?.qa || run.gate.qa.reviews.at(-1)?.review === item.id),
   )?.report
   const waiver = run.gate?.qa?.accepted
-  const accepted =
-    waiver?.tree === tree && waiver.review === report?.id
-      ? `${generated}\n\n## Acceptance decision\n\nAccepted by the person: ${waiver.note}`
-      : generated
-  return withAcceptanceNotices(accepted, report)
+  if (!report) return generated
+  const accepted = waiver?.tree === tree && waiver.review === report.id
+  const decision = accepted
+    ? `## Acceptance decision\n\nAccepted by the person: ${waiver.note}`
+    : ''
+  const documented = [generated, decision, acceptanceTable(report, accepted)]
+    .filter(Boolean)
+    .join('\n\n')
+  return withAcceptanceNotices(documented, report)
 }
 
 /**

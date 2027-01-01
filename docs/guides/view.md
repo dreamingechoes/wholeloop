@@ -55,6 +55,9 @@ project on the left, use the filters above the list, or write part of its name i
 
 Choose a line, and the change opens beside the list:
 
+- **Recorded work** follows each round of the change. The dot marks the current phase. A round
+  names its readers, what sent it back and its token count when known. Open `wl flow <slug>`
+  for the same record in the terminal. Older changes can have only the five steps and the story.
 - **Why it waits**, and **what you can do**. Each answer has its command.
 - **What it has to do, and how it is proven**: every criterion, and what was seen.
 - **Its reviews**, with what was found and what happened with it.

@@ -53,6 +53,8 @@ it.concurrent('takes two labelled items to drafts and reworks a review finding w
   expect(f.git('log', '-1', '--format=%B', first?.branch ?? '')).toMatch(/Closes #31$/)
   expect(f.pullRequests().find(({ head }) => head === first?.branch)?.body).toMatch(/^Closes #31$/m)
   const headlessBody = f.pullRequests().find(({ head }) => head === first?.branch)?.body
+  expect(headlessBody).toContain('| Pull request 1 | This pull request | wl | 0 |')
+  expect(headlessBody).not.toContain('in progress')
   expect(headlessBody).toContain('## Verification')
   expect(headlessBody).toContain('fails without the change, passes with it')
   expect((await f.command(['pr', first?.slug ?? '', '--update', '--no-wait'])).code).toBe(0)

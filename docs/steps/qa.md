@@ -111,6 +111,11 @@ Look for the breakdown of the criteria, the independent readings, the tests and 
 at a demonstrated case. A retry with the same reader adds to its cost. A reader that never ran
 has no entry. The pull request leaves out the readers' replies, commands and output.
 
+For the exact tree that was read, the pull request lists every criterion, its answer and the
+evidence that the runner can publish. A failure accepted by a person comes first and stays
+marked as a failure. Use `wl qa show <target>` for the private details. **Recorded work** shows
+the rounds, the readers and the cost, including the round that sent the change back.
+
 ## Situations that you will meet
 
 If a command stops during a round, run it again to continue with the answers it saved.

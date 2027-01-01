@@ -1,5 +1,6 @@
 // All the work of every project in one object (#600). A page or an app shows its sentences as they
 // are, so every rule about what they say stays in wl.
+import { recordedPhase } from './headless.js'
 import {
   array,
   boolean,
@@ -119,6 +120,7 @@ const viewWork = object({
   /** The action of wl next for it. */
   next: optional(object({ text: string, command: string })),
   phases: array(viewPhase),
+  history: optional(array(recordedPhase)),
   criteria: array(viewCriterion),
   review: optional(viewReview),
   /** What it alters of the way it is checked. */

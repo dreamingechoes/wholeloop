@@ -2,6 +2,7 @@
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
+import { acceptanceTable } from '../../src/pr/recorded.js'
 import { withAcceptanceNotices } from '../../src/review/qa-report.js'
 import { tempDir } from '../helpers/temp.js'
 import { criterion, failure, ok, project, replies } from './qa-fixture.js'
@@ -166,4 +167,32 @@ it('gives one finding with both readers when they demonstrate the same place', a
     ['test.sh:1', ['reader-3']],
   ])
   expect(report.findings[0]?.severity).toBe('serious')
+})
+
+it('keeps every answer and puts only a waived failure ahead of the other criteria', async () => {
+  const { run } = await project('opencode', 3, {
+    criteria: [criterion, 'Trim titles.', 'Keep tabs.'],
+  })
+  const report = await run({
+    split: 'copy',
+    reader: { answers: [ok, { ...failure, part: 2 }, { ...ok, part: 3, status: 'cannot tell' }] },
+    tests: noFinding,
+  })
+  const rows = (accepted: boolean) =>
+    acceptanceTable(report, accepted)
+      .split('\n')
+      .filter((line) => line.startsWith('| '))
+      .slice(2)
+  expect(rows(false)[0]).toContain(criterion)
+  const [first, next, last] = rows(true)
+  expect(first).toContain('Trim titles.')
+  expect(first).toContain('not met, accepted by the person')
+  expect(first).toContain('exit 1')
+  expect(next).toContain(criterion)
+  expect(next).toContain('| met | Part 1: 3 by inspection')
+  expect(last).toContain('Keep tabs.')
+  expect(last).toContain('| cannot tell |')
+  expect(acceptanceTable(report, false)).not.toContain('accepted by the person')
+  for (const secret of [failure.command, failure.evidence, replies.judge.reason])
+    expect(acceptanceTable(report, true)).not.toContain(secret)
 })
