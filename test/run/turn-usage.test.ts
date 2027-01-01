@@ -1,7 +1,9 @@
 // A turn killed at a refusal is measured late, or counted in full, but never left out of the policy.
 import { expect, it } from 'vitest'
 import { reportLines } from '../../src/run/command.js'
+import { held } from '../helpers/held.js'
 import { fixture, idea } from './headless-fixture.js'
+import { ready } from './review-fixture.js'
 
 const grant = ['policy', 'grant', '--until', 'planned', '--tokens', '500,1200', '--hours', '0.1,1']
 const unmeasured = (usage: 'late' | 'never') => ({
@@ -33,6 +35,15 @@ it('counts all a turn was allowed when its usage never appears, and only for its
   expect(again.result.stop.message).toContain('The run reached its 500 output token limit.')
   const other = await f.invoke(['run', '--idea', 'Trim list names', '--type', 'fix'])
   expect(other.result.turns).toEqual([expect.objectContaining({ tokens: 4 })])
+})
+
+// Several conversations share the file, and a busy disk can take seconds for the write of one of them.
+it('goes on when somebody else writes the records for longer than a second', async () => {
+  const { f, slug } = await ready()
+  const { ended } = await held(f.environment().OPENCODE_DB ?? '', 2500)
+  const { result } = await f.invoke(['run', slug])
+  expect(result.stop).toMatchObject({ reason: 'endpoint' })
+  await ended
 })
 
 it('still stops when no turn of the client could be measured', async () => {

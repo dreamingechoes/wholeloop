@@ -62,7 +62,7 @@ function eventSubjects(path) {
   if (event.pull_request) {
     const { title, base, head } = event.pull_request
     if (!sha(base.sha) || !sha(head.sha)) throw new Error('Invalid event revision')
-    return [title, ...subjects(`${base.sha}..${head.sha}`)]
+    return [title, ...subjects('--no-merges', `${base.sha}..${head.sha}`)]
   }
   if (!event.after || !event.before || zero(event.after)) return []
   if (!sha(event.before) || !sha(event.after)) throw new Error('Invalid event revision')
@@ -83,10 +83,15 @@ function pushSubjects(remote) {
     .flatMap((line) => {
       const [, local, remoteRef, previous] = line.split(' ')
       if (!local || !previous || zero(local) || !remoteRef?.startsWith('refs/heads/')) return []
-      // New branches only check outgoing commits. The remote already received the ancestor history.
-      return zero(previous)
-        ? subjects(local, '--not', `--remotes=${remote}`)
-        : subjects(`${previous}..${local}`)
+      // Git writes the title of a merge, and a branch becomes one commit in main, so it never gets there.
+      const merges = remoteRef === 'refs/heads/main' ? [] : ['--no-merges']
+      // Only outgoing commits. The remote already has the rest, as what a branch takes when main moves, and
+      // nobody can correct a subject there.
+      return subjects(
+        ...merges,
+        ...(zero(previous) ? [local] : [`${previous}..${local}`]),
+        ...['--not', `--remotes=${remote}`],
+      )
     })
 }
 

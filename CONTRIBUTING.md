@@ -70,6 +70,19 @@ Only its last line counts: `CHECK PASS`, or `CHECK FAIL` with the step that fail
 `environment`, something on your computer keeps the tests from opening a local port or from reading processes, and
 it says which.
 
+### When it fails
+
+A failure has one of three names. Say which one it is before you run anything again:
+
+| Name | How you know | What you do |
+| --- | --- | --- |
+| **A defect** | It fails again with the same files | Correct it |
+| **An unstable test** | It passes with the same files, and nothing outside failed | Do not hide it. Run its file many times, and open an issue with the message and how often it fails |
+| **A failure of the service** | The job did not start, or lost its computer or its network before the last line of the gate | Run it again |
+
+A check of a pull request is repeated only after a comment that says its name and links to the run that failed.
+Without it, nobody can tell later whether the checks can be trusted.
+
 ## Open the pull request
 
 1. Write each commit as `<type>(<scope>): <description>`, such as `fix(plan): keep the order of the criteria`. Its

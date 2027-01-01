@@ -6,6 +6,12 @@ on:
   push:
     branches: [main]
 
+# A new push to a pull request makes the checks of the one before useless. Each commit of main keeps its own
+# group, because its answer is the only one that it will have.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 

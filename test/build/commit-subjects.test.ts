@@ -75,6 +75,62 @@ it('uses the introduced commits when the pushed default branch is already at aft
   expect(result.stdout.trim()).toBe(`Checked commit subjects in ${after} --not ${base}.`)
 })
 
+const LONG = `fix: ${'a'.repeat(68)}`
+/** A branch that the remote has, after main moved there with a subject that nobody can correct now. */
+function joined() {
+  const remote = tempDir()
+  run(remote, 'git', ['init', '--quiet', '--bare', '--initial-branch=main'])
+  const repo = tempRepo()
+  const git = (...args: string[]) => run(repo, 'git', args)
+  const commit = (subject: string) => git('commit', '--quiet', '--allow-empty', '-m', subject)
+  git('remote', 'add', 'origin', remote)
+  git('push', '--quiet', 'origin', 'main')
+  git('switch', '--quiet', '-c', 'topic')
+  commit('fix: repair the count')
+  git('push', '--quiet', 'origin', 'topic')
+  const before = git('rev-parse', 'HEAD')
+  git('switch', '--quiet', 'main')
+  commit(LONG)
+  git('push', '--quiet', 'origin', 'main')
+  const base = git('rev-parse', 'HEAD')
+  git('switch', '--quiet', 'topic')
+  git('merge', '--quiet', '--no-edit', 'main')
+  const push = (ref = 'topic', previous = before) =>
+    spawnSync(process.execPath, [resolve('scripts/commit-subjects.mjs'), '--push', 'origin'], {
+      cwd: repo,
+      encoding: 'utf8',
+      input: `refs/heads/${ref} ${git('rev-parse', 'HEAD')} refs/heads/${ref} ${previous}\n`,
+    })
+  return { repo, git, commit, push, base }
+}
+
+it('lets a branch take what main has, and checks only what it adds', () => {
+  const { repo, git, commit, push, base } = joined()
+  expect(push().stderr).toBe('')
+  expect(push('another', '0'.repeat(40)).stderr).toBe('')
+  const request = () =>
+    event(repo, {
+      pull_request: {
+        ...{ title: 'fix: repair the count', base: { sha: base } },
+        head: { sha: git('rev-parse', 'HEAD') },
+      },
+    })
+  expect(request()).toMatchObject({ status: 0, stderr: '' })
+  commit('Repair the rest')
+  for (const result of [push(), push('another', '0'.repeat(40)), request()]) {
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain('Invalid commit subject: Repair the rest.')
+    expect(result.stderr).not.toContain(LONG)
+  }
+})
+
+it('refuses in main the title of a merge, where it would stay', () => {
+  const { push, base } = joined()
+  const result = push('main', base)
+  expect(result.status).toBe(1)
+  expect(result.stderr).toContain("Invalid commit subject: Merge branch 'main' into topic.")
+})
+
 it('reports an unreadable range once with exit 4', () => {
   const repo = tempRepo()
   const before = 'f'.repeat(40)
