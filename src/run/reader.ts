@@ -5,6 +5,7 @@ import { homedir } from 'node:os'
 import { agentEnvironment } from '../agent/environment.js'
 import { keepSession, openHome } from '../agent/records.js'
 import { duration } from '../cost/report.js'
+import { outputTokens } from '../cost/steps.js'
 import type { AdapterContext, ClientAdapter, TurnTool } from '../install/adapter.js'
 import { type ProcessRecord, processStart } from '../shared/processes.js'
 import type { ClientSession } from '../state/events.js'
@@ -135,7 +136,7 @@ export async function readOnlyTurn(turn: ReaderTurn): Promise<Read> {
     seconds: Math.max(1, Math.ceil((to - from) / 1000)),
     tokens:
       entries && usedTokens(entries)
-        ? entries.reduce((sum, { usage }) => sum + (usage?.output ?? 0), 0)
+        ? outputTokens(entries)
         : // A client that could not work used nothing, and an unknown use would end the day.
           project
           ? 0

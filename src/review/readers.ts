@@ -5,6 +5,7 @@ import { sessionEntries } from '../agent/records.js'
 import { endLeftovers } from '../agent/turn.js'
 import type { angleTurn } from '../contracts/review.js'
 import type { Value } from '../contracts/schema.js'
+import { outputTokens } from '../cost/steps.js'
 import type { Choice } from '../run/choice.js'
 import { clientAdapter } from '../run/clients.js'
 import { ANGLE, CHECK, RESERVE, STEP, withoutSessions } from '../run/guard.js'
@@ -63,7 +64,7 @@ export async function recoverReader(
     model: choice.model,
     at: working.at,
     seconds: Math.max(1, Math.ceil((last - from) / 1000)),
-    tokens: used?.length ? used.reduce((sum, { usage }) => sum + (usage?.output ?? 0), 0) : null,
+    tokens: used?.length ? outputTokens(used) : null,
     ...(working.session ? { session: { client: choice.client, id: working.session } } : {}),
     problem: INTERRUPTED,
   }
