@@ -1,6 +1,6 @@
 // The repository's hook and CI invoke the same script. Exercise its public command with a table.
 import { spawnSync } from 'node:child_process'
-import { writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { expect, it } from 'vitest'
 import { run, tempDir, tempRepo } from '../helpers/temp.js'
@@ -85,4 +85,19 @@ it('reports an unreadable range once with exit 4', () => {
     `Could not read commit range ${before}..${after}. Run git fetch --all and inspect the range with git log.`,
   )
   expect(result.stdout).toBe('')
+})
+
+it('checks edits only on open pull requests and keeps every gate on new code', () => {
+  const checks = readFileSync('.github/workflows/check.yml', 'utf8')
+  expect(checks).toContain('types: [opened, synchronize, reopened]')
+  expect(checks).not.toContain('edited')
+  expect(checks).not.toContain('subjects:')
+  expect(checks).toContain('branches: [main]')
+  const subjects = readFileSync('.github/workflows/subjects.yml', 'utf8')
+  expect(subjects).toContain('types: [opened, synchronize, reopened, edited]')
+  expect(subjects).toContain('branches: [main]')
+  expect(subjects).toContain(
+    "if: github.event_name == 'push' || github.event.pull_request.state == 'open'",
+  )
+  expect(subjects).toContain('node scripts/commit-subjects.mjs --event "$GITHUB_EVENT_PATH"')
 })

@@ -2,7 +2,7 @@ name: Check
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, edited]
+    types: [opened, synchronize, reopened]
   push:
     branches: [main]
 
@@ -10,19 +10,6 @@ permissions:
   contents: read
 
 jobs:
-  subjects:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: "lts/*"
-          package-manager-cache: false
-      - run: node scripts/commit-subjects.mjs --event "$GITHUB_EVENT_PATH"
-
   gate:
     strategy:
       fail-fast: false
