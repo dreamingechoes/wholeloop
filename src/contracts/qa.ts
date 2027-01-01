@@ -3,6 +3,7 @@ import { stepChoice } from './headless.js'
 import { angleTurn, workingReader } from './review.js'
 import {
   array,
+  boolean,
   nullable,
   number,
   object,
@@ -72,6 +73,8 @@ export const qaReport = object({
     object({
       criterion: string,
       status,
+      /** Only a person can confirm it, so no reader makes it met. */
+      person: optional(boolean),
       parts: array(object({ part: number, text: string, status, answers: array(proof) })),
     }),
   ),
@@ -100,6 +103,8 @@ export const qaReading = object({
   started: string,
   finished: optional(string),
   criteria: strings,
+  /** The numbers of the criteria that the request leaves to a person. */
+  person: optional(array(number)),
   checks: strings,
   parts: array(object({ criterion: number, text: string })),
   tasks: array(task),

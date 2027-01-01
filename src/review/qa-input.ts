@@ -59,7 +59,11 @@ export function requested(
   const lines = approved
     ? criterionLines(spec.sections.get('Acceptance criteria') ?? '')
     : outside(text)
-  const criteria = lines.map((line) => parseCriterion(line)?.text ?? line)
+  const parsed = lines.map(parseCriterion)
+  const criteria = lines.map((line, index) => parsed[index]?.text ?? line)
+  const person = parsed.flatMap((item, index) =>
+    item?.checks.some(({ kind }) => kind === 'person') ? [index + 1] : [],
+  )
   if (
     !criteria.length ||
     criteria.some((line) => !line.trim()) ||
@@ -87,6 +91,7 @@ export function requested(
     input: {
       goal,
       criteria,
+      ...(person.length ? { person } : {}),
       checks,
       guide,
       ...(testsGuide !== guide ? { testsGuide } : {}),

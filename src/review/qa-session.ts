@@ -54,7 +54,7 @@ export async function readAcceptance(
     RUN,
     root,
   )
-  const { criteria, checks } = input
+  const { criteria, person, checks } = input
   const { client, model } = choice
   // Unset roles must keep the key of a reading made before separate readers.
   const override = ({ client: id, model: name }: typeof choice) =>
@@ -115,6 +115,7 @@ export async function readAcceptance(
           model,
           readers,
           criteria,
+          ...(person ? { person } : {}),
           checks,
           started: new Date().toISOString(),
           round: (prior?.round ?? 0) + 1,

@@ -117,7 +117,12 @@ export function joinQa(
     const own = parts
       .filter((item) => item.criterion === index + 1)
       .map(({ criterion: _, ...item }) => item)
-    return { criterion, status: combine(own), parts: own }
+    const status = combine(own)
+    if (!record.person?.includes(index + 1)) return { criterion, status, parts: own }
+    // Readers can show that it fails. That they like it says nothing of the person who was named.
+    if (status === 'met')
+      notices.push(`Criterion ${index + 1}: a person has to confirm it. No reader found it wrong.`)
+    return { criterion, status: status === 'met' ? unknown : status, person: true, parts: own }
   })
   // The runner alone assigns outcomes. A broken environment cannot cancel independent proof.
   const failed = criteria.some((item) => item.status === 'not met')
@@ -209,8 +214,9 @@ export function withAcceptanceNotices(generated: string, report: QaReport | unde
   if (report.missing.length) reasons.add('A reader did not supply evidence after a retry.')
   if (report.tests.some((test) => test.mistake === 'none'))
     reasons.add('A changed test has no identified failure case.')
-  for (const { criterion, parts } of report.criteria) {
+  for (const { criterion, parts, person, status } of report.criteria) {
     const name = criterionLabel(criterion)
+    if (person && status === unknown) reasons.add(`A person has to confirm ${name}.`)
     if (parts.some((item) => item.status === unknown))
       reasons.add(`No conclusive evidence for ${name}.`)
     if (parts.some((item) => new Set(item.answers.map((answer) => answer.status)).size > 1))

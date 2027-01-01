@@ -38,8 +38,9 @@ export function acceptanceTable(report: QaReport, accepted: boolean) {
     '',
     '| Criterion | Answer | Evidence |',
     '| --- | --- | --- |',
-    ...rows.map(({ criterion, status, parts }) => {
-      const answer = accepted && status === 'not met' ? 'not met, accepted by the person' : status
+    ...rows.map(({ criterion, status, person, parts }) => {
+      const open = person && status === 'cannot tell' ? 'a person has to confirm it' : status
+      const answer = accepted && status === 'not met' ? 'not met, accepted by the person' : open
       return `| ${label(criterion)} | ${answer} | ${proof(report, parts)} |`
     }),
   ].join('\n')

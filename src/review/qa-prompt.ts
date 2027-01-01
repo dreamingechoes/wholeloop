@@ -10,6 +10,8 @@ export interface Request {
   testsGuide?: string
   goal: string
   criteria: string[]
+  /** The numbers of the ones that a person has to confirm. */
+  person?: number[]
   checks: string[]
   tests: string[]
   diffFile?: string
