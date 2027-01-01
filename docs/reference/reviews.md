@@ -91,4 +91,4 @@ model were confirmed, and what they cost.
 
 ---
 
-[← How a research is checked](research.md) · [All the pages](../pages.md) · [How a result is measured →](measures.md)
+[← How a research is checked](research.md) · [All the pages](../pages.md) · [What we have measured →](measurements.md)

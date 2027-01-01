@@ -27,6 +27,7 @@ Every page, in the order in which they can be read. Each one ends with a link to
 ## Stories
 
 - [Your first change](stories/first-change.md): from an empty terminal to a pull request, in the three clients.
+- [A change through the full flow](stories/full-flow.md): every phase, and a criterion that comes back.
 - [A large idea](stories/large-idea.md): from a problem to three small changes with one result.
 - [A first night of the factory](stories/first-night.md): from the tasks to what you find in the morning.
 
@@ -99,6 +100,7 @@ Every page, in the order in which they can be read. Each one ends with a link to
 - [What counts as your decision](reference/decisions.md): and what a policy can decide.
 - [How a research is checked](reference/research.md): its sources, its readers and its second look.
 - [How a review is scored](reference/reviews.md): the questions, the score and the rounds.
+- [What we have measured](reference/measurements.md): what we know of this way of working, and what we do not.
 - [How a result is measured](reference/measures.md): where a number comes from, and when it is read.
 - [What a turn may do](reference/turns.md): its commands, its variables and its walls.
 - [What the factory does](reference/factory.md): each pass, each merge and each reason to wait.

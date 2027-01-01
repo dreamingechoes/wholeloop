@@ -3,11 +3,12 @@
 
 # Philosophy: the harness is the half that is yours
 
-> **In short.** An agent is a model and a harness. The model is rented, and it is the same for everybody. The harness decides what the model reads, in what order things happen, what counts as proof and where a person decides. wholeloop is a harness for the whole path, from a loose idea to a measured result.
+> **In short.** wholeloop is the flow around the model: research, plan, build, quality assurance, review and pull request. That flow is a harness. It decides what the model reads, in what order things happen, what counts as proof and where a person decides. We promise the way, and not better code.
 
 <!-- contents: npm run docs writes them -->
 ## Table of contents
 
+- [The flow, and who works in it](#the-flow-and-who-works-in-it)
 - [Same model, different results](#same-model-different-results)
 - [The half that is yours](#the-half-that-is-yours)
 - [A goal before a tool](#a-goal-before-a-tool)
@@ -16,6 +17,25 @@
 - [From a harness to a factory](#from-a-harness-to-a-factory)
 - [The idea works without the tool](#the-idea-works-without-the-tool)
 <!-- end of the contents -->
+
+## The flow, and who works in it
+
+A model can do each of these jobs. What it does not do well is to remember that all of them are left, or to judge what it has just written.
+
+| Phase | The question | Who answers it |
+| --- | --- | --- |
+| **Research** | What do we know already? | One reader for each source |
+| **Plan** | What will be true at the end, and how will we see it? | A writer, and readers who question it |
+| **Build** | Does it work? | A builder, and your own checks |
+| **Quality assurance** | Is it what was asked? | Readers who did not build it, with a case that `wl` runs |
+| **Review** | Is it well made? | One reader for each question |
+| **Pull request** | Should it exist? | You |
+
+You choose the client and the model of each one. A small model can build what a better one reads. You also choose how many phases you want: the [light flow](reference/settings/reviews.md#choose-a-flow) keeps the work short, and the full one puts somebody else in front of everything.
+
+**What goes from one phase to the next is not a promise.** It is what `wl` recorded: a file, a check, a failure that it could repeat. A phase that finds something sends the work back, with a limit, and you are called when the limit ends.
+
+What we do not say is that the code will be better than the one of your client alone. [We measured it](reference/measurements.md), and we have not seen that. What you get is that no phase is forgotten, on any day, and that you can see what each one did.
 
 ## Same model, different results
 

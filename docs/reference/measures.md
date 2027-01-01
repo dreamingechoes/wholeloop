@@ -103,4 +103,4 @@ condition to roll back that did not happen uses `--not`. A decision about a chan
 
 ---
 
-[← How a review is scored](reviews.md) · [All the pages](../pages.md) · [What a turn may do →](turns.md)
+[← What we have measured](measurements.md) · [All the pages](../pages.md) · [What a turn may do →](turns.md)

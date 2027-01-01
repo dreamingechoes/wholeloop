@@ -202,4 +202,4 @@ Nobody made the new design. It may still be a good idea, but not for this proble
 
 ---
 
-[← Your first change](first-change.md) · [All the pages](../pages.md) · [A first night of the factory →](first-night.md)
+[← A change through the full flow](full-flow.md) · [All the pages](../pages.md) · [A first night of the factory →](first-night.md)
