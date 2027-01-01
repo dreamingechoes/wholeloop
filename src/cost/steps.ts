@@ -339,6 +339,13 @@ export function measure(
   }
 }
 
+/**
+ * The output tokens of these entries. A client can write one response in several lines and repeat its
+ * whole use on each, so adding up the entries counts it several times.
+ */
+export const outputTokens = (entries: readonly SessionEntry[]) =>
+  measure(entries, { from: Number.NEGATIVE_INFINITY, to: Number.POSITIVE_INFINITY }).tokens.output
+
 function elapsed(from: number, to: number, excluded: readonly Window[]): number {
   let end = from
   let skipped = 0

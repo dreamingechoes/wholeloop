@@ -8,6 +8,7 @@ import { ADAPTERS } from '../../adapters/index.js'
 import { sessionEntries } from '../agent/records.js'
 import { treeSnapshot } from '../build/tree.js'
 import { duration } from '../cost/report.js'
+import { outputTokens } from '../cost/steps.js'
 import { hostFor } from '../hosts/index.js'
 import type { AdapterContext, ClientAdapter, SessionEntry, TurnTool } from '../install/adapter.js'
 import { formatIssue } from '../plan/issue.js'
@@ -341,10 +342,7 @@ export async function verifyBrief(
     }
     const events = readRun(store, run.id)
     const seconds = Math.max(1, Math.ceil((to - from) / 1000))
-    const tokens =
-      entries && usedTokens(entries)
-        ? entries.reduce((sum, { usage }) => sum + (usage?.output ?? 0), 0)
-        : null
+    const tokens = entries && usedTokens(entries) ? outputTokens(entries) : null
     const open = uncheckedIn(projectRun(events)?.research?.check)
     const same = sameModel(events, adapter, context, entries)
     const problem = open ? problemOf(result, observed, limit) : undefined
