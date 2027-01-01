@@ -80,6 +80,12 @@ export const notComparedLines = (rows: readonly ImpactRow[]) => {
     : []
 }
 
+/** Why a number could not be read, which the table has no place for. A person is asked for theirs apart. */
+export const unreadLines = (reports: readonly MetricReport[]) =>
+  reports
+    .filter(({ value, detail, channel }) => value === null && detail && channel !== 'person')
+    .map(({ metric, detail }) => `${metric}: ${detail?.replaceAll('\n', '\n  ')}`)
+
 /** One day of measuring as it is told, with its decision when it has one. */
 export function checkpointLines(checkpoint: Checkpoint): string[] {
   return [
