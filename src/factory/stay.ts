@@ -4,6 +4,7 @@
 import { activePolicy, type Policy, policySummary } from '../policy/policy.js'
 import { pauseAfter, systemClock } from '../shared/clock.js'
 import { CliError, EXIT } from '../shared/errors.js'
+import { updatesOf } from '../shared/installed.js'
 import type { Io } from '../shared/io.js'
 import { ownProcess } from '../shared/processes.js'
 import { readNotices } from '../state/notices.js'
@@ -16,6 +17,7 @@ import {
   saveService,
 } from '../state/service.js'
 import { takeRepositoryTask } from '../state/store.js'
+import { VERSION } from '../version.js'
 import { factorySetting } from './settings.js'
 import { type Known, policyNotices, tellNotices } from './tell.js'
 import { watchFactory } from './watch.js'
@@ -33,7 +35,35 @@ export interface StayOptions
   listen?: (leave: () => void) => () => void
   booted?: number
   watch?: typeof watchFactory
+  /** Says that another wl was installed, once it is. Without it, the program of `io` is looked at. */
+  updated?: () => string | undefined
 }
+
+/** What the service says is kept in its log, and it looks whether its own wl was replaced. */
+function ioOf({ root, store, io, updated }: StayOptions): Io {
+  const kept = (print: (text: string) => void) => (text: string) => {
+    logService(store, root, io.env, text)
+    print(text)
+  }
+  const looks = updated ?? (io.program ? updatesOf(io.program) : undefined)
+  return {
+    ...io,
+    ...{ out: kept(io.out), err: kept(io.err) },
+    ...(looks ? { updated: looks } : {}),
+  }
+}
+
+/** The system only starts a service again when it ended with an error. */
+const AGAIN = EXIT.unexpected
+
+/** What a service writes when it starts. What failed before is kept, until work goes well. */
+const firstRecord = (before: FactoryService | null, started: string): FactoryService => ({
+  ...{ ...ownProcess(), wl: VERSION },
+  ...(before?.wl && before.wl !== VERSION ? { before: before.wl } : {}),
+  ...{ started, state: 'waiting', since: started, failures: before?.failures ?? 0 },
+  ...(before?.failure ? { failure: before.failure } : {}),
+  ...(before?.told ? { told: before.told } : {}),
+})
 
 /**
  * The system ends the service when the machine restarts. The client in the middle of a turn ends
@@ -59,11 +89,8 @@ function onSignals(leave: () => void) {
 export async function stayFactory(input: StayOptions): Promise<number> {
   const { root, store, options, listen = onSignals, booted = machineStarted() } = input
   const { watch = watchFactory } = input
-  const kept = (print: (text: string) => void) => (text: string) => {
-    logService(store, root, input.io.env, text)
-    print(text)
-  }
-  const io: Io = { ...input.io, out: kept(input.io.out), err: kept(input.io.err) }
+  const io = ioOf(input)
+  const updated = () => io.updated?.()
   const clock = io.clock ?? systemClock
   const iso = (at: number) => new Date(at).toISOString()
   const release = takeRepositoryTask(store, root, 'factory service')
@@ -75,15 +102,7 @@ export async function stayFactory(input: StayOptions): Promise<number> {
     )
   const before = readService(store, root)
   const started = iso(clock.now())
-  let record: FactoryService = {
-    ...ownProcess(),
-    started,
-    state: 'waiting',
-    since: started,
-    failures: before?.failures ?? 0,
-    ...(before?.failure ? { failure: before.failure } : {}),
-    ...(before?.told ? { told: before.told } : {}),
-  }
+  let record = firstRecord(before, started)
   let leaving = false
   let said: string | undefined
 
@@ -122,7 +141,7 @@ export async function stayFactory(input: StayOptions): Promise<number> {
     return Boolean(last && !last.held && last.at > at)
   }
   const wait = (until: number, wake: () => boolean) =>
-    clock.sleep(until, () => leaving || Boolean(hold()?.held) || wake())
+    clock.sleep(until, () => leaving || Boolean(hold()?.held) || Boolean(updated()) || wake())
   const interval = () => input.interval ?? factorySetting(root, store, 'factory-interval')
 
   // A process that was killed could not say so. When the machine itself restarted, nothing failed.
@@ -146,9 +165,17 @@ export async function stayFactory(input: StayOptions): Promise<number> {
   try {
     while (!leaving) {
       const now = clock.now()
+      const other = updated()
+      if (other) {
+        save('ended', { message: `${other} The service starts again with it.` })
+        return AGAIN
+      }
       if (hold()?.held) {
         save('stopped', { message: 'It was stopped. Go on with wl factory start.' })
-        await clock.sleep(now + interval() * MINUTE, () => leaving || !hold()?.held)
+        await clock.sleep(
+          now + interval() * MINUTE,
+          () => leaving || Boolean(updated()) || !hold()?.held,
+        )
         // Starting it again is also the answer of the person to what failed before.
         if (!hold()?.held) {
           forget()

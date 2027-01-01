@@ -9,10 +9,12 @@ import { cause as causeOf, type Share, spentSince } from './pass.js'
 import { taskBindings } from './queue.js'
 import { type Ending, iso, type Job, type Watch } from './watch-state.js'
 
-/** A new grant replaces the limits without a restart. Only these three end the watch. */
-export function ending({ store, root, clock, pinned }: Watch): Ending | undefined {
+/** A new grant replaces the limits without a restart. Only what is here ends the watch. */
+export function ending({ store, root, io, clock, pinned }: Watch): Ending | undefined {
   if (readFactory(store, root)?.phase !== 'running')
     return { reason: 'requested', message: 'Intake stopped at the person’s request.' }
+  const updated = io.updated?.()
+  if (updated) return { reason: 'updated', message: updated }
   let current: Policy
   try {
     current = activePolicy(store, root, clock.now())

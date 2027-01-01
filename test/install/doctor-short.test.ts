@@ -1,5 +1,5 @@
 // wl doctor answers first whether something is in the way (#487), from the same findings as before.
-import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { delimiter, join } from 'node:path'
 import { expect, it } from 'vitest'
 import { ADAPTERS } from '../../adapters/index.js'
@@ -55,6 +55,23 @@ it('says in a few lines that nothing is in the way', async () => {
   // A client that nobody uses here is not worth a line.
   for (const id of Object.keys(ADAPTERS)) if (id !== client) expect(out).not.toContain(id)
   expect(out).toContain('wl doctor --all shows every check.')
+})
+
+it('says when wl comes from a clone, which is no problem', async () => {
+  const { bin, home, wl } = await healthy()
+  const clone = join(home, 'clone')
+  mkdirSync(join(clone, 'dist'), { recursive: true })
+  writeFileSync(join(clone, 'package.json'), '{}')
+  writeFileSync(join(clone, 'dist', 'wl.mjs'), '#!/bin/sh\n', { mode: 0o755 })
+  rmSync(join(bin, 'wl'))
+  symlinkSync(join(clone, 'dist', 'wl.mjs'), join(bin, 'wl'))
+  // The files of a package are in the same places, without the repository.
+  expect((await wl(['doctor'])).out).not.toContain('clone')
+  mkdirSync(join(clone, '.git'))
+  const { code, out } = await wl(['doctor'])
+  expect(code, out).toBe(0)
+  expect(out).toMatch(/Worth a look\n(?: {2}· .*\n)* {2}· wl .*each build there changes it/)
+  expect((await wl(['doctor', '--json'])).out).toContain('is linked to the clone in')
 })
 
 it.each<[string, string, (machine: Machine) => unknown, NodeJS.ProcessEnv?, object?]>([

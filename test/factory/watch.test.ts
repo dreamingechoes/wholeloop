@@ -5,6 +5,7 @@ import { expect, it } from 'vitest'
 import { configureFactory, OPEN_QUESTION, QUEUE, watchQueue } from '../../measure/smoke/factory.js'
 import { readFactory } from '../../src/state/factory.js'
 import { withLocationEnv } from '../../src/state/location.js'
+import { VERSION } from '../../src/version.js'
 import { specPath } from '../../src/workspace/paths.js'
 import { watchFixture } from './watch-fixture.js'
 
@@ -39,6 +40,7 @@ it.concurrent('takes an item added between passes, finishes active turns and kee
     'factory.passed',
     'factory.watch-ended',
   ])
+  expect(events[0]).toMatchObject({ wl: VERSION })
   expect(events[2]).toMatchObject({ pass: 2, queued: 1, answered: 0 })
   expect(f.sent()).toEqual([])
 

@@ -26,6 +26,8 @@ export interface Io {
   unattended?: true
   /** Only a command that waits reads it. Absent, waiting uses the system clock. */
   clock?: Clock
+  /** Says that the installed wl is another one than this, once it is. Only the factory service looks. */
+  updated?(): string | undefined
   /** The file of this wl, for the trial that starts it again as other processes (#688). */
   program?: string
 }

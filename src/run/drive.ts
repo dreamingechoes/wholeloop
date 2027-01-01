@@ -40,7 +40,7 @@ import { RunBusy, workSinceStop } from './reply.js'
 import { begin } from './resume.js'
 import { keepCommit } from './review.js'
 import { endpoint, needsRework, reaches } from './stage.js'
-import { hostStop, type Stop, spentStop, stop } from './stops.js'
+import { hostStop, type Stop, spentStop, stop, updateStop } from './stops.js'
 import { takeTurn } from './turn.js'
 
 /** How often the host is asked about its checks, and for how long before the draft is left as it is. */
@@ -160,7 +160,10 @@ async function advance(admitted: Admitted): Promise<HeadlessReport> {
   const { io, options, gated } = drive
   const talk = await begin(admitted)
   if ('reason' in talk) return finish(drive, talk)
-  for (;;) {
+  for (let first = true; ; first = false) {
+    // Not before the first step: an answer that was just taken has to reach its turn.
+    const updated = first ? undefined : io.updated?.()
+    if (updated) return finish(drive, updateStop(drive.slug, updated, clockOf(drive).now()))
     const moment = allowed(drive)
     if ('reason' in moment) return finish(drive, moment)
     const next = nextStep(

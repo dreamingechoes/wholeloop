@@ -26,6 +26,13 @@ import { actionSeenRecord } from './seen.js'
 import { runLink, strings } from './shared.js'
 import { signalRun } from './signals.js'
 
+/** A watch keeps its own log, and says there which version of wl works. Earlier records do not. */
+export const watchStarted = {
+  interval: number,
+  parallel: number,
+  pid: number,
+  wl: optional(string),
+}
 /** The last move of the card of a task, and why it did not happen (#547). */
 export const cardMove = object({
   state: oneOf('taken', 'waiting', 'review', 'done', 'returned'),
@@ -121,6 +128,10 @@ const clientSignIn = object({
 })
 /** The process that keeps the watch going without a terminal, and what it is doing (#548). */
 export const factoryService = object({
+  /** The version of wl that started it. Earlier records do not have it. */
+  wl: optional(string),
+  /** The version that it took the place of, when the last start was with another one. */
+  before: optional(string),
   pid: number,
   process: optional(string),
   started: string,
@@ -143,6 +154,10 @@ export const factoryServiceReport = object({
   installed: boolean,
   /** Whether the system has it, for this session and the next ones. */
   loaded: boolean,
+  /** The wl that its file starts. Absent in a file that names none, from an earlier version. */
+  program: optional(string),
+  /** That wl is not there any more, so the service cannot start. */
+  gone: optional(literal(true)),
   /** How the last process that the system started ended. */
   exit: optional(number),
   /** The person stopped it, and it stays so until wl factory start. */
@@ -165,6 +180,7 @@ export const factoryServiceCheck = object({ store: string, clients: array(client
 export const factoryState = object({
   phase: oneOf('running', 'stopping', 'stopped'),
   started: string,
+  /** Absent when it ended for a reason that is not in this list, which the message says. */
   reason: optional(oneOf('empty', 'limit', 'policy', 'requested', 'queue', 'integration')),
   message: optional(string),
   notes: optional(array(string)),

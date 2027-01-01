@@ -25,11 +25,12 @@ import { requireChosenClients, requireIntake } from './work.js'
 
 /** Sleep until the next pass, or until something that it started ends or the person says something. */
 async function rest(watch: Watch) {
-  const { store, root, clock, every, closing } = watch
+  const { store, root, io, clock, every, closing } = watch
   const wake = () =>
     watch.settled ||
     (!closing &&
       (readFactory(store, root)?.phase !== 'running' ||
+        io.updated?.() !== undefined ||
         !policySummary(store, root, clock.now()).active))
   await clock.sleep(closing ? clock.now() + every : watch.next, wake)
 }
@@ -121,7 +122,7 @@ export async function watchFactory(input: WatchOptions): Promise<number> {
     saveFactory(store, root, {
       phase: 'stopped',
       started,
-      ...(reason ? { reason } : {}),
+      ...(reason && reason !== 'updated' ? { reason } : {}),
       message,
       ...(watch.pull ? { integrationPullRequest: watch.pull } : {}),
       ...(notes.length ? { notes: [...new Set(notes)] } : {}),

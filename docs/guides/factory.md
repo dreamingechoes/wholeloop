@@ -94,7 +94,7 @@ The first line only shows what the second one writes.
 
 | You want to | Command |
 | --- | --- |
-| See whether it works, and why it waits | `wl factory service status` |
+| See whether it works, with which version, and why it waits | `wl factory service status` |
 | Pause it, also after a restart | `wl factory stop` |
 | Go on | `wl factory start` |
 | Take it away | `wl factory service remove --apply` |
@@ -102,6 +102,13 @@ The first line only shows what the second one writes.
 It is a launch agent on macOS and a user unit on Linux, one for each repository. Installing it gives no permission:
 without a policy it takes no work. It starts at once, so run `wl factory stop` first when you want it to wait. It starts
 again after an error, and gives up after `factory-restarts` in a row.
+
+### When you update wl
+
+The service starts the `wl` that installed it, by its complete path, also when another one comes first in your `PATH`.
+When you update that `wl`, the turn in progress ends with the version that started it. The next one begins with the new
+version, in the same task. `wl factory service status` shows both. If you take that `wl` away, the service says it there
+and waits for you to install it again.
 
 It does not run while a laptop sleeps. If you move the repository, remove the service first and install it again after.
 
@@ -166,6 +173,7 @@ their own, with its own label.
 | `A factory watch already has this repository’s queue.` | One is enough. Follow it with `wl status` |
 | `The factory watch started at … is stale: its process … is gone.` | Start it again. It takes the place of the old one |
 | `It failed … times in a row and takes no more work.` | Read the last error with `wl factory service status`, then `wl factory start` |
+| `The wl that it starts is gone: …` | Install the service again with the `wl` that you want: `wl factory service install --apply` |
 | `wl did not answer from your login shell, which is where the service starts it.` | Run the command that the message shows, to see what your shell lacks |
 
 **Related:** [A first night of the factory](../stories/first-night.md) ·

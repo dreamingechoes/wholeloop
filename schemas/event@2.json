@@ -6754,6 +6754,9 @@
             "resumes": {
               "type": "string"
             },
+            "updated": {
+              "const": true
+            },
             "project": {
               "type": "object",
               "properties": {
@@ -6985,6 +6988,9 @@
         },
         "pid": {
           "type": "number"
+        },
+        "wl": {
+          "type": "string"
         }
       },
       "required": ["schema", "at", "run", "repo", "type", "interval", "parallel", "pid"],
@@ -7675,6 +7681,9 @@
           },
           "required": ["tokens", "seconds"],
           "additionalProperties": false
+        },
+        "wl": {
+          "type": "string"
         }
       },
       "required": ["schema", "at", "run", "repo", "type", "step", "reserved"],
@@ -8304,6 +8313,9 @@
             },
             "resumes": {
               "type": "string"
+            },
+            "updated": {
+              "const": true
             },
             "project": {
               "type": "object",

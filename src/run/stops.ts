@@ -6,7 +6,7 @@ import type { usageFor } from '../policy/policy.js'
 import type { CliError } from '../shared/errors.js'
 import type { RunState } from '../state/run-state.js'
 import type { HeadlessStep } from './guard.js'
-import { limitDetails, limitProblem, type SharedPolicy } from './limit.js'
+import { limitDetails, limitProblem, resumeText, type SharedPolicy } from './limit.js'
 import type { ProjectProblem } from './project-problem.js'
 
 export type Stop = Value<typeof headlessStop>
@@ -39,6 +39,12 @@ export function spentStop(
       ? limitDetails(run, usage, problem, resumes)
       : { message: problem, next: 'Review wl policy show and the run cost.' }
   return { ...stop('limit', message, next), ...(resumes ? { resumes } : {}) }
+}
+
+/** A stop between two steps, because another wl has to take the next one. Nobody is needed for it. */
+export function updateStop(slug: string, updated: string, now: number): Stop {
+  const resumes = new Date(now).toISOString()
+  return { ...stop('limit', updated, resumeText(slug, resumes)), resumes, updated: true }
 }
 
 /** The problem of the project as a field, or nothing. */

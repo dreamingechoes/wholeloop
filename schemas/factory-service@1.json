@@ -21,6 +21,12 @@
     "loaded": {
       "type": "boolean"
     },
+    "program": {
+      "type": "string"
+    },
+    "gone": {
+      "const": true
+    },
     "exit": {
       "type": "number"
     },
@@ -30,6 +36,12 @@
     "process": {
       "type": "object",
       "properties": {
+        "wl": {
+          "type": "string"
+        },
+        "before": {
+          "type": "string"
+        },
         "pid": {
           "type": "number"
         },

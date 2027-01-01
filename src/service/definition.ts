@@ -1,7 +1,7 @@
 // The file that tells the system to start the factory of one repository (#548). It says which
 // repository and which command, and nothing that was read from the environment.
 import { createHash } from 'node:crypto'
-import { basename, join } from 'node:path'
+import { basename, isAbsolute, join } from 'node:path'
 import { shellWord } from '../shared/shell.js'
 
 export type System = 'launchd' | 'systemd'
@@ -14,6 +14,8 @@ interface Definition {
   root: string
   /** The shell of the person, as the system records it. */
   shell: string
+  /** The complete path of the wl that it starts. Another one that comes first in the PATH does not count. */
+  program: string
   /** Everything after wl. */
   args: readonly string[]
 }
@@ -29,9 +31,13 @@ const KNOWN = ['zsh', 'bash', 'fish', 'ksh', 'dash', 'sh']
  * The shell also enters the repository. The system could not start a service whose folder is not
  * there yet, such as one on another disk, and here that is a failure that is tried again.
  */
-export function shellCommand({ root, shell, args }: Definition): string[] {
+export function shellCommand({ root, shell, program, args }: Definition): string[] {
   const own = KNOWN.includes(basename(shell)) ? shell : '/bin/sh'
-  return [own, '-ilc', `cd ${shellWord(root)} && exec wl ${args.map(shellWord).join(' ')}`]
+  return [
+    own,
+    '-ilc',
+    `cd ${shellWord(root)} && exec ${[program, ...args].map(shellWord).join(' ')}`,
+  ]
 }
 
 const xml = (text: string) =>
@@ -128,8 +134,32 @@ export function serviceNames(system: System, root: string): [string, string] {
   return [`${PREFIX[system]}${folder}`, `${PREFIX[system]}${folder}-${own}`]
 }
 
+/** How the command of a repository begins, as the file of the system writes it. */
+const startIn = (system: System, root: string) => {
+  const start = `cd ${shellWord(root)} && exec `
+  return system === 'launchd' ? xml(start) : unitWord(start).slice(1, -1)
+}
+
 /** Whether a file is the one of this repository, whatever options it was written with. */
-export const isFor = (system: System, text: string, root: string): boolean => {
-  const start = `cd ${shellWord(root)} && exec wl `
-  return text.includes(system === 'launchd' ? xml(start) : unitWord(start).slice(1, -1))
+export const isFor = (system: System, text: string, root: string): boolean =>
+  text.includes(startIn(system, root))
+
+/**
+ * The wl that the file of a repository starts, or null when it names none by its path. An earlier
+ * version wrote only the name, and then the shell decides which one it is.
+ */
+export function programIn(system: System, text: string, root: string): string | null {
+  const [, rest = ''] = text.split(startIn(system, root))
+  const [line = ''] = rest.split('\n')
+  const plain =
+    system === 'launchd'
+      ? line.replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&')
+      : line
+          .replaceAll('%%', '%')
+          .replaceAll('$$', '$')
+          .replace(/\\(["\\])/g, '$1')
+  // One word as shellWord writes it: plain, or in quotes with each quote of its own outside of them.
+  const word = /^(?:'[^']*'|\\'|[^\s'])+/.exec(plain)?.[0] ?? ''
+  const program = word.replace(/\\'|'/g, (found) => (found === "'" ? '' : "'"))
+  return isAbsolute(program) ? program : null
 }
