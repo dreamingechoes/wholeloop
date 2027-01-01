@@ -41,6 +41,10 @@ repository's own checks, commit exactly what passed, open a pull request. Read i
    Close the issue with a comment saying what was verified and how.
 6. If the issue turns out too large or unclear, split it or ask in a comment before coding.
    If a choice changes a decision, open a new `type: decision` issue that links the old one.
+7. Keep the plan true. After closing an issue, look for its number in the open issues and milestones, and
+   correct what the work changed: names, commands, scope, dependencies and criteria. Close with its reason
+   what is no longer needed. After closing a milestone, do the same with the whole next one before starting
+   it. Never make a criterion weaker to close something: only the maintainer changes a threshold or a decision.
 
 ## Code
 
