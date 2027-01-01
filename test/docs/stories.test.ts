@@ -1,8 +1,8 @@
 // The stories of the documentation, with their commands in the same order (#738). What wl prints in a story
 // comes from here, so it cannot promise something that does not happen.
-import { rmSync, writeFileSync } from 'node:fs'
+import { closeSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { describe, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { readRun } from '../../src/state/store.js'
 import { eventually } from '../helpers/crash.js'
 import * as project from './examples-project.js'
@@ -19,6 +19,21 @@ import {
 } from './invented.js'
 
 atTheSameMoment()
+
+it('lets a client finish reading the tick it opened while the watch advances', () => {
+  const f = invented()
+  f.pass(1)
+  const before = Date.now()
+  const file = join(f.bin, 'now')
+  const opened = openSync(file, 'r')
+  try {
+    f.pass(10)
+    expect(Number(readFileSync(opened, 'utf8'))).toBe(before)
+    expect(Number(readFileSync(file, 'utf8'))).toBe(before + 10)
+  } finally {
+    closeSync(opened)
+  }
+})
 
 describe('the stories', () => {
   it('a first change', async () => {

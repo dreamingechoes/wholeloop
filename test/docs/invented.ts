@@ -1,6 +1,13 @@
 // The invented projects where the examples of the documentation run (#715), and what their commands print.
 // No model takes part: a script plays it.
-import { mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
+import {
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { delimiter, dirname, join, resolve } from 'node:path'
 import { afterEach, beforeAll, beforeEach, expect, vi } from 'vitest'
 import { writeExecutable } from '../../measure/smoke/executable.js'
@@ -155,7 +162,10 @@ export function invented(files: Readonly<Record<string, string>> = project.FILES
   /** Moves the clock of this process and of the ones that it starts, which record sessions with it. */
   const pass = (ms: number) => {
     vi.setSystemTime(Date.now() + ms)
-    write('now', String(Date.now()))
+    // A client reads while the watch advances. Truncating the active file can give it an empty
+    // string, which Number interprets as 1970. Its usage would then predate the entire turn.
+    write('next-tick', String(Date.now()))
+    renameSync(join(bin, 'next-tick'), join(bin, 'now'))
   }
 
   /** The same words in every machine and on every day. */
