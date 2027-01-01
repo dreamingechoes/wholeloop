@@ -81,7 +81,7 @@ what failed, and [these are the usual reasons](../getting-started.md#what-can-go
 
 Open your client in that folder, and type it in your own words:
 
-| Claude Code | Codex | OpenCode |
+| Claude Code | Codex | OpenCode (*experimental*) |
 | --- | --- | --- |
 | `/wl-plan Remove the double spaces of a title` | `$wl-plan Remove the double spaces of a title` | `@wl-plan Remove the double spaces of a title` |
 
@@ -102,7 +102,7 @@ model does not say it twice in the same way.
 > I supposed that "double" includes any sequence of two or more normal spaces. Tabs and line breaks inside stay out of
 > scope. Do you approve the spec?
 
-**OpenCode** supposed the opposite about tabs, and said it too:
+**OpenCode** (*experimental*) supposed the opposite about tabs, and said it too:
 
 > Assumption to confirm: "double spaces" means any run of whitespace (tabs included) collapses to one space, not only
 > the space character. If you meant literal spaces only, I'll drop the tab criterion.
@@ -136,8 +136,8 @@ this case by a test with that name.
 ## 5. It is built
 
 The model goes on by itself, or tells you the command to type: `/wl-build tidy-titles` in Claude Code,
-`$wl-build tidy-titles` in Codex, `@wl-build tidy-titles` in OpenCode. It works in a folder of its own, so you can go on
-with yours.
+`$wl-build tidy-titles` in Codex, `@wl-build tidy-titles` in OpenCode (*experimental*). It works in a folder of its own,
+so you can go on with yours.
 
 Here comes the interesting part. Suppose that its first version is this one. It looks right:
 
@@ -194,7 +194,7 @@ Committed 9f2c41b on feat/tidy-titles. Open a pull request with wl pr tidy-title
 
 Open **a new session**, so that it does not remember how the change was written. You can even open another client:
 
-| Claude Code | Codex | OpenCode |
+| Claude Code | Codex | OpenCode (*experimental*) |
 | --- | --- | --- |
 | `/wl-review tidy-titles` | `$wl-review tidy-titles` | `@wl-review tidy-titles` |
 

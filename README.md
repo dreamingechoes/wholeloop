@@ -8,6 +8,10 @@
 [![Node.js 22.13 or newer](https://img.shields.io/badge/node-%E2%89%A5%2022.13-4e2a8e)](https://nodejs.org)
 [![MIT](https://img.shields.io/badge/license-MIT-4e2a8e)](LICENSE)
 
+> **This is not 1.0 yet.** Until then, a new version can change the commands, the settings and how something works, and its notes will say so. [What 1.0.0 has to prove](https://github.com/dreamingechoes/wholeloop/issues/778) has what is missing.
+>
+> ***Experimental*** is what can change most, and it is off until you ask for it: OpenCode, what a policy does after a pull request is ready, and the goals and the maintenance that start alone.
+
 You bring an idea, the client that you already use and the model that you want for each phase. `wl`, a program with no model inside, takes the idea from one phase to the next:
 
 | Phase | Who works | What sends it back |
@@ -23,7 +27,7 @@ That is the **full** flow. The **light** one, which you get at first, has one mo
 
 **We promise the way, and not better code.** Every phase happens, somebody who did not write the change looks at it, and what does not pass goes back. [What we have measured](docs/reference/measurements.md) has our numbers, also the bad ones.
 
-It is a **harness** for Claude Code, Codex and OpenCode. Use one phase for a small job, all of them for a feature, or leave it working by itself as a small **software factory**.
+It is a **harness** for Claude Code and Codex, and for OpenCode (*experimental*). Use one phase for a small job, all of them for a feature, or leave it working by itself as a small **software factory**.
 
 ## Table of contents
 
@@ -85,7 +89,7 @@ The yellow marks are **where you decide**. They are always the same few places, 
 ### What it never does on its own
 
 - Send a message to the people who use your product.
-- Merge, release or give a change to more people, unless you wrote a policy that allows it.
+- Merge, release or give a change to more people, unless you wrote a policy that allows it (*experimental*).
 - Say that you approved something when you did not.
 - Send your code or your records to us. There is no server and no account.
 
@@ -106,7 +110,7 @@ Every step can be used alone. Nobody has to do the ones before it:
 
 Let us follow one change through the whole loop. An application shows the dates of its invoices as `2026-12-07`. Some people read the day as the month, and they write to support.
 
-The example is in Claude Code. In Codex, write `$wl-plan` where it says `/wl-plan`. In OpenCode, write `@wl-plan`. The words of a model are never the same twice, so take them here as an illustration.
+The example is in Claude Code. In Codex, write `$wl-plan` where it says `/wl-plan`. In OpenCode (*experimental*), write `@wl-plan`. The words of a model are never the same twice, so take them here as an illustration.
 
 ### 1. The idea becomes a plan
 
@@ -228,7 +232,7 @@ The same loop can be used in three ways. **They are not levels and they have no 
 
 **In your terminal**, when you know what you want and prefer to do something else. You write one command, `wl run clear-dates`, and there is no conversation: it calls the model that you chose for each phase, runs the checks and goes on. It stops at the first decision that is yours, and tells you how to answer. Write `wl policy grant --until draft` once before, which sets its limits and keeps every decision for you.
 
-**As a factory**, when there is work waiting: the issues with a label, the errors of production, a goal, the small maintenance that nobody does. `wl factory --watch` takes one task after another, and what needs you waits for you without stopping the rest.
+**As a factory**, when there is work waiting: the issues with a label or the errors of production. It can also start a goal, or the small maintenance that nobody does (*experimental*). `wl factory --watch` takes one task after another, and what needs you waits for you without stopping the rest.
 
 What it may decide alone is in a [**policy**](docs/guides/policy.md) that you write: which decisions, which files, how many tokens and until which day. It begins with nothing allowed. `wl policy rehearse` shows how it would behave with an invented project, before you trust it with yours.
 
@@ -236,7 +240,7 @@ And because the record is the same, you can mix them. Plan a change with Claude 
 
 ## Get started
 
-You need **Node.js 22.13** or newer, **Git**, and a coding client that already works: Claude Code, Codex or OpenCode. To open pull requests, also `gh` or `glab` with your account signed in.
+You need **Node.js 22.13** or newer, **Git**, and a coding client that already works: Claude Code, Codex or OpenCode (*experimental*). To open pull requests, also `gh` or `glab` with your account signed in.
 
 ### 1. Install it
 
@@ -248,8 +252,7 @@ npm run build
 npm link
 ```
 
-The last line puts one command in your terminal, `wl`. It has no account and starts nothing by itself. To see it work before you
-touch a project of yours, `wl tour` takes one invented change through the loop, without a client and without a model.
+The last line puts one command in your terminal, `wl`. It has no account and starts nothing by itself. To see it work before you touch a project of yours, `wl tour` takes one invented change through the loop, without a client and without a model.
 
 ### 2. Get your project ready
 
@@ -290,7 +293,7 @@ If something is missing, you find out now and not in the middle of a change.
 
 Restart your client, open it in the project and ask for something small:
 
-| Claude Code | Codex | OpenCode |
+| Claude Code | Codex | OpenCode (*experimental*) |
 | --- | --- | --- |
 | `/wl-plan Remove the double spaces of a title` | `$wl-plan Remove the double spaces of a title` | `@wl-plan Remove the double spaces of a title` |
 
@@ -324,7 +327,7 @@ It opens a page with the work of all your projects: what needs you first, how ea
 
 | | |
 | --- | --- |
-| **Clients** | Claude Code, Codex and OpenCode, with the same skills |
+| **Clients** | Claude Code and Codex, and OpenCode (*experimental*), with the same skills |
 | **Models** | Any that your client can use, also on your own hardware. Each step can have its own |
 | **Your project** | Any language. It needs a command that ends well when a change is right |
 | **Code hosts** | GitHub and GitLab. The factory needs GitHub for now |
@@ -344,7 +347,4 @@ It opens a page with the work of all your projects: what needs you first, how ea
 | Give it a night of work | [A first night of the factory](docs/stories/first-night.md) | [Give a policy and try it first](docs/guides/policy.md) |
 | Connect the tools of my team | [Write a recipe](docs/extending/recipe.md) | [Connect a tracker](docs/extending/tracker.md) |
 
-[The documentation](docs/README.md) begins there. Plans and decisions are in the
-[issues](https://github.com/dreamingechoes/wholeloop/issues), and [CONTRIBUTING.md](CONTRIBUTING.md) goes from a clone to a pull
-request. We treat each other as the [code of conduct](CODE_OF_CONDUCT.md) says. For a security problem, [write to us in
-private](SECURITY.md). The license is [MIT](LICENSE).
+[The documentation](docs/README.md) begins there. Plans and decisions are in the [issues](https://github.com/dreamingechoes/wholeloop/issues), and [CONTRIBUTING.md](CONTRIBUTING.md) goes from a clone to a pull request. We treat each other as the [code of conduct](CODE_OF_CONDUCT.md) says. For a security problem, [write to us in private](SECURITY.md). The license is [MIT](LICENSE).

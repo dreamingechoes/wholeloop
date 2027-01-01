@@ -1,0 +1,29 @@
+name: A proposal
+description: Something that wholeloop does not do, or that it could do better.
+labels: ["type: feature"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Begin with the problem. There is often more than one way to solve it, and we can look for the best one together.
+
+        Everything that you write here is public, so take out private names.
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What you wanted to do, and what got in the way. One real case helps more than a general one.
+    validations:
+      required: true
+  - type: textarea
+    id: today
+    attributes:
+      label: What you do today
+      description: How you solve it now, or why you cannot.
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: What you would like
+      description: Only if you already have an idea. A command, a setting or a sentence is enough.

@@ -51,7 +51,7 @@ What you do with a change, from the idea to its result. Each one works by itself
 | **Learn** | [Learn from a change](steps/learn.md) | `wl-learn` | What the change did, and whether it stays |
 
 The names are the same in every client. For example, `wl-plan` is `/wl-plan` in Claude Code, `$wl-plan` in Codex and `@wl-plan`
-in OpenCode.
+in OpenCode (*experimental*).
 
 ## Do more with it
 

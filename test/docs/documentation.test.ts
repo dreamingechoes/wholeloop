@@ -8,6 +8,7 @@ import {
   commandPage,
   documentationProblems,
   extensionDocument,
+  formLinks,
   settingProblems,
   skillProblems,
 } from '../../scripts/documentation.mjs'
@@ -86,6 +87,54 @@ it('reports stale commands and interfaces and missing relative anchors', () => {
     'docs/reference/interfaces.md is stale; run npm run docs.',
     'README.md: docs/concepts.md#missing',
   ])
+})
+
+const OURS = 'https://github.com/dreamingechoes/wholeloop'
+it.each([
+  ['a relative address, which has no folder there', '[a](SECURITY.md)', 'SECURITY.md'],
+  ['a file that is not there', `[a](${OURS}/blob/main/LOST.md)`, `${OURS}/blob/main/LOST.md`],
+  [
+    'a part that is not there',
+    `see ${OURS}/blob/main/SECURITY.md#lost.`,
+    `${OURS}/blob/main/SECURITY.md#lost`,
+  ],
+  ['another branch', `url: ${OURS}/blob/old/SECURITY.md`, `${OURS}/blob/old/SECURITY.md`],
+  ['a page of the host that is not ours', `url: ${OURS}/wiki`, `${OURS}/wiki`],
+])('finds in a form %s', (_, text, address) => {
+  const root = tempDir()
+  writeFileSync(join(root, 'SECURITY.md'), '# Security\n\n## Report\n')
+  expect(formLinks(root, 'problem.yml', text)).toEqual([`problem.yml: ${address}`])
+})
+
+it('follows the addresses of a form that lead somewhere', () => {
+  const root = tempDir()
+  writeFileSync(join(root, 'SECURITY.md'), '# Security\n\n## Report\n')
+  const text = [
+    `[a](${OURS}/blob/main/SECURITY.md#report) and ${OURS}/blob/main/SECURITY.md.`,
+    `url: ${OURS}/issues/new/choose`,
+    `url: ${OURS}/security/policy`,
+    '[b](https://example.com/LOST.md)',
+  ]
+  expect(formLinks(root, 'problem.yml', text.join('\n'))).toEqual([])
+})
+
+it('looks at the forms of the repository, and not only at its pages', () => {
+  const problem = `.github/ISSUE_TEMPLATE/problem.yml`
+  const text = readFileSync(problem, 'utf8')
+  expect(text).toContain(`${OURS}/blob/main/SECURITY.md`)
+  const root = tempDir()
+  for (const folder of ['docs', 'schemas', 'src/install', '.github/ISSUE_TEMPLATE'])
+    mkdirSync(join(root, folder), { recursive: true })
+  writeFileSync(join(root, LIST), '# Pages\n')
+  mkdirSync(join(root, 'docs/reference'))
+  writeFileSync(
+    join(root, 'docs/reference/interfaces.md'),
+    '<!-- generated: adapter -->\n<!-- end: adapter -->\n<!-- generated: recipe -->\n<!-- end: recipe -->\n',
+  )
+  writeFileSync(join(root, 'src/install/adapter.ts'), '')
+  writeFileSync(join(root, 'schemas/recipe@1.json'), '{}')
+  writeFileSync(join(root, problem), text)
+  expect(documentationProblems(root, {}, [])).toContain(`${problem}: ${OURS}/blob/main/SECURITY.md`)
 })
 
 it('explains every setting as the code has it, in one page', () => {

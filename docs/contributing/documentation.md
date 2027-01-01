@@ -59,6 +59,7 @@ The gate looks at what can be counted:
 | A paragraph, or an item of a list. Tables and code do not count | 80 words |
 | A page that is not in the list | None |
 | A link or an anchor that does not exist | None |
+| A link of a form or of the text for pull requests that is not complete, or leads to a file that is not there | None |
 | A step or a guide without one of its parts, or with them in another order | None |
 | A message in **Questions** or **What can go wrong** that `wl` does not have. Write `…` for the part that changes | None |
 | An example of a step or a guide that the command does not print | None |

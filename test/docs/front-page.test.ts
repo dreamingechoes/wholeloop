@@ -62,6 +62,26 @@ describe('the README', () => {
     for (const [, title = '', anchor] of listed) expect(anchor).toBe(anchorOf(title))
   })
 
+  it('says that it is before 1.0, and where to see what is missing', () => {
+    const notice = README.slice(0, README.indexOf('## Table of contents'))
+    expect(notice).toContain('**This is not 1.0 yet.**')
+    expect(notice).toContain(`(${SITE}/issues/778)`)
+  })
+
+  // Whoever reads only one part of a page still has to know it.
+  it.each([
+    'README.md',
+    'docs/README.md',
+    'docs/getting-started.md',
+    'docs/stories/first-change.md',
+  ])('says beside each name of OpenCode that it is experimental, in %s', (page) => {
+    const text = readFileSync(page, 'utf8').replace(/^```[\s\S]*?^```$/gm, '')
+    const silent = text
+      .split(/\n\s*\n|\n(?=\s*(?:[-*]|\d+\.) )/)
+      .filter((part) => part.includes('OpenCode') && !/experimental/i.test(part))
+    expect(silent).toEqual([])
+  })
+
   it('says what each image shows, and each image has one version with its own background', () => {
     const images = [...README.matchAll(/!\[([^\]]*)\]\((docs\/images\/[^)]+)\)/g)]
     expect(images.map(([, , file]) => file)).toEqual([
