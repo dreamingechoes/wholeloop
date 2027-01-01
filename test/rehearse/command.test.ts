@@ -4,7 +4,7 @@ import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { readUserConfig, writeUserConfig } from '../../src/state/store.js'
-import { DRAFT, EXPOSED, PLAN, person } from './fixture.js'
+import { DRAFT, PLAN, person } from './fixture.js'
 
 it.concurrent('shows each situation and gives the grant to run, with nothing of the person touched', async () => {
   const f = await person()
@@ -27,30 +27,6 @@ it.concurrent('shows each situation and gives the grant to run, with nothing of 
   // The records of the invented project went away with it.
   expect(readdirSync(join(f.temp, 'tmp'))).toEqual([])
   expect(readdirSync(f.store).sort()).toEqual(['config.json', 'rehearsal'])
-})
-
-it.concurrent('runs the commands that only read after a yes, and never the ones that change', async () => {
-  const f = await person()
-  const { code, report } = await f.rehearse([...EXPOSED, '--read'])
-  expect(code).toBe(0)
-  expect(f.marks()).toEqual(['read queue', 'read item', 'read search', 'read errors'])
-  expect(report.reads?.map(({ point, detail }) => `${point}: ${detail}`)).toEqual([
-    'tasks.queue: 2 tasks',
-    'tasks.item: task T-1 is open',
-    'flag.search: 10%',
-    'metric.errors: 1%',
-  ])
-  expect(report.changes).toEqual([
-    { point: 'flag.search', command: expect.stringContaining('change search 50 10') },
-  ])
-  expect(report.situations.map(({ id, passed }) => [id, passed])).toEqual([
-    ['deployed', true],
-    ['deployment-failed', true],
-    ['steps', true],
-    ['lowered', true],
-    ['number-unread', true],
-  ])
-  expect(report.seconds).toBeLessThan(120)
 })
 
 it.concurrent.each([

@@ -323,14 +323,16 @@ export async function reviewFromAngles(
           context,
           io,
           { ...prepared, text: readRunFile(store, run.id, 'spec.md') ?? '' },
-          (record, parallel) => {
+          (record, parallel, tests) => {
             turns = allowance(context, policy, io, {
               review: record.id,
               parallel,
               missing: record.criteria.length + record.readers + 1,
               step: 'build',
             })
-            announceStart(io, run, 'QA', [choiceName(record)], record.round)
+            const readers = [choiceName(record)]
+            if (tests) readers.push(choiceName(tests))
+            announceStart(io, run, 'QA', readers, record.round)
             return turns
           },
         )

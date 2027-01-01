@@ -92,3 +92,13 @@ it('counts parallel readers once per turn, keeps the phase open and fits three r
     }).at(-1)?.tokens,
   ).toBeNull()
 })
+
+it('names the separate test reader at the start of QA', async () => {
+  const { f, slug } = await enabled()
+  const saved = await f.invoke(['config', 'set', 'qa-tests-model', 'coverage', '--user'])
+  expect(saved.code, saved.err).toBe(0)
+  const { err } = await f.invoke(['run', slug], evidence())
+  expect(err.split('\n').filter((line: string) => line.startsWith('Started QA'))).toEqual([
+    'Started QA 1  opencode fixture/reader, opencode coverage',
+  ])
+})
