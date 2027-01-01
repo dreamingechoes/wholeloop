@@ -108,9 +108,12 @@ export function* records(output: string) {
   }
 }
 
-/** Count a command used for file contents, never navigation or viewing the supplied patch. */
+/**
+ * Count a command used for file contents, never navigation or viewing the supplied patch. A client can
+ * show it as the quoted text of a shell.
+ */
 export function inspectsFile(command: string) {
-  return /(?:^|[\s;&|])(?:[^\s;&|]*\/)?(?:cat|bat|head|tail|less|more|sed|awk|nl|cut|wc|jq|grep|ag|ripgrep|rg|git (?:show|blame|grep))\s+(?!.*--files(?:\s|$))\S/.test(
+  return /(?:^|[\s;&|]|\s-l?c ['"])(?:[^\s;&|'"]*\/)?(?:cat|bat|head|tail|less|more|sed|awk|nl|cut|wc|jq|grep|ag|ripgrep|rg|git (?:show|blame|grep))\s+(?!.*--files(?:\s|$))\S/.test(
     command,
   )
 }

@@ -178,6 +178,24 @@ it.each([
   },
 )
 
+it.each([
+  ["/bin/zsh -lc 'cat titles.js'", true],
+  ['/bin/bash -c "sed -n 1,20p titles.js"', true],
+  ["/bin/zsh -lc '/bin/cat titles.js'", true],
+  ["/bin/zsh -lc 'ls src'", false],
+  ["/bin/zsh -lc 'rg --files src'", false],
+  ['/bin/zsh -lc \'echo "cat titles.js"\'', false],
+] as const)('knows whether %s opened a file', (command, opened) => {
+  const events = [
+    { type: 'item.completed', item: { type: 'command_execution', command, exit_code: 0 } },
+    { type: 'turn.completed' },
+  ]
+  expect(
+    BUNDLED_ADAPTERS.codex?.headless.trace(events.map((one) => JSON.stringify(one)).join('\n'))
+      .inspectedFile,
+  ).toBe(opened)
+})
+
 it('keeps the answer after a search prints source and the last pattern misses', () => {
   const command = 'cat reader.ts; rg absent'
   const output = 'const denied = permissionRefused(error)\nconst rejected = false'

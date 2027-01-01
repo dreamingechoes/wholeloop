@@ -19,7 +19,7 @@ export type Client = keyof typeof NAMES | 'codex'
 const ADDRESS = process.platform === 'darwin' ? '127.0.0.1' : '172.17.0.1'
 
 /** What a model writes to change a file and to run a command with this client. */
-function hands(client: Client, work: () => string) {
+export function hands(client: Client, work: () => string) {
   const shell = (command: string): Step =>
     client === 'codex'
       ? { name: 'exec_command', input: { cmd: command } }

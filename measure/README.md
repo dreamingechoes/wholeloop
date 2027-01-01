@@ -40,6 +40,11 @@ server that works, fails, asks to sign in or is not there, and which of three re
 real ones, with a home of their own. A stand-in answers for the model, so it needs no account and spends nothing. Name a
 client to measure only that one.
 
+`npm run measure:skill` invokes `wl-qa` in each installed client, once for a build of `wl` and once for a pull request
+with one failure that can be shown. It checks that the client gives the skill to the model, that the rule of `wl install`
+is enough to run `wl qa run`, that its readers can work from inside that session, and that the case comes back as it ran.
+The clients are the real ones with the same kind of stand-in, so it spends nothing. Name a client to measure only that one.
+
 `npm run measure:agent -- --image <image>` takes each client through a whole change in real containers of the
 `agent-docker` recipe, with the same kind of stand-in and a policy that requires isolation, so the limits are tried first.
 Claude Code and OpenCode are also stopped when they read a file outside. With Codex it shows what a turn can reach, and
