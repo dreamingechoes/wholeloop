@@ -28,8 +28,7 @@ import { amountText, meetsTarget, metricValue, relativeChange, uncompared } from
 
 type ObservationFields = 'value' | 'unit' | 'state' | 'channel' | 'evidence' | 'detail'
 type Observation =
-  | Pick<LegacyMetricReport, ObservationFields>
-  | Pick<ToolMetricReport, ObservationFields | 'call'>
+  Pick<LegacyMetricReport, ObservationFields> | Pick<ToolMetricReport, ObservationFields | 'call'>
 export interface ReadingOptions {
   when: MetricWhen
   cwd: string

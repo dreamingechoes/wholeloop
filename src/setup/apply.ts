@@ -44,13 +44,7 @@ import { headlessClient, type Look } from './look.js'
 import { AUTHORS, isWork, PART_NAMES, PARTS, type Part, WORK, type Work } from './questions.js'
 
 type Name =
-  | SetupChoice['name']
-  | SetupQuestion['name']
-  | 'check'
-  | 'prepare'
-  | 'tests'
-  | 'decides'
-  | Part
+  SetupChoice['name'] | SetupQuestion['name'] | 'check' | 'prepare' | 'tests' | 'decides' | Part
 export interface Picks {
   choices: ReadonlyMap<Name, string>
   /** What a recipe asks for, as in <recipe>.<name>=<text>. */

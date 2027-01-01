@@ -8,8 +8,7 @@ import { amountText } from '../metrics/value.js'
 type Reading = Pick<Value<typeof checkpoint>, 'impact' | 'success'>
 type Row = Reading['impact'][number]
 export type Verdict =
-  | { decision: 'keep' | 'iterate' | 'remove'; evidence: string }
-  | { person: string }
+  { decision: 'keep' | 'iterate' | 'remove'; evidence: string } | { person: string }
 
 /** A number after the change, with the one before it. */
 function numberLine({ metric, value, unit, baseline, target }: Row): string {

@@ -18,10 +18,7 @@ interface Comparison {
   value: string
 }
 export type Rule =
-  | Comparison
-  | { not: Rule }
-  | { all: readonly [Rule, Rule] }
-  | { any: readonly [Rule, Rule] }
+  Comparison | { not: Rule } | { all: readonly [Rule, Rule] } | { any: readonly [Rule, Rule] }
 
 const LONGEST = 500
 const TOKEN = /\s*(?:([()])|(>=|<=|!=|=|>|<)|"([^"]*)"|'([^']*)'|([^\s()"'<>=!]+))/y

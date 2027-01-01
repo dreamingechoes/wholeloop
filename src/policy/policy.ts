@@ -349,15 +349,14 @@ export function relativePolicyPath(path: string): string | null {
  * closed. A rule that cannot be understood closes everything.
  */
 export function restrictions(root: string, env: NodeJS.ProcessEnv) {
-  const approval = repositoryPreferences(root, env).approvals
-  const explicit =
-    ![APPROVAL_DEFAULT, USER_CONFIG].includes(approval.file) && approval.value !== 'none'
   const sources = ruleDocuments(root, env)
   const requiring = sources.flatMap(({ file }) => {
     const level = declarations(repositoryFile(root, file) ?? '').get('approvals')
     return level === 'spec' || level === 'spec-and-result' ? [{ file, value: level }] : []
   })
-  if (explicit) requiring.push(approval)
+  const { file: source, value } = repositoryPreferences(root, env).approvals
+  if (value !== 'none' && ![APPROVAL_DEFAULT, USER_CONFIG].includes(source))
+    requiring.push({ file: source, value })
   const documents = sources.flatMap(({ file }) => {
     const line = /^ {0,3}(?:[-*] )?Policy forbidden paths: `([^`]+)`\.?\s*$/im.exec(
       repositoryFile(root, file) ?? '',

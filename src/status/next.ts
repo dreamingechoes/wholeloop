@@ -32,15 +32,7 @@ export const followNext = (chain: boolean) =>
   chain ? 'Next: wl next, and follow it now.' : 'Next: wl next'
 
 type NextKind =
-  | 'discover'
-  | 'frame'
-  | 'plan'
-  | 'build'
-  | 'pr'
-  | 'release'
-  | 'learn'
-  | 'slice'
-  | 'idea'
+  'discover' | 'frame' | 'plan' | 'build' | 'pr' | 'release' | 'learn' | 'slice' | 'idea'
 
 export interface NextAction {
   kind: NextKind
