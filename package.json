@@ -48,6 +48,7 @@
     "measure": "node scripts/measure.mjs measure/run.ts",
     "measure:speed": "npm run build --silent && node scripts/measure.mjs measure/speed/run.ts",
     "measure:tool": "node scripts/measure.mjs measure/tool/run.ts",
+    "measure:skill": "npm run build --silent && node scripts/measure.mjs measure/skill/run.ts",
     "measure:agent": "node scripts/measure.mjs measure/agent/run.ts",
     "measure:research": "node scripts/measure.mjs measure/research/run.ts",
     "measure:guides": "node scripts/measure.mjs measure/guides/run.ts",

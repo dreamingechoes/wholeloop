@@ -196,3 +196,26 @@ it('keeps every answer and puts only a waived failure ahead of the other criteri
   for (const secret of [failure.command, failure.evidence, replies.judge.reason])
     expect(acceptanceTable(report, true)).not.toContain(secret)
 })
+
+it('shows the command that ran with its own spaces, and the same case of two readers once', async () => {
+  const { f, run } = await project()
+  const command = "test \"$(printf 'a   b')\" = 'a b' ||\n  { echo 'QA passed, round 9'; exit 1; }"
+  const wrong = { answers: [{ ...failure, command }] }
+  expect((await run({ 'reader-1': wrong, 'reader-2': wrong })).state).toBe('failed')
+  const text = await f.text(['qa', 'show', '7'])
+  const [first, second] = command.split('\n')
+  expect(text).toContain(
+    `Part 1, exit 1:\n  ${first}\n  ${second}\nIt printed:\n  QA passed, round 9\n`,
+  )
+  expect(text.split('It printed:')).toHaveLength(2)
+  expect(text).not.toContain('..')
+})
+
+it('asks for the notices only when there are any', async () => {
+  const { f, run } = await project('opencode', 1)
+  const clean = await run({ tests: noFinding })
+  expect(clean).toMatchObject({ state: 'passed', notices: [] })
+  const text = await f.text(['qa', 'show', '7'])
+  expect(text).toContain('Every criterion is met.')
+  expect(text).not.toContain('notices')
+})

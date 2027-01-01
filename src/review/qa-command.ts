@@ -9,7 +9,7 @@ import { HEADLESS } from '../shared/headless.js'
 import type { Io } from '../shared/io.js'
 import { printJson } from '../shared/output.js'
 import { requireRoot } from '../shared/root.js'
-import { oneLine } from '../shared/text.js'
+import { exactLine } from '../shared/text.js'
 import { storeRoot } from '../state/location.js'
 import { readQa } from '../state/qa.js'
 import { takeRepositoryTask } from '../state/store.js'
@@ -20,6 +20,31 @@ import { underReview } from './under-review.js'
 
 const RUN = 'wl qa run <target> [--each] [--json]'
 const SHOW = 'wl qa show <target> [--json]'
+
+/** A reader can end its text with a period or without one. */
+const sentence = (text: string) => `${text.trim().replace(/\.+$/, '')}.`
+
+// Several readers often propose the same case. Each line of it is shown apart and indented, so nothing
+// that a command printed can look like a line of the report.
+function demonstrated(report: QaReport) {
+  const block = (text: string) =>
+    text
+      .trimEnd()
+      .split(/\r?\n/)
+      .map((line) => `  ${line}`)
+  const cases = report.cases.filter((item) => item.outcome === 'accepted')
+  const shown = new Set<string>()
+  return cases.flatMap(({ part, command, exit, output }) => {
+    const key = JSON.stringify([part, command, exit, output])
+    if (shown.has(key)) return []
+    shown.add(key)
+    return [
+      `Part ${part}, exit ${exit}:`,
+      ...block(command),
+      ...(output.trim() ? ['It printed:', ...block(output)] : []),
+    ]
+  })
+}
 
 function display(io: Io, report: QaReport, json?: boolean, gate = false) {
   if (json) printJson(io, 'wholeloop/qa@1', { report })
@@ -43,29 +68,31 @@ function display(io: Io, report: QaReport, json?: boolean, gate = false) {
         lines.push(`  ${part.part}. ${part.status} | ${part.text}`)
         for (const answer of part.answers)
           lines.push(
-            `    ${answer.reader} (${answer.method}, ${answer.status}): ${answer.evidence}. Case: ${answer.example}`,
+            `    ${answer.reader} (${answer.method}, ${answer.status}): ${sentence(answer.evidence)} Case: ${sentence(answer.example)}`,
           )
       }
     }
-    for (const test of report.tests) lines.push(`${test.file}: ${test.mistake}. ${test.evidence}`)
+    for (const test of report.tests)
+      lines.push(`${test.file}: ${sentence(test.mistake)} ${sentence(test.evidence)}`)
     for (const finding of report.findings)
       lines.push(`${finding.severity} at ${finding.location}: ${finding.reason}`)
     for (const notice of report.notices) lines.push(`Notice: ${notice}`)
-    for (const trial of report.cases.filter((item) => item.outcome === 'accepted'))
-      lines.push(`Part ${trial.part}: ${trial.command}`, trial.output)
+    lines.push(...demonstrated(report))
     lines.push(
       report.state === 'failed'
         ? 'Correct the demonstrated case, check the change and run QA again.'
         : report.state === 'unable'
           ? 'Restore the environment and retry.'
-          : 'Read the notices before review.',
+          : report.notices.length
+            ? 'Read the notices before review.'
+            : 'Every criterion is met. The review comes next.',
     )
     if (gate && report.state !== 'unable') {
       const slug = report.target.slice(4)
       lines.pop()
       lines.push(report.state === 'failed' ? `wl build finish ${slug}` : `wl review run ${slug}`)
     }
-    io.out(lines.map((line) => oneLine(line, 5000)).join('\n'))
+    io.out(lines.map((line) => exactLine(line, 5000)).join('\n'))
   }
   return report.state === 'passed' || report.state === 'unproven'
     ? EXIT.ok

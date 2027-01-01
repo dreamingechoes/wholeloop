@@ -68,6 +68,17 @@ export function oneLine(text: string, limit: number): string {
   return line.length > limit ? `${line.slice(0, limit - 1).join('')}…` : line.join('')
 }
 
+/** One plain line whose spaces matter, such as a command that ran. It removes what oneLine removes. */
+export function exactLine(text: string, limit: number): string {
+  const line = [
+    ...text
+      .replace(ANSI, '')
+      .replace(/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]+/gu, ' ')
+      .trimEnd(),
+  ]
+  return line.length > limit ? `${line.slice(0, limit - 1).join('')}…` : line.join('')
+}
+
 /** Names in a sentence: a, b and c. */
 export const andList = (names: readonly string[]) =>
   names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`

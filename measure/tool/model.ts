@@ -15,8 +15,8 @@ export interface Step {
   namespace?: string
   input: Fields
 }
-/** What it does next, from the request and from how many of its tools have answered. */
-export type Script = (request: string, done: number) => Step | undefined
+/** What it does next, from the request and from how many of its tools have answered. Text ends its turn. */
+export type Script = (request: string, done: number) => Step | string | undefined
 
 /** One tool of a server, as each protocol names it. */
 const asksFor =
@@ -47,6 +47,9 @@ export async function standIn(given: readonly Asked[] | Script, address = '127.0
     else if (path.includes('/chat/completions')) completions(json, body, response)
     else response.setHeader('content-type', 'application/json').end('{"data":[],"input_tokens":1}')
   })
+  /** A tool to ask for, or what it says at the end of its turn. */
+  const split = (next: Step | string | undefined) =>
+    typeof next === 'string' ? { said: next } : { call: next, said: 'done' }
   const event = (response: ServerResponse, type: string, data: Fields) =>
     response.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`)
 
@@ -57,7 +60,7 @@ export async function standIn(given: readonly Asked[] | Script, address = '127.0
       .filter(({ type }) => type === 'tool_result').length
     const next = script(({ server, tool }) => ({ name: `mcp__${server}__${tool}` }))
     // A title or a summary is asked for without tools.
-    const call = list(json.tools).length ? next(body, done) : undefined
+    const { call, said } = split(list(json.tools).length ? next(body, done) : undefined)
     const usage = { input_tokens: 1, output_tokens: 1 }
     const message = { id: 'm', type: 'message', role: 'assistant', model: json.model, content: [] }
     event(response, 'message_start', { message: { ...message, stop_reason: null, usage } })
@@ -71,7 +74,7 @@ export async function standIn(given: readonly Asked[] | Script, address = '127.0
       index: 0,
       delta: call
         ? { type: 'input_json_delta', partial_json: JSON.stringify(call.input) }
-        : { type: 'text_delta', text: 'done' },
+        : { type: 'text_delta', text: said },
     })
     event(response, 'content_block_stop', { index: 0 })
     const stop_reason = call ? 'tool_use' : 'end_turn'
@@ -84,7 +87,7 @@ export async function standIn(given: readonly Asked[] | Script, address = '127.0
     response.setHeader('content-type', 'text/event-stream')
     const done = list(json.input).filter(({ type }) => type === 'function_call_output').length
     const next = script(({ server, tool }) => ({ name: tool, namespace: `mcp__${server}` }))
-    const call = next(body, done)
+    const { call, said } = split(next(body, done))
     event(response, 'response.created', { response: { id: 'r' } })
     event(response, 'response.output_item.done', {
       output_index: 0,
@@ -96,7 +99,7 @@ export async function standIn(given: readonly Asked[] | Script, address = '127.0
           }
         : {
             ...{ type: 'message', id: 'm', role: 'assistant' },
-            content: [{ type: 'output_text', text: 'done' }],
+            content: [{ type: 'output_text', text: said }],
           },
     })
     const usage = { input_tokens: 1, output_tokens: 1, total_tokens: 2 }
@@ -108,7 +111,7 @@ export async function standIn(given: readonly Asked[] | Script, address = '127.0
     response.setHeader('content-type', 'text/event-stream')
     const done = list(json.messages).filter(({ role }) => role === 'tool').length
     const next = script(({ server, tool }) => ({ name: `${server}_${tool}` }))
-    const call = list(json.tools).length ? next(body, done) : undefined
+    const { call, said } = split(list(json.tools).length ? next(body, done) : undefined)
     const chunk = (delta: Fields, finish_reason: string | null = null) =>
       response.write(
         `data: ${JSON.stringify({ id: 'x', object: 'chat.completion.chunk', created: 1, model: json.model, choices: [{ index: 0, delta, finish_reason }] })}\n\n`,
@@ -120,7 +123,7 @@ export async function standIn(given: readonly Asked[] | Script, address = '127.0
             role: 'assistant',
             tool_calls: [{ index: 0, id: `c${done}`, type: 'function', function: named }],
           }
-        : { role: 'assistant', content: 'done' },
+        : { role: 'assistant', content: said },
     )
     chunk({}, call ? 'tool_calls' : 'stop')
     response.end('data: [DONE]\n\n')
