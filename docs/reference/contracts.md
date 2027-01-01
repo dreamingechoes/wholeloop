@@ -5,6 +5,8 @@
 
 What a script can read from wl, and how it changes between versions.
 
+The schemas and the events are *provisional*: [what can change](stability.md) says what that means.
+
 ## Schemas and versions
 
 Commands with `--json` print one object, identified by its `schema` field, such as
@@ -38,4 +40,4 @@ their declarations and compares them with committed versions.
 
 ---
 
-[← Files](files.md) · [All the pages](../pages.md) · [Interface reference →](interfaces.md)
+[← What can change](stability.md) · [All the pages](../pages.md) · [Interface reference →](interfaces.md)

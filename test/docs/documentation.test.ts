@@ -11,9 +11,19 @@ import {
   formLinks,
   settingProblems,
   skillProblems,
+  stabilityDocument,
+  stabilityProblems,
 } from '../../scripts/documentation.mjs'
 import { INDEX, LIST, pageDocument } from '../../scripts/pages.mjs'
-import { DESCRIBED, DESCRIBED_SETTINGS, MOMENTS, typedSkills } from '../../src/cli/described.js'
+import {
+  DESCRIBED,
+  DESCRIBED_SETTINGS,
+  EXPERIMENTAL_OPTIONS,
+  MOMENTS,
+  STABILITY,
+  typedSkills,
+} from '../../src/cli/described.js'
+import { eventSchema } from '../../src/contracts/events.js'
 import { tempDir } from '../helpers/temp.js'
 
 it('keeps the published documentation and every local link current', () => {
@@ -141,6 +151,50 @@ it('explains every setting as the code has it, in one page', () => {
   expect(settingProblems(process.cwd(), DESCRIBED_SETTINGS)).toEqual([])
 })
 
+/** Everything that somebody can depend on, from where each thing is. */
+const there = {
+  commands: Object.keys(DESCRIBED),
+  settings: Object.keys(DESCRIBED_SETTINGS),
+  skills: readdirSync('skills'),
+  schemas: readdirSync('schemas').map((file) => file.replace(/\.json$/, '')),
+  events: eventSchema.anyOf.map(({ properties }) => properties.type.const),
+  recipes: readdirSync('recipes'),
+  conventions: readdirSync('conventions'),
+}
+
+it('says the class of everything that a person can depend on, in one page', () => {
+  expect(stabilityProblems(STABILITY, there)).toEqual([])
+  const path = 'docs/reference/stability.md'
+  const page = readFileSync(path, 'utf8')
+  const now = pageDocument(
+    process.cwd(),
+    path,
+    stabilityDocument(page, STABILITY, EXPERIMENTAL_OPTIONS),
+  )
+  expect(page === now || `${path} is stale; run npm run docs.`).toBe(true)
+  for (const names of Object.values(there)) for (const name of names) expect(page).toContain(name)
+  const grant = DESCRIBED.policy?.forms[0]?.explained ?? []
+  for (const name of EXPERIMENTAL_OPTIONS['wl policy grant'] ?? [])
+    expect(grant.find(({ key }) => key === name)?.text).toMatch(/ Experimental\.$/)
+})
+
+it('finds what has no class, two of them, or one and does not exist', () => {
+  const { skills, ...rest } = STABILITY
+  const given = (...names: string[]) => ({
+    ...rest,
+    skills: { provisional: names, experimental: ['wl-plan'] },
+  })
+  const only = { ...there, skills: ['wl-plan', 'wl-build'] }
+  expect(skills.provisional).toContain('wl-plan')
+  expect(stabilityProblems(given('wl-build'), only)).toEqual([])
+  const needs = (name: string) => `skills: ${name} needs one class in src/contracts/stability.ts.`
+  expect(stabilityProblems(given(), only)).toEqual([needs('wl-build')])
+  expect(stabilityProblems(given('wl-build', 'wl-plan'), only)).toEqual([needs('wl-plan')])
+  expect(stabilityProblems(given('wl-build', 'wl-lost'), only)).toEqual([
+    'skills: wl-lost has a class and does not exist.',
+  ])
+})
+
 it('finds a row of a setting that says something else than the code', () => {
   const root = tempDir()
   mkdirSync(join(root, 'docs/reference/settings'), { recursive: true })
@@ -168,6 +222,10 @@ it('finds a row of a setting that says something else than the code', () => {
     [[good.replace('Anyone', 'Only you')], `${page} says Only you for limit, and it is Anyone.`],
     [[good.replace('`5`', '`many`')], `${page} says that limit takes many, and it does not.`],
     [[good.replace(', as in `5`', '')], `${page} has no value for limit to copy.`],
+    [
+      [good.replace('`limit`', '`limit` (*experimental*)')],
+      `${page} has to say (*experimental*) beside a setting only when it is: limit.`,
+    ],
     [[good, good.replace('`limit`', '`lost`')], `${page} explains lost, which is not a setting.`],
   ] as const) {
     rows(...lines)

@@ -12,6 +12,8 @@
 wl install <client> [--scope user|project] [--json]
 ```
 
+**Class:** [provisional](../stability.md)
+
 <!-- end: usage -->
 
 <!-- contents: npm run docs writes them -->
@@ -63,7 +65,7 @@ wl install codex --scope project
 
 | Option | What it does | When you want it |
 | --- | --- | --- |
-| `<client>` | One of claude, codex, opencode. | Always: it is the client that you use |
+| `<client>` | One of claude, codex, opencode. Experimental: opencode. | Always: it is the client that you use |
 | `--scope user\|project` | user, for all your repositories, or project, for this one. Without it, user. | Your team shares the skills through the repository |
 | `--json` | Print one object for a script. | A script reads it |
 

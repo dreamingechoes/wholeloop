@@ -223,13 +223,18 @@ it.concurrent('ends the turn with its own wl, and begins the next one with the w
   await f.scripted('policy', 'grant', '--points', 'spec', '--until', 'built')
   const installed = tempDir()
   cpSync('dist', join(installed, 'dist'), { recursive: true })
+  // The stand-in of the client uses the wl of this repository, and only a patch writes in the same records.
+  const [seven, eight] = [7, 8].map((patch) => VERSION.replace(/^(\d+\.\d+).*/, `$1.${patch}`)) as [
+    string,
+    string,
+  ]
   const write = (version: string) => {
     const core = join(installed, 'dist', 'core.mjs')
     const code = readFileSync('dist/core.mjs', 'utf8')
     writeFileSync(core, code.replace(`"${VERSION}"`, `"${version}"`))
     writeFileSync(join(installed, 'package.json'), JSON.stringify({ version }))
   }
-  write('7.0.0')
+  write(seven)
   const program = join(installed, 'dist', 'wl.mjs')
   const start = () =>
     spawn(process.execPath, [program, 'factory', '--watch', '--stay', '--client', 'opencode'], {
@@ -243,30 +248,32 @@ it.concurrent('ends the turn with its own wl, and begins the next one with the w
   let after: ReturnType<typeof start> | undefined
   try {
     await eventually(() => listRuns(f.store, { repo: f.project }).length && begun().length)
-    write('7.1.0')
+    write(eight)
     // An error is what makes the system start it again.
     expect((await ended)[0]).toBe(4)
-    expect(begun().map(({ step, wl }) => [step, wl])).toEqual([['plan', '7.0.0']])
+    expect(begun().map(({ step, wl }) => [step, wl])).toEqual([['plan', seven]])
     expect(turns().filter(({ type }) => type === 'headless.turn')).toHaveLength(1)
     expect(f.runFor('31').headless?.stop).toMatchObject({
       updated: true,
-      message: 'wl 7.0.0 was replaced by wl 7.1.0.',
+      message: `wl ${seven} was replaced by wl ${eight}.`,
     })
     expect(await f.scripted('status')).toContain('waits for the wl that was installed')
     expect(readService(f.store, f.project)).toMatchObject({ state: 'ended', failures: 0 })
     after = start()
     await eventually(() => f.runFor('31').headless?.stop?.reason === 'endpoint')
     expect(begun().map(({ step, wl }) => [step, wl])).toEqual([
-      ['plan', '7.0.0'],
-      ['build', '7.1.0'],
+      ['plan', seven],
+      ['build', eight],
     ])
-    expect(readService(f.store, f.project)).toMatchObject({ wl: '7.1.0', before: '7.0.0' })
+    expect(readService(f.store, f.project)).toMatchObject({ wl: eight, before: seven })
   } finally {
     before.kill('SIGKILL')
     after?.kill('SIGKILL')
   }
   const log = readFileSync(serviceLog(f.store, f.project), 'utf8')
-  expect(log).toContain('wl 7.0.0 was replaced by wl 7.1.0. The service starts again with it.')
+  expect(log).toContain(
+    `wl ${seven} was replaced by wl ${eight}. The service starts again with it.`,
+  )
 })
 
 it('makes the pauses grow up to an hour', () => {

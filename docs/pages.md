@@ -105,6 +105,7 @@ Every page, in the order in which they can be read. Each one ends with a link to
 - [What a turn may do](reference/turns.md): its commands, its variables and its walls.
 - [What the factory does](reference/factory.md): each pass, each merge and each reason to wait.
 - [Files](reference/files.md): where everything is, and who can reach it.
+- [What can change](reference/stability.md): what you can depend on, and what a new version can change.
 - [JSON contracts](reference/contracts.md): what a script can read, and how it changes.
 - [Interface reference](reference/interfaces.md): the types and schemas, from the code.
 

@@ -19,6 +19,8 @@ wl policy review
 wl policy override
 ```
 
+**Class:** [provisional](../stability.md)
+
 <!-- end: usage -->
 
 <!-- contents: npm run docs writes them -->
@@ -135,8 +137,8 @@ wl policy grant [--preset overnight|week]
 | Option | What it does | When you want it |
 | --- | --- | --- |
 | `--preset overnight\|week` | The limits to start from: overnight, for a few hours, or week. Without it, week. | You do not know which limits to put |
-| `--until planned\|built\|draft\|ready\|integrated\|merged\|released\|exposed\|learned` | Where the work ends. Without it, draft: a draft pull request that waits for you. | You want it to stop earlier or later than a draft |
-| `--integration <branch>` | The branch that gets the work, with --until integrated. Never the default one. | The work of a night goes to one branch, and you look at it whole |
+| `--until planned\|built\|draft\|ready\|integrated\|merged\|released\|exposed\|learned` | Where the work ends. Without it, draft: a draft pull request that waits for you. After ready, it is experimental. | You want it to stop earlier or later than a draft |
+| `--integration <branch>` | The branch that gets the work, with --until integrated. Never the default one. Experimental. | The work of a night goes to one branch, and you look at it whole |
 | `--points <list>` | What it decides: spec, result, ready, integrate, merge, release, expose, learn. | Always: what is not in the list waits for you |
 | `--kinds <list>` | The kinds of change that it takes, separated by commas. Without it, fix. | You trust it with more than corrections |
 | `--paths <list>` | The only paths that a change can touch. Without it, all of them. | Only a part of the repository is ready for this |
@@ -153,14 +155,14 @@ wl policy grant [--preset overnight|week]
 | `--criteria person\|proposed` | For a task without criteria: ask the person, or take the proposed ones if a review passes them. | Your tasks rarely say how to check them |
 | `--comment` | Leave one comment in the task when it stops. | Your team looks at the task, and not at `wl` |
 | `--move` | Move the card of the task on your board. | The same, with a board |
-| `--maintain <routine>=<n>,...` | The routines that can start work, each with its number for seven days. | It can keep dependencies up to date by itself |
+| `--maintain <routine>=<n>,...` | The routines that can start work, each with its number for seven days. Experimental. | It can keep dependencies up to date by itself |
 | `--signals <source>=<n>,...` | The sources whose signals can start a correction, each with its number for seven days. | It can start with an error that people have |
-| `--goals <goal>=<n>,...` | The goals to work at, each with its number of attempts for seven days. | It can try again until a number is good |
-| `--merges <n>` | How many changes it can merge in a day. Without it, the same as --runs. | It merges, and you want to go slowly |
-| `--revert` | Merge the change that undoes a merge which broke the default branch. | It merges, and a broken main branch cannot wait for you |
-| `--expose <flag>=<percent>,...` | How far it can take each flag, as in new-search=100. | It can give the change to more people |
-| `--follow-ups` | Make a task of a decision to iterate or to remove. | What it learns should become work |
-| `--iterations <n>` | How many times in a row it can decide to iterate. Without it, 2. | You want it to insist more, or less |
+| `--goals <goal>=<n>,...` | The goals to work at, each with its number of attempts for seven days. Experimental. | It can try again until a number is good |
+| `--merges <n>` | How many changes it can merge in a day. Without it, the same as --runs. Experimental. | It merges, and you want to go slowly |
+| `--revert` | Merge the change that undoes a merge which broke the default branch. Experimental. | It merges, and a broken main branch cannot wait for you |
+| `--expose <flag>=<percent>,...` | How far it can take each flag, as in new-search=100. Experimental. | It can give the change to more people |
+| `--follow-ups` | Make a task of a decision to iterate or to remove. Experimental. | What it learns should become work |
+| `--iterations <n>` | How many times in a row it can decide to iterate. Without it, 2. Experimental. | You want it to insist more, or less |
 | `--isolated` | Run each turn in the environment that you connected, and nowhere else. | A task can come from somebody that you do not know |
 | `--reserved` | Do not start a build without checks that the builder never sees. | You want proof that the builder could not prepare for |
 | `--preview` | Show the whole grant and give nothing. | Always the first time |

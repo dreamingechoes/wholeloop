@@ -1,5 +1,6 @@
 // What `wl <command> --help` prints, and what the reference has about each form. Both read the text
 // beside the command, so neither can say something that the other does not.
+import { isExperimental } from '../contracts/stability.js'
 import type { Command, Explained, Form } from './command.js'
 import { WIDTH, wrapForm } from './wrap.js'
 
@@ -51,7 +52,7 @@ export function formsHelp({ forms, options }: Pick<Command, 'forms' | 'options'>
       name: form.name ?? wordsOf(form.usage),
       explained: optionsIn(form.usage, known).map((one) => ({
         ...one,
-        text: known[one.key] ?? '',
+        text: `${known[one.key] ?? ''}${isExperimental(form.usage, one.key) ? ' Experimental.' : ''}`,
       })),
     }
   })

@@ -25,5 +25,5 @@ it.concurrent.each(['SIGINT', 'SIGTERM'] as const)('ends all of it with %s', asy
   expect(readdirSync(tmp)).toEqual([])
   // Nothing was found out, so nothing is kept, and none of the person's commands ran.
   expect(f.marks()).toEqual([])
-  expect(readdirSync(f.store)).toEqual(['config.json'])
+  expect(readdirSync(f.store).sort()).toEqual(['config.json', 'version.json'])
 })

@@ -13,6 +13,8 @@ wl rollout
 wl rollout start
 ```
 
+**Class:** [provisional](../stability.md)
+
 <!-- end: usage -->
 
 <!-- contents: npm run docs writes them -->

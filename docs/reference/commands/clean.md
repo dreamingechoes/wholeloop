@@ -12,6 +12,8 @@ wl clean
 wl clean --old-folders
 ```
 
+**Class:** [provisional](../stability.md)
+
 <!-- end: usage -->
 
 <!-- contents: npm run docs writes them -->

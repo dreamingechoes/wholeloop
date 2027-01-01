@@ -162,6 +162,8 @@ export interface FolderAccess {
 export interface ClientAdapter {
   id: string
   label: string
+  /** Any new version can change how wl works with it, and the person is told before they choose it. */
+  experimental?: true
   headless: HeadlessClient
   /** The prompt a person types to invoke a shared skill, with its argument text (#193). */
   invoke(skill: string, args: string): string

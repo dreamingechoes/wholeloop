@@ -30,7 +30,7 @@ all of yours, with `--user`. *Only you* is about you, and no repository can deci
 | `queue-assigned` | Whether the factory takes a task that somebody has assigned | `skip` or `take` | `skip` | Anyone |
 | `queue-authors` | Whose tasks the factory starts by itself. Every layer counts, so a personal value only makes it stricter | `writers`, `anyone` or names of accounts, with commas | `writers` | Anyone |
 | `queue-signals` | When the corrections of [signals](../../guides/signals.md#let-the-factory-correct-them) go, next to the queue | `after`, `before` or `urgent` | `after` | Anyone |
-| `queue-goals` | When the attempts at [a goal](../../guides/goals.md#let-the-factory-make-the-attempts) go, next to the queue | `after` or `before` | `after` | Anyone |
+| `queue-goals` (*experimental*) | When the attempts at [a goal](../../guides/goals.md#let-the-factory-make-the-attempts) go, next to the queue | `after` or `before` | `after` | Anyone |
 
 ## The factory
 
@@ -46,11 +46,11 @@ all of yours, with `--user`. *Only you* is about you, and no repository can deci
 
 | Setting | What it decides | Takes | Default | Who |
 | --- | --- | --- | --- | --- |
-| `merge-method` | How [a policy merges](../factory.md#what-a-merge-needs). `detect` uses the usual way of the code host | `detect`, `squash`, `merge` or `rebase` | `detect` | Anyone |
-| `merge-wait` | The minutes that the pipeline of the default branch can take after a merge, before you are told | A whole number, as in `30` | `60` | Anyone |
-| `merge-watch` | The minutes that `wl` still looks at those checks after they passed, because a host can list another one later | A whole number, as in `30`, or `0` | `60` | Anyone |
-| `expose-wait` | The hours that each step of a rollout lasts at least with [a policy](../../guides/release-alone.md#give-people-the-change). A grant keeps the value that you saw | A whole number, as in `48` | `24` | Anyone |
-| `expose-interval` | The minutes between two readings of that rollout | A whole number, as in `30` | `15` | Anyone |
+| `merge-method` (*experimental*) | How [a policy merges](../factory.md#what-a-merge-needs). `detect` uses the usual way of the code host | `detect`, `squash`, `merge` or `rebase` | `detect` | Anyone |
+| `merge-wait` (*experimental*) | The minutes that the pipeline of the default branch can take after a merge, before you are told | A whole number, as in `30` | `60` | Anyone |
+| `merge-watch` (*experimental*) | The minutes that `wl` still looks at those checks after they passed, because a host can list another one later | A whole number, as in `30`, or `0` | `60` | Anyone |
+| `expose-wait` (*experimental*) | The hours that each step of a rollout lasts at least with [a policy](../../guides/release-alone.md#give-people-the-change). A grant keeps the value that you saw | A whole number, as in `48` | `24` | Anyone |
+| `expose-interval` (*experimental*) | The minutes between two readings of that rollout | A whole number, as in `30` | `15` | Anyone |
 
 ## Signals
 

@@ -1,5 +1,6 @@
 // What wl setup asks (#627): only what nobody has decided and the repository does not say. The terminal
 // and the skill of a client ask the same, so neither has a question or a recommendation of its own.
+import { ADAPTERS } from '../../adapters/index.js'
 import { DEFAULT_TEST_PATHS } from '../check/settings/checks.js'
 import type { SetupChoice, SetupProjectQuestion, SetupQuestion } from '../contracts/setup.js'
 import { readsCodeHost } from '../factory/authors.js'
@@ -134,7 +135,7 @@ const client = ({ clients, last }: Open): SetupQuestion => ({
   ...(clients.length > 1 ? { several: true } : {}),
   options: clients.map((value) => ({
     value,
-    label: value,
+    label: ADAPTERS[value]?.experimental ? `${value} (experimental)` : value,
     ...((last.client?.split(',').includes(value) ?? clients.length === 1)
       ? { recommended: true }
       : {}),

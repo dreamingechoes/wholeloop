@@ -12,6 +12,8 @@
 wl rules [--step plan|build|commit|pr|release|review] [--for <slug>] [--json]
 ```
 
+**Class:** [provisional](../stability.md)
+
 <!-- end: usage -->
 
 <!-- contents: npm run docs writes them -->

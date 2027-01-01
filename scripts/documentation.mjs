@@ -20,6 +20,7 @@ import { anchorOf, documentPages, missingPages, pageDocument, pageProblems } fro
 const COMMANDS = 'docs/reference/commands.md'
 const SKILLS = 'docs/reference/skills.md'
 const INTERFACES = 'docs/reference/interfaces.md'
+const STABILITY = 'docs/reference/stability.md'
 
 const pageOf = (name) => `docs/reference/commands/${name}.md`
 const cell = (text) => text.replaceAll('|', '\\|')
@@ -156,13 +157,14 @@ const newPage = (name) =>
  * The page of a command: what `page` already says, with its forms, its options and its codes as the code
  * has them. What a person has to write there is left as an ellipsis, and the gate asks for it.
  */
-export function commandPage(name, { negative, forms }, page = newPage(name)) {
+export function commandPage(name, { negative, forms, class: given }, page = newPage(name)) {
   const only = forms.length === 1
   const options = lastCells(between(page, 'options'))
   const codes = lastCells(between(page, 'codes'))
   const usage = only
     ? usageLines(forms[0])
-    : ['```text', ...forms.map((form) => `wl ${name} ${form.name}`.trim()), '```']
+    : ['```text', ...forms.map((form) => `wl ${name} ${form.name}`.trim()), '```', '']
+  if (given) usage.push(`**Class:** [${given}](../stability.md)`)
   return within(
     within(
       within(page, 'usage', usage),
@@ -221,6 +223,66 @@ function commandPages(root, commands, moments) {
       ]
     }),
   ]
+}
+
+/** Every kind of thing with a class, by the title of its part in the page that says them. */
+const KINDS = {
+  commands: 'Commands',
+  skills: 'Skills',
+  settings: 'Settings',
+  schemas: 'JSON schemas',
+  events: 'Recorded events',
+  recipes: 'Recipes',
+  conventions: 'Conventions',
+}
+
+const inLines = (words) =>
+  words.reduce(
+    (lines, word) => {
+      const last = lines.at(-1)
+      if (last && last.length + word.length > 98) lines.push(word)
+      else lines[lines.length - 1] = last ? `${last} ${word}` : word
+      return lines
+    },
+    [''],
+  )
+
+/** The page of the classes, with the names of everything that the code gives one. */
+export function stabilityDocument(text, stability, options) {
+  const capital = (word) => `${word[0].toUpperCase()}${word.slice(1)}`
+  const list = (title, names) => [`**${title}:**`, '', '```text', ...inLines(names), '```', '']
+  return within(
+    text,
+    'classes',
+    Object.entries(KINDS).flatMap(([kind, title]) => [
+      `### ${title}`,
+      '',
+      ...Object.entries(stability[kind]).flatMap(([name, things]) => list(capital(name), things)),
+      ...(kind === 'commands'
+        ? Object.entries(options).flatMap(([form, own]) =>
+            list(
+              `Experimental in \`${form}\``,
+              own.map((option) => `--${option}`),
+            ),
+          )
+        : []),
+    ]),
+  )
+}
+
+/** What has no class, has two, or has one and does not exist. `there` has the names of each kind. */
+export function stabilityProblems(stability, there) {
+  return Object.keys(KINDS).flatMap((kind) => {
+    const given = Object.values(stability[kind]).flat()
+    return [
+      ...there[kind]
+        .filter((name) => given.filter((one) => one === name).length !== 1)
+        .map((name) => `${kind}: ${name} needs one class in src/contracts/stability.ts.`),
+      ...given
+        .filter((name) => !there[kind].includes(name))
+        .map((name) => `${kind}: ${name} has a class and does not exist.`),
+    ]
+  })
 }
 
 function block(text, name, language, content) {
@@ -350,8 +412,9 @@ function settingRows(root) {
     .flatMap((path) =>
       proseLines(read(root, path)).flatMap((line) => {
         const [, first = '', , takes = '', value, who] = line.split(/(?<!\\)\|/)
-        const key = /^ `([a-z][a-z-]*)` $/.exec(first)?.[1]
-        return key && who ? [{ path, key, takes, value: value.trim(), who: who.trim() }] : []
+        const [, key, mark] = /^ `([a-z][a-z-]*)`( \(\*experimental\*\))? $/.exec(first) ?? []
+        const own = { path, key, takes, experimental: Boolean(mark) }
+        return key && who ? [{ ...own, value: value.trim(), who: who.trim() }] : []
       }),
     )
 }
@@ -362,7 +425,7 @@ export function settingProblems(root, settings) {
   const missing = Object.keys(settings)
     .filter((key) => rows.filter((row) => row.key === key).length !== 1)
     .map((key) => `The setting ${key} needs one row in one page of docs/reference/settings/.`)
-  const wrong = rows.flatMap(({ path, key, takes, value, who }) => {
+  const wrong = rows.flatMap(({ path, key, takes, value, who, experimental }) => {
     const setting = settings[key]
     if (!setting) return [`${path} explains ${key}, which is not a setting.`]
     // A value that has no place in a table is in a block of code of the same page.
@@ -375,6 +438,9 @@ export function settingProblems(root, settings) {
     const example = / as in `([^`]+)`/.exec(takes)?.[1] ?? /`([^`]+)`/.exec(takes)?.[1]
     return [
       ...(known ? [] : [`${path} says that ${key} is ${written}, and it is ${setting.default}.`]),
+      ...(experimental === (setting.class === 'experimental')
+        ? []
+        : [`${path} has to say (*experimental*) beside a setting only when it is: ${key}.`]),
       ...(who === setting.who ? [] : [`${path} says ${who} for ${key}, and it is ${setting.who}.`]),
       ...(example === undefined
         ? [`${path} has no value for ${key} to copy.`]
@@ -462,11 +528,15 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     read(root, 'src/install/adapter.ts'),
     read(root, 'schemas/recipe@1.json'),
   )
-  const { DESCRIBED, MOMENTS } = await fromCode(root)
+  const { DESCRIBED, EXPERIMENTAL_OPTIONS, MOMENTS, STABILITY: classes } = await fromCode(root)
   mkdirSync(join(root, 'docs/reference/commands'), { recursive: true })
   for (const [path, text] of commandPages(root, DESCRIBED, MOMENTS))
     writeFileSync(join(root, path), text)
   writeFileSync(join(root, INTERFACES), interfaces)
+  writeFileSync(
+    join(root, STABILITY),
+    stabilityDocument(read(root, STABILITY), classes, EXPERIMENTAL_OPTIONS),
+  )
   for (const path of documentPages(root))
     writeFileSync(join(root, path), pageDocument(root, path, read(root, path)))
 }

@@ -30,7 +30,7 @@ one team goes in its own repository, as [the guide](../../../docs/extending/reci
 5. **Add its cases**: a stand-in that answers as the service does, in the file of cases, with an entry for each point
    that reads. The rest of the cases run on it by themselves. What a recipe writes, such as a comment or a move, goes
    in [the cases of the trackers](../../../test/factory/tracker-recipes.test.ts).
-6. **Add its row** to the table of [every part of the work](../../../docs/extending/recipe.md#every-part-of-the-work).
+6. **Give it [its class](../../../src/contracts/stability.ts)**, and add its row to the table of [every part of the work](../../../docs/extending/recipe.md#every-part-of-the-work).
    Its last column says "Not yet" until somebody tries it with a real account.
 7. **Write the generated parts again**, which count the recipes: `npm run docs:examples` and `npm run record -- setup`.
 

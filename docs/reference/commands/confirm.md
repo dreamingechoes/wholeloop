@@ -11,6 +11,8 @@
 wl confirm <slug> "<criterion>" --note "<what the person saw>" [--not | --not-met] [--json]
 ```
 
+**Class:** [provisional](../stability.md)
+
 <!-- end: usage -->
 
 <!-- contents: npm run docs writes them -->

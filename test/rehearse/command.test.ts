@@ -26,7 +26,7 @@ it.concurrent('shows each situation and gives the grant to run, with nothing of 
   expect([f.marks(), f.files(), f.stored()]).toEqual([[], before, null])
   // The records of the invented project went away with it.
   expect(readdirSync(join(f.temp, 'tmp'))).toEqual([])
-  expect(readdirSync(f.store).sort()).toEqual(['config.json', 'rehearsal'])
+  expect(readdirSync(f.store).sort()).toEqual(['config.json', 'rehearsal', 'version.json'])
 })
 
 it.concurrent.each([

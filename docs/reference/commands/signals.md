@@ -17,6 +17,8 @@ wl signals start
 wl signals dismiss
 ```
 
+**Class:** [provisional](../stability.md)
+
 <!-- end: usage -->
 
 <!-- contents: npm run docs writes them -->

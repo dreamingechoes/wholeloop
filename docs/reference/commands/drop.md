@@ -11,6 +11,8 @@
 wl drop <slug> "<reason>" [--json]
 ```
 
+**Class:** [provisional](../stability.md)
+
 <!-- end: usage -->
 
 <!-- contents: npm run docs writes them -->

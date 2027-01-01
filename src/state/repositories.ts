@@ -3,6 +3,7 @@
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { beforeWriting } from './written-by.js'
 
 interface Move {
   from: string
@@ -25,6 +26,7 @@ export function readMoves(store: string): Move[] {
 
 /** Add a move to the end. The events of the runs are not touched and keep the path of their day. */
 export function recordMove(store: string, move: Move): void {
+  beforeWriting(store)
   const file = movesFile(store)
   mkdirSync(store, { recursive: true })
   const moves = [...readMoves(store), move]

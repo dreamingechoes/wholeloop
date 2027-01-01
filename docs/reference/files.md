@@ -71,4 +71,4 @@ to its own worktree and working files only, whatever your settings allow.
 
 ---
 
-[← What the factory does](factory.md) · [All the pages](../pages.md) · [JSON contracts →](contracts.md)
+[← What the factory does](factory.md) · [All the pages](../pages.md) · [What can change →](stability.md)

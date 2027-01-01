@@ -11,6 +11,8 @@
 wl done <slug> [--note "<why>"] [--json]
 ```
 
+**Class:** [provisional](../stability.md)
+
 <!-- end: usage -->
 
 <!-- contents: npm run docs writes them -->

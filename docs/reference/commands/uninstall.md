@@ -12,6 +12,8 @@
 wl uninstall <client> [--scope user|project] [--json]
 ```
 
+**Class:** [provisional](../stability.md)
+
 <!-- end: usage -->
 
 <!-- contents: npm run docs writes them -->
@@ -50,7 +52,7 @@ It removes only what `wl install` put there. A skill that you edited stays.
 
 | Option | What it does | When you want it |
 | --- | --- | --- |
-| `<client>` | One of claude, codex, opencode. | Always |
+| `<client>` | One of claude, codex, opencode. Experimental: opencode. | Always |
 | `--scope user\|project` | The scope that you installed: user or project. Without it, user. | You installed it with that scope |
 | `--json` | Print one object for a script. | A script reads it |
 

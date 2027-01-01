@@ -25,6 +25,7 @@ import { ownProcess, type ProcessRecord, processState } from '../shared/processe
 import { VERSION } from '../version.js'
 import type { ClientSession, NewEvent, RunEvent } from './events.js'
 import { repositoryKey } from './repositories.js'
+import { beforeWriting, laterVersion } from './written-by.js'
 
 interface RepoEntry {
   path: string
@@ -92,6 +93,7 @@ export function appendEvent(
   now: Date = new Date(),
 ): RunEvent {
   const full = fullEvent(run, repo, event, now)
+  beforeWriting(store)
   mkdirSync(runDir(store, run), { recursive: true })
   appendLine(eventsFile(store, run), JSON.stringify(full))
   return full
@@ -126,7 +128,7 @@ function appendLine(file: string, line: string): void {
 /** Ends a line that a crash cut short, before somebody reads what comes after it. */
 export function closePartialEvent(store: string, run: string): void {
   const file = eventsFile(store, run)
-  if (endsOpen(file)) appendFileSync(file, '\n')
+  if (endsOpen(file) && !laterVersion(store)) appendFileSync(file, '\n')
 }
 
 export interface InvalidEvent {
@@ -233,6 +235,7 @@ export function repositoryLock(store: string, root: string, task: string): Repos
  */
 export function lockRepositoryTask(store: string, root: string, task: string): (() => void) | null {
   const path = lockPath(store, root, task)
+  beforeWriting(store)
   mkdirSync(dirname(path), { recursive: true })
   const content = `${JSON.stringify({ ...ownProcess(), at: new Date().toISOString(), id: randomBytes(6).toString('hex') })}\n`
   const pending = `${path}.${randomBytes(6).toString('hex')}`
@@ -273,6 +276,7 @@ export function listRunIds(store: string): string[] {
 
 /** Write a file beside the events of a run, all of it or nothing. */
 export function writeRunFile(store: string, run: string, name: string, content: string): void {
+  beforeWriting(store)
   mkdirSync(runDir(store, run), { recursive: true })
   writeAtomic(join(runDir(store, run), name), content)
 }
@@ -312,6 +316,7 @@ export function registerRepo(
 }
 
 function writeRepos(store: string, repos: RepoEntry[]): void {
+  beforeWriting(store)
   mkdirSync(store, { recursive: true })
   writeAtomic(
     reposFile(store),
@@ -346,6 +351,7 @@ export function readUserConfig(store: string): Record<string, unknown> | null {
 
 /** Replace all of them. Read them before, or the others are lost. */
 export function writeUserConfig(store: string, config: Record<string, unknown>): void {
+  beforeWriting(store)
   mkdirSync(store, { recursive: true })
   writeAtomic(join(store, 'config.json'), `${JSON.stringify(config, null, 2)}\n`)
 }
@@ -379,6 +385,7 @@ export function readSetupAnswers(store: string): SetupAnswers {
 
 /** Remember the answers for the next repository. */
 export function writeSetupAnswers(store: string, answers: SetupAnswers): void {
+  beforeWriting(store)
   mkdirSync(store, { recursive: true })
   writeAtomic(answersFile(store), `${JSON.stringify(answers, null, 2)}\n`)
 }
@@ -397,7 +404,7 @@ export function readViewFile(store: string, name: string): string | null {
 
 /**
  * Write one and give its path. Only this person can read it, because the page has the work of all
- * their projects.
+ * their projects. It is worked out from the records and is not one, so any version can write it again.
  */
 export function writeViewFile(store: string, name: string, content: string): string {
   const file = viewFile(store, name)
@@ -466,6 +473,7 @@ export function writeRepositoryState(
   root: string,
   value: unknown,
 ): void {
+  beforeWriting(store)
   mkdirSync(join(store, kind), { recursive: true })
   writeAtomic(repositoryStatePath(store, kind, root), `${JSON.stringify(value, null, 2)}\n`)
 }
@@ -481,6 +489,7 @@ const grantFile = (store: string, id: string) => join(store, 'grants', `${id}.js
  * was done.
  */
 export function keepGrant(store: string, id: string, value: unknown): void {
+  beforeWriting(store)
   mkdirSync(join(store, 'grants'), { recursive: true })
   writeAtomic(grantFile(store, id), `${JSON.stringify(value, null, 2)}\n`)
 }
@@ -507,6 +516,7 @@ export function appendWatchEvent(
   now: Date,
 ): void {
   const directory = join(store, 'watch-logs')
+  beforeWriting(store)
   mkdirSync(directory, { recursive: true })
   appendLine(join(directory, `${watch}.jsonl`), JSON.stringify(fullEvent(watch, repo, event, now)))
 }

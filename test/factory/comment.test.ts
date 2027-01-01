@@ -1,6 +1,6 @@
 // A comment whose answer was lost is sent again only by a command that looks for its key (#689).
 import { once } from 'node:events'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { configureFactory, QUEUE } from '../../measure/smoke/factory.js'
@@ -111,11 +111,12 @@ it.concurrent('takes the mark only for this command, and asks for the grant agai
 
 it.concurrent('writes the comment of work that ended after a stop when the factory starts again', async () => {
   const t = await tracker(true)
-  // The factory is stopped while its only task is being worked on.
-  const child = controller(NOW, t.f.project, t.f.env)
+  // The factory is stopped while its only task is being worked on, so its turn waits for a second line.
+  const child = controller(NOW, t.f.project, { ...t.f.env, WHOLELOOP_TEST_RUN_WAVE: '2' })
   const ended = once(child, 'exit')
   await eventually(() => listRuns(t.f.store, { repo: t.f.project }).some((run) => run.headless))
   await t.f.scripted('factory', 'stop')
+  appendFileSync(t.f.env.WHOLELOOP_TEST_RUN_LOG ?? '', '{"step":"plan"}\n')
   await ended
   expect(t.f.runFor('31').phase).toBe('approved')
   expect(t.asked()).toEqual([])

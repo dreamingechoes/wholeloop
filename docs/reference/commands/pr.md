@@ -14,6 +14,8 @@ wl pr --status
 wl pr start
 ```
 
+**Class:** [provisional](../stability.md)
+
 <!-- end: usage -->
 
 <!-- contents: npm run docs writes them -->
