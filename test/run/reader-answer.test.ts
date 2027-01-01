@@ -24,7 +24,11 @@ it.each(['', 'Complete answer'])(
 console.log(${JSON.stringify(lines.join('\n'))})
 `,
     )
+    let opened: string | undefined
     const read = await readOnlyTurn({
+      started(leader) {
+        opened = leader.at
+      },
       adapter,
       model: null,
       work,
@@ -35,6 +39,8 @@ console.log(${JSON.stringify(lines.join('\n'))})
       env: { PATH: bin, HOME: work },
       marks: {},
     })
+    // Recovery must see the same usage even if the client answered before its PID was saved.
+    expect(opened).toBe(read.at)
     if (text) {
       expect(read.message).toBe(text)
       expect(read.problem).toBeUndefined()

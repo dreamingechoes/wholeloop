@@ -144,7 +144,6 @@ export async function ask<T>(
               : ''),
           started: (leader) => {
             task.working = {
-              at: new Date().toISOString(),
               ...leader,
               ...(choice !== wanted
                 ? { using: { client: choice.client, model: choice.model } }

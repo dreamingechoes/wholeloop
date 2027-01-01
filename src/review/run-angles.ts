@@ -278,7 +278,6 @@ export async function runAngles(run: AngleRun, id: string): Promise<ReviewSessio
             note((own) => {
               own.working = {
                 ...mark,
-                at: new Date().toISOString(),
                 ...leader,
                 ...(choice !== wanted
                   ? { using: { client: choice.client, model: choice.model } }
