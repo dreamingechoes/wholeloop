@@ -31,7 +31,9 @@ interface ReaderTurn {
   limit: number
   /** The work that it belongs to, for a turn that runs where run.agent says. Without it, it runs here. */
   place?: { id: string; home: string }
-  started?(leader: ProcessRecord): void
+  // A client can write usage before the parent identifies its process. Recovery needs the
+  // same lower bound as the completed turn, even if a concurrent reader delays the save.
+  started?(leader: ProcessRecord & { at: string }): void
   conversation?(session: string): void
 }
 
@@ -80,6 +82,7 @@ export async function readOnlyTurn(turn: ReaderTurn): Promise<Read> {
     ...(turn.tool ? { tool: turn.tool } : {}),
   })
   const from = Date.now()
+  const at = new Date(from).toISOString()
   let told: string | undefined
   const result = await agentTurn(
     environment,
@@ -108,7 +111,7 @@ export async function readOnlyTurn(turn: ReaderTurn): Promise<Read> {
     },
     (pid) => {
       const started = processStart(pid)
-      turn.started?.({ pid, ...(started ? { process: started } : {}) })
+      turn.started?.({ at, pid, ...(started ? { process: started } : {}) })
     },
   )
   const to = Date.now()
@@ -128,7 +131,7 @@ export async function readOnlyTurn(turn: ReaderTurn): Promise<Read> {
           ? `It ended after it asked for ${short(refused.command)}, which it cannot run.`
           : undefined
   return {
-    at: new Date(from).toISOString(),
+    at,
     seconds: Math.max(1, Math.ceil((to - from) / 1000)),
     tokens:
       entries && usedTokens(entries)

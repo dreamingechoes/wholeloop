@@ -20,7 +20,11 @@ const child = spawn(
   ['run', ...LEFT_OUT.flatMap((files) => ['--exclude', files]), ...process.argv.slice(2)],
   {
     stdio: 'inherit',
-    env: { ...process.env, NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ''} --import=${clock}` },
+    env: {
+      ...process.env,
+      WHOLELOOP_TEST_CLOCK: clock,
+      NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ''} --import=${clock}`,
+    },
   },
 )
 child.on('error', ({ message }) => {

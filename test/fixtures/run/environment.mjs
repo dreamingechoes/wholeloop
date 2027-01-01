@@ -84,6 +84,10 @@ const inside = Object.fromEntries(
       (/^WHOLELOOP_TEST_/.test(name) && name !== 'WHOLELOOP_TEST_CLI'),
   ),
 )
+// The isolated client timestamps its usage. Give it only the trial clock, since the host's
+// other Node options must stay outside the simulated container.
+if (!checks && env.WHOLELOOP_TEST_CLOCK)
+  inside.NODE_OPTIONS = `--import=${env.WHOLELOOP_TEST_CLOCK}`
 const child = spawn('sh', ['-c', behindWalls(env.WHOLELOOP_COMMAND)], {
   ...(checks ? { cwd: env.WHOLELOOP_WORKTREE } : {}),
   env: { ...inside, PATH: env.PATH, WHOLELOOP_TEST_STORE: env.WHOLELOOP_HOME },

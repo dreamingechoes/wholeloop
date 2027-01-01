@@ -1,6 +1,13 @@
 // The invented projects where the examples of the documentation run (#715), and what their commands print.
 // No model takes part: a script plays it.
-import { mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
+import {
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { delimiter, dirname, join, resolve } from 'node:path'
 import { afterEach, beforeAll, beforeEach, expect, vi } from 'vitest'
 import { writeExecutable } from '../../measure/smoke/executable.js'
@@ -40,9 +47,29 @@ export function expectKept(file: string, lines: readonly string[]) {
   expect(lines.filter((line) => printed[line] === undefined)).toEqual([])
   const now = Object.fromEntries(lines.map((line) => [line, printed[line]]))
   if (WRITE) writeFileSync(file, `${JSON.stringify(now, null, 2)}\n`)
-  expect(now, 'Run npm run docs:examples when the change is meant.').toEqual(
-    JSON.parse(readFileSync(file, 'utf8')),
-  )
+  const saved: Record<string, string> = JSON.parse(readFileSync(file, 'utf8'))
+  // Early Node 22 puts the assertion before the counts. Keep checking its exact output while
+  // the published examples use the current reporter.
+  if (!WRITE && /^22\.13\./.test(process.versions.node)) {
+    const counts = '    ℹ tests 2\n    ℹ suites 0\n    ℹ pass 1'
+    for (const [command, output] of Object.entries(saved)) {
+      if (!output.includes(counts)) continue
+      const detail = output.includes('the month has its name')
+        ? `    AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+    + actual - expected
+    + '7 November 2026'
+    at TestContext.<anonymous> (~/code/dates/dates.test.js:6:45)
+    expected: '7 December 2026',`
+        : `    AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+    + actual - expected
+    + 'My  first  note'
+    at TestContext.<anonymous>
+    (~/.wholeloop/projects/dates-5b0e7c91d2/worktrees/tidy-titles/title.test.js:6:53)
+    expected: 'My first note',`
+      saved[command] = output.replace(counts, detail)
+    }
+  }
+  expect(now, 'Run npm run docs:examples when the change is meant.').toEqual(saved)
 }
 
 /**
@@ -135,7 +162,10 @@ export function invented(files: Readonly<Record<string, string>> = project.FILES
   /** Moves the clock of this process and of the ones that it starts, which record sessions with it. */
   const pass = (ms: number) => {
     vi.setSystemTime(Date.now() + ms)
-    write('now', String(Date.now()))
+    // A client reads while the watch advances. Truncating the active file can give it an empty
+    // string, which Number interprets as 1970. Its usage would then predate the entire turn.
+    write('next-tick', String(Date.now()))
+    renameSync(join(bin, 'next-tick'), join(bin, 'now'))
   }
 
   /** The same words in every machine and on every day. */

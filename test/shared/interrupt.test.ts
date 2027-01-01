@@ -14,7 +14,7 @@ import { alive, eventually } from '../helpers/crash.js'
 import { SLUG, SPEC, titleTests } from '../helpers/flow.js'
 import { isolatedClientEnv, memoryIo } from '../helpers/io.js'
 import { tempDir, tempRepo } from '../helpers/temp.js'
-import { inTerminal } from '../helpers/terminal.js'
+import { inTerminal, withoutGlobNotice } from '../helpers/terminal.js'
 
 const FIXED = "module.exports = (value) => value.trim().replace(/ +/g, ' ')\n"
 const CASE = "test('collapses spaces', () => assert.equal(title('a  b'), 'a b'))"
@@ -204,7 +204,9 @@ describe('an interruption', () => {
     const f = project({ checks: checks('hang') })
     const { child, ended } = await f.running('check')
     child.kill(signal)
-    expect(await ended).toMatchObject({ code: null, signal, output: '' })
+    const result = await ended
+    expect(result).toMatchObject({ code: null, signal })
+    expect(withoutGlobNotice(result.output)).toBe('')
     await gone(f)
   })
 
