@@ -1,7 +1,5 @@
 // Format-specific OpenCode behaviour the shared suite cannot express: both SQLite generations
 // it writes, path overrides, and JSONC rule detection (the generic fixtures cover v2 paths).
-import { spawn } from 'node:child_process'
-import { once } from 'node:events'
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -9,6 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { opencode } from '../../adapters/opencode/adapter.js'
 import { run } from '../../src/cli/run.js'
 import { appendEvent, newRunId, setEventSession } from '../../src/state/store.js'
+import { held } from '../helpers/held.js'
 import { memoryIo } from '../helpers/io.js'
 import { tempDir, tempRepo } from '../helpers/temp.js'
 
@@ -60,8 +59,8 @@ const context = (h: ReturnType<typeof home>, env: Record<string, string> = {}) =
   env: { ...env },
 })
 
-it('waits for another conversation that is being written, and still measures this one', async () => {
-  const h = home()
+/** One measured conversation. */
+function measured(h: ReturnType<typeof home>) {
   const path = join(h.home, '.local', 'share', 'opencode', 'opencode.db')
   database(
     path,
@@ -70,24 +69,18 @@ CREATE TABLE session_message (id TEXT PRIMARY KEY, session_id TEXT, type TEXT, s
 INSERT INTO session_v2 VALUES ('ses_1', NULL, '/work');
 INSERT INTO session_message VALUES ('m1', 'ses_1', 'assistant', 0, ${at(3)}, '{"tokens":{"input":5,"output":4}}');`,
   )
-  // Another process holds the lock, because a wait in this one would also stop its release.
-  const writer = spawn(
-    process.execPath,
-    [
-      '-e',
-      `const db = new (require('node:sqlite').DatabaseSync)(process.argv[1])
-db.exec('BEGIN EXCLUSIVE')
-console.log('locked')
-setTimeout(() => db.exec('COMMIT'), 150)`,
-      path,
-    ],
-    { stdio: ['ignore', 'pipe', 'inherit'] },
-  )
-  const ended = once(writer, 'exit')
-  await once(writer.stdout, 'data')
-  expect(opencode.readSession?.('ses_1', context(h))).toMatchObject([{ usage: { output: 4 } }])
-  await ended
-})
+  return path
+}
+// A disk with other work can take more than a second for one write.
+it.each([150, 2500])(
+  'waits %i ms for another conversation that is being written, and still measures this one',
+  async (ms) => {
+    const h = home()
+    const { ended } = await held(measured(h), ms)
+    expect(opencode.readSession?.('ses_1', context(h))).toMatchObject([{ usage: { output: 4 } }])
+    await ended
+  },
+)
 
 it('reads a database that is still open elsewhere, and leaves nothing beside it', () => {
   const h = home()

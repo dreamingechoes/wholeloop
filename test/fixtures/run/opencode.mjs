@@ -227,10 +227,19 @@ function database() {
   mkdirSync(folder, { recursive: true })
   return join(folder, 'opencode.db')
 }
-function record() {
+/**
+ * Opened as the real client does, where whoever reads never waits for whoever writes. Several readers of a
+ * review write here at once, and with a slow disk each one kept the file from the others for seconds.
+ * Nothing here has to survive a power cut, so no write waits for the disk.
+ */
+function open() {
   const db = new DatabaseSync(database())
+  db.exec('PRAGMA busy_timeout = 120000; PRAGMA journal_mode = WAL; PRAGMA synchronous = OFF')
+  return db
+}
+function record() {
+  const db = open()
   db.exec(`
-PRAGMA busy_timeout = 3000;
 CREATE TABLE IF NOT EXISTS session_v2 (id TEXT PRIMARY KEY, parent_id TEXT, directory TEXT);
 CREATE TABLE IF NOT EXISTS session_message (
   id TEXT PRIMARY KEY, session_id TEXT, type TEXT, seq INTEGER, time_created INTEGER, data TEXT
@@ -411,8 +420,7 @@ function used(tools) {
     time: { created: Date.now() },
     state: { status: failed ? 'error' : 'completed' },
   }))
-  const db = new DatabaseSync(database())
-  db.exec('PRAGMA busy_timeout = 3000')
+  const db = open()
   db.prepare('INSERT INTO session_message VALUES (?, ?, ?, ?, ?, ?)').run(
     ...[`${session}-tools`, session, 'assistant', 99, Date.now(), JSON.stringify({ content })],
   )

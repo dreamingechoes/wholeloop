@@ -220,8 +220,9 @@ function openDb(path: string): DatabaseSync | null {
     if (!sqlite) return null
     const db = new sqlite.DatabaseSync(path, { readOnly: true })
     // Every conversation shares this file. Without a wait, one being written in another run made
-    // this one read as empty, and its cost as unknown.
-    db.exec('PRAGMA busy_timeout = 1000')
+    // this one read as empty, and its cost as unknown. That ends a run under a policy, and a slow
+    // disk can take seconds for one write, so this only ends what would stay busy.
+    db.exec('PRAGMA busy_timeout = 15000')
     return db
   } catch {
     return null

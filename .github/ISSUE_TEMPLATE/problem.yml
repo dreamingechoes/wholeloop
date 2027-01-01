@@ -51,8 +51,8 @@ body:
   - type: textarea
     id: doctor
     attributes:
-      label: What `wl doctor` says
-      description: It has your system, your clients and what is missing. If it does not run, write what it prints.
+      label: What the doctor says
+      description: Run `wl doctor`. It has your system, your clients and what is missing. If it does not run, write what it prints.
       render: text
     validations:
       required: true
