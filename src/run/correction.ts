@@ -19,7 +19,8 @@ const LOOKS = [
   // the start of its long name.
   new RegExp(String.raw`${GIT}grep(?=\s|$)(?!.*\s-(?:\w*O|-op))`),
   new RegExp(String.raw`${GIT}branch\s+--show-current$`),
-  /^find(?=\s|$)(?!.*\s-(?:delete|exec|ok|fprint|fls))/,
+  // What it finds can go to another look, and to nothing else.
+  /^find(?=\s|$)(?!.*\s-(?:delete|exec(?!\s+(?:cat|echo|grep|head|ls|tail|wc)\s)|ok|fprint|fls))/,
   /^tree(?=\s|$)(?!.*\s-\w*o)/,
   /^rg(?=\s|$)(?!.*\s--(?:pre|hostname-bin)\b)/,
   /^(?:ls|pwd|cat|head|tail|wc|grep|echo)(?=\s|$)/,
@@ -43,7 +44,7 @@ const COMMITS = [
 // A model that looked for wl can call it by its whole path, which no permission of a client knows.
 const WL = /^(?:[^\s=]*\/)?wl\s/
 const BY_PATH = /^[^\s=;|&]*\/wl\s[^;|&]*$/
-// Models go to a folder before they run a script. On its own it is not worth a turn.
+// Models go to a folder before they read it or run a script there. On its own it is not worth a turn.
 const FOLDER = /^cd\s+[^\s-]\S*$/
 // Discarding output is harmless. Any other redirection or a substitution is not.
 const DISCARDED = /\s*(?:2>&1|[12&]?>\s*\/dev\/null)(?=[\s;|&]|$)/g
@@ -54,7 +55,13 @@ const QUOTED = /\\[\s\S]|'[^']*'|"(?:\\[\s\S]|[^"\\])*"/g
 // any other. A word that begins with a dash could give a call an option that it does not show.
 const LOOP = /^for\s+\w+\s+in(?:\s+(?!["']?-)\S+)+$/
 const CONDITION = /^(?:(?:if|elif)\s+)?\[.*\]$/
-const CLOSES = /^(?:done|fi|esac|else)$/
+const CLOSES = /^(?:done|fi|esac|else|\})$/
+// The files of a loop can come from other calls, such as the ones that Git knows.
+const LISTED = /(?<=\bfor\s+\w+\s+in\s+)\$\(([^()`]*)\)(?=\s*[;\n])/g
+// A name for a folder, which the next calls use. Some names change what the shell runs, and a value with
+// a dash could be an option.
+const NAMES =
+  /^(?!(?:PATH|IFS|ENV|HOME|PAGER|\w*_\w*)=)[A-Za-z]\w*=(?!["']?-)(?:"[^"]*"|'[^']*'|[^\s"'])*$/
 
 // Stand for a project check, a start of the app and a message in a chain. No shell command can be
 // written like this.
@@ -106,12 +113,14 @@ function markProject(command: string, { checks, app }: ProjectCommands): string 
 
 /** The call inside a piece of a loop, a condition or a choice, or nothing when it only has their words. */
 function withoutGrammar(piece: string, chooses: boolean): string {
-  const own = piece.replace(/^(?:do|then|else)\s+/, '')
-  if (LOOP.test(own) || CONDITION.test(own) || CLOSES.test(own)) return ''
+  const own = piece.replace(/^(?:(?:do|then|else|\{)\s+)+/, '')
+  if ([LOOP, CONDITION, CLOSES, NAMES].some((words) => words.test(own))) return ''
   const call = own.replace(/^case\s+\S+\s+in(?:\s+|$)/, '')
   // Only a choice has a name and a parenthesis before its calls.
   return chooses ? call.replace(/^\(?[^\s()]+\)(?:\s+|$)/, '') : call
 }
+
+const isLook = (call: string) => LOOKS.some((look) => look.test(call))
 
 /** The calls of a chain, or null when it writes to a file or runs something inside another call. */
 function callsIn(command: string): string[] | null {
@@ -120,10 +129,13 @@ function callsIn(command: string): string[] | null {
     .replace(QUOTED, (text) => {
       if (text === '\\\n') return ' '
       // awk names its fields with a dollar, which has to be told from what separates its commands.
-      if (text.startsWith("'")) return text.replace(/[;|&<>\n`]/g, '_').replace(/\$/g, 'S')
+      if (text.startsWith("'")) return text.replace(/[;|&<>\n`()]/g, '_').replace(/\$/g, 'S')
       return text.replace(/\\[\s\S]/g, '__').replace(/[;|&<>\n]/g, '_')
     })
     .replace(DISCARDED, '')
+    .replace(LISTED, (whole, calls: string) =>
+      calls.split(/[;|&\n]+/).every((call) => isLook(call.trim())) ? 'files' : whole,
+    )
   if (WRITES.test(plain)) return null
   const chooses = /(?:^|[\s;])case\s/.test(plain)
   return plain
@@ -164,12 +176,17 @@ export function harmless(
   alone = false,
 ): 'look' | 'check' | 'app' | 'commit' | 'script' | 'edit' | undefined {
   // Only a commit may take a heredoc: anything else would do something with its text.
-  const looks = (call: string) => !call.includes(MESSAGE) && LOOKS.some((look) => look.test(call))
+  const looks = (call: string) => !call.includes(MESSAGE) && isLook(call)
   // A check of the project can be a script too, and wl check is what runs it.
   const own = markProject(markEdits(command), project)
   const marked = alone ? markScripts(own) : own
   const calls = callsIn(markMessages(marked)) ?? []
   const script = calls.includes(SCRIPT)
+  // From another folder a check, a commit or a written file is not the one of this checkout. A look is.
+  if (!script && calls.some((call) => FOLDER.test(call)))
+    return calls.some(looks) && calls.every((call) => FOLDER.test(call) || looks(call))
+      ? 'look'
+      : undefined
   const known = (call: string) =>
     call === CHECK ||
     call === APP ||
