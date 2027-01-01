@@ -449,7 +449,9 @@ if (prompt?.includes('QA role: ') && env.WHOLELOOP_TEST_QA) {
       }),
     )
   }
-  const answer = JSON.stringify(responses[name] ?? responses[name.split('-')[0]] ?? {})
+  const given = responses[name] ?? responses[name.split('-')[0]] ?? {}
+  // A text goes as it is, to write what a model can add around its object.
+  const answer = typeof given === 'string' ? given : JSON.stringify(given)
   appendFileSync(
     env.WHOLELOOP_TEST_RUN_LOG,
     JSON.stringify({ name, prompt, cwd: process.cwd(), argv }) + '\n',
