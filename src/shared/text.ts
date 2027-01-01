@@ -91,7 +91,8 @@ export const cell = (text: string) => text.replaceAll('|', '\\|').replace(/\s*\n
 
 /** A recorded label cannot end its own code span or start another line of Markdown. */
 export function codeLabel(label: string) {
-  const text = oneLine(label, label.length)
+  // Its spaces can be what the label is about.
+  const text = exactLine(label, label.length)
   const ticks = '`'.repeat(
     Math.max(0, ...[...text.matchAll(/`+/g)].map((entry) => entry[0].length)) + 1,
   )
