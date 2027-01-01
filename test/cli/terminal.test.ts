@@ -7,7 +7,7 @@ import { helpText, run } from '../../src/cli/run.js'
 import { appendEvent } from '../../src/state/store.js'
 import { isolatedClientEnv, memoryIo } from '../helpers/io.js'
 import { tempDir, tempRepo } from '../helpers/temp.js'
-import { inTerminal, screen, withoutColour } from '../helpers/terminal.js'
+import { inTerminal, screen, withoutColour, withoutGlobNotice } from '../helpers/terminal.js'
 
 /** The first folder of PATH, where the parents of wl are a shell and nothing else. */
 function parents(name = 'zsh'): string {
@@ -199,6 +199,6 @@ describe('a real terminal', () => {
     })
     expect(sent).toBe(true)
     expect(code).not.toBe(0)
-    expect(screen(output).join('').replace('^D', '').trim()).toBe('')
+    expect(screen(withoutGlobNotice(output)).join('').replace('^D', '').trim()).toBe('')
   })
 })

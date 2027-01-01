@@ -7,6 +7,16 @@ const ESCAPE = '\x1b'
 const COLOUR = new RegExp(`${ESCAPE}\\[[0-9;]*m`, 'g')
 export const withoutColour = (text: string) => text.replace(COLOUR, '')
 
+// Node 22.13 writes this notice before the check starts. Keep every byte from the CLI itself.
+const globNotice =
+  /^\(node:\d+\) ExperimentalWarning: glob is an experimental feature and might change at any time\r?\n\(Use `node --trace-warnings \.\.\.` to show where the warning was created\)\r?\n/
+
+/** A pseudo-terminal can echo EOF before the runtime starts. Preserve that echo for the screen. */
+export function withoutGlobNotice(output: string) {
+  const echo = output.startsWith('^D\b\b') ? 4 : 0
+  return output.slice(0, echo) + output.slice(echo).replace(globNotice, '')
+}
+
 /** Runs a shell command in a terminal of that width. `seen` gets all the output, as it grows. */
 export function inTerminal(
   command: string,
