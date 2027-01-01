@@ -59,6 +59,24 @@ it('stops after the same evidence survives a correction and records a personal w
   const body = readFileSync(join(f.gh.bin, 'body.md'), 'utf8')
   expect(body).toContain('The person handles this case.')
   expect(body).not.toContain('test -f fixed')
+  expect(body).toContain('## Recorded work')
+  // The host can only see phases already saved when the description was written.
+  const flow = await f.invoke(['flow', slug])
+  const view = await f.invoke(['view'])
+  const work = view.result.work.find((item: { slug: string }) => item.slug === slug)
+  expect(work.history).toEqual(flow.result.history)
+  expect(work.history).toEqual(done.result.history)
+  expect(work.history.filter((row: { phase: string }) => row.phase === 'QA')).toHaveLength(2)
+  for (const row of work.history) {
+    if (row.phase === 'Pull request') continue
+    expect(body).toContain(`| ${row.phase} ${row.round} |`)
+    expect(body).toContain(row.result)
+    for (const reader of row.readers) expect(body).toContain(reader)
+  }
+  expect(body).toContain('accepted by the person')
+  expect(body).toContain('| Criterion | Answer | Evidence |')
+  expect(body).toContain('not met')
+  expect(body).toContain('exit 1')
 })
 
 it('takes a demonstrated case back to planning when the approved text prevents a correction', async () => {

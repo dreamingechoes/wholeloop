@@ -10,6 +10,7 @@ import { ownerOf } from '../plan/initiative.js'
 import { UNREAD } from '../plan/reserved.js'
 import { parseSpec } from '../plan/spec.js'
 import { choiceName } from '../run/choice.js'
+import { recordedHistory } from '../run/history.js'
 import type { RunEvent } from '../state/events.js'
 import type { RunState } from '../state/run-state.js'
 import { type Attention, oneLine } from '../status/attention.js'
@@ -182,6 +183,7 @@ export function entryOf(input: EntryInput): ViewWork {
   const says = attention.stop?.says ?? attention.text ?? where
   const ask = askOf(input)
   const review = reviewOf(state)
+  const history = recordedHistory(state)
   const altered = state.lastCheck?.altered
   const follows = state.from ?? state.after ?? state.repairs
   const owner = state.scopeOf ?? ownerOf(state, runs) ?? state.partOf
@@ -207,6 +209,7 @@ export function entryOf(input: EntryInput): ViewWork {
       decisionDue: Boolean(run.decisionDue),
       hasSuccess: Boolean(parseSpec(document).sections.get('Success')?.trim()),
     }),
+    ...(history.length ? { history } : {}),
     criteria: criteriaOf(input),
     ...(review ? { review } : {}),
     ...(altered?.length ? { altered: altered.map(alteredLine) } : {}),

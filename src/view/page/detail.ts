@@ -285,6 +285,32 @@ const story = (item: Work, readAt: string) => [
   ),
 ]
 
+function recorded(rows: NonNullable<Work['history']>) {
+  return [
+    h('h2', {}, 'Recorded work'),
+    h(
+      'ol',
+      { class: 'rows' },
+      rows.map(({ phase, round, result, readers, tokens, current }) =>
+        h(
+          'li',
+          current ? { 'aria-current': 'step' } : {},
+          h('span', { class: current ? 'now' : 'muted' }, current ? '●' : '·'),
+          h(
+            'span',
+            {},
+            h('b', {}, phase, ' ', String(round)),
+            ' · ',
+            result,
+            readers.length > 0 && h('small', {}, readers.join(', ')),
+            h('small', {}, tokens === null ? 'Usage unknown' : `${tokensText(tokens)} tokens`),
+          ),
+        ),
+      ),
+    ),
+  ]
+}
+
 function cost({ cost: { state, steps, tokens, seconds, reason } }: Work) {
   if (!steps.length && !reason) return []
   const most = Math.max(1, ...steps.map((step) => step.tokens ?? 0))
@@ -376,6 +402,7 @@ export function detail(item: Work | undefined, data: PageData): Child {
     item.criteria.length > 0 && criteria(item),
     item.reserved && reserved(item.reserved, item.reservedNote),
     item.altered && altered(item.altered),
+    item.history?.length ? recorded(item.history) : [],
     item.review && review(item.review),
     item.story.length > 0 && story(item, readAt),
     cost(item),

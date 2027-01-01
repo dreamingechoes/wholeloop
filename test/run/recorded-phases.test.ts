@@ -31,6 +31,11 @@ it('prints the two readings of a failed criterion from one run', async () => {
   const flow = await f.invoke(['flow', slug])
   expect(result.history).toBeDefined()
   expect(flow.result.history).toEqual(result.history)
+  const view = await f.invoke(['view'])
+  expect(view.code, view.err).toBe(0)
+  expect(view.result.work.find((item: { slug: string }) => item.slug === slug)?.history).toEqual(
+    result.history,
+  )
   const text = await f.text(['flow', slug])
   const expected = [
     'Plan 1  approved  8 tokens',
