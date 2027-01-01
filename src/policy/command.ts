@@ -97,7 +97,8 @@ export const policyCommand: Command = {
     attempts: 'How many attempts at the checks each build has.',
     'max-diff': 'The most lines that a change can add and delete.',
     runs: 'How many pieces of work it can start in a day.',
-    tokens: 'The most output tokens for one piece of work, and for a day, as in 24000,64000.',
+    tokens:
+      'The output tokens after which no other turn starts, for one piece of work and for a day, as in 24000,64000.',
     hours: 'The most hours for one piece of work, and for a day, as in 1,4.',
     expires: 'How many days it lasts, 30 at most. Without it, 7.',
     review: 'Who reviews: person, or angles, which are other models with a minimum.',

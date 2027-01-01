@@ -22,7 +22,9 @@ const draft = repeatFixture(
     await set(f, 'review-minimum', '10')
     await set(f, 'review-angles', 'correctness,tests')
     await grant(f, 'draft', ...POINTS, '--review', 'angles')
-    await f.invoke(['run', slug], told({}))
+    // Every case needs this draft, so a run that did not reach it says why here.
+    const { result } = await f.invoke(['run', slug], told({}))
+    expect(result.stop, JSON.stringify(result.stop)).toMatchObject({ reason: 'endpoint' })
     writeFileSync(f.log, '')
     return { f, slug }
   },
