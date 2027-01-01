@@ -40,6 +40,8 @@ async function prepareFixture(
     age?: number
     /** The baseline and the target of signups. */
     signups?: string
+    /** The command that reads the signups, when it is another one. */
+    source?: string
   } = {},
 ) {
   const mergedAt = new Date(Date.now() - (options.age ?? 10) * DAY_MS).toISOString()
@@ -50,7 +52,8 @@ async function prepareFixture(
     printf '%s|%s|%s|%s\\n' "$WHOLELOOP_CHECKPOINT_FROM" "$WHOLELOOP_CHECKPOINT_TO" "$WHOLELOOP_METRIC_WINDOW" "$WHOLELOOP_METRIC_CLOSING_RULE" >> "$WINDOWS"
     printf '8%%\\n'
   else printf '1%%\\n'; fi`
-  const signups = `if [ -z "${'$'}{WHOLELOOP_CHECKPOINT_FROM:-}" ]; then printf '2\\n'; fi`
+  const signups =
+    options.source ?? `if [ -z "${'$'}{WHOLELOOP_CHECKPOINT_FROM:-}" ]; then printf '2\\n'; fi`
   const measured = options.signups
     ? plan.replace('unverified — before launch | at least 1', options.signups)
     : plan
@@ -167,6 +170,21 @@ it('records the pinned window and orders failed guardrails ahead of metrics with
     text: expect.stringContaining('D+30 is due'),
   })
   expect((await f.invoke(learn)).out).toContain('Checkpoint D+30 is due')
+})
+
+it('says why a command has no number, and which variable is missing', async () => {
+  const f = await fixture({
+    days: 'D+1',
+    source: 'echo "no address given" >&2; test -n "$SIGNUPS_PAGE" && echo 3',
+  })
+  const empty = await f.invoke(learn)
+  expect(empty.code, empty.err).toBe(0)
+  expect(empty.out).toContain('signups: command exited 1')
+  expect(empty.out).toContain('no address given')
+  expect(empty.out).toContain('The command reads SIGNUPS_PAGE, which has no value here.')
+  const given = await f.invoke(learn, { SIGNUPS_PAGE: 'https://shop.example' })
+  expect(given.out).not.toContain('command exited')
+  expect(given.out).not.toContain('SIGNUPS_PAGE')
 })
 
 it('compares a target that says when it applies, and says when a reading has no unit', async () => {

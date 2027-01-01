@@ -40,6 +40,7 @@ import {
   checkpointNotes,
   impactRows,
   notCompared,
+  unreadLines,
 } from './impact.js'
 import { leftTaskLine } from './next-task.js'
 import { pendingSuccessChecks, successCheckLines } from './person-checks.js'
@@ -307,7 +308,7 @@ async function runCheckpoint(
   else
     io.out(
       [
-        ...checkpointLines(checkpoint),
+        ...[...checkpointLines(checkpoint), ...unreadLines(metrics)],
         ...boardLines(board),
         ...(!decision || errors?.unseen.length ? errorLines(errors?.report, run.slug) : []),
         ...personCheckLines(run.confirmations),

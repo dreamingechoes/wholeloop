@@ -23,6 +23,7 @@ import type {
 import { listRuns } from '../state/runs.js'
 import { appendEvent, readRun } from '../state/store.js'
 import { type MetricScope, metricName, plannedMetrics } from './plan.js'
+import { unsetLine } from './unset.js'
 import { amountText, meetsTarget, metricValue, relativeChange, uncompared } from './value.js'
 
 type ObservationFields = 'value' | 'unit' | 'state' | 'channel' | 'evidence' | 'detail'
@@ -227,23 +228,24 @@ export async function observe(
       evidence: 'unavailable',
       detail: 'the command does not use the site origin',
     }
+  const env = {
+    ...options.io.env,
+    ...(options.window
+      ? {
+          WHOLELOOP_CHECKPOINT_FROM: options.window.start,
+          WHOLELOOP_CHECKPOINT_TO: options.window.end,
+          WHOLELOOP_METRIC_WINDOW: definition.window ?? '',
+          WHOLELOOP_METRIC_CLOSING_RULE: definition.closingRule ?? '',
+        }
+      : {}),
+    CI: '1',
+    NO_COLOR: '1',
+    FORCE_COLOR: '0',
+  }
   const result = await runCommand(command, {
     cwd: options.cwd,
     captureStdout: definition.binding.value !== undefined,
-    env: {
-      ...options.io.env,
-      ...(options.window
-        ? {
-            WHOLELOOP_CHECKPOINT_FROM: options.window.start,
-            WHOLELOOP_CHECKPOINT_TO: options.window.end,
-            WHOLELOOP_METRIC_WINDOW: definition.window ?? '',
-            WHOLELOOP_METRIC_CLOSING_RULE: definition.closingRule ?? '',
-          }
-        : {}),
-      CI: '1',
-      NO_COLOR: '1',
-      FORCE_COLOR: '0',
-    },
+    env,
     timeoutMs: 10 * 60 * 1000,
   })
   if (result.timedOut || result.exitCode !== 0)
@@ -252,10 +254,11 @@ export async function observe(
       state: 'failed',
       channel,
       evidence: 'observed',
-      detail: withFailureOutput(
-        result.timedOut ? 'command timed out' : `command exited ${result.exitCode}`,
-        result.output,
-      ),
+      detail:
+        withFailureOutput(
+          result.timedOut ? 'command timed out' : `command exited ${result.exitCode}`,
+          result.output,
+        ) + unsetLine(command, env),
     }
   const parsed = commandValue(result.stdout ?? result.output, definition.binding.value)
   return {

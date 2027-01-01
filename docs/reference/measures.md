@@ -32,7 +32,8 @@ wl config bind metric.support-requests person "the weekly support report"
 | `tool` | Prints the exact call for your client, and reads its result in the records of the session | observed · client tool |
 | `person` | Asks you, and takes `--metric <name> --value "<number>"` | declared by the person |
 
-`0` is a number. A command that ends well and prints none is **no data**, and one that fails is **failed**. When a client
+`0` is a number. A command that ends well and prints none is **no data**, and one that fails is **failed**. For one that
+fails, `wl` prints what the command said and names each variable that it reads and that has no value. When a client
 keeps no readable records, `wl` asks you for the value. In OpenCode, a server that gives values needs [`codemode:
 false`](../../adapters/opencode/README.md).
 

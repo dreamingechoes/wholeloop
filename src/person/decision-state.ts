@@ -79,13 +79,28 @@ export function decisionFingerprint(evidence: Observation): string {
     .digest('hex')
 }
 
+/**
+ * A change as the table shows it. What is recorded keeps every decimal, because rounding it there
+ * would make each decision that is waiting look as if its evidence had changed.
+ */
+const readable = (value: string) =>
+  value.replace(
+    /(?<=\bchange )-?\d[\d.e+-]*(?=%)/g,
+    (number) => `${Number(Number(number).toPrecision(4))}`,
+  )
+
 /** The first thing that is different between two of them, in words, or undefined. */
 export function observationChange(before: Observation, after: Observation): string | undefined {
   if (decisionFingerprint(before) === decisionFingerprint(after)) return undefined
   const old = new Map(before.map((row) => [row.name, row.value]))
   const row = after.find(({ name, value }) => old.get(name) !== value)
-  if (row)
-    return `${row.name} read ${row.value} instead of ${old.get(row.name) ?? 'no recorded value'}`
+  if (row) {
+    const before = old.get(row.name) ?? 'no recorded value'
+    const [now, then] = [readable(row.value), readable(before)]
+    return now === then
+      ? `${row.name} read ${row.value} instead of ${before}`
+      : `${row.name} read ${now} instead of ${then}`
+  }
   const removed = before.find(({ name }) => !after.some((row) => row.name === name))
   return removed ? `${removed.name} is no longer shown` : 'the recorded evidence changed'
 }
