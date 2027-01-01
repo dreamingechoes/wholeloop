@@ -85,8 +85,10 @@ export function refusedCommand(command: string, context?: HeadlessTraceContext):
     ({ index, 0: text }) => ({ from: index, to: index + text.length }),
   )
   return command.replace(/(?<![\w:/])\/[^\s"'`;&|<>]+/g, (path, at: number) =>
-    expressions.some(({ from, to }) => at > from && at < to) &&
-    !existsSync(`/${path.split('/')[1]}`)
+    // A device is the same from every folder, and a comment of a program is no path.
+    /^\/(?:dev\/(?:null|std\w+)|\/*)$/.test(path) ||
+    (expressions.some(({ from, to }) => at > from && at < to) &&
+      !existsSync(`/${path.split('/')[1]}`))
       ? path
       : tracePath(path, context),
   )

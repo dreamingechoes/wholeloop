@@ -40,7 +40,9 @@ const COMMITS = [
   new RegExp(String.raw`${GIT}add(?=\s|$)`),
   new RegExp(String.raw`${GIT}commit(?=\s|$)(?!.*\s(?:--am\w*|--no-v\w*|-[aeiopqsvz]*n))`),
 ]
-const WL = /^wl\s/
+// A model that looked for wl can call it by its whole path, which no permission of a client knows.
+const WL = /^(?:[^\s=]*\/)?wl\s/
+const BY_PATH = /^[^\s=;|&]*\/wl\s[^;|&]*$/
 // Models go to a folder before they run a script. On its own it is not worth a turn.
 const FOLDER = /^cd\s+[^\s-]\S*$/
 // Discarding output is harmless. Any other redirection or a substitution is not.
@@ -185,12 +187,13 @@ export function harmless(
   return calls.some(looks) ? 'look' : undefined
 }
 
-/** Whether a refused command deserves one corrected turn: a chain around a plain wl call. */
+/** Whether a refused command deserves one corrected turn: wl by its path, or a chain around a plain call of it. */
 export function correctable(command: string): boolean {
   if (/(?:^|[;|&]\s*)git\b/.test(command.trim())) return harmless(command) !== undefined
   return (
     harmless(command) !== undefined ||
-    (/(?:^|[;|&]\s*)wl\s/.test(command.trim()) && /[;|&]/.test(command))
+    BY_PATH.test(command.trim()) ||
+    (/(?:^|[;|&]\s*)(?:[^\s=;|&]*\/)?wl\s/.test(command.trim()) && /[;|&]/.test(command))
   )
 }
 
@@ -226,7 +229,7 @@ export type Correction =
  * `wl` to use instead.
  */
 export function correctionText(kind: Correction, spec: string, slug: string) {
-  const alone = 'Run each wl command on its own.'
+  const alone = 'Run each wl command on its own. Call it wl, without its folder.'
   if (kind === 'read')
     return `The client refused to read outside this step's checkout. The repository is the current directory and the spec is at ${spec}: read every file by its relative path. ${alone}`
   if (kind === 'check')
