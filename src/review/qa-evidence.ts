@@ -23,7 +23,13 @@ export function divide(criteria: string[], value: unknown): QaReading['parts'] |
       words(entry.parts.join(' ')) !== words(criterion)
     )
       return null
-    for (const part of entry.parts) parts.push({ criterion: index + 1, text: part.trim() })
+    // The words are cut from the criterion, because a copy can lose spaces that are what it asks for.
+    const pieces = [...criterion.trim().matchAll(/\S+\s*/g)].map(([piece]) => piece)
+    for (const part of entry.parts)
+      parts.push({
+        criterion: index + 1,
+        text: pieces.splice(0, words(part).split(' ').length).join('').trimEnd(),
+      })
   }
   return parts
 }
