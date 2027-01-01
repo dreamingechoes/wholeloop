@@ -12,6 +12,8 @@
 wl doctor [<client> | --all] [--json]
 ```
 
+**Class:** [provisional](../stability.md)
+
 <!-- end: usage -->
 
 <!-- contents: npm run docs writes them -->

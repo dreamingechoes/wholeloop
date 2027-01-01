@@ -19,6 +19,8 @@ wl discover verify
 wl discover result
 ```
 
+**Class:** [provisional](../stability.md)
+
 <!-- end: usage -->
 
 <!-- contents: npm run docs writes them -->

@@ -11,6 +11,8 @@
 wl log [<slug>] [--since <date>] [--json]
 ```
 
+**Class:** [provisional](../stability.md)
+
 <!-- end: usage -->
 
 <!-- contents: npm run docs writes them -->

@@ -19,7 +19,7 @@ description: Change an event that wholeloop records or the JSON that it prints, 
 ## Steps
 
 1. **Look for a field that already says it.** A second place for the same fact will say something else one day.
-2. **Declare it** in `src/contracts`, as an optional field or a new event type.
+2. **Declare it** in `src/contracts`, as an optional field or a new event type. A new type or schema needs [its class](../../../src/contracts/stability.ts).
 3. **For an event**, add what it does to the state in its file of `src/state/areas`, and record it with `appendEvent`.
 4. **Say where a new event belongs**: its step in [`kinds.ts`](../../../src/cost/kinds.ts), its sentence in
    [`story.ts`](../../../src/log/story.ts), a line in `test/fixtures/events/recorded.jsonl` and its place in

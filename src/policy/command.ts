@@ -88,7 +88,8 @@ export const policyCommand: Command = {
   ],
   options: {
     preset: 'The limits to start from: overnight, for a few hours, or week. Without it, week.',
-    until: 'Where the work ends. Without it, draft: a draft pull request that waits for you.',
+    until:
+      'Where the work ends. Without it, draft: a draft pull request that waits for you. After ready, it is experimental.',
     integration: 'The branch that gets the work, with --until integrated. Never the default one.',
     points: 'What it decides: spec, result, ready, integrate, merge, release, expose, learn.',
     kinds: 'The kinds of change that it takes, separated by commas. Without it, fix.',

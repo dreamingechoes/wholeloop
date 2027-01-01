@@ -61,6 +61,7 @@ export const opencode: ClientAdapter = {
   id: 'opencode',
   headless,
   label: 'OpenCode',
+  experimental: true,
   // A person loads a skill by mentioning it in the prompt, with the argument text after it.
   invoke: (skill, args) => `@${skill}${args ? ` ${args}` : ''}`,
   skillsDir: (scope, context) =>

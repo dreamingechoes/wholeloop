@@ -21,7 +21,7 @@ People want `wl` to do something in different ways, and none of them is wrong. A
 1. **Choose its name**, in the words that a person uses, and its default. With the default, `wl` does what it did
    before.
 2. **Declare it** in the file of its subject in `src/check/settings/`: when it matters, who can set it, its default,
-   its help and how a value is read. `wl config` and the pages read it from there.
+   its help and how a value is read. `wl config` and the pages read it from there. Give it [its class](../../../src/contracts/stability.ts) too.
 3. **Read it where it decides something**, in the same way as its neighbours, which also says which place wins. One
    of the factory goes in the list of [its settings](../../../src/factory/settings.ts) too.
 4. **Test both sides**: what happens with it and without it, in the test of the part that uses it. A value that is

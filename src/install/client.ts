@@ -183,6 +183,9 @@ export function installedLines(
     result.status === 'already installed'
       ? `Already installed: ${names} for ${adapter.label} (${scope} scope).`
       : `Installed ${names} for ${adapter.label} (${scope} scope).`,
+    ...(adapter.experimental
+      ? [`${adapter.label} is experimental here: any new version of wl can change how it works.`]
+      : []),
     ...result.removed.map(
       (path) => `Removed ${join(dir, path)}, which this version no longer brings.`,
     ),

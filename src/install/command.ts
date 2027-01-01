@@ -21,7 +21,11 @@ const accessJson = ({ status, file, folder, ...rest }: AccessResult) => ({
 })
 
 const INSTALL_USAGE = 'wl install <client> [--scope user|project] [--json]'
-const CLIENTS = `One of ${Object.keys(ADAPTERS).join(', ')}.`
+const NEWER = Object.values(ADAPTERS).filter(({ experimental }) => experimental)
+const CLIENTS = [
+  `One of ${Object.keys(ADAPTERS).join(', ')}.`,
+  ...NEWER.map(({ id }) => `Experimental: ${id}.`),
+].join(' ')
 /** The core names no client, so the example takes the first one. */
 const [EXAMPLE = ''] = Object.keys(ADAPTERS)
 const UNINSTALL_USAGE = 'wl uninstall <client> [--scope user|project] [--json]'

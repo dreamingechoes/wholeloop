@@ -10,11 +10,13 @@ interface DescribedForm {
 export interface DescribedCommand {
   summary: string
   negative?: string | undefined
+  class?: string | null
   forms: readonly DescribedForm[]
 }
 export interface DescribedSetting {
   default: string
   who: string
+  class?: string | null
   takes(value: string): boolean
 }
 interface Moment {
@@ -27,6 +29,16 @@ export function commandDocument(
 ): string
 export function commandPage(name: string, command: DescribedCommand, page?: string): string
 export function commandPageProblems(path: string, text: string): string[]
+type Classes = Record<string, Partial<Record<string, readonly string[]>>>
+export function stabilityDocument(
+  text: string,
+  stability: Classes,
+  options: Readonly<Record<string, readonly string[]>>,
+): string
+export function stabilityProblems(
+  stability: Classes,
+  there: Record<string, readonly string[]>,
+): string[]
 export function extensionDocument(text: string, adapter: string, recipe: string): string
 export function brokenLinks(root: string, file: string, text: string): string[]
 export function formLinks(root: string, file: string, text: string): string[]

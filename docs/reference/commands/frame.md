@@ -13,6 +13,8 @@ wl frame decide
 wl frame decide --against
 ```
 
+**Class:** [provisional](../stability.md)
+
 <!-- end: usage -->
 
 <!-- contents: npm run docs writes them -->

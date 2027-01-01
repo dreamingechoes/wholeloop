@@ -15,6 +15,8 @@ wl maintain start
 wl maintain dismiss
 ```
 
+**Class:** [provisional](../stability.md)
+
 <!-- end: usage -->
 
 <!-- contents: npm run docs writes them -->

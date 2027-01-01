@@ -11,6 +11,8 @@
 wl release <slug or pull request> [--json]
 ```
 
+**Class:** [provisional](../stability.md)
+
 <!-- end: usage -->
 
 <!-- contents: npm run docs writes them -->

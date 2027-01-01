@@ -14,16 +14,16 @@ import {
   stepSources,
 } from '../run/choice-lines.js'
 import { anglePlan, checksResearch, currentChoices, reviewModeOf } from '../run/clients.js'
-import type { CliError } from '../shared/errors.js'
 import { findOnPath } from '../shared/path-command.js'
 import { probeWrite, writeRefusal } from '../state/writable.js'
+import { laterRefusal } from '../state/written-by.js'
 import type { Checked, Ready } from './lines.js'
 
 /** Whether the store can be written, which it finds out by writing. */
 export function storeFindings(store: string, env: NodeJS.ProcessEnv): Checked[] {
-  let refused: CliError | null = null
+  let refused = laterRefusal(store)
   try {
-    probeWrite(store)
+    if (!refused) probeWrite(store)
   } catch (error) {
     refused = writeRefusal(error, env, sandboxNote(env))
     if (!refused) throw error

@@ -17,6 +17,8 @@ wl review finding
 wl review finish
 ```
 
+**Class:** [provisional](../stability.md)
+
 <!-- end: usage -->
 
 <!-- contents: npm run docs writes them -->

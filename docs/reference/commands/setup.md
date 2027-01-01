@@ -14,6 +14,8 @@ wl setup --apply
 wl setup --try
 ```
 
+**Class:** [provisional](../stability.md)
+
 <!-- end: usage -->
 
 <!-- contents: npm run docs writes them -->

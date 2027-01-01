@@ -16,6 +16,8 @@ wl goal --continue
 wl goal --allow
 ```
 
+**Class:** [provisional](../stability.md)
+
 <!-- end: usage -->
 
 <!-- contents: npm run docs writes them -->

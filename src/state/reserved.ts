@@ -11,6 +11,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { beforeWriting } from './written-by.js'
 
 export const RESERVED = 'reserved'
 export const RESERVED_RULES = 'reserved.md'
@@ -42,6 +43,7 @@ export function writeReservedFiles(
   files: readonly { path: string; content: string }[],
 ): void {
   const folder = reservedFolder(store, run)
+  beforeWriting(store)
   // A draft is written again from the start. What a person has there is theirs, and it stays.
   if (run.endsWith('/reserved-draft')) rmSync(folder, { recursive: true, force: true })
   mkdirSync(folder, { recursive: true })
@@ -56,6 +58,7 @@ export function writeReservedFiles(
 export function openReserved(store: string, run: string, text: string): boolean {
   const folder = reservedFolder(store, run)
   const file = join(folder, RESERVED_RULES)
+  beforeWriting(store)
   mkdirSync(folder, { recursive: true })
   if (existsSync(file)) return false
   writeFileSync(file, text)

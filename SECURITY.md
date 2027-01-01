@@ -68,4 +68,5 @@ A problem of a client, of a model or of a code host goes to whoever makes it. If
 ## Which versions get corrections
 
 The last one that was published. Until there is a version 1.0, a correction can also change how something works, and its notes
-say so.
+say so. [What can change](docs/reference/stability.md) says what you can depend on, and that an update never makes a permission
+larger.

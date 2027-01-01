@@ -12,6 +12,8 @@
 wl repo moved <old-path> [--json]
 ```
 
+**Class:** [provisional](../stability.md)
+
 <!-- end: usage -->
 
 <!-- contents: npm run docs writes them -->

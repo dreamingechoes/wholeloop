@@ -12,6 +12,8 @@ wl qa run
 wl qa show
 ```
 
+**Class:** [provisional](../stability.md)
+
 <!-- end: usage -->
 
 <!-- contents: npm run docs writes them -->

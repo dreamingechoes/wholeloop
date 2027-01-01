@@ -13,6 +13,8 @@ wl open --print
 wl open --to
 ```
 
+**Class:** [provisional](../stability.md)
+
 <!-- end: usage -->
 
 <!-- contents: npm run docs writes them -->

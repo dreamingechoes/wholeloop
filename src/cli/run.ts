@@ -14,6 +14,7 @@ import { closest, didYouMean, formsOf } from '../shared/suggest.js'
 import { storeRoot, withLocationEnv } from '../state/location.js'
 import { setEventSession } from '../state/store.js'
 import { probeWrite, writeRefusal } from '../state/writable.js'
+import { laterRefusal, laterVersion } from '../state/written-by.js'
 import { VERSION } from '../version.js'
 import { aim } from './aim.js'
 import { COMMANDS, MOMENTS, RECORDING } from './commands.js'
@@ -146,12 +147,20 @@ async function dispatch(argv: string[], io: Io, atHome = false): Promise<number>
   return scope(async () => {
     try {
       setEventSession(detectSession(io.env))
+      const records = !atHome && RECORDING.has(first)
+      // Before the limits of a turn, which are read from the records that this one may not understand.
+      const later = records && laterRefusal(storeRoot(io.env))
+      if (later) throw later
       guardHeadless(first, rest, io, usageOf(command))
-      if (!atHome && RECORDING.has(first)) probeWrite(storeRoot(io.env))
+      if (records) probeWrite(storeRoot(io.env))
       return await command.run(rest, io, run)
     } catch (error) {
-      // A refusal of its own is recorded in the store, which this one says cannot be written.
-      if (error instanceof CliError && error.code === EXIT.refused)
+      // A refusal of its own is recorded in the store, unless it is the store that cannot be written.
+      if (
+        error instanceof CliError &&
+        error.code === EXIT.refused &&
+        !laterVersion(storeRoot(io.env))
+      )
         recordHeadlessRefusal(io, error, first, rest)
       const failure = error instanceof CliError ? error : storeRefusal(error, io)
       return report(unknownForm(failure, first, rest[0], usageOf(command)) ?? failure, rest, io)

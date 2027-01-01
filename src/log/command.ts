@@ -17,6 +17,7 @@ import {
   readRepositoryState,
   writeRepositoryState,
 } from '../state/store.js'
+import { laterVersion } from '../state/written-by.js'
 import { oneLine, spentLine } from '../status/attention.js'
 import { type Entry, tell } from './story.js'
 
@@ -168,7 +169,8 @@ export const logCommand: Command = {
         : `Nothing new ${from}.`,
     )
     // A script, a file or an agent that reads the log must not hide anything from the person.
-    if (asked === undefined && io.terminal && isOwnTerminal(io.env))
+    // An older wl only reads the records of a later one, and this mark is one of them.
+    if (asked === undefined && io.terminal && isOwnTerminal(io.env) && !laterVersion(store))
       writeRepositoryState(store, 'log', root, { at: now.toISOString() })
     return EXIT.ok
   },

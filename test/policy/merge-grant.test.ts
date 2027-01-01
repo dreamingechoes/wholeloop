@@ -72,6 +72,8 @@ it.concurrent('shows what a merge needs before it asks, and grants only after a 
   expect(no).toMatchObject({ code: 3, asked: ['Grant it? [y/N] '] })
   expect(no.out).toMatch(/^It ends at merged, on /)
   expect(no.out).toContain(conditions)
+  // Said before the yes, because a new version can change it without a way to go on.
+  expect(no.out).toContain('Experimental, so any new version can change it: merge.')
   expect(f.stored()).toBeNull()
 
   const yes = await f.grant(args, 'y')

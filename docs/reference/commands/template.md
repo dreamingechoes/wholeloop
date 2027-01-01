@@ -12,6 +12,8 @@
 wl template <spec|prd|pull-request|issue|signal> [--default] [--json]
 ```
 
+**Class:** [provisional](../stability.md)
+
 <!-- end: usage -->
 
 <!-- contents: npm run docs writes them -->

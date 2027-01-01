@@ -10,7 +10,7 @@
 
 > **This is not 1.0 yet.** Until then, a new version can change the commands, the settings and how something works, and its notes will say so. [What 1.0.0 has to prove](https://github.com/dreamingechoes/wholeloop/issues/778) has what is missing.
 >
-> ***Experimental*** is what can change most, and it is off until you ask for it: OpenCode, what a policy does after a pull request is ready, and the goals and the maintenance that start alone.
+> ***[Experimental](docs/reference/stability.md)*** is what can change most, and it is off until you ask for it: OpenCode, what a policy does after a pull request is ready, and the goals and the maintenance that start alone.
 
 You bring an idea, the client that you already use and the model that you want for each phase. `wl`, a program with no model inside, takes the idea from one phase to the next:
 

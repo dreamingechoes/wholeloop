@@ -19,6 +19,8 @@ wl build unreproduced
 wl build remove
 ```
 
+**Class:** [provisional](../stability.md)
+
 <!-- end: usage -->
 
 <!-- contents: npm run docs writes them -->

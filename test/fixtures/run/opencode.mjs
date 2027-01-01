@@ -234,8 +234,17 @@ function database() {
  */
 function open() {
   const db = new DatabaseSync(database())
-  db.exec('PRAGMA busy_timeout = 120000; PRAGMA journal_mode = WAL; PRAGMA synchronous = OFF')
-  return db
+  db.exec('PRAGMA busy_timeout = 120000; PRAGMA synchronous = OFF')
+  // Two that change the mode of a new file at once: SQLite refuses the second without waiting.
+  for (let tries = 0; ; tries++) {
+    try {
+      db.exec('PRAGMA journal_mode = WAL')
+      return db
+    } catch (error) {
+      if (tries > 1000 || !String(error).includes('locked')) throw error
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20)
+    }
+  }
 }
 function record() {
   const db = open()

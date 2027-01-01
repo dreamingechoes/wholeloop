@@ -285,7 +285,21 @@ export const givenLines = (policy: Policy, io: Io, root: string, store: string) 
     ...checkChangeLines(policy),
     ...reservedLines(policy, { root, store, env: io.env }),
     ...conditionsOf(policy),
+    ...experimentalLine(policy),
   ]
+}
+
+/** What of a grant can change most, said before the person gives it. */
+function experimentalLine(policy: Policy): string[] {
+  const given = [
+    ...(policy.until === 'integrated' ? ['integrate'] : []),
+    ...laterPoints(policy),
+    ...(policy.maintain?.length ? ['--maintain'] : []),
+    ...(policy.goals?.length ? ['--goals'] : []),
+  ]
+  return given.length
+    ? [`Experimental, so any new version can change it: ${given.join(', ')}.`]
+    : []
 }
 
 /** What a grant would let wl do. It writes no policy, so the person can read it first. */
