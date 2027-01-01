@@ -5,6 +5,9 @@
 
 You will have `wl` on your machine, a repository ready for it and a first change in a draft pull request.
 
+**It is not 1.0 yet**, so a new version can change what you read here. OpenCode is *experimental*, and can change more. [What
+1.0.0 has to prove](https://github.com/dreamingechoes/wholeloop/issues/778) has what is missing.
+
 <!-- contents: npm run docs writes them -->
 ## Table of contents
 
@@ -21,7 +24,7 @@ You will have `wl` on your machine, a repository ready for it and a first change
 ## Before you start
 
 - Node.js 22.13 or newer, and Git.
-- A [client](concepts.md#client) where you talk to a model: Claude Code, Codex or OpenCode.
+- A [client](concepts.md#client) where you talk to a model: Claude Code, Codex or OpenCode (*experimental*).
 - For the pull request, `gh` or `glab` with your account signed in. `wl tour` needs neither an account nor a client.
 
 ## Install it
@@ -87,8 +90,8 @@ rule](glossary.md#g-to-p). Add it to the file that it names, next to what is the
 the client run `wl` without asking you each time.
 
 You can answer the same questions in your client, with `/wl-setup` in Claude Code, `$wl-setup` in Codex or `@wl-setup` in
-OpenCode. The client needs the skills first: `wl install <claude|codex|opencode>` puts them there,
-once for every repository.
+OpenCode (*experimental*). The client needs the skills first: `wl install <claude|codex|opencode>` puts them
+there, once for every repository.
 
 ## See who will work
 
@@ -114,7 +117,7 @@ wl config set flow light --user
 Take something small, such as collapsing the repeated spaces of a title.
 
 1. **Plan it.** Type `/wl-plan Collapse repeated spaces in titles` in Claude Code, `$wl-plan …` in Codex or `@wl-plan …` in
-   OpenCode. The model reads the code, asks what it needs and writes a [spec](concepts.md#spec).
+   OpenCode (*experimental*). The model reads the code, asks what it needs and writes a [spec](concepts.md#spec).
 2. **Approve it.** Read the goal and the criteria. Say yes, or what to change.
 3. **Build it.** Run the command that the plan gives you, as in `/wl-build title-spaces`. The change is made in a folder of
    its own, and `wl` runs your checks. What does not pass is not committed.

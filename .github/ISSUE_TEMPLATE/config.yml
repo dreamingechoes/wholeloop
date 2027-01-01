@@ -1,0 +1,6 @@
+# A report without these questions begins with us asking them, so there is no blank form.
+blank_issues_enabled: false
+contact_links:
+  - name: A security problem
+    url: https://github.com/dreamingechoes/wholeloop/blob/main/SECURITY.md
+    about: Do not open an issue. The security policy says how to tell us in private.

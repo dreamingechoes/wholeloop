@@ -22,8 +22,9 @@ node dist/wl.mjs --version
 
 ## Choose something to do
 
-- **A problem that you found.** [Open an issue](https://github.com/dreamingechoes/wholeloop/issues) with what you
-  did, what you expected and what happened. `wl doctor` prints what we usually need to know.
+- **A problem that you found, or something that is missing.** [Choose a
+  form](https://github.com/dreamingechoes/wholeloop/issues/new/choose). It asks what we need to know, and everything
+  that you write in it is public.
 - **A security problem.** Do not open an issue. [The security policy](SECURITY.md) says how to tell us in private.
 - **An issue that is open.** Say in it that you are on it. If it is not clear, ask there before you write code.
 - **A tool or a client that is missing.** There is a guide for each one below.
@@ -74,6 +75,7 @@ it says which.
 1. Write each commit as `<type>(<scope>): <description>`, such as `fix(plan): keep the order of the criteria`. Its
    body says why, what you left out and how you tried it.
 2. Push your branch, and open a pull request that names its issue.
-3. Say what changes for whoever uses `wl`, and what you could not try.
+3. Say what changes for whoever uses `wl`, how to try it and what you could not try. The text that GitHub puts there has
+   a part for each one.
 
 A person reads every pull request. If something has to change, the review says what and why.

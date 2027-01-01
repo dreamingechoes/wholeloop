@@ -29,6 +29,7 @@ export function commandPage(name: string, command: DescribedCommand, page?: stri
 export function commandPageProblems(path: string, text: string): string[]
 export function extensionDocument(text: string, adapter: string, recipe: string): string
 export function brokenLinks(root: string, file: string, text: string): string[]
+export function formLinks(root: string, file: string, text: string): string[]
 export function settingProblems(root: string, settings: Record<string, DescribedSetting>): string[]
 export function skillProblems(root: string, skills: Record<string, readonly string[]>): string[]
 export function documentationProblems(

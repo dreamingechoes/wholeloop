@@ -1,0 +1,65 @@
+name: A problem
+description: Something does not work as you expected.
+labels: ["type: bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for telling us. Everything that you write here is public. Take out your keys, and the names of people, companies and projects, also in the paths.
+
+        **Could somebody use it to do harm?** Then do not write it here. [The security policy](https://github.com/dreamingechoes/wholeloop/blob/main/SECURITY.md) says how to tell us in private.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: What `wl --version` prints.
+    validations:
+      required: true
+  - type: dropdown
+    id: client
+    attributes:
+      label: Client
+      description: Where it happened, or the client that `wl` started.
+      options:
+        - Claude Code
+        - Codex
+        - OpenCode (experimental)
+        - None, only a terminal
+    validations:
+      required: true
+  - type: input
+    id: command
+    attributes:
+      label: Command
+      description: What you wrote in the terminal, or what you asked for in your client.
+      placeholder: wl check
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened
+      description: With the complete message, and the steps that bring it back if you know them.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: What `wl doctor` says
+      description: It has your system, your clients and what is missing. If it does not run, write what it prints.
+      render: text
+    validations:
+      required: true
+  - type: checkboxes
+    id: private
+    attributes:
+      label: Before you send it
+      options:
+        - label: I took out keys, and the names of people, companies and projects.
+          required: true

@@ -1,11 +1,20 @@
 // Build the command reference from the CLI's actual help and keep the two interface blocks and
 // local documentation links checkable without a documentation-site dependency.
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { build } from 'esbuild'
 import { definitions } from './definitions.mjs'
+import { SITE } from './front-page.mjs'
 import { anchorOf, documentPages, missingPages, pageDocument, pageProblems } from './pages.mjs'
 
 const COMMANDS = 'docs/reference/commands.md'
@@ -283,6 +292,41 @@ export function brokenLinks(root, file, text) {
   return result
 }
 
+/** The pages of the host that are ours and are not a file. */
+const NOT_FILES = /^(?:\/issues(?:\/\d+|\/new\/choose)?|\/security\/policy)?\/?$/
+
+/**
+ * The addresses of a form or of the text for a pull request that lead nowhere. GitHub shows them outside of
+ * the repository, so a relative one is broken too, and a complete one of ours is looked for here.
+ */
+export function formLinks(root, file, text) {
+  const relatives = [...text.matchAll(/\]\(\s*<?(?![a-z][a-z0-9+.-]*:|\/\/)([^)>\s]+)/gi)]
+  const ours = [...text.matchAll(/https:\/\/github\.com\/[^\s)>\]"'`]+/g)]
+    .map(([address]) => address.replace(/[.,;:]+$/, ''))
+    .filter((address) => address === SITE || address.startsWith(`${SITE}/`))
+  return [
+    ...relatives.map(([, address]) => `${file}: ${address}`),
+    ...ours
+      .filter((address) => {
+        const path = address.slice(SITE.length)
+        const inFile = /^\/(?:blob|tree)\/main\/(.+)$/.exec(path)?.[1]
+        return inFile
+          ? brokenLinks(root, 'README.md', `[a](${inFile})`).length > 0
+          : !NOT_FILES.test(path)
+      })
+      .map((address) => `${file}: ${address}`),
+  ]
+}
+
+/** What GitHub shows to whoever opens an issue or a pull request, and the notes beside it. */
+function forms(root) {
+  if (!existsSync(join(root, '.github'))) return []
+  return readdirSync(join(root, '.github'), { recursive: true })
+    .filter((file) => /\.(?:ya?ml|md)$/.test(file))
+    .map((file) => join('.github', file))
+    .sort()
+}
+
 /** What has links to the pages, and the pages. */
 function documents(root) {
   return [
@@ -391,6 +435,7 @@ export function documentationProblems(root, commands, moments) {
       ['src', 'adapters', 'skills', 'guides'].filter((folder) => existsSync(join(root, folder))),
     ),
     ...documents(root).flatMap((file) => brokenLinks(root, file, read(root, file))),
+    ...forms(root).flatMap((file) => formLinks(root, file, read(root, file))),
   ]
 }
 
