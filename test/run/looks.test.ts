@@ -122,6 +122,36 @@ it('stops at once when a look is followed by anything else', async () => {
   expect(readFileSync(f.log, 'utf8')).not.toContain(CONTINUED)
 })
 
+const write = "cat > titles.js <<'EOF'\nmodule.exports = (a) => a\nEOF"
+
+it('goes on to the draft when the model tries to write with the shell and then uses its editor', async () => {
+  const f = await fixture()
+  await f.invoke(grant('draft'))
+  const planned = await f.invoke(idea)
+  const { result } = await f.invoke(
+    ['run', planned.result.slug, '--reply', 'I approve the spec as written.'],
+    looks(write),
+  )
+  expect(result, JSON.stringify(result.stop)).toMatchObject({ endpoint: 'draft' })
+  expect(result.turns.some(({ corrected }: { corrected?: true }) => corrected)).toBe(false)
+  onlyWl(f.log)
+})
+
+it('explains once how to write a file to a model that stops at that refusal', async () => {
+  const f = await fixture()
+  await f.invoke(grant('planned'))
+  const { result } = await f.invoke(idea, {
+    WHOLELOOP_TEST_RUN_MODE: 'compound-once',
+    WHOLELOOP_TEST_RUN_DENIED: write,
+  })
+  expect(result, JSON.stringify(result)).toMatchObject({
+    stop: { reason: 'person', step: 'plan' },
+    turns: [{ refused: true }, { corrected: true, recorded: ['plan.checked'] }],
+  })
+  expect(turnsIn(f.log)[1]?.prompt).toContain('Create and change each file with your file tools')
+  onlyWl(f.log)
+})
+
 const five = looks('ls', 'pwd', 'git status', 'cat titles.js', 'find .')
 
 it('ends a turn at its fifth look, and explains the rule once', async () => {

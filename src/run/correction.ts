@@ -48,12 +48,25 @@ const DISCARDED = /\s*(?:2>&1|[12&]?>\s*\/dev\/null)(?=[\s;|&]|$)/g
 const WRITES = /[<>`]|\$\(/
 // Read from left to right, so an apostrophe inside double quotes opens nothing.
 const QUOTED = /\\[\s\S]|'[^']*'|"(?:\\[\s\S]|[^"\\])*"/g
+// Models read several files with one loop. Only its calls can do something, and each one is judged like
+// any other. A word that begins with a dash could give a call an option that it does not show.
+const LOOP = /^for\s+\w+\s+in(?:\s+(?!["']?-)\S+)+$/
+const CONDITION = /^(?:(?:if|elif)\s+)?\[.*\]$/
+const CLOSES = /^(?:done|fi|esac|else)$/
 
 // Stand for a project check, a start of the app and a message in a chain. No shell command can be
 // written like this.
 const CHECK = '\0check'
 const APP = '\0app'
 const MESSAGE = '\0message'
+const EDIT = '\0edit'
+// A model can write a file with the shell before it uses its editor. Only a whole file, with a text
+// that the shell runs nothing of, in a place under the current folder.
+const PLACE = String.raw`(?<path>[\w@+][\w./@+-]*|\.[\w@+-][\w./@+-]*|\./[\w./@+-]+)`
+const WRITTEN = new RegExp(
+  String.raw`(?<=^|[;&\n][ \t]*)cat[ \t]*(?:>>?[ \t]*${PLACE}[ \t]*)?<<-?[ \t]*(?<quote>['"]?)(?<name>\w+)\k<quote>[ \t]*(?:>>?[ \t]*${PLACE.replace('path', 'after')})?[ \t]*\n(?<text>(?:[\s\S]*?\n)?)[ \t]*\k<name>(?=[ \t]*(?:\n|$))`,
+  'g',
+)
 // A message of several lines is a heredoc, on its own or inside the substitution that passes it to -m.
 const HEREDOC = /<<-?[ \t]*(['"]?)(\w+)\1([^\n]*)\n(?:([\s\S]*?)\n)?[ \t]*\2(?=[ \t]*(?:\n|$))/g
 const PASSED_MESSAGE = new RegExp(`"\\$\\(\\s*cat\\s+${MESSAGE}\\s*\\)"`, 'g')
@@ -89,6 +102,15 @@ function markProject(command: string, { checks, app }: ProjectCommands): string 
   return app ? markCall(marked, app, APP, VARIABLES) : marked
 }
 
+/** The call inside a piece of a loop, a condition or a choice, or nothing when it only has their words. */
+function withoutGrammar(piece: string, chooses: boolean): string {
+  const own = piece.replace(/^(?:do|then|else)\s+/, '')
+  if (LOOP.test(own) || CONDITION.test(own) || CLOSES.test(own)) return ''
+  const call = own.replace(/^case\s+\S+\s+in(?:\s+|$)/, '')
+  // Only a choice has a name and a parenthesis before its calls.
+  return chooses ? call.replace(/^\(?[^\s()]+\)(?:\s+|$)/, '') : call
+}
+
 /** The calls of a chain, or null when it writes to a file or runs something inside another call. */
 function callsIn(command: string): string[] | null {
   // What is quoted separates nothing, but a substitution still runs inside double quotes.
@@ -101,9 +123,10 @@ function callsIn(command: string): string[] | null {
     })
     .replace(DISCARDED, '')
   if (WRITES.test(plain)) return null
+  const chooses = /(?:^|[\s;])case\s/.test(plain)
   return plain
     .split(/[;|&\n]+/)
-    .map((part) => part.trim())
+    .map((part) => withoutGrammar(part.trim(), chooses))
     .filter(Boolean)
 }
 
@@ -115,12 +138,21 @@ const markMessages = (command: string) =>
     )
     .replace(PASSED_MESSAGE, MESSAGE)
 
+/** Put a mark where a call only writes one file of this folder. Anything else stays as it was. */
+const markEdits = (command: string) =>
+  command.replace(WRITTEN, (whole: string, ...found: unknown[]) => {
+    const { path, after, quote, text = '' } = found.at(-1) as Record<string, string | undefined>
+    const place = path ?? after
+    const runs = !quote && /`|\$\(/.test(text)
+    return place && !(path && after) && !place.split('/').includes('..') && !runs ? EDIT : whole
+  })
+
 /** Whether a call is a try to commit. The words of its message are not options. */
 const commits = (call: string) => COMMITS.some((commit) => commit.test(call.replace(QUOTED, '_')))
 
 /**
  * What a refused command that changes nothing asked for: a commit, a project check, a start of the
- * app, or a look from a closed list. Each may be alone, chained with the others or chained with wl.
+ * app, to write a file of its own folder, or a look from a closed list. Each may be alone, chained with the others or chained with wl.
  * No permission changes, so a wrong answer here never runs anything. With nobody there it can also be
  * a script that the model wrote in the command.
  */
@@ -128,17 +160,18 @@ export function harmless(
   command: string,
   project: ProjectCommands = { checks: [] },
   alone = false,
-): 'look' | 'check' | 'app' | 'commit' | 'script' | undefined {
+): 'look' | 'check' | 'app' | 'commit' | 'script' | 'edit' | undefined {
   // Only a commit may take a heredoc: anything else would do something with its text.
   const looks = (call: string) => !call.includes(MESSAGE) && LOOKS.some((look) => look.test(call))
   // A check of the project can be a script too, and wl check is what runs it.
-  const own = markProject(command, project)
+  const own = markProject(markEdits(command), project)
   const marked = alone ? markScripts(own) : own
   const calls = callsIn(markMessages(marked)) ?? []
   const script = calls.includes(SCRIPT)
   const known = (call: string) =>
     call === CHECK ||
     call === APP ||
+    call === EDIT ||
     commits(call) ||
     looks(call) ||
     WL.test(call) ||
@@ -148,6 +181,7 @@ export function harmless(
   if (calls.includes(CHECK)) return 'check'
   if (calls.includes(APP)) return 'app'
   if (script) return 'script'
+  if (calls.includes(EDIT)) return 'edit'
   return calls.some(looks) ? 'look' : undefined
 }
 
@@ -179,6 +213,7 @@ export type Correction =
   | 'commit'
   | 'script'
   | 'build script'
+  | 'edit'
   | 'question'
   | 'build question'
   | 'checked commit'
@@ -202,6 +237,8 @@ export function correctionText(kind: Correction, spec: string, slug: string) {
     return `The client refused a script: only plain wl commands run in this step, and nobody will allow it. Go on without it, and do not look for another way to run it. The spec is at ${spec} and the source files are in the current directory; read them with your file tools. ${alone}`
   if (kind === 'build script')
     return `The client refused a script: only plain wl commands run in this step, and nobody will allow it. Go on without it, and do not look for another way to run it. Read and edit the files with your file tools, and run wl check --for ${slug}, which runs every check of the project and every criterion command. ${alone}`
+  if (kind === 'edit')
+    return `The client refused to write a file with the shell: only plain wl commands run in this step. Nothing was written. Create and change each file with your file tools, and then go on with the instructions. ${alone}`
   if (kind === 'question')
     return `Nobody will answer a question in this run, and no criterion can wait for the person. ${SETTLE} Then run wl plan check ${slug} and go on with the instructions. ${alone}`
   if (kind === 'build question')

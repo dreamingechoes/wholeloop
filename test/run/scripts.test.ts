@@ -60,7 +60,6 @@ it.each([
   `rm -r 'old (copy)'`,
   `find . -name 'a b' -delete`,
   `ls | xargs sh -c 'rm (a)'`,
-  "cat > titles.js <<'EOF'\nexport const a = 1;\nEOF",
   "cat <<'EOF'\na b\nEOF",
   "tee titles.js <<'EOF'\nexport const a = 1;\nEOF",
   'python3 check.py',

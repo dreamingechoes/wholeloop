@@ -15,11 +15,20 @@ import type { TurnRequest } from './turn-request.js'
  * The correction for a refused call that needs nobody, or undefined. A file tool can have the name
  * of a shell command, so a call that names what it reads is not judged here.
  */
-export const tolerated = (
+export function tolerated(
   { command, read }: { command: string; read?: string },
   project: ProjectCommands,
   alone: boolean,
-) => (read === undefined ? harmless(command, project, alone) : undefined)
+  work: string,
+) {
+  if (read !== undefined) return undefined
+  // An absolute path inside the step's own checkout is the same file as a relative one.
+  const own = placesOf(work).reduce((text, place) => text.replaceAll(`${place}/`, './'), command)
+  return harmless(own, project, alone)
+}
+
+/** A client can name a path before or after resolving its links. */
+const placesOf = (work: string) => [...new Set([realpathSync(work), work])]
 
 /**
  * A text without its beginning when it is too long. A question comes last, so the end is what
@@ -39,14 +48,13 @@ export function readRefusals(
   alone: boolean,
   work: string,
 ) {
-  // A client can name a path before or after resolving its links.
-  const places = [work, realpathSync(work)]
+  const places = placesOf(work)
   const refused = commands
     .filter((entry) => entry.refused)
     .map(({ command, read }) => ({
       command,
       reads: read !== undefined,
-      harmless: tolerated({ command, read }, project, alone),
+      harmless: tolerated({ command, read }, project, alone, work),
       correction: (read === undefined
         ? correctable(command) && 'command'
         : places.every((place) => strayRead(read, place)) && 'read') as Correction | false,
@@ -57,7 +65,11 @@ export function readRefusals(
   const refusedStarts = looked.filter(({ harmless }) => harmless === 'app')
   const refusedCommits = looked.filter(({ harmless }) => harmless === 'commit')
   const refusedScripts = looked.filter(({ harmless }) => harmless === 'script')
-  return { looked, others, refusedChecks, refusedStarts, refusedCommits, refusedScripts }
+  const refusedEdits = looked.filter(({ harmless }) => harmless === 'edit')
+  return {
+    ...{ looked, others, refusedChecks, refusedStarts, refusedCommits, refusedScripts },
+    refusedEdits,
+  }
 }
 
 export type Refusals = ReturnType<typeof readRefusals>
@@ -86,6 +98,7 @@ export function turnVerdict(
   const { root, store, run, work } = context
   const { refusals, records, delivered, failed, resultByPolicy } = ended
   const { looked, others, refusedChecks, refusedStarts, refusedCommits, refusedScripts } = refusals
+  const { refusedEdits } = refusals
   let { moved } = ended
   // Calls sent together are refused together. One that needs a person decides for all of them.
   // A read changes nothing, so after the result it has nothing left to decide.
@@ -107,7 +120,7 @@ export function turnVerdict(
       (!records.some(({ type }) => !type.startsWith('headless.')) ||
         (step === 'build' &&
           !review &&
-          ((refusedChecks.length > 0 && !checked) ||
+          ((refusedChecks.length + refusedEdits.length > 0 && !checked) ||
             (refusedStarts.length + refusedCommits.length + refusedScripts.length > 0 &&
               !waitsForResult)))))
   const deciding =
@@ -120,11 +133,13 @@ export function turnVerdict(
             refusedChecks[0] ??
             refusedStarts[0] ??
             refusedScripts[0] ??
+            refusedEdits[0] ??
             looked[0])
           : undefined)))
   const corrects = (): Correction | undefined => {
     const building = step === 'build' && !review
     if (deciding?.harmless === 'app' && review) return 'reviewed app'
+    if (deciding?.harmless === 'edit' && !review) return 'edit'
     if (deciding?.harmless === 'script') return building ? 'build script' : 'script'
     if (building && deciding?.harmless === 'commit') {
       const last = findRun(store, root, run.slug)?.lastCheck

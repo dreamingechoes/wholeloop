@@ -39,12 +39,42 @@ it.each([
     expect(events.filter(({ type }) => type === once).length, once).toBe(1)
 })
 
+it('goes on when the model starts again the plan that it is writing', async () => {
+  const { result, events, asked } = await after('plan check', ['plan', 'start', '<slug>'])
+  expect(asked[0]).toMatchObject({ status: 1, said: expect.stringContaining('already started') })
+  expect(events.some(({ type }) => type === 'headless.refused')).toBe(false)
+  expect(result, JSON.stringify(result.stop)).toMatchObject({ endpoint: 'draft' })
+  expect(events.filter(({ type }) => type === 'plan.started')).toHaveLength(1)
+})
+
+it.each([
+  ['where its plan is', 'plan check', ['open', '<slug>'], 0],
+  ['the text of its plan', 'plan check', ['open', '<slug>', '--print'], 0],
+  [
+    'the check of its plan, with the form first',
+    'plan check',
+    ['plan', 'check', '--json', '<slug>'],
+    0,
+  ],
+  ['the checks, with the form first', 'check --for', ['check', '--json', '--for', '<slug>'], 0],
+  // There is none yet, and saying so is an answer.
+  ['what a review said', 'plan check', ['review', 'show', '<slug>'], 3],
+])('goes on when the model asks for %s', async (_, command, next, status) => {
+  const { result, events, asked } = await after(command, next)
+  expect(asked[0], JSON.stringify(asked)).toMatchObject({ status })
+  expect(events.some(({ type }) => type === 'headless.refused')).toBe(false)
+  expect(result, JSON.stringify(result.stop)).toMatchObject({ endpoint: 'draft' })
+})
+
 it.each([
   ['skips the build', 'plan approve', ['pr', '<slug>']],
   ['names another run', 'plan approve', ['build', 'start', 'another-run']],
+  ['plans another change', 'plan approve', ['plan', 'start', 'another-run']],
   ['wants to release', 'build commit', ['release', '<slug>']],
+  ['opens an editor', 'plan approve', ['open', '<slug>', '--editor']],
+  ['writes its plan elsewhere', 'plan approve', ['open', '<slug>', '--to=plan.md']],
 ])('still stops a model that %s', async (_, command, next) => {
   const { result, asked } = await after(command, next)
-  expect(asked).toMatchObject([{ status: 3 }])
+  expect(asked[0]).toMatchObject({ status: 3 })
   expect(result.stop).toMatchObject({ reason: 'refused' })
 })
