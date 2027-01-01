@@ -59,12 +59,21 @@ export function testsOf(files: string[], value: unknown): QaCheck[] | null {
 export const verdictOf = (value: unknown) =>
   matches(verdict, value) && text(value.reason) ? value : null
 
-/** Accept a single final object, including one in a Markdown fence. Never salvage an earlier example. */
+/**
+ * The object that ends the message. Words before it are allowed, because the request only says how to
+ * end and a discarded answer also discards its objection. Anything after it leaves no answer, so an
+ * earlier example is never taken for one.
+ */
 export function reply(raw: string | undefined): unknown {
-  try {
-    if (!raw || raw.length > 100_000) return null
-    return JSON.parse(raw.trim().replace(/^```(?:json)?\s*\n([\s\S]*)\n```$/i, '$1'))
-  } catch {
-    return null
+  if (!raw || raw.length > 100_000) return null
+  const message = raw.trim().replace(/\n```$/, '')
+  // The first line that opens an object reaching the end is the whole one, and not a piece of it.
+  for (const { index } of message.matchAll(/^\{/gm)) {
+    try {
+      return JSON.parse(message.slice(index))
+    } catch {
+      // Another object can begin further down.
+    }
   }
+  return null
 }
