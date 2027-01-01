@@ -3,18 +3,10 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { writeExecutable } from '../../measure/smoke/executable.js'
-import { git } from '../../src/shared/git.js'
 import { reservedFolder } from '../../src/state/reserved.js'
-import { alive, crashDuring } from '../helpers/crash.js'
-import { repeatFixture } from '../helpers/temp.js'
-import { told } from '../review/angles-fixture.js'
-import { fixture, idea } from './headless-fixture.js'
-import { folders, minimum } from './held-fixture.js'
-import { APPROVE, crashBefore, eventsOf, type Fixture, grant, only } from './recovery-fixture.js'
+import { eventsOf, only } from './recovery-fixture.js'
 import {
-  type Answers,
   absent,
-  answers,
   asked,
   every,
   logged,
@@ -25,37 +17,7 @@ import {
   TRIMS,
   trims,
 } from './reserve-fixture.js'
-
-/** A plan that the person approved, and a review by angles that lets a policy decide alone. */
-const planned = repeatFixture(async () => {
-  const f = await fixture()
-  // Nobody wrote how often this repository stops, so the default asks for the result.
-  const path = join(f.root, '.wholeloop', 'config.json')
-  const { approvals: _approvals, ...config } = JSON.parse(readFileSync(path, 'utf8'))
-  writeFileSync(path, JSON.stringify(config))
-  git(f.root, ['commit', '-qam', 'chore: leave the approvals open'])
-  git(f.root, ['push', '-q', 'origin', 'HEAD'])
-  await grant(f, 'planned')
-  await f.invoke(idea)
-  await f.invoke(['run', only(f).slug, '--reply', APPROVE])
-  await minimum(f)
-  await f.invoke(['config', 'set', 'reserve-model', 'fixture/other', '--user'])
-  return { f }
-}, folders)
-const POINTS = ['--points', 'result', '--review', 'angles', '--attempts', '3', '--hours', '1']
-async function granted(more = ['--reserved'], model?: string) {
-  const { f } = await planned()
-  if (model) await f.invoke(['config', 'set', 'reserve-model', model, '--user'])
-  await grant(f, 'built', ...POINTS, ...more)
-  return f
-}
-const run = (f: Fixture, given: Answers = {}, env: NodeJS.ProcessEnv = {}) =>
-  f.invoke(['run', only(f).slug], { ...told({}), ...answers(given), ...env })
-const built = async (f: Fixture, given: Answers) => {
-  const { code, result } = await run(f, given)
-  expect(code, JSON.stringify(result.stop)).toBe(0)
-}
-const turnsOf = (f: Fixture) => only(f).headless?.turns ?? []
+import { built, granted, run, turnsOf } from './reserve-planned.js'
 
 describe('a policy that needs them', () => {
   it('can change the second reader after sign-in but never the writer or the build', async () => {
@@ -211,80 +173,5 @@ describe('a policy that needs them', () => {
       next: expect.stringContaining('reserve-model'),
     })
     expect(reserving(f)).toEqual([])
-  })
-})
-
-it('writes them again after the controller was killed, and measures the turn that was lost', async () => {
-  const f = await granted()
-  const { slug } = only(f)
-  const client = await crashDuring('none', ['run', slug], f.root, {
-    ...f.environment(),
-    ...answers({ writer: [every], hangs: 1 }),
-  })
-  expect(only(f).headless?.current).toMatchObject({ step: 'build', reserves: 'rules' })
-  await built(f, { writer: [every], reader: [asked(1)] })
-  expect(alive(client)).toBe(false)
-  expect(only(f)).toMatchObject({ reserved: { count: 1 }, attempts: 1 })
-  const [lost, ...rest] = turnsOf(f).filter(({ reserves }) => reserves)
-  expect(lost).toMatchObject({ interrupted: true, reserves: 'rules', model: 'fixture/other' })
-  expect(rest.map(({ reserves }) => reserves)).toEqual(['rules', 'second look'])
-  expect(git(f.root, ['worktree', 'list'])).not.toContain('reserved')
-})
-
-it('gives no turn a variable that only the person has', async () => {
-  const f = await granted()
-  const names = join(f.store, 'names.jsonl')
-  const given = { writer: [every], reader: [asked(1)] }
-  await run(f, given, { WHOLELOOP_TEST_NAMES: names, PRIVATE_KEY_OF_A_PERSON: 'x' })
-  const started = readFileSync(names, 'utf8').trim().split('\n')
-  expect(started.length).toBeGreaterThan(3)
-  for (const turn of started) expect(turn).not.toContain('PRIVATE_KEY_OF_A_PERSON')
-})
-
-describe('a policy that does not need them', () => {
-  it('gets them once a model is chosen, also from the one that builds', async () => {
-    const f = await granted([], 'fixture/local')
-    await built(f, { writer: [every], reader: [asked(1)] })
-    expect(only(f)).toMatchObject({
-      reserved: { count: 1, by: 'model' },
-      reservedWritten: { sameModel: true },
-    })
-  })
-
-  it('builds without any when none is left', async () => {
-    const f = await granted([])
-    await built(f, { writer: [trims] })
-    expect(only(f)).toMatchObject({ reservedWritten: { count: 0, left: 1 } })
-    expect(only(f)).not.toHaveProperty('reserved')
-    expect(reserving(f)).toHaveLength(2)
-  })
-
-  it('leaves out the tasks of a difficulty that has none', async () => {
-    const f = await granted([])
-    await f.invoke(['config', 'set', 'reserved-for', 'hard', '--user'])
-    await built(f, { writer: [every] })
-    expect(reserving(f)).toEqual([])
-    expect(only(f)).not.toHaveProperty('reservedWritten')
-  })
-})
-
-describe('a build that was made before the policy asked for them', () => {
-  it.each(['result', 'ready'])('waits for the person at %s', async (point) => {
-    const { f } = await planned()
-    const points = point === 'result' ? [] : POINTS
-    await grant(f, point === 'result' ? 'built' : 'draft', ...points)
-    await f.invoke(['config', 'set', 'reserve-model', 'fixture/other', '--user'])
-    // Without a rule from the writer, this build goes on.
-    await run(f, { writer: ['No checks.'] })
-    expect(only(f).lastCheck).toMatchObject({ passed: true })
-    // It asked for the result then, and its answer is not what this policy is about.
-    if (point === 'result') crashBefore(f, 'headless.stopped')
-    await grant(f, 'ready', '--points', 'result,ready', ...POINTS.slice(2), '--reserved')
-    const before = logged(f).length
-    const { result } = await run(f)
-    expect(result.stop, JSON.stringify(result.stop)).toMatchObject({ reason: 'person' })
-    expect(JSON.stringify(result.stop)).toContain('needs reserved checks that passed')
-    expect(logged(f)).toHaveLength(before)
-    expect(only(f).policyDecisions?.map((one) => one.point) ?? []).not.toContain(point)
   })
 })

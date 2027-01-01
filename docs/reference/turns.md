@@ -31,7 +31,7 @@ depends on what it was:
 | A start of the app, with the text of `app-start` | Goes on. `wl check` starts it when a criterion needs it |
 | `git add` or `git commit` | Goes on. Only `wl` commits |
 | A script written in the command, when [nobody answers its questions](../guides/answer.md#let-the-model-settle-a-question) | Goes on without it |
-| Any other chain around a `wl` command | One more turn, with the rule |
+| Any other chain around a `wl` command, or `wl` called by its path | One more turn, with the rule |
 | A read outside the checkout before the step has its result | One more turn, with the rule |
 | The fifth of these in one turn, or a turn that ends without its result because of one | One more turn, with the rule |
 | Anything else: `git push`, `git reset`, a commit with `--no-verify`, another server, an edit outside the allowed paths, any other redirection to a file | The run stops for you |

@@ -61,6 +61,7 @@ it.each([
   'for f in work/*; do case "$f" in *guide.md) ;; *) echo "=== $f"; cat "$f";; esac; done',
   'for f in a.js b.js; do if [ -f "$f" ]; then wc -l "$f"; else echo none; fi; done | head -20',
   '[ -f README.md ] && cat README.md',
+  '../bin/wl plan check tidy-titles; echo "exit=$?"',
 ])('lets a turn go on after %s', (command) => {
   expect(harmless(command)).toBe('look')
 })
@@ -523,6 +524,28 @@ it('repeats a recorded answer when the watch resumes the run', async () => {
   expect(corrected?.config).toBe(refused?.config)
 })
 
+it('corrects a turn that calls wl by its path, and no other program of that folder', () => {
+  expect(correctable('../bin/wl plan check tidy-titles')).toBe(true)
+  expect(correctable('/opt/tools/wl status; npm publish')).toBe(true)
+  expect(correctable('../bin/wl-copy titles.js')).toBe(false)
+  expect(correctable('cd /tmp/wl && npm publish')).toBe(false)
+  expect(correctable('wl status')).toBe(false)
+})
+
+it('tells a turn that called wl by its path how to call it', async () => {
+  const f = await fixture()
+  await f.invoke(['policy', 'grant', '--until', 'planned', '--hours', '0.01'])
+  const { result } = await f.invoke(idea, {
+    WHOLELOOP_TEST_RUN_MODE: 'compound-once',
+    WHOLELOOP_TEST_RUN_DENIED: '../bin/wl plan check tidy-titles',
+  })
+  expect(result, JSON.stringify(result)).toMatchObject({
+    stop: { reason: 'person', step: 'plan' },
+    turns: [{ refused: true }, { corrected: true, recorded: ['plan.checked'] }],
+  })
+  expect(turnsIn(f.log)[1]?.prompt).toContain('Call it wl, without its folder.')
+})
+
 it.each([
   // The end of an expression is not a path, and shortening it would change the expression.
   [`printf 'a  b' | sed -n 's/  */ /p'`, `printf 'a  b' | sed -n 's/  */ /p'`],
@@ -530,6 +553,10 @@ it.each([
   // A real folder is still shortened inside one, so that no record names it.
   [`sed 's| /etc/hosts||' titles.js`, `sed 's| ../etc/hosts||' titles.js`],
   [`cat /project/src/list.js`, 'cat src/list.js'],
+  // What the rules know by its name stays as it was.
+  ['ls /project/src 2>/dev/null | head', 'ls src 2>/dev/null | head'],
+  ['cat a.js > /dev/null; cat /dev/nullish', 'cat a.js > /dev/null; cat ../dev/nullish'],
+  ["cat > a.js <<'EOF'\n// One line.\nEOF", "cat > a.js <<'EOF'\n// One line.\nEOF"],
 ])('shows %s with the paths of the step', (command, shown) => {
   expect(refusedCommand(command, { cwd: '/project', roots: [] })).toBe(shown)
 })
