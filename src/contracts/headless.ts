@@ -111,6 +111,18 @@ export const readerMark = {
   insteadOf: optional(stepChoice),
   reserves: optional(reservesTurn),
 }
+/** Written before and during a turn, so another controller can finish what a dead one left. */
+export const turnStarted = {
+  step: headlessStep,
+  review: optional(string),
+  /** How many questions the review still asks. Their turns end one by one after this. */
+  angles: optional(number),
+  ...readerMark,
+  using: optional(stepChoice),
+  reserved: object({ tokens: number, seconds: number }),
+  /** The version of wl that started it. Earlier records do not have it. */
+  wl: optional(string),
+}
 export const headlessTurn = object({
   ...readerMark,
   step: headlessStep,
@@ -192,6 +204,8 @@ export const headlessStop = object({
    * (#568), or the problem was not in the task (#549).
    */
   resumes: optional(string),
+  /** Nothing failed: wl was updated between two steps, and the new one takes the next. */
+  updated: optional(literal(true)),
   /** What kept the task from working, when any other task would have met it too. */
   project: optional(projectProblem),
   /** The draft becomes ready once the checks of its host pass, with nobody typing (#524). */

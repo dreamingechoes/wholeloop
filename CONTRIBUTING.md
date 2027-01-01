@@ -20,6 +20,20 @@ node dist/wl.mjs --version
 `npm ci` also adds a hook that runs the checks before each push. To see your version at work, run
 `node dist/wl.mjs tour`: it makes one change in a project of its own, without a model and without your projects.
 
+### Use one version while you change another
+
+`npm link` leads to the files of your clone, so each build changes the `wl` that your projects use, also while one of
+them works. To keep a version as it is, install it from its file, in a folder of its own:
+
+```sh
+npm run pack -- /tmp
+npm install --global --prefix ~/wl-stable /tmp/wholeloop-0.1.0.tgz
+WHOLELOOP_HOME=~/wl-stable/records ~/wl-stable/bin/wl --version
+```
+
+With `WHOLELOOP_HOME`, it has records of its own, and what you try in the clone does not touch them. `wl doctor` says
+when the `wl` of your PATH comes from a clone.
+
 ## Choose something to do
 
 - **A problem that you found, or something that is missing.** [Choose a

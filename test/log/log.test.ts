@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 import { tell } from '../../src/log/story.js'
 import type { NewEvent, RunEvent } from '../../src/state/events.js'
+import { VERSION } from '../../src/version.js'
 import {
   asked,
   committed,
@@ -17,6 +18,7 @@ import {
 } from './log-fixture.js'
 
 const slug = 'default-titles'
+const UNKNOWN = 'It ran with a version of wl that was not recorded.'
 const story = (out: string) =>
   out
     .split('\n')
@@ -85,14 +87,14 @@ it('tells the story of a run in the order it happened', async () => {
   expect(story(out)).toEqual([
     'Taken from the queue: “Default titles”',
     'Run started: opencode fixture/builder',
-    'Turn ended, plan: no recorded step (opencode fixture/builder, 60s, 1000 output tokens).',
+    `Turn ended, plan: no recorded step (opencode fixture/builder, 60s, 1000 output tokens). ${UNKNOWN}`,
     `Asked the person: “${QUESTION}”`,
     'The person was notified',
     'Answered: “Use Untitled.”',
     'Run continued: opencode fixture/builder',
-    'Turn ended, plan: plan.approved (opencode fixture/builder, 60s, 1000 output tokens).',
-    'Turn ended, build: no recorded step (opencode fixture/builder, 60s, 1000 output tokens). The client refused wl status; wl rules.',
-    'Turn ended, build, corrected: no recorded step (opencode fixture/builder, 60s, 1000 output tokens). 1 refused look at the repository, 1 refused start of the app and 1 refused script, first ls.',
+    `Turn ended, plan: plan.approved (opencode fixture/builder, 60s, 1000 output tokens). ${UNKNOWN}`,
+    `Turn ended, build: no recorded step (opencode fixture/builder, 60s, 1000 output tokens). The client refused wl status; wl rules. ${UNKNOWN}`,
+    `Turn ended, build, corrected: no recorded step (opencode fixture/builder, 60s, 1000 output tokens). 1 refused look at the repository, 1 refused start of the app and 1 refused script, first ls. ${UNKNOWN}`,
     'Continued after an interruption of the build',
     'Spec approved',
     'Build started on fix/titles',
@@ -198,4 +200,19 @@ it('refuses an unknown slug, a wrong date and two slugs', async () => {
   })
   expect(await f.wl(['log', '--since', 'soon'])).toMatchObject({ code: 2 })
   expect(await f.wl(['log', 'one', 'two'])).toMatchObject({ code: 2 })
+})
+
+it('names the wl that started each turn, and says when its record does not', async () => {
+  const f = recorded()
+  const start = { type: 'headless.turn-started', step: 'plan' } as const
+  const reserved = { tokens: 1000, seconds: 60 }
+  f.add(slug, 0, taken(slug), started, turn('plan'), { ...start, reserved }, turn('plan'))
+  // An earlier wl started this one, and the one of now only recorded how it ended.
+  f.add(slug, 5, { ...start, reserved, wl: '0.0.1' }, turn('plan'))
+  const { entries } = JSON.parse((await f.wl(['log', slug, '--json'])).out)
+  const turns = entries.filter(({ type }: { type: string }) => type === 'headless.turn')
+  expect(turns.map(({ wl }: { wl: string | null }) => wl)).toEqual([null, VERSION, '0.0.1'])
+  const { out } = await f.wl(['log', slug])
+  for (const words of [UNKNOWN, `It ran with wl ${VERSION}.`, 'It ran with wl 0.0.1.'])
+    expect(out).toContain(words)
 })

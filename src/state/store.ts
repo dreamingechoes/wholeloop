@@ -22,6 +22,7 @@ import { eventSchema, eventSchemaName } from '../contracts/events.js'
 import type { Schema } from '../contracts/schema.js'
 import { matches, valid } from '../contracts/validate.js'
 import { ownProcess, type ProcessRecord, processState } from '../shared/processes.js'
+import { VERSION } from '../version.js'
 import type { ClientSession, NewEvent, RunEvent } from './events.js'
 import { repositoryKey } from './repositories.js'
 
@@ -58,6 +59,9 @@ export function setEventSession(session: ClientSession | null): void {
   currentSession = session
 }
 
+/** Work starts with these, so they say which wl does it. Here none of their writers can forget it. */
+const NAMES_WL: readonly string[] = ['headless.turn-started', 'factory.watch-started']
+
 /** An event as appendEvent would record it, so a command can measure before it records (#254). */
 export function fullEvent(
   run: string,
@@ -71,6 +75,7 @@ export function fullEvent(
     run,
     repo,
     ...(currentSession ? { session: currentSession } : {}),
+    ...(NAMES_WL.includes(event.type) ? { wl: VERSION } : {}),
     ...event,
   }
 }

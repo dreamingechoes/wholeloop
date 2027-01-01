@@ -180,7 +180,7 @@ function standingOf(run: Shown, log: () => RunEvent[]): Omit<Attention, 'spent'>
       return {
         ...other,
         since,
-        text: `waits for ${state.stop.project ? WAITS[state.stop.project.kind] : 'the allowance of a day'}, from ${state.stop.resumes}. ${takenByFactory(run) ? 'It goes on at the next pass of wl factory --watch' : `Next: wl run ${run.slug}`}`,
+        text: `waits for ${state.stop.project ? WAITS[state.stop.project.kind] : state.stop.updated ? 'the wl that was installed' : 'the allowance of a day'}, from ${state.stop.resumes}. ${takenByFactory(run) ? 'It goes on at the next pass of wl factory --watch' : `Next: wl run ${run.slug}`}`,
       }
     // wl answer takes only what the factory took.
     const next = takenByFactory(run) ? answerNext(run.slug, stop.next) : stop.next

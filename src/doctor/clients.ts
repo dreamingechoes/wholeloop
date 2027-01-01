@@ -7,6 +7,7 @@ import { ruleFile, skillsState } from '../install/client.js'
 import { resolveBindings } from '../integrations/bindings.js'
 import { withoutSessions } from '../run/guard.js'
 import { reachTool } from '../run/turn-tool.js'
+import { cloneOf } from '../shared/installed.js'
 import type { Io } from '../shared/io.js'
 import { findOnPath } from '../shared/path-command.js'
 import { projectsRoot, storeRoot } from '../state/location.js'
@@ -44,12 +45,14 @@ export function programFindings(env: NodeJS.ProcessEnv): Checked[] {
       detail: `${process.versions.node}. Install Node.js 22.13 or newer and run wl doctor again.`,
     })
   const wl = findOnPath('wl', env)
+  const clone = wl && cloneOf(wl)
   findings.push({
     name: 'wl',
     ok: Boolean(wl),
     detail: wl
-      ? `${wl} (${VERSION})`
+      ? `${wl} (${VERSION})${clone ? `. It is linked to the clone in ${clone}, and each build there changes it` : ''}`
       : 'not on PATH; run npm install -g wholeloop (or npm link in a clone)',
+    ...(clone ? { offer: true } : {}),
   })
   return findings
 }

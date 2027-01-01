@@ -363,6 +363,8 @@ export const statusOutputs = {
         /** What the turn took, for an entry that is a turn. */
         seconds: optional(number),
         tokens: optional(nullable(number)),
+        /** The version of wl that started the turn, or null when its record does not say it. */
+        wl: optional(nullable(string)),
       }),
     ),
     invalidEvents: optional(array(invalidEvent)),

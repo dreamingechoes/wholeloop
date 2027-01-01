@@ -1,16 +1,18 @@
 // The service is installed, shown and removed with a home of its own. A small program stands for the
 // one of each system and remembers what it was asked, and the shell of this machine is the real one.
-import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { existsSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { userInfo } from 'node:os'
 import { delimiter, dirname, join } from 'node:path'
 import { expect, it } from 'vitest'
 import { writeExecutable } from '../../measure/smoke/executable.js'
 import { factoryService, startFactory } from '../../src/service/command.js'
-import { definitionText, isFor, serviceNames } from '../../src/service/definition.js'
+import { definitionText, isFor, programIn, serviceNames } from '../../src/service/definition.js'
 import { CliError } from '../../src/shared/errors.js'
 import { ownProcess } from '../../src/shared/processes.js'
 import { withLocationEnv } from '../../src/state/location.js'
 import { type FactoryService, readHold, readService, saveService } from '../../src/state/service.js'
+import { VERSION } from '../../src/version.js'
 import { memoryIo } from '../helpers/io.js'
 import { tempDir, tempRepo } from '../helpers/temp.js'
 
@@ -56,7 +58,7 @@ function fixture(client: string) {
     SERVICE_API_KEY: SECRET,
   }
   const invoke = async (platform: NodeJS.Platform, ...args: string[]) => {
-    const io = memoryIo(root, env)
+    const io = { ...memoryIo(root, env), program: join(bin, 'wl') }
     const [sub, ...rest] = args
     const code = await withLocationEnv(env, () =>
       sub === 'start'
@@ -114,8 +116,9 @@ it.concurrent.each([
     })
     const text = readFileSync(file, 'utf8')
     expect(text).toBe(done.content)
-    expect(text).toContain('exec wl factory --watch --stay')
-    for (const kept of [SECRET, f.env.PATH, f.bin, f.store, 'someone@example.com'])
+    const wl = join(f.bin, 'wl')
+    expect(text).toContain(`exec ${wl} factory --watch --stay`)
+    for (const kept of [SECRET, f.env.PATH, f.store, 'someone@example.com'])
       expect(text).not.toContain(kept)
     expect(f.asked().filter((line) => line.startsWith(load))).toHaveLength(1)
 
@@ -139,6 +142,14 @@ it.concurrent.each([
     expect((await f.invoke(platform, 'status')).text).toContain(
       'The last time that the system started it, it ended with 127.',
     )
+    const alive = { started: '2026-12-01T10:00:00.000Z', since: '2026-12-01T10:00:00.000Z' }
+    const working = { ...ownProcess(), ...alive, state: 'watching', failures: 0 } as const
+    saveService(f.store, f.root, { ...working, wl: '0.0.1' })
+    expect((await f.invoke(platform, 'status')).text).toContain(', wl 0.0.1). See wl status.')
+    expect(JSON.parse((await f.invoke(platform, 'status', '--json')).text).process.wl).toBe('0.0.1')
+    saveService(f.store, f.root, working)
+    expect((await f.invoke(platform, 'status')).text).toContain('wl that was not recorded')
+    saveService(f.store, f.root, { ...working, state: 'ended' })
     // A service that is not running is started by the word of the person.
     expect((await f.invoke(platform, 'start')).text).toContain('The factory goes on.')
     expect(f.asked().some((line) => /^(kickstart|start)/.test(line))).toBe(true)
@@ -158,6 +169,37 @@ it.concurrent.each([
   },
 )
 
+it.concurrent('keeps the wl that installed it, and says when that one is gone', async () => {
+  const f = fixture(SIGNED_IN)
+  f.env.WHOLELOOP_SERVICE_MS = '0'
+  const first = join(tempDir(), 'wl')
+  renameSync(join(f.bin, 'wl'), first)
+  // Another wl comes first in the PATH of the shell, and it would say that it was used.
+  const used = join(f.home, 'used')
+  writeExecutable(join(f.bin, 'wl'), `#!/bin/sh\ntouch ${used}\n`)
+  const asked = async (...args: string[]) => {
+    const io = { ...memoryIo(f.root, f.env), program: first }
+    await withLocationEnv(f.env, () => factoryService(args, io, f.root, f.store, 'darwin'))
+    return io.stdout.join('\n')
+  }
+  // The trial from the login shell already starts it by its path.
+  const { file } = JSON.parse(await asked('install', '--apply', '--json'))
+  const [, ...words] = [...readFileSync(file, 'utf8').matchAll(/<string>(.*)<\/string>/g)]
+    .slice(0, 4)
+    .map(([, word = '']) => word.replaceAll('&amp;', '&'))
+  const [shell = '', ...args] = words
+  const command = args.map((word) => word.replace(/ factory .*$/, ' --version'))
+  const started = spawnSync(shell, command, { env: f.env, encoding: 'utf8' })
+  expect(started.stdout).toContain(VERSION)
+  expect(existsSync(used)).toBe(false)
+  expect(JSON.parse(await asked('status', '--json'))).toMatchObject({ program: first })
+  expect(await asked('status')).not.toContain('is gone')
+  rmSync(first)
+  expect(await asked('status')).toContain(`The wl that it starts is gone: ${first}.`)
+  expect(JSON.parse(await asked('status', '--json'))).toMatchObject({ program: first, gone: true })
+  expect(existsSync(used)).toBe(false)
+})
+
 it.concurrent('finds what would only work in this terminal', async () => {
   const f = fixture('#!/bin/sh\necho \'{"loggedIn": false}\'\nexit 1\n')
   expect((await f.invoke('darwin', 'install')).text).toContain(
@@ -170,7 +212,8 @@ it.concurrent('finds what would only work in this terminal', async () => {
       (error: CliError) => `${error.message} ${error.next}`,
     )
   }
-  expect(await refused('')).toContain('wl did not answer from your login shell')
+  // The files of a shell can end it before it gets to wl.
+  expect(await refused('exit 3\n')).toContain('wl did not answer from your login shell')
   expect(await refused(f.profile.replace(f.store, `${f.store}-other`))).toContain('another store')
   expect(existsSync(join(f.home, 'Library', 'LaunchAgents'))).toBe(false)
 })
@@ -182,7 +225,15 @@ it('knows its own file from the one of another repository with the same name', (
     expect(name).toMatch(/titles-co$/)
     expect(longer).toMatch(/titles-co-[0-9a-f]{6}$/)
     const root = "/work/it's 100% $here/Titles & co"
-    const text = definitionText(system, name, { root, shell, args: ['factory', '--watch'] })
+    for (const program of ['/opt/bin/wl', "/work/it's 100% \\ $here/wl & co"]) {
+      const args = ['factory', '--watch']
+      const text = definitionText(system, name, { root, shell, program, args })
+      expect(programIn(system, text, root)).toBe(program)
+    }
+    const own = { root, shell, program: 'wl', args: ['factory', '--watch'] }
+    const text = definitionText(system, name, own)
+    // The file of an earlier version has only the name, and it is still the one of the repository.
+    expect(programIn(system, text, root)).toBeNull()
     expect(isFor(system, text, root)).toBe(true)
     expect(isFor(system, text, '/work/Titles & co')).toBe(false)
   }
