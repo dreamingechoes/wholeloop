@@ -101,6 +101,9 @@ clear-dates
 Without a slug, `wl log` tells what changed in all your work here since you last looked. `--since <date>` chooses
 another start.
 
+Each turn that `wl` ran alone says at its end which version of `wl` started it. A record from before that was kept says
+that it is not known.
+
 ## See all of it in a page
 
 `wl view` opens your browser with the work of all your projects. [See all your work in a page](view.md) goes through

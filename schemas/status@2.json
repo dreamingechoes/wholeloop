@@ -236,6 +236,12 @@
     "factoryService": {
       "type": "object",
       "properties": {
+        "wl": {
+          "type": "string"
+        },
+        "before": {
+          "type": "string"
+        },
         "pid": {
           "type": "number"
         },
@@ -6144,6 +6150,9 @@
                   "resumes": {
                     "type": "string"
                   },
+                  "updated": {
+                    "const": true
+                  },
                   "project": {
                     "type": "object",
                     "properties": {
@@ -6272,6 +6281,9 @@
               },
               "resumes": {
                 "type": "string"
+              },
+              "updated": {
+                "const": true
               },
               "project": {
                 "type": "object",

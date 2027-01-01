@@ -2,7 +2,7 @@
 // what it would write first, because work that starts by itself has to be asked for by its name.
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, userInfo } from 'node:os'
-import { dirname } from 'node:path'
+import { dirname, resolve } from 'node:path'
 import type { factoryServiceReport } from '../contracts/factory.js'
 import type { Value } from '../contracts/schema.js'
 import { factoryReportFor, printFactory } from '../factory/report.js'
@@ -11,8 +11,10 @@ import { policySummary } from '../policy/policy.js'
 import { parse } from '../shared/args.js'
 import { patience, systemClock } from '../shared/clock.js'
 import { CliError, EXIT, usageError } from '../shared/errors.js'
+import { versionWords } from '../shared/installed.js'
 import type { Io } from '../shared/io.js'
 import { printJson } from '../shared/output.js'
+import { canRun, findOnPath } from '../shared/path-command.js'
 import { runCommand } from '../shared/process.js'
 import { shellWord } from '../shared/shell.js'
 import { saveIntake } from '../state/intake.js'
@@ -29,6 +31,7 @@ import {
   definitionFile,
   definitionText,
   isFor,
+  programIn,
   type System,
   serviceNames,
   shellCommand,
@@ -90,15 +93,29 @@ function placeOf(root: string, store: string, io: Io, platform: NodeJS.Platform)
   return { root, store, io, system, services: servicesOf(system, io.env, root), ...place }
 }
 
+/**
+ * The wl that runs now, by the path that the person used. Its link stays when a package is updated,
+ * and the file behind it can move.
+ */
+function programOf(io: Io): string {
+  const program = io.program ?? findOnPath('wl', io.env)
+  if (program && canRun(program)) return resolve(program)
+  throw new CliError(
+    'The service needs a wl that is installed, and this one is not a program by itself.',
+    EXIT.refused,
+    'install wl, or run npm link in its clone, and use that wl.',
+  )
+}
+
 const shellOf = () => userInfo().shell || '/bin/sh'
 
 /**
  * Runs wl as the service would: from the person's shell, without a terminal and without what this
  * one has in its environment. What only works here is found before anything is installed.
  */
-async function fromService({ root, store, io }: Place, args: readonly string[]) {
+async function fromService({ root, store, io }: Place, program: string, args: readonly string[]) {
   const [shell = '/bin/sh', ...rest] = shellCommand({
-    root,
+    ...{ root, program },
     shell: shellOf(),
     args: ['factory', 'service', 'check', ...args, '--json'],
   })
@@ -165,6 +182,7 @@ async function reportOf(place: Place): Promise<Report> {
   const { root, store, services, name, file, text, system } = place
   const process = serviceStanding(store, root)
   const { loaded, exit } = await services.state(name)
+  const program = text === null ? null : programIn(system, text, root)
   const log = serviceLog(store, root)
   const last = existsSync(log)
     ? readFileSync(log, 'utf8').trimEnd().split('\n').slice(-LOG_LINES)
@@ -175,6 +193,7 @@ async function reportOf(place: Place): Promise<Report> {
     file,
     installed: text !== null,
     loaded,
+    ...(program ? { program, ...(canRun(program) ? {} : { gone: true as const }) } : {}),
     ...(exit === undefined ? {} : { exit }),
     held: readHold(store, root)?.held ?? false,
     ...(process ? { process } : {}),
@@ -209,9 +228,19 @@ function statusLines(
       : 'No service is installed, and something else keeps the watch alive.',
     ...(alive
       ? process.state === 'watching' && !held
-        ? [`It works since ${process.since} (process ${process.pid}). See wl status.`]
+        ? [
+            `It works since ${process.since} (process ${process.pid}, ${versionWords(process.wl)}). See wl status.`,
+          ]
         : []
       : ['It is not running now.', ...(loaded ? endedLines(ended) : [])]),
+    ...(ended.gone
+      ? [
+          `The wl that it starts is gone: ${ended.program}. Nothing else takes its place. Install the service again with the wl that you want: wl factory service install --apply`,
+        ]
+      : []),
+    ...(alive && process.before
+      ? [`It works with wl ${process.wl} now, and before with wl ${process.before}.`]
+      : []),
     ...serviceLines(process ?? null, held),
     ...(process?.failures && process.failure && process.state === 'watching'
       ? [`Errors in a row before this start: ${process.failures}. ${process.failure}`]
@@ -273,11 +302,12 @@ export async function factoryService(
     const place = placeOf(root, store, io, platform)
     const { system, services, name, file } = place
     const command = ['factory', '--watch', '--stay', ...given]
-    const text = definitionText(system, name, { root, shell: shellOf(), args: command })
+    const program = programOf(io)
+    const text = definitionText(system, name, { root, program, shell: shellOf(), args: command })
     const own = given.filter((_, at) =>
       ['--client', '--model'].includes(given[at - (at % 2)] ?? ''),
     )
-    const clients = await fromService(place, own)
+    const clients = await fromService(place, program, own)
     const already = place.text === text && (await services.state(name)).loaded
     const missing = await services.missing()
     let answered: boolean | undefined

@@ -19,7 +19,8 @@ import type { Candidate } from './work.js'
 export const WATCH =
   'wl factory --watch [--interval <minutes>] [--parallel <n>] [--client <id>] [--model <id>] [--json]'
 
-export type Ending = { reason: NonNullable<FactoryState['reason']>; message: string }
+/** Its state has a closed list of reasons, and a new wl is not in it: there, the message says it. */
+export type Ending = { reason: NonNullable<FactoryState['reason']> | 'updated'; message: string }
 /** A run to carry on, with the person's answer when it has one, or a queue item to take. */
 export type Job =
   | { key: string; run: RunState; answer?: string; candidate?: undefined }

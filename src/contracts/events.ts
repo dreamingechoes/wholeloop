@@ -3,7 +3,14 @@ import { caseEnded, casePoint, caseSettles, caseStarted, decisionOption } from '
 import { boardContent } from './board.js'
 import { checkpoint, flagRemoval, impactRow, nextTask } from './checkpoints.js'
 import { personCheck } from './confirm.js'
-import { cardMove, escalationKind, intakePause, leftItem, notificationState } from './factory.js'
+import {
+  cardMove,
+  escalationKind,
+  intakePause,
+  leftItem,
+  notificationState,
+  watchStarted,
+} from './factory.js'
 import { keptForecast, stepCost } from './forecast.js'
 import {
   goalAmount,
@@ -21,9 +28,9 @@ import {
   headlessStep,
   headlessStop,
   headlessTurn,
-  readerMark,
   stepChoice,
   stepChoices,
+  turnStarted,
 } from './headless.js'
 import { maintenanceOrigin } from './maintenance.js'
 import {
@@ -428,7 +435,7 @@ export const eventSchema = union(
   event('factory.moved', { card: cardMove }),
   event('factory.seen', { seen: actionSeen }),
   // A watch keeps its own log. These have no run: `run` carries the watch's id.
-  event('factory.watch-started', { interval: number, parallel: number, pid: number }),
+  event('factory.watch-started', watchStarted),
   event('factory.passed', {
     pass: number,
     queued: number,
@@ -457,16 +464,7 @@ export const eventSchema = union(
     model: nullable(string),
     steps: optional(stepChoices),
   }),
-  // Written before and during a turn, so another controller can finish what a dead one left.
-  event('headless.turn-started', {
-    step: headlessStep,
-    review: optional(string),
-    /** How many questions the review still asks. Their turns end one by one after this. */
-    angles: optional(number),
-    ...readerMark,
-    using: optional(stepChoice),
-    reserved: object({ tokens: number, seconds: number }),
-  }),
+  event('headless.turn-started', turnStarted),
   event('headless.client', { pid: number, process: optional(string) }),
   event('headless.conversation', { conversation: clientSession }),
   event('headless.interrupted', {

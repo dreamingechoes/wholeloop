@@ -957,6 +957,9 @@
         "resumes": {
           "type": "string"
         },
+        "updated": {
+          "const": true
+        },
         "project": {
           "type": "object",
           "properties": {

@@ -14,12 +14,12 @@ import { choiceName } from '../run/choice.js'
 import type { Of } from '../run/interruption.js'
 import { askedWords } from '../run/reply.js'
 import { scoresText } from '../run/review.js'
-import { turnLine } from '../run/turn-line.js'
 import { type Action, seenLine, seenWords } from '../seen/words.js'
 import { quotedLine } from '../shared/text.js'
 import type { RunEvent } from '../state/events.js'
 import { isCase, type OpposingCase, type Option, withCase } from '../state/opposing-case.js'
 import { askedLine } from '../status/attention.js'
+import { turnFacts, turnText } from './turn.js'
 
 export interface Entry {
   at: string
@@ -34,6 +34,8 @@ export interface Entry {
   seen?: string
   seconds?: number
   tokens?: number | null
+  /** The version of wl that started the turn, or null in a record of before. */
+  wl?: string | null
 }
 
 interface Told {
@@ -96,7 +98,7 @@ function stopped({ stop }: Of<'headless.stopped' | 'factory.stopped'>, before: B
   return {
     text: asked
       ? `Asked the person: ${quoted(asked)}`
-      : `${stop.project ? `Stopped by a problem of the project, not of the task (${stop.project.kind})` : stop.resumes ? 'Stopped at the end of the allowance of the day' : why}: ${stop.message}`,
+      : `${stop.project ? `Stopped by a problem of the project, not of the task (${stop.project.kind})` : stop.updated ? 'Stopped for a new wl' : stop.resumes ? 'Stopped at the end of the allowance of the day' : why}: ${stop.message}`,
     ...(question?.cut ? { short: `Asked the person: ${quoted(question.line)}` } : {}),
     details: [`Next: ${stop.next}`],
     matters: true,
@@ -424,7 +426,7 @@ const TELL: Tell = {
     details: [...found, ...done],
     matters: true,
   }),
-  'headless.turn': ({ turn }) => ({ text: `Turn ended, ${turnLine(turn)}` }),
+  'headless.turn': ({ turn }, before) => ({ text: turnText(turn, before) }),
   'headless.moved-up': ({ from, to, after, attempts }) => ({
     text: `Moved up from ${from} to ${to} after ${attempts} failed attempts. ${choiceName(after)} goes on with the build`,
     matters: true,
@@ -659,9 +661,7 @@ export function tell(
       text: told.text,
       ...(told.short ? { short: told.short } : {}),
       ...(details.length ? { details } : {}),
-      ...(event.type === 'headless.turn'
-        ? { seconds: event.turn.seconds, tokens: event.turn.tokens }
-        : {}),
+      ...(event.type === 'headless.turn' ? turnFacts(event.turn, events.slice(0, index)) : {}),
     })
   })
   return entries
