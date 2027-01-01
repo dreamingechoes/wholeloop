@@ -8,7 +8,7 @@
 [![Node.js 22.13 or newer](https://img.shields.io/badge/node-%E2%89%A5%2022.13-4e2a8e)](https://nodejs.org)
 [![MIT](https://img.shields.io/badge/license-MIT-4e2a8e)](LICENSE)
 
-> **This is not 1.0 yet.** Until then, a new version can change the commands, the settings and how something works, and its notes will say so. [What 1.0.0 has to prove](https://github.com/dreamingechoes/wholeloop/issues/778) has what is missing.
+> **This is not 1.0 yet.** Until then, a new version can change the commands, the settings and how something works, and [its notes](CHANGELOG.md) will say so. [What 1.0.0 has to prove](https://github.com/dreamingechoes/wholeloop/issues/778) has what is missing.
 >
 > ***[Experimental](docs/reference/stability.md)*** is what can change most, and it is off until you ask for it: OpenCode, what a policy does after a pull request is ready, and the goals and the maintenance that start alone.
 

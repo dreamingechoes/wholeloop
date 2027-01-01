@@ -11,6 +11,7 @@
     "wholeloop": "dist/wl.mjs"
   },
   "files": [
+    "CHANGELOG.md",
     "dist",
     "skills",
     "guides",
