@@ -1,0 +1,174 @@
+name: Publish
+
+# A tag of the maintainer publishes its version. By hand it is a rehearsal: it does the same and stops before
+# the first thing that somebody else can see.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+# Two versions at the same time would race for the same channel.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  allowed:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: read
+    outputs:
+      version: ${{ steps.may.outputs.version }}
+      channel: ${{ steps.may.outputs.channel }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Say whether this tag can be published
+        id: may
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          WHOLELOOP_REHEARSAL: ${{ github.event_name == 'workflow_dispatch' && 'yes' || 'no' }}
+        run: node scripts/release.mjs allowed "$TAG"
+
+  # The file is made once here. Each of the next jobs makes it again and goes on only with the same checksum,
+  # so no file travels between them, and two builds of one commit are compared each time.
+  pack:
+    needs: allowed
+    # A rehearsal goes on after a problem, so that one is enough to know everything that is missing. It ends in red.
+    if: ${{ !cancelled() && (needs.allowed.result == 'success' || github.event_name == 'workflow_dispatch') }}
+    runs-on: ubuntu-latest
+    outputs:
+      sum: ${{ steps.pack.outputs.sum }}
+    steps:
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - &node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "lts/*"
+          package-manager-cache: false
+      # A dependency runs nothing of its own in a job that can publish.
+      - &install
+        run: npm ci --ignore-scripts
+      - &build
+        run: npm run build
+      - id: pack
+        run: node scripts/release.mjs pack "$RUNNER_TEMP"
+
+  try:
+    needs: pack
+    if: ${{ !cancelled() && needs.pack.result == 'success' }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - *checkout
+      - *node
+      - *install
+      - *build
+      - &same
+        id: pack
+        env:
+          SUM: ${{ needs.pack.outputs.sum }}
+        run: node scripts/release.mjs pack "$RUNNER_TEMP" "$SUM"
+      - name: Install this file and use it
+        env:
+          FILE: ${{ steps.pack.outputs.file }}
+        run: npm run check:package -- "$FILE"
+      - if: github.event_name == 'workflow_dispatch'
+        env:
+          SUM: ${{ needs.pack.outputs.sum }}
+        run: echo "This rehearsal would publish the file with SHA-256 $SUM."
+
+  # Half a publication is a draft that only the maintainer sees.
+  draft:
+    if: ${{ success() && github.event_name == 'push' }}
+    needs: [allowed, pack, try]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - *checkout
+      - *node
+      - *install
+      - *build
+      - *same
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          FILE: ${{ steps.pack.outputs.file }}
+          SUM: ${{ needs.pack.outputs.sum }}
+          CANDIDATE: ${{ needs.allowed.outputs.channel == 'next' }}
+        run: |
+          node scripts/release.mjs notes "$RUNNER_TEMP/notes.md" "$SUM"
+          # The same tag can be tried again when something failed before npm.
+          gh release view "$TAG" > /dev/null 2>&1 ||
+            gh release create "$TAG" --draft --verify-tag --prerelease="$CANDIDATE" --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
+          gh release upload "$TAG" "$FILE" --clobber
+
+  # npm trusts this file of this repository, so there is no token to steal. It adds where the package was built.
+  npm:
+    needs: [allowed, pack, draft]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - *checkout
+      - *node
+      - *install
+      - *build
+      - *same
+      - env:
+          FILE: ${{ steps.pack.outputs.file }}
+          CHANNEL: ${{ needs.allowed.outputs.channel }}
+        run: npm publish "$FILE" --provenance --access public --tag "$CHANNEL"
+
+  # What a person installs, and not what was sent.
+  confirm:
+    needs: [allowed, pack, npm]
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - *checkout
+      - *node
+      - *install
+      - *build
+      - env:
+          VERSION: ${{ needs.allowed.outputs.version }}
+          SUM: ${{ needs.pack.outputs.sum }}
+        run: |
+          cd "$RUNNER_TEMP"
+          # npm can take some minutes to show a new version everywhere.
+          for _ in $(seq 30); do
+            npm pack "wholeloop@$VERSION" --prefer-online && break
+            sleep 20
+          done
+          cd "$GITHUB_WORKSPACE"
+          node scripts/release.mjs same "$RUNNER_TEMP/wholeloop-$VERSION.tgz" "$SUM"
+          npm run check:package -- "$RUNNER_TEMP/wholeloop-$VERSION.tgz"
+
+  release:
+    needs: [allowed, confirm]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: gh release edit "$TAG" --draft=false

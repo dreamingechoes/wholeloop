@@ -7,3 +7,4 @@ export function changelogProblems(files: {
   lock: Versioned & { packages?: Record<string, Versioned> }
 }): string[]
 export function changelogProblemsIn(root: string): string[]
+export function notesOf(changelog: string, version: string): { text: string; date?: string } | null

@@ -300,4 +300,4 @@ page comes from there, so a story cannot promise something that does not happen.
 
 ---
 
-[← Find your way in the code](code.md) · [All the pages](../pages.md)
+[← Find your way in the code](code.md) · [All the pages](../pages.md) · [Publish a version →](publishing.md)
