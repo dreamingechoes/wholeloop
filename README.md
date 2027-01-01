@@ -2,15 +2,28 @@
 
 # wholeloop
 
-**A development harness for your AI coding client: take an idea from its first question to tested code, a careful release and a measured result.**
+**The flow around your coding model: research, plan, build, quality assurance, review and pull request. In that order every time, with you deciding or with nobody there.**
 
 [![Check](https://github.com/dreamingechoes/wholeloop/actions/workflows/check.yml/badge.svg)](https://github.com/dreamingechoes/wholeloop/actions/workflows/check.yml)
 [![Node.js 22.13 or newer](https://img.shields.io/badge/node-%E2%89%A5%2022.13-4e2a8e)](https://nodejs.org)
 [![MIT](https://img.shields.io/badge/license-MIT-4e2a8e)](LICENSE)
 
-Your coding client already has a capable model. wholeloop adds **the process around it**: which questions to ask before building, what counts as evidence, where you decide, and what is remembered between conversations.
+You bring an idea, the client that you already use and the model that you want for each phase. `wl`, a program with no model inside, takes the idea from one phase to the next:
 
-It works inside Claude Code, Codex and OpenCode. Use one step for a small job, the whole loop for a feature, or leave it working by itself as a small software factory.
+| Phase | Who works | What sends it back |
+| --- | --- | --- |
+| **Research** | One reader for each source | A finding without its source |
+| **Plan** | One writes the spec, and three look for what is wrong in it | A score under your minimum |
+| **Build** | One writes the code and its tests | Your own checks |
+| **Quality assurance** | Three who did not write it ask whether it does what was asked | A failure that `wl` could repeat |
+| **Review** | One for each question: correctness, security, your rules and the tests | A score under your minimum |
+| **Pull request** | `wl` opens the draft, with what it recorded in each phase | You, when you read it |
+
+That is the **full** flow. The **light** one, which you get at first, has one model at work and your own checks. You can turn on each phase by itself, and `wl flow` shows who will work before you spend anything.
+
+**We promise the way, and not better code.** Every phase happens, somebody who did not write the change looks at it, and what does not pass goes back. [What we have measured](docs/reference/measurements.md) has our numbers, also the bad ones.
+
+It is a **harness** for Claude Code, Codex and OpenCode. Use one phase for a small job, all of them for a feature, or leave it working by itself as a small **software factory**.
 
 ## Table of contents
 
@@ -22,7 +35,7 @@ It works inside Claude Code, Codex and OpenCode. Use one step for a small job, t
 - [One change, step by step](#one-change-step-by-step)
   - [1. The idea becomes a plan](#1-the-idea-becomes-a-plan)
   - [2. The plan becomes code](#2-the-plan-becomes-code)
-  - [3. Somebody else reads it](#3-somebody-else-reads-it)
+  - [3. Somebody else looks at it](#3-somebody-else-looks-at-it)
   - [4. You accept it](#4-you-accept-it)
   - [5. People get it](#5-people-get-it)
   - [6. You find out whether it helped](#6-you-find-out-whether-it-helped)
@@ -34,9 +47,7 @@ It works inside Claude Code, Codex and OpenCode. Use one step for a small job, t
 
 ## Why wholeloop
 
-Follow two people through the life of one feature.
-
-The first looks at the data before starting. The second opens the editor. They are now solving two different problems, and nobody will notice until the review.
+Follow two people through the life of one feature. The first looks at the data before starting. The second opens the editor. They are now solving two different problems, and nobody will notice until the review.
 
 The model gives each of them an answer. The first argues with it. The second accepts it. On the screen, both answers look equally finished.
 
@@ -48,13 +59,13 @@ A better model does not solve this, because everybody gets the same one on the s
 
 **wholeloop writes that process down and runs it the same way every time.** It fixes *the questions*: what to ask before building, what proves that it works, who decides, what *done* means. It leaves *the answers* to you and to your repository.
 
-That is what we call a **harness**. An agent is a model plus a harness. The model is rented, and it changes every few months. The harness is the half that is yours. [The whole idea](docs/philosophy.md) has a page of its own.
+An agent is a model plus a harness. The model is rented, and it changes every few months. The harness is the half that is yours. [The whole idea](docs/philosophy.md) has a page of its own.
 
 ## How it works
 
 wholeloop has two parts that work together:
 
-- **Skills in your coding client.** Short instructions that your client loads, such as `wl-plan` or `wl-review`. They use your model and your tools to ask questions, write a plan, edit code and review it.
+- **Skills in your coding client.** Short instructions that your client loads, such as `wl-plan` or `wl-qa`. They use your model and your tools to ask questions, write a plan, edit code and look at it.
 - **`wl`, a command-line program with no model inside.** It keeps the order, runs your checks, sets the limits and remembers every decision. These rules are code with tests, so they are the same the first time and the hundredth.
 
 Three things follow from that:
@@ -65,9 +76,9 @@ Three things follow from that:
 
 ## The loop
 
-The path has **four parts**: *Define* what is worth building, *Build* it until it is proven, *Release* it with care and *Learn* whether it helped.
+The flow is the middle of a longer path. It has **four parts**: *Define* what is worth building, *Build* it until it is proven, *Release* it with care and *Learn* whether it helped.
 
-![The loop in four parts. Define: research, frame, plan and slice. Build: build, check and review until green, then commit and pull request. Release: merge and roll out. Learn: measure and decide. What we learn feeds the next idea, and yellow marks where a person decides](docs/images/loop.svg)
+![The loop in four parts. Define: research, frame, plan and slice. Build: build, check, ask whether it is what was asked and review until green, then commit and pull request. Release: merge and roll out. Learn: measure and decide. What we learn feeds the next idea, and yellow marks where a person decides](docs/images/loop.svg)
 
 The yellow marks are **where you decide**. They are always the same few places, so you know when you are needed and when you can leave.
 
@@ -116,6 +127,7 @@ Everybody reads the date of an invoice the same way.
 ## Acceptance criteria
 - [ ] The month has its name — checked by test "the month has its name"
 - [ ] The day is the same in any time zone — checked by test "same day everywhere"
+- [ ] An invoice without a date says “No date” — checked by test "a missing date says so"
 - [ ] An invoice is easy to read — checked by the person
 
 ## Success
@@ -148,24 +160,20 @@ That last detail matters. A test that also passes on the old code proves nothing
 
 There is a limit of attempts. When they run out, it stops and shows you where it got stuck, instead of trying all night.
 
-### 3. Somebody else reads it
+### 3. Somebody else looks at it
 
-The model that wrote the code is the worst one to judge it. Open a new session and ask for a review:
+The model that wrote the code is the worst one to judge it. Two questions are left, and neither is for that model.
 
-```text
-/wl-review clear-dates
-```
-
-It reads the change with fresh eyes and with the rules of your repository, and says each problem with its file and its line:
+**Is it what you asked for?** `/wl-qa clear-dates` starts three readers with the plan and the change, and without the conversation. One of them tries a date that is there and is empty, and writes a command that shows what happens:
 
 ```text
-1. important, correctness: dates.js:6
-   A day that is empty becomes “NaN undefined NaN”
+An invoice without a date says “No date”: not met
+It shows: undefined undefined 0
 ```
 
-Nobody had thought of an invoice without a date. It goes back to the build, it is corrected, and the checks run again.
+The test had only tried a date that is missing. `wl` runs that command itself, so nobody has to believe the reader. The change goes back to the build, and the same command has to pass after the correction.
 
-For what is delicate, ask for several readers at once. One looks only at security, another only at the tests, each with the model that you choose. And you can say which score a change needs before it goes on.
+**Is it well made?** `/wl-review clear-dates` reads the code with the rules of your repository, and says each problem with its file and its line. You can ask for one reader for each question, such as security or the tests, and say which score a change needs before it goes on.
 
 ### 4. You accept it
 
@@ -175,6 +183,7 @@ The build shows you what it has, criterion by criterion:
 | --- | --- |
 | The month has its name | Its test passes, and fails without the change |
 | The day is the same in any time zone | Its test passes, and fails without the change |
+| An invoice without a date says so | Its test passes, and so does the command of the reader |
 | An invoice is easy to read | **Yours to look at** |
 
 > **You decide:** you open three invoices, you read them well, and you say *yes*.
@@ -217,7 +226,7 @@ The same loop can be used in three ways. **They are not levels and they have no 
 
 **In your client**, when you want to think with the model, decide each thing or do a single step. It is the example above.
 
-**In your terminal**, when you know what you want and prefer to do something else. You write one command, `wl run clear-dates`, and there is no conversation: it calls the model of your client for each step, runs the checks and goes on. It stops at the first decision that is yours, and tells you how to answer.
+**In your terminal**, when you know what you want and prefer to do something else. You write one command, `wl run clear-dates`, and there is no conversation: it calls the model that you chose for each phase, runs the checks and goes on. It stops at the first decision that is yours, and tells you how to answer. Write `wl policy grant --until draft` once before, which sets its limits and keeps every decision for you.
 
 **As a factory**, when there is work waiting: the issues with a label, the errors of production, a goal, the small maintenance that nobody does. `wl factory --watch` takes one task after another, and what needs you waits for you without stopping the rest.
 
@@ -328,6 +337,7 @@ It opens a page with the work of all your projects: what needs you first, how ea
 | --- | --- | --- |
 | Make my first change | [Getting started](docs/getting-started.md) | [Your first change](docs/stories/first-change.md), step by step |
 | Understand the idea | [Philosophy](docs/philosophy.md) | [Concepts](docs/concepts.md) |
+| See every phase in one change | [A change through the full flow](docs/stories/full-flow.md) | [Check acceptance criteria](docs/steps/qa.md) |
 | Know one step well | [The steps](docs/README.md#the-steps) | [Skills](docs/reference/skills.md) |
 | See all my work in one page | [See all your work in a page](docs/guides/view.md) | [Follow the work](docs/guides/follow-the-work.md) |
 | Look up a command or a setting | [Commands](docs/reference/commands.md) | [Settings](docs/reference/settings.md) |

@@ -12,6 +12,7 @@ You will have `wl` on your machine, a repository ready for it and a first change
 - [Install it](#install-it)
 - [See one change first](#see-one-change-first)
 - [Get a repository ready](#get-a-repository-ready)
+- [See who will work](#see-who-will-work)
 - [Your first change](#your-first-change)
 - [What can go wrong](#what-can-go-wrong)
 - [Next](#next)
@@ -88,6 +89,25 @@ the client run `wl` without asking you each time.
 You can answer the same questions in your client, with `/wl-setup` in Claude Code, `$wl-setup` in Codex or `@wl-setup` in
 OpenCode. The client needs the skills first: `wl install <claude|codex|opencode>` puts them there,
 once for every repository.
+
+## See who will work
+
+```sh
+wl flow
+```
+
+It reads your settings and prints a line for each phase: who works in it, how many at once and what sends the work back. It
+starts no client and costs nothing. You begin with the light flow, where one model works and your checks decide.
+
+The full flow adds readers who did not write the change. They look at the plan, ask whether the result
+is what you asked for, and review the code. It can cost several times more. To turn it on, and to go back:
+
+```sh
+wl config set flow full --user
+wl config set flow light --user
+```
+
+[A change through the full flow](stories/full-flow.md) shows what happens in each phase.
 
 ## Your first change
 

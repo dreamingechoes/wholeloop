@@ -15,6 +15,7 @@ import {
   invented,
   MINUTE,
   merge,
+  scripted,
   shownIn,
 } from './invented.js'
 
@@ -90,6 +91,24 @@ describe('the stories', () => {
     vi.setSystemTime(Date.now() + 31 * 24 * 60 * MINUTE)
     await f.wl('wl learn readable-invoices --metric questions-about-invoices --value 2')
     await f.wl('wl learn readable-invoices --decision keep --note "From nine to two"')
+  })
+
+  it('a change through the full flow', async () => {
+    const f = await scripted(project.FULL_FLOW)
+    await f.wl('wl config set flow full --user')
+    await f.wl('wl flow')
+    // The log has the readers in the order in which they end, so here they go one by one.
+    await f.wl('wl config set review-parallel 1 --user')
+    await f.wl('wl policy grant --until draft --tokens 60000,120000')
+    await f.wl('wl plan start name-the-month --type fix "Name the month of an invoice"')
+    await f.wl('wl run name-the-month', 3)
+    await f.wl('wl plan approve name-the-month')
+    f.again('wl run name-the-month')
+    await f.wl('wl run name-the-month', 3)
+    await f.wl('wl log name-the-month')
+    await f.wl('wl build finish name-the-month')
+    await f.wl('wl build commit name-the-month --message "fix(dates): name the month"')
+    await f.wl('wl pr name-the-month')
   })
 
   it('a first night of the factory', async () => {

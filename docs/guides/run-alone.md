@@ -25,7 +25,8 @@ want it built while you have lunch.
 **Stay in your client** when the idea is still open. There you think with the model. Here nobody answers its questions
 until you come back.
 
-- A [policy](policy.md) for this repository. Without one, the run stops at each decision and waits for you.
+- A [policy](policy.md) for this repository, because it has the limits of what runs without you. `wl policy grant --until
+  draft` is the smallest one: the plan and the result stay yours, and the run stops at each of them.
 - The client that works. `wl config set run-client opencode --user` chooses it, or `--client` for one run.
 
 ## Start it
@@ -38,8 +39,8 @@ wl run --idea "Show dates as day, month and year" --type fix
 The first line goes on with a change that exists, and the second one starts it from an idea.
 
 It plans, builds, reviews and opens the draft. Each time that it needs the model, it gives it one piece of work, which
-we call a *turn*. After each turn, `wl` reads its own records to know what really happened. This is a run without a
-policy, which stops at the spec:
+we call a *turn*. After each turn, `wl` reads its own records to know what really happened. This run stops at the spec,
+which a person started and approves:
 
 ```text
 $ wl run clear-dates
@@ -77,7 +78,7 @@ If the computer restarts, `wl run <slug>` [goes on where it was](recover.md).
 same, so nothing is lost on the way. It also works the other way round: a run that stopped goes on with
 `/wl-build <slug>`.
 
-**It stops at every step.** Without a policy, that is what it does: at the plan, and at the result if your
+**It stops at every step.** That is what it does when the policy names no points: at the plan, and at the result if your
 [approvals](../reference/settings/approvals.md) ask for it. `wl config set approvals spec` leaves only the first one. A
 [policy](policy.md) can take both.
 

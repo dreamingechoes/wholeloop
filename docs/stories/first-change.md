@@ -261,4 +261,4 @@ tidy-titles
 
 ---
 
-[← Glossary](../glossary.md) · [All the pages](../pages.md) · [A large idea →](large-idea.md)
+[← Glossary](../glossary.md) · [All the pages](../pages.md) · [A change through the full flow →](full-flow.md)

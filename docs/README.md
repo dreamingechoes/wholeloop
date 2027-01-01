@@ -3,8 +3,8 @@
 
 # Documentation
 
-wholeloop takes an idea from its first question to tested code, a careful release and a measured result. These pages show how, in
-your client and in a terminal.
+wholeloop is the flow around your coding model: research, plan, build, quality assurance, review and pull request, and then the
+release and its result. These pages show how it works, in your client and in a terminal.
 
 <!-- contents: npm run docs writes them -->
 ## Table of contents
@@ -29,6 +29,7 @@ Or begin with a story, and follow it from the start to the end:
 | Story | What you see |
 | --- | --- |
 | [Your first change](stories/first-change.md) | From an empty terminal to a pull request, in the three clients |
+| [A change through the full flow](stories/full-flow.md) | Every phase, who works in it, and a criterion that comes back |
 | [A large idea](stories/large-idea.md) | From a problem to three small changes, and one result |
 | [A first night of the factory](stories/first-night.md) | The tasks, the policy, the night and the morning |
 
@@ -43,6 +44,7 @@ What you do with a change, from the idea to its result. Each one works by itself
 | | [Plan a change](steps/plan.md) | `wl-plan` | An approved spec, with criteria that can be checked |
 | | [Split a large idea](steps/slice.md) | `wl-plan` | Small changes with one result |
 | **Build** | [Build a change](steps/build.md) | `wl-build` | A commit with exactly the files that passed |
+| | [Check acceptance criteria](steps/qa.md) | `wl-qa` | Whether it does what was asked, with a case for each failure |
 | | [Review a change](steps/review.md) | `wl-review` | Problems with their place, or none |
 | | [Open a pull request](steps/pull-request.md) | `wl-build` | A draft with the evidence of each criterion |
 | **Release** | [Release a change](steps/release.md) | `wl-rollout` | Release notes, and the people who have the change |
@@ -61,6 +63,7 @@ in OpenCode.
 | Say what may be decided without me | [Give a policy and try it first](guides/policy.md) |
 | Give it the tasks of my tracker | [Take tasks from a tracker](guides/queue.md) |
 | Have several readers look at a change | [Review from several angles](guides/angles.md) |
+| Choose who works in each phase | [Choose models](guides/models.md) |
 | Know why it stopped | [Answer what it asks](guides/answer.md) |
 
 [All the guides](pages.md#guides) has the rest.

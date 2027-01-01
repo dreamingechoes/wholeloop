@@ -23,7 +23,8 @@ flowchart LR
   research(Research):::think --> frame(Frame):::think
   frame --> plan(Plan):::think
   plan --> build(Build):::make
-  build --> review(Review):::make
+  build --> qa(Quality assurance):::make
+  qa --> review(Review):::make
   review --> pr(Pull request):::ship
   pr --> release(Release):::ship
   release --> learn(Learn):::learn
@@ -35,7 +36,8 @@ flowchart LR
   classDef learn fill:#fef3c7,stroke:#b45309,color:#451a03
 ```
 
-You can enter at any [step](README.md#the-steps) and leave after any of them. Most changes start with a plan. A large
+You can enter at any [step](README.md#the-steps) and leave after any of them. Most changes start with a plan. `wl flow`
+says who works in each one, and [quality assurance](steps/qa.md) is off until you ask for it. A large
 idea is [divided](steps/slice.md) into several, each with its own way through.
 
 ## Inside a step
@@ -75,7 +77,7 @@ A short text that tells the model of your client how to do one step. Its name st
 *She types `/wl-plan People read the dates of an invoice wrong`. The model reads that skill, and from it knows that it
 has to ask before it writes.*
 
-[The ten skills](reference/skills.md)
+[All the skills](reference/skills.md)
 
 ### Spec
 

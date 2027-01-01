@@ -104,7 +104,7 @@ globalThis.Date = class extends Real {
 }
 `
 /** Asks instead of working, while there is a question, and finds what the scene says in a review. */
-const ASKS = `import { existsSync, readFileSync, appendFileSync } from 'node:fs'
+const ASKS = `import { existsSync, readFileSync, appendFileSync, renameSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 const at = (name) => new URL(name, import.meta.url)
 const { WHOLELOOP_HEADLESS_STEP, WHOLELOOP_HEADLESS_CHECK, WHOLELOOP_HEADLESS } = process.env
@@ -115,6 +115,32 @@ if (WHOLELOOP_HEADLESS_STEP === 'angle' && existsSync(at('found.json'))) {
     const { status, stderr } = spawnSync('wl', ['review', does, WHOLELOOP_HEADLESS, ...words], { encoding: 'utf8' })
     if (status) appendFileSync(at('model.log'), line + stderr)
   }
+}
+// The readers of the criteria look at the file of the change, so their answer changes when it does.
+if (WHOLELOOP_HEADLESS_STEP === 'reserve' && existsSync(at('readers.json'))) {
+  const { file, wrong, criterion, failure, met, judge, tests } = JSON.parse(readFileSync(at('readers.json'), 'utf8'))
+  const { requested } = JSON.parse(process.argv[3].split('<evidence>\\n')[1].split('\\n')[0])
+  const role = WHOLELOOP_HEADLESS_CHECK
+  const fails = readFileSync(file, 'utf8').includes(wrong)
+  const answer = ({ part, text }) => ({ part, ...(fails && text.includes(criterion) ? failure : met) })
+  const reply =
+    role === 'split'
+      ? { criteria: requested.map(({ id, text }) => ({ id, parts: [text] })) }
+      : role === 'tests'
+        ? { tests: requested.files.map((file) => ({ file, ...tests })) }
+        : requested.parts
+          ? { answers: requested.parts.map(answer) }
+          : judge
+  const session = role + '-' + process.pid
+  const usage = { input: 6000, cacheRead: 0, cacheWrite: 0, output: 900 }
+  appendFileSync(at('session-' + session + '.jsonl'), JSON.stringify({ at: new Date().toISOString(), role: 'agent', message: 'one', model: 'small', usage }) + '\\n')
+  console.log(JSON.stringify({ session, message: JSON.stringify(reply) }))
+  process.exit(0)
+}
+// A build that goes back writes the files of its correction.
+if (WHOLELOOP_HEADLESS_STEP === 'build' && existsSync(at('corrected.json'))) {
+  if (existsSync(at('built'))) renameSync(at('corrected.json'), at('change.json'))
+  else writeFileSync(at('built'), '')
 }
 if (existsSync(at('question')) && process.argv[2] !== '--version') {
   const session = 'plan-question'
@@ -199,6 +225,10 @@ export function invented(files: Readonly<Record<string, string>> = project.FILES
   return {
     ...own,
     ...{ env, bin, write, steady, pass },
+    /** The next time that a story runs this line, the page shows what it prints then. */
+    again: (line: string) => {
+      delete printed[line]
+    },
     here: <T>(act: () => T): T => withLocationEnv(env, act),
     work: (slug: string) => withLocationEnv(env, () => findRun(own.store, own.root, slug)),
     doc: (slug: string, name: string, text: string) =>
@@ -226,6 +256,15 @@ export type Project = ReturnType<typeof invented>
 
 export const bind = (f: Project, point: string, command: string) =>
   f.wl(`wl config bind ${point} command "${command}" --user`)
+
+/** A project where a script does the work of every phase, and nobody gave a policy. */
+export async function scripted(files: Readonly<Record<string, object>>) {
+  const f = invented()
+  for (const [name, value] of Object.entries(files)) f.write(name, JSON.stringify(value))
+  await f.wl(`wl config set client.${MODEL} ${join(f.bin, 'client.mjs')} --user`)
+  await f.wl(`wl config set run-client ${MODEL} --user`)
+  return f
+}
 
 /** Builds an approved change with these files, and leaves its commit. */
 export async function build(f: Project, slug: string, files: Readonly<Record<string, string>>) {

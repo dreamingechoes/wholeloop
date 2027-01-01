@@ -446,3 +446,49 @@ test('the total is first', () => assert.equal(invoice({ day: '2026-12-07', total
     message: 'docs(help): explain the words of an invoice',
   },
 ] as const
+
+/** The story of the full flow: the test of the second criterion forgets a case, and a reader tries it. */
+const named = (without: string) =>
+  AFTER.replace('(day) => {\n', `(day) => {\n  if (${without}) return 'No date'\n`)
+const NAMED = `${BUILT['dates.test.js']}test('a missing date says so', () => assert.equal(written(undefined), 'No date'))
+`
+const slug = 'name-the-month'
+const whole = changeOf(slug, 'Name the month of an invoice')
+const FLOW_CHANGE = {
+  ...whole,
+  spec: whole.spec.replace(
+    '\n## Out of scope',
+    '- [ ] An invoice without a date says “No date” — checked by test "a missing date says so"\n\n## Out of scope',
+  ),
+  files: { 'dates.js': named('day === undefined'), 'dates.test.js': NAMED },
+}
+export const FULL_FLOW = {
+  'change.json': FLOW_CHANGE,
+  'corrected.json': {
+    ...FLOW_CHANGE,
+    files: {
+      'dates.js': named('!day'),
+      'dates.test.js': `${NAMED}test('an empty date says so', () => assert.equal(written(''), 'No date'))
+`,
+    },
+  },
+  'readers.json': {
+    file: 'dates.js',
+    wrong: 'day === undefined',
+    criterion: 'without a date',
+    met: { status: 'met', evidence: 'dates.js, line 5', example: '1 January' },
+    failure: {
+      status: 'not met',
+      severity: 'important',
+      location: 'dates.js:5',
+      evidence: 'dates.js, line 5 only looks for a date that is missing',
+      example: 'a date that is empty',
+      command: `shown=$(node -p "require('./dates.js')('')"); echo "It shows: $shown"; test "$shown" = "No date"`,
+    },
+    judge: { scope: 'only', reason: 'An empty date is an invoice without a date.' },
+    tests: {
+      mistake: 'Writing the number of the month',
+      evidence: 'Its test compares the whole text',
+    },
+  },
+}
