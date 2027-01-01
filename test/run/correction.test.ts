@@ -524,6 +524,46 @@ it('repeats a recorded answer when the watch resumes the run', async () => {
   expect(corrected?.config).toBe(refused?.config)
 })
 
+it.each([
+  'cd src && ls -la',
+  'cd ../records/work/tidy-titles && ls -la && for f in *.md *.json; do echo "== $f"; cat "$f"; done 2>/dev/null',
+  'cat titles.js; cd test && head -5 titles.test.js | wc -l',
+  'W=../records/work/tidy-titles; ls -la "$W"; for f in "$W"/*.md; do echo "== $f"; cat "$f"; done 2>/dev/null | head -150',
+  "find .wholeloop -name '*.md' -path '*tidy*' -exec echo {} \\; ; cat titles.js",
+  'find . -name "*.js" -exec grep -l trim {} +',
+  'for f in CLAUDE.md AGENTS.md; do [ -f "$f" ] && { echo "== $f"; cat "$f"; }; done',
+  `git ls-files; for f in $(git ls-files | grep -iE '(agents|style)' ); do echo "== $f"; cat -n "$f"; done`,
+])('goes on after a look with more words around it: %s', (command) => {
+  expect(harmless(command, { checks: projectChecks })).toBe('look')
+})
+
+it.each([
+  'cd src',
+  'cd src && rm titles.js && ls',
+  'cd src; git push; cat titles.js',
+  'cd "$(git push)" && ls',
+  'cd - && ls',
+  'W=rm; $W -rf dist; ls',
+  'W=$(git push); ls',
+  'W=--output=a.txt; git log $W',
+  'W=dist rm titles.js; ls',
+  'PATH=./tools; ls',
+  'ls && { cat titles.js; rm titles.js; }',
+  'for f in $(git ls-files); do rm "$f"; done',
+  'for f in $(git push); do cat "$f"; done',
+  'for f in $(git ls-files | xargs rm); do cat "$f"; done',
+  'for f in $(cat $(git push)); do cat "$f"; done',
+  'cat $(git ls-files)',
+  'find . -name "*.js" -exec rm {} +',
+  'find . -name "*.js" -execdir cat {} +',
+  // None of them would be of this checkout.
+  'cd packages && cat titles.js && npm test',
+  'cd packages && git status && git commit -m "fix: spaces"',
+  "cd packages && ls && cat > a.js <<'EOF'\nok\nEOF",
+])('does not take %s for a look', (command) => {
+  expect(harmless(command, { checks: projectChecks })).toBeUndefined()
+})
+
 it('corrects a turn that calls wl by its path, and no other program of that folder', () => {
   expect(correctable('../bin/wl plan check tidy-titles')).toBe(true)
   expect(correctable('/opt/tools/wl status; npm publish')).toBe(true)
