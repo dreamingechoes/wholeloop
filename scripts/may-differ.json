@@ -1,0 +1,16 @@
+{
+  "package.json": { "what": "number", "why": "It has the number of the version." },
+  "dist/wl.mjs": {
+    "what": "number",
+    "why": "wl --version and the records say which version wrote them."
+  },
+  "dist/core.mjs": { "what": "number", "why": "The same number, for who uses wl from a program." },
+  "README.md": {
+    "what": "page",
+    "why": "It is the page of npm, and its links have the tag. wl never reads it."
+  },
+  "CHANGELOG.md": {
+    "what": "page",
+    "why": "The date and the words of the version. wl never reads it."
+  }
+}

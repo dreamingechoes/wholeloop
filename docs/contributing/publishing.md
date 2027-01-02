@@ -14,6 +14,7 @@ step is the only one that nobody can take back.
 - [What happens with a tag](#what-happens-with-a-tag)
 - [Only once](#only-once)
 - [Each version](#each-version)
+- [When a candidate becomes a version](#when-a-candidate-becomes-a-version)
 - [When something fails](#when-something-fails)
 - [What it does not do](#what-it-does-not-do)
 <!-- end of the contents -->
@@ -78,6 +79,24 @@ hand, and the first version already comes from the workflow. These steps need th
 9. When it ends, look at the page of the package on npm and at the release.
 
 A candidate goes to the channel `next`, so only who writes `wholeloop@next` gets it. Everything else goes to `latest`.
+
+## When a candidate becomes a version
+
+A candidate was used for days, and the version is another file with another number. So both are compared, letter by letter:
+
+```sh
+npm pack wholeloop@1.0.0-next.3
+npm pack wholeloop@1.0.0
+npm run same-package -- wholeloop-1.0.0-next.3.tgz wholeloop-1.0.0.tgz
+```
+
+It ends with `SAME PASS` only when the differences are the ones of [may-differ.json](../../scripts/may-differ.json): the number of the
+version, and the two pages that `wl` never reads. A skill, a guide or a recipe can never be on that list, because a word there changes what
+a model does. The list is accepted before the candidate begins its days.
+
+Do it twice. Before the tag, build the commit of the version with the number of the candidate and compare it with the candidate, so that
+even the numbers are equal. After npm has the version, compare the two files that anybody can download, and put what it prints in the
+release. Any other difference is another candidate.
 
 ## When something fails
 
