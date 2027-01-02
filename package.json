@@ -58,6 +58,7 @@
     "measure:specs": "node scripts/measure.mjs measure/specs/run.ts",
     "measure:trial": "node scripts/measure.mjs measure/trial/run.ts",
     "smoke": "node scripts/smoke.mjs",
+    "storm": "npm run build --silent && node scripts/measure.mjs measure/storm/run.ts",
     "schemas": "node scripts/schemas.mjs && biome format --write schemas"
   },
   "devDependencies": {

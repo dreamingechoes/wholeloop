@@ -56,12 +56,16 @@ const BY_PERSON = [
 const byPerson = (event: RunEvent) =>
   BY_PERSON.includes(event.type) && !('policy' in event && event.policy)
 
+/** Whether both moments are of one start of the computer. Two restarts are never this near. */
+const sameStart = (one?: string, other?: string) =>
+  one === other || Math.abs(Date.parse(one ?? '') - Date.parse(other ?? '')) < 30_000
+
 /** What stayed is there in two samples in a row, and nobody waited for it in either of them. */
 export function stayed(samples: readonly Sample[]): (Found & { from: string; to: string })[] {
   const found = new Map<string, Found & { from: string; to: string }>()
   for (const [index, { at, started, processes, containers }] of samples.entries()) {
     const before = samples[index - 1]
-    if (before?.started !== started) continue
+    if (!before || !sameStart(before.started, started)) continue
     const earlier = new Map(
       [...before.processes, ...(before.containers ?? [])].map((one) => [one.id, one]),
     )
@@ -88,7 +92,7 @@ export function gaps(samples: readonly Sample[], { from, until, every }: Trial) 
             from: before.at,
             to: at,
             minutes: minutes(passed),
-            restarted: before.started !== started,
+            restarted: !sameStart(before.started, started),
           },
         ]
       : []
