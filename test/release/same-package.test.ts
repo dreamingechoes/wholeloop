@@ -2,6 +2,7 @@
 import { execFileSync } from 'node:child_process'
 import { chmodSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { gzipSync } from 'node:zlib'
 import { expect, it } from 'vitest'
 import { allowedIn, entriesOf, type MayDiffer, report } from '../../scripts/same-package.mjs'
 import { tempDir } from '../helpers/temp.js'
@@ -115,6 +116,29 @@ it.each(['skills/wl-build/SKILL.md', 'guides/wl-build/build.md', 'recipes/github
   },
 )
 
-it('reads a path that is longer than the place for it', () => {
-  expect([...entriesOf(packed('1.0.0')).keys()]).toContain(`package/${LONG}`)
+it('reads a path that is longer than the place for it, in both ways of writing it', () => {
+  const file = packed('1.0.0')
+  expect([...entriesOf(file).keys()]).toContain(`package/${LONG}`)
+  /** One entry with its content, which is all that this reader looks at. */
+  const entry = (name: string, kind: string, content: string) => {
+    const head = Buffer.alloc(512)
+    head.write(name.slice(0, 100))
+    head.write('0000644', 100)
+    head.write(content.length.toString(8).padStart(11, '0'), 124)
+    head.write(kind, 156)
+    const body = Buffer.alloc(Math.ceil(content.length / 512) * 512)
+    body.write(content)
+    return Buffer.concat([head, body])
+  }
+  const path = `package/${LONG}`
+  writeFileSync(
+    file,
+    gzipSync(
+      Buffer.concat([
+        ...[entry('././@LongLink', 'L', `${path}\0`), entry(path, '0', '{}')],
+        ...[entry('package/LICENSE', '0', 'MIT'), Buffer.alloc(1024)],
+      ]),
+    ),
+  )
+  expect([...entriesOf(file).keys()]).toEqual([path, 'package/LICENSE'])
 })

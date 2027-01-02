@@ -45,6 +45,11 @@ export function entriesOf(file) {
       next = extended(body)
       continue
     }
+    // The other way of writing a long path, which some programs use.
+    if (kind === 'L' || kind === 'K') {
+      next[kind === 'L' ? 'path' : 'linkpath'] = text(body)
+      continue
+    }
     const folder = text(head.subarray(345, 500))
     const path = next.path ?? [folder, text(head.subarray(0, 100))].filter(Boolean).join('/')
     const link = next.linkpath ?? text(head.subarray(157, 257))
