@@ -35,7 +35,7 @@ export interface Reading {
   save: () => void
   feedback?: string
   budget?: {
-    mayStart(): { limit: number }
+    mayStart(name: string): { limit: number; tokens?: number }
     ended(name: string, turn: QaReading['tasks'][number]['turns'][number]): void
   }
   parallel: number
@@ -109,7 +109,8 @@ export async function ask<T>(
       choice = next
     }
     if (interrupted()) throw stop()
-    const limit = run.budget?.mayStart().limit ?? readerLimit(env)
+    const given = run.budget?.mayStart(name)
+    const limit = given?.limit ?? readerLimit(env)
     const observed = await inCopy(
       root,
       record.head,
@@ -131,6 +132,7 @@ export async function ask<T>(
           usage: 'wl qa run <target>',
           work,
           limit,
+          tokens: given?.tokens,
           prompt:
             question({ ...input, diffFile }, kind, focus) +
             (run.feedback && kind === 'read'

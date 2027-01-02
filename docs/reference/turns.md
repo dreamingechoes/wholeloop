@@ -114,8 +114,9 @@ A turn that is stopped in order has three seconds, so that a `wl` inside it can 
 
 ## What it costs
 
-Each turn has a limit of time from the policy. The tokens are counted when a turn ends, and no other starts after the
-limit: what already works finishes, so a run can pass it. When a client records no usage, the turn counts all that it was
+Each turn has a limit of time from the policy, and a part of its tokens. `wl` reads what the client writes down while it
+works, and ends the turn when its part is used. What it did stays, and its last answer
+[can pass the limit](../guides/costs.md#set-a-limit). When a client records no usage, the turn counts all that it was
 allowed. When its records cannot be read, the cost is unknown and no more work starts.
 
 <!-- navigation: npm run docs writes it -->

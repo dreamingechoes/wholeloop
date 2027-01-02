@@ -23,6 +23,7 @@ import { MAX_LOOKS } from './correction.js'
 import { EARLIER_BUILD } from './earlier-build.js'
 import { stepLimits, withoutSessions } from './guard.js'
 import { DELIVERED } from './interruption.js'
+import { partUsed } from './part.js'
 import { projectCommands } from './project-commands.js'
 import { clientProblem, environmentProblem } from './project-problem.js'
 import { silenceOf, silentText } from './silence.js'
@@ -90,6 +91,9 @@ async function runClient(
   /** A check has run, so each later line can be the one that says how it ended. */
   let checking = false
   let moved = false
+  /** It used the tokens that were left, so the next turn is for when there are more. */
+  let spent = false
+  const used = partUsed(adapter, clientContext, { from: Date.now(), tokens: reserved.tokens })
   record({
     type: 'headless.turn-started',
     step,
@@ -123,6 +127,8 @@ async function runClient(
       // Its next attempt would be one less for the model above.
       moved ||= checking && !cut && (movesUp?.() ?? false)
       cut ||= moved
+      spent ||= !cut && used(conversation)
+      cut ||= spent
       return (
         cut ||
         (observed.commands.some(({ command }) => command.startsWith('wl ')) &&
@@ -136,7 +142,7 @@ async function runClient(
       record({ type: 'headless.client', pid, ...(started ? { process: started } : {}) })
     },
   ).finally(restore)
-  return { result, cut, moved }
+  return { result, cut, moved, spent }
 }
 
 /** Where the client runs, and how what it prints is read. */
@@ -216,6 +222,7 @@ export async function takeTurn(request: TurnRequest, io: Io) {
     result,
     cut,
     moved: movedBefore,
+    spent,
   } = await runClient(request, brief, place, invocation, restore, io)
   const observed = adapter.headless.trace(result.output, traceContext)
   const native = observed.session || session?.id
@@ -283,6 +290,8 @@ export async function takeTurn(request: TurnRequest, io: Io) {
     project: unable,
     /** The build goes on with the model of the next level. */
     movesUp: moved && !denied,
+    /** It was ended because it used its part. What is left decides whether another starts. */
+    spent: spent && !denied,
     changedCheckout: Boolean(kept?.changed() || rootTree?.changed()),
     refusal: records.find(({ type }) => type === 'headless.refused'),
     denied,

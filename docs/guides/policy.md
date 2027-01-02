@@ -134,9 +134,10 @@ A path includes what is inside it. Put the tests there too, because a fix needs 
 | `week`, without another | 3 attempts, 300 lines, 24k output tokens, 1 hour | 4 runs, 64k output tokens, 4 hours |
 | `overnight` | 2 attempts, 150 lines, 16k output tokens, 30 minutes | 2 runs, 24k output tokens, 2 hours |
 
-`wl` looks at the tokens before each turn, and the readers that already work finish, so a change can pass its number. The
+A turn that uses its part of the tokens is ended, and its last answer [can pass the number](costs.md#set-a-limit). The
 [full flow](../reference/settings/reviews.md#choose-a-flow) also needs more than a preset gives. A change of one line took about 60k with
-a small model, so write them with `--tokens`. [More about costs](costs.md#set-a-limit).
+a small model, so write them with `--tokens`. Before your yes, the grant says when most changes like the measured ones would
+stop. [More about costs](costs.md#set-a-limit).
 
 An option that you write wins over its preset. Nothing limits the hours of the clock: to work only at night, start
 `wl factory --watch` in the evening and run `wl factory stop` in the morning. After a stop, `wl factory start` comes

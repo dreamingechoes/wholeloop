@@ -12,6 +12,7 @@ import {
   oneOf,
   optional,
   string,
+  union,
 } from './schema.js'
 import { difficultyLevel, strings, workType } from './shared.js'
 import { signalGrant } from './signals.js'
@@ -206,6 +207,11 @@ export const policyVariables = object({
 })
 export const policyRecord = object(policyRecordFields)
 export const policyUsage = object({ runs: number, tokens: nullable(number), seconds: number })
+/** How the limit of output tokens is held: for a change and for a day, when somebody can say it. */
+export const policyTokens = union(
+  object({ word: literal('passed by at most'), run: number, day: number }),
+  object({ word: oneOf('looked at between answers', 'looked at between turns') }),
+)
 export const policySummaryFields = {
   policy: nullable(policyGrant),
   active: boolean,

@@ -838,6 +838,9 @@
                 },
                 "limit": {
                   "type": "number"
+                },
+                "held": {
+                  "type": "string"
                 }
               },
               "required": ["name", "used", "limit"],

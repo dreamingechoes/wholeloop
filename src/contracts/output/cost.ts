@@ -2,6 +2,7 @@
 
 import { forecastResult } from '../forecast.js'
 import { difficultyRow, modelCost, movedUp } from '../headless.js'
+import { policyTokens } from '../policy.js'
 import { angleCost } from '../research.js'
 import { angleRow } from '../review.js'
 import {
@@ -66,7 +67,13 @@ const costReport = object({
 export const costOutputs = {
   'wholeloop/cost@1': union(
     costReport,
-    object({ runs: array(costReport), total: costTotal, models: optional(array(modelCost)) }),
+    object({
+      runs: array(costReport),
+      total: costTotal,
+      models: optional(array(modelCost)),
+      /** How the limit of tokens of the policy is held, when this project has one. */
+      tokens: optional(policyTokens),
+    }),
   ),
   'wholeloop/cost-difficulty@1': object({
     builds: array(difficultyRow),

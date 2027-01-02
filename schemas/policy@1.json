@@ -417,6 +417,36 @@
       "required": ["runs", "tokens", "seconds"],
       "additionalProperties": false
     },
+    "tokens": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "word": {
+              "const": "passed by at most"
+            },
+            "run": {
+              "type": "number"
+            },
+            "day": {
+              "type": "number"
+            }
+          },
+          "required": ["word", "run", "day"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "word": {
+              "enum": ["looked at between answers", "looked at between turns"]
+            }
+          },
+          "required": ["word"],
+          "additionalProperties": false
+        }
+      ]
+    },
     "reach": {
       "type": "object",
       "properties": {

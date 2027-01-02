@@ -84,13 +84,16 @@ export const inPlace = (own: readonly Candidate[]): Candidate[] => [
 
 type Clients = Pick<Factory, 'root' | 'store' | 'io' | 'options' | 'usage'>
 
+/** Only the names of the environment decide what is chosen. */
+type Chooses = Omit<Clients, 'usage' | 'io'> & { io: Pick<Io, 'env'> }
+
 /** The reviewers of new work, when it is reviewed from several angles. */
-const angles = ({ root, store, io, options }: Omit<Clients, 'usage'>) =>
+const angles = ({ root, store, io, options }: Chooses) =>
   reviewModeOf(root, store) === 'angles' ? anglePlan(root, store, io.env, { given: options }) : null
 
 /** The turns that write the checks which a builder does not see, when some work can get them. */
 const reserving = (
-  { root, store, io, options }: Omit<Clients, 'usage'>,
+  { root, store, io, options }: Chooses,
   grant: Pick<Policy, 'until' | 'reserved'>,
 ) =>
   grant.until !== 'planned' && reservesHere(root, store, grant)
@@ -99,7 +102,7 @@ const reserving = (
 
 /** The clients that new work can come to use, each one once. */
 export const factoryClients = (
-  { root, store, io, options }: Omit<Clients, 'usage'>,
+  { root, store, io, options }: Chooses,
   grant: Pick<Policy, 'until' | 'reserved'>,
 ): string[] => {
   const needed = [

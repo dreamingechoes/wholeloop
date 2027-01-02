@@ -219,6 +219,8 @@ const viewFactory = object({
       name: oneOf('tasks', 'output tokens', 'seconds'),
       used: nullable(number),
       limit: number,
+      /** Whether it is held, or how it can be passed. */
+      held: optional(string),
     }),
   ),
   policy: optional(

@@ -125,6 +125,11 @@ export interface HeadlessClient {
    */
   silence?: { minutes: number; working(line: string): Work }
   /**
+   * The most output tokens that one answer can have, when the adapter makes the client keep to it. Optional:
+   * without it, nobody can say by how much a turn passes its limit.
+   */
+  longestAnswer?: number
+  /**
    * How the client says whether it has an account to work with, without a turn of a model. Optional:
    * a client without it is taken to be ready, and its first turn says otherwise.
    */
