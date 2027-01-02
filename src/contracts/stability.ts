@@ -41,8 +41,8 @@ export const STABILITY: Record<Kind, Partial<Record<Class, readonly string[]>>> 
       reserved-rounds review-angles review-client review-minimum review-model review-parallel
       review-refute-client review-refute-model review-rounds rewritten-files run-client run-model
       run-review setup signal-template signals-action signals-details signals-interval site
-      spec-template terminal test-format test-paths test-report test-sensitivity turn-env verify
-      verify-research workspace worktree-links worktrees
+      spec-template terminal test-format test-paths test-report test-sensitivity turn-env
+      turn-silence verify verify-research workspace worktree-links worktrees
     `),
     experimental: names(`
       expose-interval expose-wait merge-method merge-wait merge-watch queue-goals

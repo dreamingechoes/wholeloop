@@ -46,7 +46,7 @@ it('ends two tasks and a check in ten seconds, and goes on later from their last
   const f = watchFixture()
   await configureFactory(f, [first, second])
   await f.scripted('policy', 'grant', '--points', 'spec', '--until', 'built')
-  const hangs = { WHOLELOOP_TEST_RUN_HANG: 'build', WHOLELOOP_TEST_RUN_HANG_EACH: '1' }
+  const hangs = { WHOLELOOP_TEST_RUN_HANG: 'build', WHOLELOOP_TEST_RUN_HANGS: 'each run' }
   const watch = controller(STAY, f.project, { ...f.env, ...hangs })
   const ended = once(watch, 'exit')
   await eventually(() => hung(f.env).length === 2)

@@ -86,6 +86,8 @@ export interface Talk {
   correction?: Correction
   corrected?: RunStep
   refusedReads: number
+  /** The step where the client stopped working once. */
+  silent?: RunStep
   /** The words of the person settled the criteria, and one more turn approves the spec. */
   approving: boolean
   reply?: Reply

@@ -66,6 +66,18 @@ export const checksSettings = {
       return { value: paths.join(' ') }
     },
   },
+  'turn-silence': {
+    when: 'Build',
+    who: 'any layer',
+    default: 'auto',
+    help: 'the minutes that a client can say nothing with no command at work before its turn ends, from 1, auto for the measured limit of each client, or none',
+    parse: (value: string): Parsed =>
+      value === 'auto' || value === 'none'
+        ? { value }
+        : /^[1-9]\d{0,3}$/.test(value)
+          ? { value: Number(value) }
+          : { problem: 'turn-silence must be a whole number of minutes, auto or none.' },
+  },
   'turn-env': {
     when: 'Build',
     who: 'any layer',

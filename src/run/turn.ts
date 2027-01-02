@@ -25,6 +25,7 @@ import { stepLimits, withoutSessions } from './guard.js'
 import { DELIVERED } from './interruption.js'
 import { projectCommands } from './project-commands.js'
 import { clientProblem, environmentProblem } from './project-problem.js'
+import { silenceOf, silentText } from './silence.js'
 import { type TurnBrief, turnBrief } from './turn-brief.js'
 import { recordedBy } from './turn-line.js'
 import { promptOf } from './turn-prompt.js'
@@ -102,6 +103,7 @@ async function runClient(
       ...{ root, store, work, id: run.id, home: run.id, slug: run.slug },
       marks: stepLimits(run.id, review ? 'review' : step, policy, reply?.id),
       limit: Math.max(1, seconds * 1000),
+      silence: silenceOf(root, store, adapter),
     },
     (line) => {
       const observed = adapter.headless.trace(line, traceContext)
@@ -154,6 +156,11 @@ function placeOf({ adapter, step, review, context }: TurnRequest, { spec }: Turn
 }
 
 type Place = ReturnType<typeof placeOf>
+
+const lastOf = (commands: readonly { command: string }[]) => {
+  const last = commands.at(-1)?.command
+  return last && shortened(last, 200)
+}
 
 /** The refused looks of a turn, as its report counts them. */
 function looksOf(refusals: Refusals) {
@@ -220,7 +227,7 @@ export async function takeTurn(request: TurnRequest, io: Io) {
   const failure = observed.error ?? result.error
   const unable = result.unavailable
     ? environmentProblem(environment)
-    : failure && !cut && result.error !== 'client timed out'
+    : failure && !cut && !result.silent && result.error !== 'client timed out'
       ? clientProblem(adapter, failure, result.output)
       : undefined
   // Counting nothing would let the policy be exceeded unseen, so the turn counts all it had. A client
@@ -264,6 +271,7 @@ export async function takeTurn(request: TurnRequest, io: Io) {
     client: adapter.id,
     model: model ?? null,
     ...(environment ? { environment: environment.location } : {}),
+    ...(result.silent ? { silent: result.silent.seconds } : {}),
   }
   return {
     report,
@@ -271,6 +279,7 @@ export async function takeTurn(request: TurnRequest, io: Io) {
     error:
       result.unavailable?.message ?? observed.error ?? (cut && !denied ? undefined : result.error),
     timeout: result.error === 'client timed out',
+    silent: result.silent && silentText(result.silent.seconds, lastOf(observed.commands)),
     project: unable,
     /** The build goes on with the model of the next level. */
     movesUp: moved && !denied,

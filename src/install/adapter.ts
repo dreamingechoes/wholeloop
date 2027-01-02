@@ -1,6 +1,8 @@
 // What wl needs to know about a client: where to install, which session it runs in, and how to
 // read what that session cost. Everything client-specific lives in adapters/<client>/, so a new
 // client is a new folder, not a change here (#4).
+import type { Work } from '../shared/silence.js'
+
 export type Scope = 'user' | 'project'
 
 export interface AdapterContext {
@@ -97,6 +99,12 @@ export interface HeadlessClient {
    */
   reach?(tool: NamedTool, context: AdapterContext, limit: number): Promise<ToolState>
   trace(output: string, context?: HeadlessTraceContext): HeadlessTrace
+  /**
+   * How a turn that stopped working is told from a slow one: the minutes that it can say nothing, longer than
+   * any that was measured, and which commands each line opens and closes. Optional: a client that
+   * does not say when a command begins leaves it out, and then only its time ends a turn.
+   */
+  silence?: { minutes: number; working(line: string): Work }
   /**
    * How the client says whether it has an account to work with, without a turn of a model. Optional:
    * a client without it is taken to be ready, and its first turn says otherwise.

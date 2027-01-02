@@ -15,7 +15,7 @@ export function agentTurn(
   stopOnLine?: (line: string) => boolean,
   started?: (pid: number) => void,
 ): Promise<TurnResult> {
-  const { adapter, args, settings, marks, work, env, limit } = turn
+  const { adapter, args, settings, marks, work, env, limit, silence } = turn
   if (environment)
     return runInEnvironment({
       ...{ ...turn, environment, env: withoutSessions(env) },
@@ -31,5 +31,6 @@ export function agentTurn(
     limit,
     stopOnLine,
     started,
+    silence ? { silence } : {},
   )
 }

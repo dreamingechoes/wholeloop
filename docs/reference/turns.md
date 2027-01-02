@@ -15,6 +15,7 @@ never what the turn says about itself. The pull request, the merge and the relea
 - [Which variables it receives](#which-variables-it-receives)
 - [What it can reach](#what-it-can-reach)
 - [What a text from outside can do](#what-a-text-from-outside-can-do)
+- [When the client says nothing](#when-the-client-says-nothing)
 - [When it ends suddenly](#when-it-ends-suddenly)
 - [What it costs](#what-it-costs)
 <!-- end of the contents -->
@@ -73,6 +74,21 @@ Your own sessions, a research and what you run in that checkout are always on th
 A task, a comment, an error or a log can be written by somebody that you do not know. `wl` gives it to the model quoted, as
 evidence. It cannot change the approved spec, the allowed paths, the commands or the policy. A model can still believe
 something false that it says, so read the change as you would read one from a stranger.
+
+## When the client says nothing
+
+A connection that never ends, or a question that nobody will answer, can hold a turn until its limit of time. A turn that
+says nothing and has no command at work ends before. A test that takes forty minutes is not silence.
+
+| Client | Limit | Longest silence in the recorded turns |
+| --- | --- | --- |
+| Claude Code | 15 minutes | 41 seconds, in 268 turns |
+| Codex | 15 minutes | 80 seconds, in 84 turns |
+| OpenCode | Only the time of the turn | It does not say when a command begins, so silence proves nothing |
+
+What the turn used is counted, its work stays, and the step is tried once more. The second time, the task stops and says for
+how long the client said nothing and what it did last. A model that you run yourself can need more:
+`wl config set turn-silence 60` changes the limit for every client, and `none` takes it away.
 
 ## When it ends suddenly
 

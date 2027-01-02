@@ -6030,6 +6030,9 @@
                     },
                     "environment": {
                       "type": "string"
+                    },
+                    "silent": {
+                      "type": "number"
                     }
                   },
                   "required": ["step", "at", "seconds", "tokens", "recorded"],

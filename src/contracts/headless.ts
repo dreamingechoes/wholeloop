@@ -157,6 +157,8 @@ export const headlessTurn = object({
   model: optional(nullable(string)),
   /** Where its client ran, when it was not on this machine (#609). */
   environment: optional(string),
+  /** It ended because its client said nothing for these seconds, with no command at work. */
+  silent: optional(number),
 })
 /** A build whose checks failed goes on with the model of a more difficult level, once in a run. */
 export const headlessMove = object({

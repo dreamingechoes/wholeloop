@@ -700,15 +700,14 @@ if (
 )
   process.exit(0)
 if (mode === 'idle' || (mode === 'idle-once' && !corrected)) process.exit(0)
-// Wait part way through the named step, once or once in each run, so a test can kill the controller there.
+// Wait part way through the named step, so a test can kill the controller there. It does it once in the whole
+// test, once in each run, or always.
 const hang = async (at) => {
   const own = `Hung in ${env.WHOLELOOP_HEADLESS}`
-  const seen = env.WHOLELOOP_TEST_RUN_HANG_EACH ? own : '"hung"'
-  if (
-    env.WHOLELOOP_TEST_RUN_HANG !== at ||
-    readFileSync(env.WHOLELOOP_TEST_RUN_LOG, 'utf8').includes(seen)
-  )
-    return
+  const seen = { 'each run': own, always: null }[env.WHOLELOOP_TEST_RUN_HANGS]
+  const done = () =>
+    seen !== null && readFileSync(env.WHOLELOOP_TEST_RUN_LOG, 'utf8').includes(seen ?? '"hung"')
+  if (env.WHOLELOOP_TEST_RUN_HANG !== at || done()) return
   appendFileSync(env.WHOLELOOP_TEST_RUN_LOG, `${own}\n${JSON.stringify({ hung: process.pid })}\n`)
   await new Promise((resolve) => setTimeout(resolve, 60_000))
 }

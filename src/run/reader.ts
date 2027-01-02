@@ -12,6 +12,7 @@ import type { ClientSession } from '../state/events.js'
 import { agentTurn } from './agent-turn.js'
 import { withoutSessions } from './guard.js'
 import { clientProblem, environmentProblem, type ProjectProblem } from './project-problem.js'
+import { silenceOf, silentText } from './silence.js'
 import { turnEntries, usedTokens } from './turn-usage.js'
 
 interface ReaderTurn {
@@ -49,6 +50,8 @@ export interface Read {
   message?: string
   /** wl was asked to stop, so nothing that follows from this turn should start. */
   interrupted: boolean
+  /** Its client stopped working. */
+  silent?: true
   /** Why the turn may have ended early. The records say whether it did its work. */
   problem?: string
   /** That no other turn of this client would have worked either. */
@@ -57,6 +60,7 @@ export interface Read {
   environment?: string
 }
 
+const MINUTE = 60_000
 const short = (text: string) => text.replace(/\s+/g, ' ').trim().slice(0, 300)
 
 /**
@@ -65,6 +69,20 @@ const short = (text: string) => text.replace(/\s+/g, ' ').trim().slice(0, 300)
  * only what it recorded with `wl`.
  */
 export async function readOnlyTurn(turn: ReaderTurn): Promise<Read> {
+  const first = await readOnce(turn)
+  const rest = turn.limit - first.seconds * 1000
+  // One connection that never ended says nothing of the client, so it has one more turn in the time left.
+  if (!first.silent || first.interrupted || rest < MINUTE) return first
+  const second = await readOnce({ ...turn, limit: rest })
+  return {
+    ...second,
+    at: first.at,
+    seconds: first.seconds + second.seconds,
+    tokens: first.tokens === null || second.tokens === null ? null : first.tokens + second.tokens,
+  }
+}
+
+async function readOnce(turn: ReaderTurn): Promise<Read> {
   const { adapter, model, work, root, store, limit } = turn
   const env = withoutSessions(turn.env)
   const { place } = turn
@@ -99,6 +117,7 @@ export async function readOnlyTurn(turn: ReaderTurn): Promise<Read> {
         marks: turn.marks,
         limit,
         reads: true,
+        silence: silenceOf(root, store, adapter),
       },
     },
     (line) => {
@@ -122,15 +141,20 @@ export async function readOnlyTurn(turn: ReaderTurn): Promise<Read> {
   const error = result.unavailable?.message ?? trace.error ?? result.error
   const project = result.unavailable
     ? environmentProblem(environment)
-    : error && result.error !== 'client timed out' && clientProblem(adapter, error, result.output)
+    : error &&
+      !result.silent &&
+      result.error !== 'client timed out' &&
+      clientProblem(adapter, error, result.output)
   const problem =
     result.error === 'client timed out'
       ? `It reached its limit of ${duration(Math.round(limit / 1000))}.`
-      : error
-        ? `Its client stopped: ${short(error)}`
-        : refused && !trace.message
-          ? `It ended after it asked for ${short(refused.command)}, which it cannot run.`
-          : undefined
+      : result.silent
+        ? silentText(result.silent.seconds, trace.commands.at(-1)?.command)
+        : error
+          ? `Its client stopped: ${short(error)}`
+          : refused && !trace.message
+            ? `It ended after it asked for ${short(refused.command)}, which it cannot run.`
+            : undefined
   return {
     at,
     seconds: Math.max(1, Math.ceil((to - from) / 1000)),
@@ -145,6 +169,7 @@ export async function readOnlyTurn(turn: ReaderTurn): Promise<Read> {
     ...(trace.message ? { message: trace.message } : {}),
     ...(trace.inspectedFile !== undefined ? { inspectedFile: trace.inspectedFile } : {}),
     interrupted: result.error === 'client interrupted',
+    ...(result.silent ? { silent: true as const } : {}),
     ...(problem ? { problem } : {}),
     ...(project ? { project } : {}),
     ...(environment ? { environment: environment.location } : {}),

@@ -182,6 +182,17 @@ function failure(drive: Drive, turn: Turn, result: Result): Stop | null {
         step,
       ),
     )
+  if ('silent' in result && result.silent)
+    return halted(
+      drive,
+      turn,
+      stop(
+        'timeout',
+        `${result.silent} It was the second time.`,
+        `Look at the client, then continue with wl run ${drive.slug}. If it is only slow, give it more time with wl config set turn-silence.`,
+        step,
+      ),
+    )
   if (result.timeout) return halted(drive, turn, timedOut(drive, turn, result.error))
   if (!result.error) return null
   if (step === 'pull request')
@@ -307,6 +318,12 @@ export function judge(drive: Drive, talk: Talk, turn: Turn, result: Result): Sto
     return refusedByWl(drive, talk, turn, result.refusal)
   if (result.correction && !result.changedCheckout)
     return correct(drive, talk, turn, result, answered)
+  // It can have been one connection that never ended, so the same step has one more turn.
+  if ('silent' in result && result.silent && talk.silent !== next && !result.changedCheckout) {
+    talk.silent = next
+    talk.reply = answered
+    return null
+  }
   const failed = failure(drive, turn, result)
   if (failed) return failed
   // The next turn starts the model above, in a conversation of its own.

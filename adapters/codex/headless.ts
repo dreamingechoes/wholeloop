@@ -131,6 +131,19 @@ export const headless: HeadlessClient = {
     const found = problemOfText(error)
     return found?.kind === 'limit' ? { ...found, ...resetIn(error) } : found
   },
+  silence: {
+    // It prints each item when it begins and when it ends. In 84 recorded turns the longest wait was 80 seconds.
+    minutes: 15,
+    working(line) {
+      const work = { opens: [] as string[], closes: [] as string[] }
+      for (const event of records(line)) {
+        const id = string(object(event.item)?.id)
+        if (id && event.type === 'item.started') work.opens.push(id)
+        if (id && event.type === 'item.completed') work.closes.push(id)
+      }
+      return work
+    },
+  },
   trace(output, context) {
     const report: HeadlessTrace = { commands: [] }
     for (const event of records(output)) {
