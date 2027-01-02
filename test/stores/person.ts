@@ -54,7 +54,8 @@ export function computer(folder: string, cli: string) {
   for (const name of ['clock.mjs', 'client.mjs', 'model.mjs', 'service.cjs'])
     writeFileSync(at(name), standIn(name))
   const clock = ['--import', at('clock.mjs')]
-  let ahead = BEGIN - Date.now()
+  // Its programs start without the clock that npm run test:later moves, so this asks for one that it does not.
+  let ahead = Math.round(BEGIN - performance.timeOrigin - performance.now())
   const wait = (minutes: number) => {
     ahead += minutes * MINUTE
     writeFileSync(at('ahead'), String(ahead))
