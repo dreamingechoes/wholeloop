@@ -31,7 +31,10 @@ export const crashBefore = (f: Fixture, type: RunEvent['type']) =>
   rewrite(f, (events) => events.slice(0, events.map((event) => event.type).lastIndexOf(type)))
 
 export const grant = async (f: Fixture, until: string, ...more: string[]) => {
-  const { code, result } = await f.invoke(['policy', 'grant', '--until', until, ...more])
+  const { code, result } = await f.invoke([
+    ...['policy', 'grant', '--until', until, ...more],
+    ...(more.includes('--isolated') ? [] : ['--without-walls']),
+  ])
   expect(code, JSON.stringify(result)).toBe(0)
 }
 

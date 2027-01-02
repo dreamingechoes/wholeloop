@@ -4,7 +4,7 @@
 # Limit what a turn can reach
 
 > **In short.** Work that `wl` starts by itself runs on your computer, as you. You can choose which variables it
-> receives, and put it behind walls that `wl` tries before it trusts them.
+> receives. To work with nobody there, it needs walls that `wl` tries before it trusts them.
 
 <!-- contents: npm run docs writes them -->
 ## Table of contents
@@ -12,15 +12,16 @@
 - [When you want it](#when-you-want-it)
 - [Give a variable to the checks](#give-a-variable-to-the-checks)
 - [Require walls that hold](#require-walls-that-hold)
+- [Go without walls](#go-without-walls)
 - [Situations that you will meet](#situations-that-you-will-meet)
 - [Questions](#questions)
 <!-- end of the contents -->
 
 ## When you want it
 
-Leave the default when you read what it does, or when the code and the tasks are yours. Build the walls when nobody
-looks for hours, when a task can be written by somebody that you do not know, or when the computer has things that a
-model should not see.
+While you are there, a turn works as any coding client does: you see it, and you can stop it. With a
+[policy](policy.md) it works for hours with nobody there, and a task can be written by somebody that you do not know. So
+a policy needs walls, and you can say that you go without them.
 
 A turn that `wl` starts runs as your user, so it can read what you can read. It never receives your whole environment:
 only [a short list of variables](../reference/turns.md#which-variables-it-receives). To close your files and the network
@@ -45,10 +46,10 @@ one for itself, and after you change the list the policy has to be granted again
 
 ## Require walls that hold
 
-[Give the turns an environment](../extending/environments.md#turns-in-another-environment), and require it in the grant:
+[Give the turns an environment](../extending/environments.md#turns-in-another-environment), and grant as always:
 
 ```text
-$ wl policy grant --points spec,result --isolated
+$ wl policy grant --points spec,result
 Environment: agent-docker, tried just now
   files outside the worktree   out of reach
   records of wl                out of reach
@@ -68,6 +69,21 @@ holding, no turn starts and you are told.
 [What a turn can reach](../reference/turns.md#what-it-can-reach) compares both ways. The trial shows that these doors
 are closed today. It does not prove that the program that makes the walls has no defects.
 
+## Go without walls
+
+Some projects cannot be closed in a container, such as the ones that build for a phone. Then say it in the grant:
+
+```sh
+wl policy grant --until draft --points spec,result --without-walls
+```
+
+Before you say yes, it tells you that its turns work on this computer as you, with everything that you can read and
+reach. `wl policy show`, `wl status`, the page of `wl view` and each pull request say it too. Start with tasks that you
+wrote, and with a policy that ends in a draft.
+
+A policy from before this was asked starts nothing. What was open waits, and you choose one of both ways with another
+grant.
+
 ## Situations that you will meet
 
 **The checks pass for you and fail in a run.** Usually a variable is missing, such as the address of the database. The
@@ -76,8 +92,8 @@ message says that the checks only received some. Add its name to `turn-env`.
 **You need a password for the tests.** Do not write it in a setting. Put it in the environment, or where your system
 keeps passwords, and give `wl` only the name of the variable.
 
-**It is too much for a small project.** Then do not do it. Start with a policy that ends in a draft and with tasks that
-you wrote.
+**It is too much for a small project.** Work with it while you are there, which needs none of this, or [go without
+walls](#go-without-walls).
 
 ## Questions
 

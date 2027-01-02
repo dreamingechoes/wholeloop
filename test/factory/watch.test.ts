@@ -10,7 +10,17 @@ import { specPath } from '../../src/workspace/paths.js'
 import { watchFixture } from './watch-fixture.js'
 
 const [firstTask, secondTask] = QUEUE
-const grant = ['policy', 'grant', '--points', 'spec', '--until', 'planned', '--hours', '0.5,1']
+const grant = [
+  'policy',
+  'grant',
+  '--without-walls',
+  '--points',
+  'spec',
+  '--until',
+  'planned',
+  '--hours',
+  '0.5,1',
+]
 
 it.concurrent('takes an item added between passes, finishes active turns and keeps to the daily runs', async () => {
   const f = watchFixture()

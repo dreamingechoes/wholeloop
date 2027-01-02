@@ -16,7 +16,7 @@ const JOURNAL = '/elsewhere/client/journal.md'
 describe('a read refused after the commit', () => {
   it('does not stop the run, and every report names it', async () => {
     const f = await approved()
-    await f.invoke(['policy', 'grant', '--until', 'draft', '--hours', '1'])
+    await f.invoke(['policy', 'grant', '--without-walls', '--until', 'draft', '--hours', '1'])
     const { result } = await f.build(refusedAfter(`read ${JOURNAL}`, 'grep ../..'))
     expect(result.stop, JSON.stringify(result.stop)).toMatchObject({ reason: 'endpoint' })
     const build = result.turns.find(({ step }: { step: string }) => step === 'build')
@@ -39,7 +39,7 @@ describe('a read refused after the commit', () => {
     const f = await fixture()
     const client = readFileSync('test/fixtures/run/opencode.mjs', 'utf8')
     writeExecutable(join(dirname(f.log), 'claude'), client)
-    await f.invoke(['policy', 'grant', '--until', 'built', '--hours', '1'])
+    await f.invoke(['policy', 'grant', '--without-walls', '--until', 'built', '--hours', '1'])
     const planned = await f.invoke([...idea, '--client', 'claude'])
     const reply = ['--reply', 'I approve the spec as written.']
     // Both the approval of the plan and the build have their result when the read is refused.

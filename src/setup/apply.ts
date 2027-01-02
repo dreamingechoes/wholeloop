@@ -41,7 +41,16 @@ import {
 import { aloneLines, MINIMUM } from './alone.js'
 import { checkName } from './commands.js'
 import { headlessClient, type Look } from './look.js'
-import { AUTHORS, isWork, PART_NAMES, PARTS, type Part, WORK, type Work } from './questions.js'
+import {
+  AUTHORS,
+  isWork,
+  PART_NAMES,
+  PARTS,
+  type Part,
+  WALLS,
+  WORK,
+  type Work,
+} from './questions.js'
 
 type Name =
   SetupChoice['name'] | SetupQuestion['name'] | 'check' | 'prepare' | 'tests' | 'decides' | Part
@@ -90,6 +99,8 @@ export interface Plan {
   outside: string[]
   /** What the person lets wl decide alone, as they read it before giving it. */
   policy: string[] | null
+  /** They said that its turns can work on this computer as them. */
+  withoutWalls: boolean
   /** What the next repository proposes. */
   answers: SetupAnswers | null
 }
@@ -191,6 +202,24 @@ function planChecks(
     checks.push({ ...check, layer: own })
   }
   return checks
+}
+
+/** The minimum of a review that each layer of settings asks for. */
+const minimumsIn = (layers: readonly (Record<string, unknown> | null | undefined)[]): number[] =>
+  layers.flatMap((layer) => {
+    const minimum = layer?.['review-minimum']
+    return minimum === undefined ? [] : [Number(minimum)]
+  })
+
+/** Whether they said that the turns work as them. Without walls and without that word, nothing is set. */
+function choseNoWalls(picks: Picks, bound: readonly string[]): boolean {
+  if (picks.values.get('alone')?.includes(`${WALLS}=none`)) return true
+  if (bound.includes('run.agent')) return false
+  throw new CliError(
+    'Nothing was set: to work alone, the turns need walls, and no environment is connected.',
+    EXIT.refused,
+    'connect one with wl config apply agent-docker and wl config apply container-docker. If they can work on this computer as you, add alone.walls=none to the choices.',
+  )
 }
 
 /** What the choices of the page, with the ones given instead, would write. */
@@ -360,6 +389,7 @@ export function planSetup(look: Look, picks: Picks, shared: boolean, again = fal
     ),
   ]
   let policy: string[] | null = null
+  let withoutWalls = false
   if (work === 'alone') {
     const tasks =
       wanted
@@ -378,24 +408,23 @@ export function planSetup(look: Look, picks: Picks, shared: boolean, again = fal
           ? `add ${asking}.${AUTHORS}=<names|anyone> to the choices.`
           : 'run wl config set queue-authors <names|anyone>, and set it up again.',
       )
-    const agreed = [
+    const agreed = minimumsIn([
       layers.shared,
       { ...readUserConfig(storeRoot(env)), ...layers.project },
-    ].flatMap((layer) => {
-      const minimum = layer?.['review-minimum']
-      return minimum === undefined ? [] : [Number(minimum)]
-    })
+    ])
     // Nobody reads the result before its commit, so a review with a minimum has to.
     if (!agreed.length) set('review-minimum', String(MINIMUM), 'project')
+    withoutWalls = choseNoWalls(picks, bound)
     policy = aloneLines(
       Math.max(...agreed, agreed.length ? 1 : MINIMUM),
       bound.includes('tasks.queue') ? authorsOf(settings, root, storeRoot(env)) : null,
+      withoutWalls,
     )
   }
   return {
     checks,
     clients,
-    policy,
+    ...{ policy, withoutWalls },
     answers: answersOf(given, readSetupAnswers(storeRoot(env))),
     settings,
     recipes,

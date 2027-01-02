@@ -16,7 +16,17 @@ it('parks the task once with its three ways on, and takes the others', async () 
   await f.notifier()
   await f.scripted('config', 'set', 'reserved-rounds', '1', '--user')
   await f.scripted(
-    ...['policy', 'grant', '--until', 'draft', '--points', 'result', '--runs', '4'],
+    ...[
+      'policy',
+      'grant',
+      '--without-walls',
+      '--until',
+      'draft',
+      '--points',
+      'result',
+      '--runs',
+      '4',
+    ],
     ...['--hours', '1,2', '--paths', 'titles.js,titles.test.js'],
   )
   f.env.WHOLELOOP_TEST_RUN_GIVES_UP = '1'

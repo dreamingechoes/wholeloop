@@ -178,7 +178,17 @@ describe('a change that stopped', () => {
     const own = { ...f.env, PATH: `${bin}:${isolatedClientEnv().PATH}` }
     const granted = await terminal(f)(
       [
-        ...['policy', 'grant', '--until', 'built', '--points', 'spec,result', '--runs', '4'],
+        ...[
+          'policy',
+          'grant',
+          '--without-walls',
+          '--until',
+          'built',
+          '--points',
+          'spec,result',
+          '--runs',
+          '4',
+        ],
         ...['--tokens', '120000,400000', '--hours', '3,8', '--paths', 'src/products.js'],
       ],
       own,

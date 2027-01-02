@@ -5,7 +5,17 @@ import { held } from '../helpers/held.js'
 import { fixture, idea } from './headless-fixture.js'
 import { ready } from './review-fixture.js'
 
-const grant = ['policy', 'grant', '--until', 'planned', '--tokens', '500,1200', '--hours', '0.1,1']
+const grant = [
+  'policy',
+  'grant',
+  '--without-walls',
+  '--until',
+  'planned',
+  '--tokens',
+  '500,1200',
+  '--hours',
+  '0.1,1',
+]
 const unmeasured = (usage: 'late' | 'never') => ({
   WHOLELOOP_TEST_RUN_MODE: 'permission',
   WHOLELOOP_TEST_RUN_USAGE: usage,

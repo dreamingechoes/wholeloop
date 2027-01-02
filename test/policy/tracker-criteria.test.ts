@@ -54,7 +54,7 @@ it.each([
   ['both', ['Titles have a default'], [first, second]],
 ])('names %s in the check and in the refusal', async (_name, criteria, changed) => {
   const wl = planned(spec(...criteria))
-  await wl('policy', 'grant', '--points', 'spec')
+  await wl('policy', 'grant', '--without-walls', '--points', 'spec')
   const { code, out } = await wl('plan', 'check', slug)
   expect(code).toBe(0)
   expect(out).toContain(
@@ -96,7 +96,7 @@ it.each([
   ['drops the dates', measured('at most 1', unread, ''), ['Checkpoints: D+1']],
 ])('asks for the measurement plan of the item when the spec %s', async (_name, plan, changed) => {
   const wl = planned(spec(first, second) + plan, true, measured('at most 1', unread))
-  await wl('policy', 'grant', '--points', 'spec')
+  await wl('policy', 'grant', '--without-walls', '--points', 'spec')
   expect((await wl('plan', 'check', slug)).out).toContain(
     `the spec does not keep it:\n${changed.map((line) => `- ${line}`).join('\n')}\nCopy the Measurement plan section`,
   )
@@ -143,7 +143,7 @@ it.each([
   ],
 ])('accepts a spec that %s', async (_name, plan, item) => {
   const wl = planned(spec(first, second) + plan, true, item)
-  await wl('policy', 'grant', '--points', 'spec')
+  await wl('policy', 'grant', '--without-walls', '--points', 'spec')
   expect((await wl('plan', 'check', slug)).out).not.toContain('tracker item')
   const { code, err } = await wl('plan', 'approve', slug, '--by', 'policy')
   expect(code, err).toBe(0)
@@ -164,7 +164,17 @@ it.each([
 ])('ends the turn of a client that %s a criterion it rewrote', async (_name, mode, item) => {
   const f = watchFixture()
   await configureFactory(f, [OPEN_QUESTION])
-  await f.scripted('policy', 'grant', '--points', 'spec', '--until', 'planned', '--hours', '0.1,1')
+  await f.scripted(
+    'policy',
+    'grant',
+    '--without-walls',
+    '--points',
+    'spec',
+    '--until',
+    'planned',
+    '--hours',
+    '0.1,1',
+  )
   await f.watch([f.stop])
   const { slug: name } = f.runFor('32')
   await f.scripted('answer', name, 'Use Untitled.')

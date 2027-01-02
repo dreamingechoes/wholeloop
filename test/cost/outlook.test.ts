@@ -240,7 +240,17 @@ it('measures a build of a session, and not the last part of one that was interru
 it('says it before each step of a run, and what may not fit, and starts anyway', async () => {
   const f = await fixture()
   earlier(f, 5)
-  const grant = ['policy', 'grant', '--until', 'planned', '--points', 'spec', '--kinds', 'fix']
+  const grant = [
+    'policy',
+    'grant',
+    '--without-walls',
+    '--until',
+    'planned',
+    '--points',
+    'spec',
+    '--kinds',
+    'fix',
+  ]
   const roomy = await f.invoke([...grant, '--tokens', '20000,64000', '--hours', '1,4'])
   expect(roomy.result.enough).toEqual({ items: 4, like: 5, scope: 'repository' })
   expect(await f.text([...grant, '--tokens', '9000,24000', '--hours', '1,4'])).toContain(

@@ -80,7 +80,7 @@ describe('a folder without permission', () => {
   it.skipIf(process.getuid?.() === 0).each([
     ['starts work', ['plan', 'start', 'add-dates', 'Add dates']],
     ['continues it', ['build', 'start', 'add-dates']],
-    ['has a policy', ['policy', 'grant', '--until', 'draft']],
+    ['has a policy', ['policy', 'grant', '--without-walls', '--until', 'draft']],
   ])('refuses a command that %s, and leaves nothing behind', async (_name, args) => {
     const { repo, io } = fixture()
     const plain = io()

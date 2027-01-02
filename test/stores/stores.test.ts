@@ -8,6 +8,7 @@ import { tempDir } from '../helpers/temp.js'
 import { ASKED, unpack } from './keep.js'
 import { filesOf, keptVersions, readKept } from './kept.js'
 import { computer, type Opened, PROJECTS, type Project, project } from './person.js'
+import { GRANTS } from './write.js'
 
 /** Whoever reads the answer of an earlier version finds the same fields in the one of this. */
 function lost(before: unknown, now: unknown, at = ''): string[] {
@@ -96,7 +97,11 @@ describe.concurrent.each(keptVersions())('the records of %s', (version) => {
     await waiting.person('plan', 'approve', waiting.slug)
     await waiting.person('build', 'start', waiting.slug)
     // The turn that was cut counts all that it had, so the person gives more. Then its own line says how to go on.
-    const more = ['--tokens', '30000,90000', '--hours', '1,8', '--runs', '4', '--review', 'angles']
+    const more = [
+      ...['--tokens', '30000,90000', '--hours', '1,8', '--runs', '4', '--review', 'angles'],
+      // Before this option there were none, so a policy from then starts nothing until the person gives another.
+      '--without-walls',
+    ]
     await interrupted.person('policy', 'grant', '--points', 'spec,result', ...more)
     interrupted.change()
     await interrupted.person('run', interrupted.slug)
@@ -106,11 +111,20 @@ describe.concurrent.each(keptVersions())('the records of %s', (version) => {
   })
 
   it('let the factory go on, and it does nothing outside twice', async () => {
-    const { projects } = await opened(version, LATER, ['unrecorded', 'expired', 'merging'])
+    const { before, projects } = await opened(version, LATER, ['unrecorded', 'expired', 'merging'])
     const { unrecorded, expired, merging } = projects
     const without = asked(expired, /./)
     const look = async ({ look }: Opened, times: number) => {
       for (let looks = 0; looks < times; looks += 1) await look()
+    }
+    for (const name of ['unrecorded', 'merging'] as const) {
+      const policy = policyOf(before(name, 'policy')) as { isolated?: true; withoutWalls?: true }
+      if (policy.isolated || policy.withoutWalls) continue
+      // A policy from before walls were needed (#790) starts nothing until the person gives another.
+      const made = asked(projects[name], /./)
+      await look(projects[name], 1)
+      expect(asked(projects[name], /./)).toBe(made)
+      await projects[name].person('policy', 'grant', ...GRANTS[name])
     }
     // They are in turn, because they share the clock of their computer.
     await look(unrecorded, 3)

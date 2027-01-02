@@ -42,7 +42,17 @@ process.exit(child.status ?? 1)
     '\n- [ ] Command works — checked by command "printf criterion"\n\n## Out of scope',
   )
   expect(
-    (await f.invoke(['policy', 'grant', '--until', 'draft', '--preset', 'overnight'])).code,
+    (
+      await f.invoke([
+        'policy',
+        'grant',
+        '--without-walls',
+        '--until',
+        'draft',
+        '--preset',
+        'overnight',
+      ])
+    ).code,
   ).toBe(0)
   const planned = await f.invoke(idea, { WHOLELOOP_TEST_RUN_SPEC: spec })
   expect(planned.result.stop).toMatchObject({ reason: 'person' })

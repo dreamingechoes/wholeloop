@@ -119,7 +119,9 @@ export const policyCommand: Command = {
     expose: 'How far it can take each flag, as in new-search=100.',
     'follow-ups': 'Make a task of a decision to iterate or to remove.',
     iterations: 'How many times in a row it can decide to iterate. Without it, 2.',
-    isolated: 'Run each turn in the environment that you connected, and nowhere else.',
+    isolated: 'Run each turn behind walls that wl tries. It is so without it too.',
+    'without-walls':
+      'Let its turns work on this computer as you, with everything that you can read.',
     reserved: 'Do not start a build without checks that the builder never sees.',
     preview: 'Show the whole grant and give nothing.',
     read: 'Also run once your own commands that only read. Without it, wl asks.',

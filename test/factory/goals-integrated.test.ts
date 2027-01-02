@@ -18,7 +18,17 @@ const pass = {
 it('reaches the goal with nobody there, on the integration branch, and stops', async () => {
   const f = await goalFactory({ settings: REVIEWED })
   await f.scripted(
-    ...['policy', 'grant', '--review', 'angles', '--runs', '4', '--hours', '1,4'],
+    ...[
+      'policy',
+      'grant',
+      '--without-walls',
+      '--review',
+      'angles',
+      '--runs',
+      '4',
+      '--hours',
+      '1,4',
+    ],
     ...['--until', 'integrated', '--integration', 'review/goal'],
     ...['--points', 'spec,result,ready,integrate', '--goals', `${GOAL}=3`],
   )

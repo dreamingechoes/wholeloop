@@ -13,7 +13,7 @@ const APPROVE = 'I approve the spec as written.'
 
 async function planned(spec: string) {
   const f = await fixture()
-  await f.invoke(['policy', 'grant', '--until', 'planned', '--hours', '0.02'])
+  await f.invoke(['policy', 'grant', '--without-walls', '--until', 'planned', '--hours', '0.02'])
   const { result } = await f.invoke(idea, {
     WHOLELOOP_TEST_RUN_SPEC: spec,
     ...(spec === DRAFT ? { WHOLELOOP_TEST_RUN_UNREADY: '1' } : {}),

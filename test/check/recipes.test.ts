@@ -136,7 +136,7 @@ it('proposes from native MCP settings, a PATH executable and four manifest forma
   )
   expect(proposals.map(({ command }: { command: string }) => command)).toEqual([
     'wl config apply agent-docker --value image="<an image of yours with the client, Git and Node.js>" --value hosts="<other addresses that a turn needs, such as host.docker.internal:11434, or none>"',
-    'wl config apply container-docker',
+    'wl config apply container-docker --value hosts="<the addresses that the setup needs, such as registry.npmjs.org, or none>"',
     'wl config apply flipper-exposure',
     'wl config apply github-column --value owner="<the account that has the project>" --value project="<the number of the project>" --value column="<the name of the column>"',
     'wl config apply github-issues',
@@ -291,6 +291,27 @@ case "$4" in *'Flipper[:checkout].percentage_of_actors_value'*) printf '25%%\\n'
   }
 })
 
+it('names an environment that has the text of an earlier recipe, and what gives the new one', async () => {
+  const { repo, invoke } = workspace()
+  const applied = await invoke('config', 'apply', 'container-docker', '--value', 'hosts=none')
+  expect(applied.code, applied.err).toBe(0)
+  const told = async () =>
+    JSON.parse((await invoke('doctor', '--json')).out).findings.filter(
+      ({ name }: { name: string }) => name === 'recipe container-docker',
+    )
+  expect(await told()).toEqual([])
+  const file = join(repo, '.wholeloop', 'config.json')
+  const text = readFileSync(file, 'utf8')
+  writeFileSync(file, text.replace('fail()', 'stop()'))
+  expect(readFileSync(file, 'utf8')).not.toBe(text)
+  expect(await told()).toEqual([
+    expect.objectContaining({
+      ok: true,
+      detail: expect.stringContaining('run.project has another text than the one of this version'),
+    }),
+  ])
+})
+
 it('ships recipe declarations with sources and detection only, using environment names for auth', () => {
   const root = new URL('../../recipes/', import.meta.url)
   for (const name of readdirSync(root)) {
@@ -298,7 +319,7 @@ it('ships recipe declarations with sources and detection only, using environment
     const recipe = JSON.parse(file)
     expect(
       Object.keys(recipe)
-        .filter((key) => !['note', 'values', 'variables'].includes(key))
+        .filter((key) => !['note', 'values', 'defaults', 'variables'].includes(key))
         .sort(),
     ).toEqual(['bindings', 'detect'])
     expect(matches(recipeSchema, recipe), name).toBe(true)

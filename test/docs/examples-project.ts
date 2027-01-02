@@ -282,8 +282,7 @@ process.exit(written('2026-12-07').startsWith('0') ? 1 : 0)
 export const BY_HAND: Readonly<Record<string, string>> = {
   'wl policy rehearse --until draft --points spec,result --review angles':
     'The trial goes through a whole project for each of its situations, and it has tests of its own.',
-  'wl policy grant --points spec,result --isolated':
-    'It needs a container and a client that can sign in.',
+  'wl policy grant --points spec,result': 'It needs a container and a client that can sign in.',
 }
 
 /** The project of the first story: a module that writes the title of a note. */

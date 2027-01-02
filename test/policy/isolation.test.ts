@@ -88,15 +88,15 @@ it('gives the trial marks of its own in the place of every value of the person',
 })
 
 it('says where the turns run when nobody asks for isolation', async () => {
-  const plain = GRANT.filter((word) => word !== '--isolated')
+  const plain = [...GRANT.filter((word) => word !== '--isolated'), '--without-walls']
   const f = await fixture()
   expect(await f.text(plain)).toContain(
-    'The turns run on this machine with your permissions. Grant with --isolated to require an environment.',
+    'The commands that they may use are limited, which stops a mistake and is not a wall.',
   )
   expect((await f.invoke(['policy', 'show'])).result.policy).not.toHaveProperty('isolated')
   const { code, result } = await f.invoke(GRANT)
   expect(code).toBe(3)
-  expect(result.message).toBe('The turns have no environment: run.agent is not bound.')
+  expect(result.message).toContain('no environment is connected')
   expect(existsSync(join(f.store, 'isolation'))).toBe(false)
 })
 

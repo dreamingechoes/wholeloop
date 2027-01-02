@@ -61,7 +61,7 @@ function planned(questions?: string) {
 
 it('names every question in the check and in the refusal, and lets the person approve', async () => {
   const wl = planned('- Which text?\n- For every list?')
-  await wl('policy', 'grant', '--points', 'spec')
+  await wl('policy', 'grant', '--without-walls', '--points', 'spec')
   expect((await wl('plan', 'check', slug)).out).toContain(
     'until the person answers them:\n- Which text?\n- For every list?\nAsk the person and end the turn.',
   )
@@ -84,7 +84,7 @@ it('names every question in the check and in the refusal, and lets the person ap
 
 it.each([['None'], [''], [undefined]])('approves an item whose section is %j', async (section) => {
   const wl = planned(section)
-  await wl('policy', 'grant', '--points', 'spec')
+  await wl('policy', 'grant', '--without-walls', '--points', 'spec')
   expect((await wl('plan', 'check', slug)).out).not.toContain('open questions')
   expect(JSON.parse((await wl('plan', 'check', slug, '--json')).out)).not.toHaveProperty(
     'openQuestions',
@@ -100,7 +100,17 @@ const asked = expect.stringContaining(
 async function hasty() {
   const f = watchFixture()
   await configureFactory(f, [OPEN_QUESTION])
-  await f.scripted('policy', 'grant', '--points', 'spec', '--until', 'planned', '--hours', '0.1,1')
+  await f.scripted(
+    'policy',
+    'grant',
+    '--without-walls',
+    '--points',
+    'spec',
+    '--until',
+    'planned',
+    '--hours',
+    '0.1,1',
+  )
   f.env.WHOLELOOP_TEST_RUN_MODE = 'hasty'
   const first = await f.watch([f.stop])
   expect(first.report.items).toEqual([

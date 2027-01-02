@@ -10,7 +10,17 @@ import { watchFixture } from './watch-fixture.js'
 const [task] = QUEUE
 const id = String(task?.number)
 const grant = [
-  ...['policy', 'grant', '--points', 'spec', '--until', 'planned', '--runs', '3'],
+  ...[
+    'policy',
+    'grant',
+    '--without-walls',
+    '--points',
+    'spec',
+    '--until',
+    'planned',
+    '--runs',
+    '3',
+  ],
   ...['--hours', '0.5,1'],
 ]
 let f: ReturnType<typeof watchFixture>

@@ -11,7 +11,16 @@ import { watchFixture } from './watch-fixture.js'
 
 const [firstTask] = QUEUE
 const HOURS = ['--hours', '0.5,1']
-const spec = ['policy', 'grant', '--points', 'spec', '--until', 'planned', ...HOURS]
+const spec = [
+  'policy',
+  'grant',
+  '--without-walls',
+  '--points',
+  'spec',
+  '--until',
+  'planned',
+  ...HOURS,
+]
 
 async function routine(items: unknown[] = [proposed('titles-1'), proposed('titles-2')]) {
   const f = watchFixture()
@@ -150,7 +159,15 @@ it.concurrent('says why a proposal or a routine stays outside', async () => {
 it.concurrent('ends at the draft when the policy goes on to the integration branch', async () => {
   const f = await routine([proposed('titles-1')])
   await f.scripted(
-    ...['policy', 'grant', '--points', 'spec,result,ready,integrate', '--until', 'integrated'],
+    ...[
+      'policy',
+      'grant',
+      '--without-walls',
+      '--points',
+      'spec,result,ready,integrate',
+      '--until',
+      'integrated',
+    ],
     ...['--integration', 'review/queue', ...HOURS],
     ...['--maintain', 'dependencies=1'],
   )

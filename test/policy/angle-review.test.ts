@@ -219,7 +219,7 @@ it('goes on when the settings ask for more than the grant', async () => {
 
 it('is granted only with a minimum and for a point that needs a review', async () => {
   const { f } = await ready()
-  const start = ['policy', 'grant', '--until', 'ready']
+  const start = ['policy', 'grant', '--without-walls', '--until', 'ready']
   const angles = ['--review', 'angles']
   const none = await f.invoke([...start, '--points', 'spec,ready', ...angles])
   expect(none).toMatchObject({ code: 3 })

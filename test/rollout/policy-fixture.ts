@@ -62,7 +62,15 @@ export function followed(spec = STEPS) {
     const grant = (percent = limit) =>
       ok(
         f.invoke([
-          ...['policy', 'grant', '--until', 'exposed', '--points', 'release,expose'],
+          ...[
+            'policy',
+            'grant',
+            '--without-walls',
+            '--until',
+            'exposed',
+            '--points',
+            'release,expose',
+          ],
           ...['--expose', `${flag}=${percent}`, '--expires', '30'],
         ]),
       )

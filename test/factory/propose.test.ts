@@ -45,7 +45,17 @@ async function board(
     ] as const)
       await f.scripted('config', 'set', key, value, '--user')
   await f.scripted(
-    ...['policy', 'grant', '--until', 'draft', '--points', 'spec,result', '--runs', '4'],
+    ...[
+      'policy',
+      'grant',
+      '--without-walls',
+      '--until',
+      'draft',
+      '--points',
+      'spec,result',
+      '--runs',
+      '4',
+    ],
     ...['--hours', '1,2', '--paths', 'titles.js,titles.test.js', ...grant],
   )
   const prompts = () =>
@@ -210,7 +220,7 @@ it.concurrent('refuses the grant without a minimum, and says what to set', async
   await configureFactory(f, [SHORT])
   const grant = async (...more: string[]) => {
     const io = memoryIo(f.project, f.env)
-    const code = await run(['policy', 'grant', ...more], io)
+    const code = await run(['policy', 'grant', '--without-walls', ...more], io)
     return { code, output: [...io.stdout, ...io.stderr].join('\n') }
   }
   const refused = await grant('--points', 'spec', '--criteria', 'proposed')

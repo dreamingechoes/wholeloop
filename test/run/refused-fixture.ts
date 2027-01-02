@@ -8,7 +8,15 @@ import { fixture, idea } from './headless-fixture.js'
 export const refused = (...commands: string[]) => ({
   WHOLELOOP_TEST_RUN_LOOKS: JSON.stringify(commands),
 })
-const grant = (until: string) => ['policy', 'grant', '--until', until, '--hours', '1']
+const grant = (until: string) => [
+  'policy',
+  'grant',
+  '--without-walls',
+  '--until',
+  until,
+  '--hours',
+  '1',
+]
 export const turnsIn = (log: string) =>
   readFileSync(log, 'utf8')
     .split('\n')

@@ -12,6 +12,7 @@ import { delimiter, dirname, join, resolve } from 'node:path'
 import { afterEach, beforeAll, beforeEach, expect, vi } from 'vitest'
 import { writeExecutable } from '../../measure/smoke/executable.js'
 import { shownExamples } from '../../scripts/page-text.mjs'
+import { COMMANDS } from '../../src/cli/commands.js'
 import { look } from '../../src/cli/look.js'
 import { run } from '../../src/cli/run.js'
 import { program } from '../../src/shared/program.js'
@@ -32,20 +33,37 @@ const NOW = '2026-12-07T09:00:00'
 export const MINUTE = 60_000
 
 const STORIES = 'docs/stories/'
+type Pages = 'stories' | 'reference'
+/** The commands that have an example of their own in the reference. */
+export const EXAMPLES = Object.values(COMMANDS).flatMap(({ forms }) =>
+  forms.flatMap(({ example }) => (example ? [example] : [])),
+)
 /** The commands that the pages show with their output. A story has the ones of its own project. */
-export function shownIn(which: 'stories' | 'reference'): string[] {
-  const lines = shownExamples(process.cwd())
+export function linesOf(which: Pages): string[] {
+  const shown = shownExamples(process.cwd())
     .filter(({ path }) => path.startsWith(STORIES) === (which === 'stories'))
     .map(({ command }) => command)
-  return [...new Set(lines)].filter((line) => !Object.hasOwn(project.BY_HAND, line)).sort()
+    .filter((line) => !Object.hasOwn(project.BY_HAND, line))
+    .sort()
+  return [...new Set([...(which === 'reference' ? EXAMPLES : []), ...shown])]
 }
+
+/** What is kept of them: what a person does in one file, and the work of a policy in the other. */
+export const keptOf = (which: Pages): Record<string, string>[] =>
+  ['examples', 'alone'].map((name) =>
+    JSON.parse(readFileSync(`docs/${which}/${name}.json`, 'utf8')),
+  )
 
 /** What each line printed first, in the test file that runs now. */
 let printed: Record<string, string> = {}
-/** Every line has its output, and it is the one that is kept in the file. */
+/**
+ * Each of these lines that the test file ran printed what is kept. That none is left without a file is for
+ * page-text.test.ts, which reads them all.
+ */
 export function expectKept(file: string, lines: readonly string[]) {
-  expect(lines.filter((line) => printed[line] === undefined)).toEqual([])
-  const now = Object.fromEntries(lines.map((line) => [line, printed[line]]))
+  const now = Object.fromEntries(
+    lines.filter((line) => printed[line] !== undefined).map((line) => [line, printed[line]]),
+  )
   if (WRITE) writeFileSync(file, `${JSON.stringify(now, null, 2)}\n`)
   const saved: Record<string, string> = JSON.parse(readFileSync(file, 'utf8'))
   // Early Node 22 puts the assertion before the counts. Keep checking its exact output while
@@ -89,7 +107,11 @@ export function atTheSameMoment() {
 }
 
 /** The programs that wl needs, and nothing else of this machine. */
-const TOOLS = ['git', 'sh', 'ps', 'env', 'cat', 'rm', 'mkdir', 'dirname', 'sed', 'true', 'grep']
+const TOOLS = [
+  ...['git', 'sh', 'ps', 'env', 'cat', 'rm', 'mkdir', 'dirname', 'sed', 'true', 'grep'],
+  // What a turn needs to call wl from inside its environment.
+  ...['date', 'mv', 'sleep'],
+]
 const MODEL = 'local-model'
 /** Every program that an example starts lives in the same moment. */
 const CLOCK = `import { readFileSync } from 'node:fs'
@@ -266,6 +288,24 @@ export async function scripted(files: Readonly<Record<string, object>>) {
   return f
 }
 
+/**
+ * The turns and the checks work in a stand-in of a container, as the pages say. This computer has no walls of its
+ * own, so the stand-in hides what a trial looks for.
+ */
+export async function enclose(f: Project) {
+  const standIn = readFileSync('test/fixtures/run/environment.mjs', 'utf8')
+  // The service of the model is the one thing that a turn has to reach.
+  f.write('turns-lets-service', '')
+  // With the names of the recipes, because a page shows which one was tried.
+  for (const [point, name] of [
+    ['run.agent', 'agent-docker'],
+    ['run.project', 'container-docker'],
+  ] as const) {
+    writeExecutable(join(f.bin, name), standIn)
+    await bind(f, point, name)
+  }
+}
+
 /** Builds an approved change with these files, and leaves its commit. */
 export async function build(f: Project, slug: string, files: Readonly<Record<string, string>>) {
   await f.wl(`wl build start ${slug}`)
@@ -296,6 +336,7 @@ export async function alone(slug: string) {
   await f.wl(`wl config set client.${MODEL} ${join(f.bin, 'client.mjs')} --user`)
   await f.wl(`wl config set run-client ${MODEL} --user`)
   await f.wl('wl config set review-minimum 8 --user')
+  await enclose(f)
   await f.wl('wl policy grant --until draft --points spec,result --review angles')
   return f
 }

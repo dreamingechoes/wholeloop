@@ -228,6 +228,8 @@ const viewFactory = object({
       until: string,
       points: strings,
       kinds: strings,
+      /** Its turns work on this computer as the person, who said it (#790). */
+      withoutWalls: optional(literal(true)),
       /** One line for each goal that it may work for (#606). */
       goals: optional(strings),
       warning: optional(string),

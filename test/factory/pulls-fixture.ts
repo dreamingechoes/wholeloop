@@ -17,6 +17,7 @@ export const inline = (id: number, login: string, body: string) => ({
 const grant = [
   'policy',
   'grant',
+  '--without-walls',
   '--until',
   'draft',
   '--points',

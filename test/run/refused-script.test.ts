@@ -12,7 +12,7 @@ async function alone(env: NodeJS.ProcessEnv) {
   isolatePath(f)
   await configureFactory(f, QUEUE.slice(0, 1))
   const grant = ['--points', 'spec', '--until', 'built', '--hours', '0.1,1', '--questions', 'model']
-  await f.scripted('policy', 'grant', ...grant)
+  await f.scripted('policy', 'grant', '--without-walls', ...grant)
   Object.assign(f.env, env)
   const { report } = await f.watch([f.stop])
   return { f, report, turns: f.runFor('31').headless?.turns }

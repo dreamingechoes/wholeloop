@@ -4,7 +4,7 @@
 import { authorsLine } from '../factory/authors.js'
 import { grant } from '../policy/give.js'
 import { PRESETS } from '../policy/grant.js'
-import { storedPolicy } from '../policy/policy.js'
+import { storedPolicy, WITHOUT_WALLS } from '../policy/policy.js'
 import { requirePerson as requireShown } from '../policy/shown.js'
 import type { Io } from '../shared/io.js'
 import { requireRoot } from '../shared/root.js'
@@ -29,6 +29,7 @@ export function aloneLines(
   minimum: number,
   /** Whose tasks count, when there is a queue. */
   authors: string[] | null,
+  withoutWalls: boolean,
 ): string[] {
   const { attempts, maxDiff, runs, seconds } = PRESETS.week
   return [
@@ -37,6 +38,9 @@ export function aloneLines(
     `Before each commit, a review from several angles has to give ${minimum} or more in every one.`,
     `For each change: ${attempts} attempts, ${maxDiff} changed lines, ${thousands(TOKENS.run)} tokens and ${hours(seconds.run)}.`,
     `For each day: ${runs} changes, ${thousands(TOKENS.day)} tokens and ${hours(seconds.day)}.`,
+    withoutWalls
+      ? WITHOUT_WALLS
+      : 'Its turns and their checks work behind walls, which wl tries before the policy counts.',
     `It ends in ${DAYS} days. wl policy revoke ends it before, and wl config set approvals spec brings each spec back to you.`,
     ...(authors
       ? authorsLine({ queue: 'tasks', authors })
@@ -56,9 +60,9 @@ export const requirePerson = (root: string, io: Io, summary: string): void =>
   )
 
 /** Gives the policy once its settings are written, and returns its id. */
-export async function grantAlone(root: string, io: Io): Promise<string> {
+export async function grantAlone(root: string, io: Io, withoutWalls: boolean): Promise<string> {
   await grant(
-    GRANT.slice(2),
+    [...GRANT.slice(2), ...(withoutWalls ? ['--without-walls'] : [])],
     {
       ...io,
       out() {},
@@ -68,6 +72,7 @@ export async function grantAlone(root: string, io: Io): Promise<string> {
     },
     requireRoot(io.cwd),
     storeRoot(io.env),
+    true,
   )
   return storedPolicy(storeRoot(io.env), root)?.id ?? ''
 }

@@ -292,18 +292,28 @@ async function tryChecks({ marks, work, place: { root, env } }: Setup): Promise<
   const names = signInNames(env)
   const runner = projectRunner(root, env)
   const signIn = Object.fromEntries(names.map((name) => [name, marks.word]))
-  const { output } = await runProjectCommand(
-    probe(marks, names),
-    { cwd: work, env: { ...env, ...signIn }, timeoutMs: TRIAL_MS },
-    runner,
-  )
-  const said = saidBy(output)
-  const found = outcome(said, { marks, work } as Setup, runner.location, output)
-  const reached = names.filter((name) => said.has(`variable ${name}`))
+  const found = { files: [] as string[], signIn: [] as string[], network: [] as string[] }
+  // The setup can have some addresses that a check has not, so one closed says nothing of the other.
+  for (const purpose of ['command', 'setup'] as const) {
+    const { output } = await runProjectCommand(
+      probe(marks, names),
+      { cwd: work, env: { ...env, ...signIn }, timeoutMs: TRIAL_MS },
+      runner,
+      purpose,
+    )
+    const said = saidBy(output)
+    const seen = outcome(said, { marks, work } as Setup, runner.location, output)
+    const reached = names.filter((name) => said.has(`variable ${name}`))
+    const where = (one: string) => (purpose === 'setup' ? `in the setup, ${one}` : one)
+    found.files.push(...seen.files.map(where))
+    found.files.push(...seen.records.map((one) => where(`the records: ${one}`)))
+    if (reached.length) found.signIn.push(where(`${andList(reached)} got through`))
+    found.network.push(...seen.addresses.map(where))
+  }
   return [
-    line('checks', 'files', [...found.files, ...found.records.map((one) => `the records: ${one}`)]),
-    line('checks', 'sign-in', reached.length ? [`${andList(reached)} got through`] : []),
-    line('checks', 'network', found.addresses),
+    line('checks', 'files', found.files),
+    line('checks', 'sign-in', found.signIn),
+    line('checks', 'network', found.network),
   ]
 }
 

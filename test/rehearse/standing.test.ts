@@ -22,7 +22,9 @@ const situation = {
 /** A person with an active policy and a good trial of it, which was not worth playing for this. */
 async function tried(options = EXPOSED) {
   const f = await person()
-  const granted = await f.policy(['grant', ...options], { line: async () => 'y' })
+  const granted = await f.policy(['grant', '--without-walls', ...options], {
+    line: async () => 'y',
+  })
   expect(granted.code, granted.err).toBe(0)
   const place = { root: f.repo, store: f.store, env: f.env }
   const keep = (over: object = {}) => {
@@ -52,9 +54,13 @@ it('says what changed since the trial', async () => {
   expect(await f.show()).toEqual({ ...good, changed: ['settings'] })
   await f.set('set', 'review-minimum', '8')
   // The same grant given again is the same one, whatever its dates are.
-  await f.policy(['grant', ...EXPOSED, '--expires', '3'], { line: async () => 'y' })
+  await f.policy(['grant', '--without-walls', ...EXPOSED, '--expires', '3'], {
+    line: async () => 'y',
+  })
   expect(await f.show()).toEqual(good)
-  await f.policy(['grant', ...EXPOSED.slice(0, -1), 'search=60'], { line: async () => 'y' })
+  await f.policy(['grant', '--without-walls', ...EXPOSED.slice(0, -1), 'search=60'], {
+    line: async () => 'y',
+  })
   expect(await f.show()).toEqual({ ...good, changed: ['grant'] })
   f.keep({ version: '0.0.1' })
   expect(await f.show()).toEqual({ ...good, changed: ['version'] })
@@ -91,7 +97,8 @@ it.each([
 
 it('refuses a grant beyond a draft without a good trial, when the settings ask for one', async () => {
   const f = await tried()
-  const grant = (options: string[]) => f.policy(['grant', ...options], { line: async () => 'y' })
+  const grant = (options: string[]) =>
+    f.policy(['grant', '--without-walls', ...options], { line: async () => 'y' })
   await f.invoke(['config', 'set', 'policy-rehearsal', 'require'])
   // What ends before the pull request is ready does not need one.
   expect((await grant(PLAN)).code).toBe(0)
@@ -100,7 +107,7 @@ it('refuses a grant beyond a draft without a good trial, when the settings ask f
     const { code, err } = await grant(EXPOSED)
     expect([code, f.stored()]).toEqual([3, before])
     expect(err).toContain(why)
-    expect(err).toContain(`wl policy rehearse ${EXPOSED.join(' ')}`)
+    expect(err).toContain(`wl policy rehearse --without-walls ${EXPOSED.join(' ')}`)
   }
   await refused('nobody has tried it here')
   f.keep()

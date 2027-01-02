@@ -20,7 +20,17 @@ async function queue(given: Parameters<typeof answers>[0]) {
   await f.scripted('config', 'set', 'build-model', 'fixture/local', '--user')
   await f.scripted('config', 'set', 'reserve-model', 'fixture/other', '--user')
   await f.scripted(
-    ...['policy', 'grant', '--review', 'angles', '--runs', '4', '--hours', '1,2'],
+    ...[
+      'policy',
+      'grant',
+      '--without-walls',
+      '--review',
+      'angles',
+      '--runs',
+      '4',
+      '--hours',
+      '1,2',
+    ],
     ...['--paths', 'titles.js,titles.test.js', '--until', 'integrated'],
     ...['--integration', 'review/queue', '--points', 'spec,result,ready,integrate', '--reserved'],
   )

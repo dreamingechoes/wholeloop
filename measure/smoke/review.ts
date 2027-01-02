@@ -130,6 +130,7 @@ node --test
   await fixture.scripted(
     'policy',
     'grant',
+    '--without-walls',
     '--until',
     'draft',
     '--points',

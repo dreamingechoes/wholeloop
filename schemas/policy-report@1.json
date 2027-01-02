@@ -277,6 +277,9 @@
             "isolated": {
               "const": true
             },
+            "withoutWalls": {
+              "const": true
+            },
             "checkChanges": {
               "const": true
             },

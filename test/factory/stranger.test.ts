@@ -14,7 +14,17 @@ import {
 import { watchFixture } from './watch-fixture.js'
 
 const VISITOR = { login: 'example-visitor' }
-const grant = ['policy', 'grant', '--points', 'spec,result', '--until', 'draft', '--runs', '3']
+const grant = [
+  'policy',
+  'grant',
+  '--without-walls',
+  '--points',
+  'spec,result',
+  '--until',
+  'draft',
+  '--runs',
+  '3',
+]
 
 /** A queue whose first task has a command that leaves a mark. */
 async function queue(author: object = VISITOR) {

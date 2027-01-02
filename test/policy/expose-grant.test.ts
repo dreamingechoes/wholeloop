@@ -19,7 +19,15 @@ async function project() {
     ])
   return { ...f, invoke, bind, stored: () => storedPolicy(f.store, f.project) }
 }
-const EXPOSED = ['policy', 'grant', '--until', 'exposed', '--points', 'release,expose']
+const EXPOSED = [
+  'policy',
+  'grant',
+  '--without-walls',
+  '--until',
+  'exposed',
+  '--points',
+  'release,expose',
+]
 
 it('shows each command and its most before it asks, and keeps them', async () => {
   const f = await project()
@@ -73,9 +81,25 @@ it('refuses what it could not do, or what nobody named', async () => {
     [[...EXPOSED, '--expose', 'search'], 'from 1 to 100'],
     [[...EXPOSED, '--expose', 'search=101'], 'from 1 to 100'],
     [EXPOSED, 'Name each flag'],
-    [['policy', 'grant', '--until', 'exposed', '--points', 'expose'], points],
-    [['policy', 'grant', '--until', 'ready', '--points', 'ready,release'], points],
-    [['policy', 'grant', '--until', 'released', '--points', 'release', '--expose', 'a=5'], points],
+    [['policy', 'grant', '--without-walls', '--until', 'exposed', '--points', 'expose'], points],
+    [
+      ['policy', 'grant', '--without-walls', '--until', 'ready', '--points', 'ready,release'],
+      points,
+    ],
+    [
+      [
+        'policy',
+        'grant',
+        '--without-walls',
+        '--until',
+        'released',
+        '--points',
+        'release',
+        '--expose',
+        'a=5',
+      ],
+      points,
+    ],
   ] as const) {
     const { code, err } = await f.invoke([...args])
     expect(code, args.join(' ')).not.toBe(0)
@@ -86,13 +110,36 @@ it('refuses what it could not do, or what nobody named', async () => {
 
 it('says how it decides after a release, and grants it only by its name', async () => {
   const f = await project()
-  const learned = ['policy', 'grant', '--until', 'learned', '--points', 'release,learn']
+  const learned = [
+    'policy',
+    'grant',
+    '--without-walls',
+    '--until',
+    'learned',
+    '--points',
+    'release,learn',
+  ]
   const needs = 'Deciding after a release needs --until learned'
   for (const [args, message] of [
-    [['policy', 'grant', '--until', 'released', '--points', 'release,learn'], needs],
-    [['policy', 'grant', '--until', 'released', '--points', 'release', '--follow-ups'], needs],
     [
-      ['policy', 'grant', '--until', 'learned', '--points', 'learn'],
+      ['policy', 'grant', '--without-walls', '--until', 'released', '--points', 'release,learn'],
+      needs,
+    ],
+    [
+      [
+        'policy',
+        'grant',
+        '--without-walls',
+        '--until',
+        'released',
+        '--points',
+        'release',
+        '--follow-ups',
+      ],
+      needs,
+    ],
+    [
+      ['policy', 'grant', '--without-walls', '--until', 'learned', '--points', 'learn'],
       'the points release and learn',
     ],
     [[...learned, '--iterations', '0'], 'iterations'],

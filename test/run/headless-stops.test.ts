@@ -21,6 +21,7 @@ it.each([
     await f.invoke([
       'policy',
       'grant',
+      '--without-walls',
       '--until',
       'planned',
       '--hours',
@@ -56,7 +57,17 @@ it('stops a build whose check cannot run, without an attempt and with what is mi
     '--replace',
   ])
   execFileSync('git', ['commit', '--quiet', '-am', 'chore: change the check'], { cwd: f.root })
-  await f.invoke(['policy', 'grant', '--points', 'spec', '--until', 'built', '--hours', '0.02'])
+  await f.invoke([
+    'policy',
+    'grant',
+    '--without-walls',
+    '--points',
+    'spec',
+    '--until',
+    'built',
+    '--hours',
+    '0.02',
+  ])
   const mode = { WHOLELOOP_TEST_RUN_FAILS: 'fixture/local', WHOLELOOP_TEST_RUN_FAILS_TIMES: '1' }
   const { result: asked } = await f.invoke(idea, mode)
   expect(await f.text(['plan', 'approve', asked.slug])).toContain('Approved')
@@ -81,7 +92,17 @@ it('stops a build whose files change while they are checked, without an attempt'
   const check = 'node titles.test.js; if grep -q replace titles.js; then echo x >> stamp.txt; fi'
   await f.invoke(['config', 'add-check', 'test', check, '--replace'])
   execFileSync('git', ['commit', '--quiet', '-am', 'chore: change the check'], { cwd: f.root })
-  await f.invoke(['policy', 'grant', '--points', 'spec', '--until', 'built', '--hours', '0.02'])
+  await f.invoke([
+    'policy',
+    'grant',
+    '--without-walls',
+    '--points',
+    'spec',
+    '--until',
+    'built',
+    '--hours',
+    '0.02',
+  ])
   const mode = { WHOLELOOP_TEST_RUN_GIVES_UP: '1' }
   const { result: asked } = await f.invoke(idea, mode)
   expect(await f.text(['plan', 'approve', asked.slug])).toContain('Approved')
@@ -108,7 +129,15 @@ it('says from when a run goes on that the time of the day cut, and wl run goes o
     { type: 'headless.turn', turn: { ...turn, at: new Date().toISOString() } },
   ] as const)
     appendEvent(f.store, 'other-work-fixture', f.root, event)
-  await f.invoke(['policy', 'grant', '--until', 'planned', '--hours', `0.01,${102 / 3600}`])
+  await f.invoke([
+    'policy',
+    'grant',
+    '--without-walls',
+    '--until',
+    'planned',
+    '--hours',
+    `0.01,${102 / 3600}`,
+  ])
   const { result } = await f.invoke(idea, { WHOLELOOP_TEST_RUN_HANG: 'plan' })
   const { slug, stop } = result
   expect(stop).toMatchObject({
@@ -130,7 +159,7 @@ it('says from when a run goes on that the time of the day cut, and wl run goes o
 
 it('starts a new client session when a run resumes after a refusal', async () => {
   const f = await fixture()
-  await f.invoke(['policy', 'grant', '--until', 'planned', '--hours', '0.01'])
+  await f.invoke(['policy', 'grant', '--without-walls', '--until', 'planned', '--hours', '0.01'])
   const stopped = await f.invoke(idea, { WHOLELOOP_TEST_RUN_MODE: 'refusal' })
   expect(stopped.result.stop).toMatchObject({ reason: 'refused' })
   const resumed = await f.invoke(['run', stopped.result.slug])

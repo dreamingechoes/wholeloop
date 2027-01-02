@@ -31,7 +31,17 @@ it('plans in one client and builds in another, and an answer goes back to the fi
     readFileSync('test/fixtures/run/opencode.mjs', 'utf8'),
   )
   await configureFactory(f, [OPEN_QUESTION])
-  await f.scripted('policy', 'grant', '--points', 'spec', '--until', 'draft', '--hours', '0.5,1')
+  await f.scripted(
+    'policy',
+    'grant',
+    '--without-walls',
+    '--points',
+    'spec',
+    '--until',
+    'draft',
+    '--hours',
+    '0.5,1',
+  )
   await personal(f, {
     'plan-client': 'claude',
     'plan-model': 'large',
@@ -64,7 +74,17 @@ it('plans in one client and builds in another, and an answer goes back to the fi
 it('reviews each build with a third model, and shows it in the report', async () => {
   const f = fixture()
   await configureFactory(f, QUEUE.slice(0, 2))
-  await f.scripted('policy', 'grant', '--points', 'spec', '--until', 'draft', '--hours', '0.5,1')
+  await f.scripted(
+    'policy',
+    'grant',
+    '--without-walls',
+    '--points',
+    'spec',
+    '--until',
+    'draft',
+    '--hours',
+    '0.5,1',
+  )
   await personal(f, {
     'run-client': 'opencode',
     'plan-model': 'large',
@@ -129,7 +149,17 @@ it('builds two slices of different levels at the same time, each with its own cl
     ],
     ...change,
   })
-  await f.scripted('policy', 'grant', '--points', 'spec', '--until', 'draft', '--hours', '0.5,1')
+  await f.scripted(
+    'policy',
+    'grant',
+    '--without-walls',
+    '--points',
+    'spec',
+    '--until',
+    'draft',
+    '--hours',
+    '0.5,1',
+  )
   await personal(f, {
     'run-client': 'opencode',
     'build-easy-model': 'small',
@@ -166,7 +196,7 @@ it('needs the default client only for an item to take', async () => {
   const f = fixture()
   isolatePath(f)
   const queue = await configureFactory(f, [])
-  await f.scripted('policy', 'grant', '--points', 'spec', '--until', 'draft')
+  await f.scripted('policy', 'grant', '--without-walls', '--points', 'spec', '--until', 'draft')
   const empty = await factory(f)
   expect(empty).toMatchObject({ items: [], factory: { reason: 'empty' } })
   expect(empty.factory.notes).toBeUndefined()
@@ -180,7 +210,7 @@ it('needs the default client only for an item to take', async () => {
 it('claims nothing while the client of a later step is missing', async () => {
   const f = fixture()
   await configureFactory(f, QUEUE.slice(0, 1))
-  await f.scripted('policy', 'grant', '--points', 'spec', '--until', 'draft')
+  await f.scripted('policy', 'grant', '--without-walls', '--points', 'spec', '--until', 'draft')
   await personal(f, { 'plan-client': 'opencode', 'build-client': 'claude' })
   isolatePath(f)
   for (const args of [['factory'], ['factory', '--watch']]) {

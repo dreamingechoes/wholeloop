@@ -11,7 +11,17 @@ async function queue(given: Parameters<typeof answers>[0]) {
   await f.scripted('config', 'set', 'build-model', 'fixture/local', '--user')
   const grant = (...policy: string[]) =>
     f.scripted(
-      ...['policy', 'grant', '--review', 'angles', '--runs', '4', '--hours', '1,2'],
+      ...[
+        'policy',
+        'grant',
+        '--without-walls',
+        '--review',
+        'angles',
+        '--runs',
+        '4',
+        '--hours',
+        '1,2',
+      ],
       ...['--paths', 'titles.js,titles.test.js', ...policy],
     )
   Object.assign(f.env, answers(given))

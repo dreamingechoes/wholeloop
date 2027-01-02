@@ -52,14 +52,14 @@ it.concurrent('leaves each change that misses a condition, says why, and merges 
   f.host({ merging: {} })
   // A policy with another review does not know this one.
   await f.scripted('config', 'set', 'review-angles', 'correctness,tests,security', '--user')
-  await f.scripted('policy', 'grant', ...REVIEW, ...PATHS, ...MERGE)
+  await f.scripted('policy', 'grant', '--without-walls', ...REVIEW, ...PATHS, ...MERGE)
   await f.pass()
   expect(f.stopped()).toContain('is not merged by the policy')
   await f.scripted('config', 'set', 'review-angles', 'correctness,tests', '--user')
   // Without the point by name, the same change stays ready for the person.
-  await f.scripted('policy', 'grant', ...REVIEW, ...PATHS, ...READY)
+  await f.scripted('policy', 'grant', '--without-walls', ...REVIEW, ...PATHS, ...READY)
   await f.pass()
-  await f.scripted('policy', 'grant', ...REVIEW, ...PATHS, ...MERGE)
+  await f.scripted('policy', 'grant', '--without-walls', ...REVIEW, ...PATHS, ...MERGE)
   await f.scripted('config', 'set', 'policy-person', 'merge')
   expect((await f.pass()).factory.notes.join(' ')).toContain('leave each merge with a person')
   expect(f.asked()).toEqual([])

@@ -9,7 +9,17 @@ import { watchFixture } from './watch-fixture.js'
 
 const DAY = 86_400_000
 const [firstTask, secondTask] = QUEUE
-const grant = ['policy', 'grant', '--points', 'spec', '--until', 'planned', '--hours', '0.5,1']
+const grant = [
+  'policy',
+  'grant',
+  '--without-walls',
+  '--points',
+  'spec',
+  '--until',
+  'planned',
+  '--hours',
+  '0.5,1',
+]
 
 // Only the first case takes a client turn, so they share one fixture. Each parks a run of its own.
 describe('a watch over parked runs', () => {

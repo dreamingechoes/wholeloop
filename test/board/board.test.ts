@@ -185,7 +185,7 @@ describe('creating it', () => {
   it('waits for the answer of the person, and refuses a headless turn', async () => {
     const f = await fixture()
     await f.bind('command', `echo ${URL}`)
-    await f.done(['policy', 'grant'])
+    await f.done(['policy', 'grant', '--without-walls'])
     const before = f.said(Date.now() - 1000)
     await f.wl(['learn', NAME, '--board'], before)
     const { id } = f.state()

@@ -290,8 +290,16 @@ function reservedLines(run: RunState, reserved: NonNullable<PullRequest['reserve
 function placeLines(run: RunState): string[] {
   const turns = (run.headless?.turns ?? []).filter(({ client }) => client)
   const places = [...new Set(turns.map(({ environment }) => environment ?? 'local'))]
-  if (places.every((place) => place === 'local')) return []
+  // Who reads it did not see the grant, and cannot know it in any other way.
+  const open = places.includes('local')
+    ? [
+        'Its turns worked without walls, so they could reach what the person who let them work can.',
+        '',
+      ]
+    : []
+  if (places.every((place) => place === 'local')) return open
   return [
+    ...open,
     `Turns ran in: ${places.join(', ')}. The commit hooks of the repository did not run, because their code can be part of the change.`,
     '',
   ]

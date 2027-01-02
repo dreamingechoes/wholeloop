@@ -6,8 +6,26 @@ import { reported } from '../signals/fixture.js'
 import { watchFixture } from './watch-fixture.js'
 
 export const HOURS = ['--hours', '0.5,1']
-export const spec = ['policy', 'grant', '--points', 'spec', '--until', 'planned', ...HOURS]
-export const build = ['policy', 'grant', '--points', 'spec,result', '--until', 'built', ...HOURS]
+export const spec = [
+  'policy',
+  'grant',
+  '--without-walls',
+  '--points',
+  'spec',
+  '--until',
+  'planned',
+  ...HOURS,
+]
+export const build = [
+  'policy',
+  'grant',
+  '--without-walls',
+  '--points',
+  'spec,result',
+  '--until',
+  'built',
+  ...HOURS,
+]
 export const failure = (id: string, more = {}) => reported(id, { people: 12, ...more })
 export async function source(items: unknown[] = [failure('E-1'), failure('E-2')]) {
   const f = watchFixture()

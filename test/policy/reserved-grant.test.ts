@@ -6,7 +6,8 @@ import { fixture } from '../run/headless-fixture.js'
 import type { Fixture } from '../run/recovery-fixture.js'
 
 const POINTS = ['--until', 'ready', '--points', 'result,ready']
-const ask = (f: Fixture, ...more: string[]) => f.invoke(['policy', 'grant', ...POINTS, ...more])
+const ask = (f: Fixture, ...more: string[]) =>
+  f.invoke(['policy', 'grant', '--without-walls', ...POINTS, ...more])
 const set = (f: Fixture, key: string, value: string) =>
   f.invoke(['config', 'set', key, value, '--user'])
 
@@ -55,14 +56,21 @@ it('is not refused for a difficulty that gets none', async () => {
 it('needs a point that accepts a build', async () => {
   const f = await fixture()
   await set(f, 'reserve-model', 'fixture/other')
-  const { code } = await f.invoke(['policy', 'grant', '--points', 'spec', '--reserved'])
+  const { code } = await f.invoke([
+    'policy',
+    'grant',
+    '--without-walls',
+    '--points',
+    'spec',
+    '--reserved',
+  ])
   expect(code).toBe(2)
 })
 
 it('shows both turns before anything is granted, and says nothing without them', async () => {
   const f = await fixture()
   const preview = (...more: string[]) =>
-    f.text(['policy', 'grant', ...POINTS, ...more, '--preview'])
+    f.text(['policy', 'grant', '--without-walls', ...POINTS, ...more, '--preview'])
   expect(await preview()).not.toContain('reserved')
   await set(f, 'reserve-model', 'fixture/other')
   await set(f, 'review-refute-model', 'fixture/second')
@@ -73,7 +81,7 @@ it('shows both turns before anything is granted, and says nothing without them',
   )
   expect(text).toContain('A second reader, opencode fixture/second, takes away')
   expect(text).toContain('They are two more turns. Usually: not enough to compare yet (no changes')
-  expect(text).toContain('Grant with --isolated to keep it away from them.')
+  expect(text).toContain('Without --without-walls it cannot.')
   const { result } = await ask(f, '--reserved', '--preview')
   expect(result.reserving).toMatchObject({
     ...{ required: true, limit: 2, for: ['easy', 'normal', 'hard'] },

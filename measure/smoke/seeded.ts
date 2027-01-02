@@ -101,7 +101,16 @@ export async function seededReview(
   // A minimum is the opposite: the build goes on until it reaches it, or cannot.
   const grant = ['--until', 'built', '--points', 'spec', '--attempts', minimum ? '6' : '1']
   const tokens = minimum ? '400000,800000' : '80000,160000'
-  await fixture.scripted('policy', 'grant', ...grant, '--tokens', tokens, '--hours', '1')
+  await fixture.scripted(
+    'policy',
+    'grant',
+    '--without-walls',
+    ...grant,
+    '--tokens',
+    tokens,
+    '--hours',
+    '1',
+  )
   const { output } = await fixture.command(['run', SLUG, ...args, '--json'])
   const report = JSON.parse(output) as JsonOutput<'wholeloop/run@1'>
   const turns = report.turns.filter(({ review }) => review || minimum)

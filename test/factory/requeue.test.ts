@@ -60,6 +60,7 @@ it.concurrent('requeues dropped and closed items, leaves open and merged items t
   await f.scripted(
     'policy',
     'grant',
+    '--without-walls',
     '--points',
     'spec',
     '--until',

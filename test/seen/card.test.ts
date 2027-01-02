@@ -182,7 +182,7 @@ async function working(points: string[]) {
   await f.scripted('config', 'set', 'queue-states', STATES, '--user')
   await f.scripted('config', 'bind', 'tasks.move', 'command', board.command, '--user')
   await f.scripted('config', 'bind', 'tasks.item', 'command', board.item, '--user')
-  await f.scripted('policy', 'grant', ...points, '--runs', '2', '--move')
+  await f.scripted('policy', 'grant', '--without-walls', ...points, '--runs', '2', '--move')
   return { ...f, board }
 }
 
@@ -212,7 +212,7 @@ it('settles a message to the person that wl did not live to hear of', async () =
   const tell = `echo told >> "${file}"; [ -e "${file}.cut" ] && { rm "${file}.cut"; kill -9 "$PPID"; }; true`
   writeFileSync(`${file}.cut`, '')
   await f.scripted('config', 'bind', 'notify.person', 'command', tell, '--user')
-  await f.scripted('policy', 'grant', '--points', 'spec')
+  await f.scripted('policy', 'grant', '--without-walls', '--points', 'spec')
   f.parked(QUEUE[0], 'trim-titles')
   const args = ['factory', '--watch', '--client', 'opencode', '--json']
   expect((await once(controller(args, f.project, f.env), 'exit'))[1]).toBe('SIGKILL')

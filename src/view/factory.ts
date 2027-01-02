@@ -89,6 +89,7 @@ export function factoryOf(
               until: endOf(policy),
               points: [...policy.points, ...laterPoints(policy)],
               kinds: policy.kinds,
+              ...(policy.withoutWalls ? { withoutWalls: true as const } : {}),
               ...(policy.goals
                 ? {
                     goals: policy.goals.map((granted) =>

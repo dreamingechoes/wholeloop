@@ -47,7 +47,17 @@ it('starts each case from the same approved run', async () => {
 it('takes a factory item on after a refused check and a refused start of the app, with the permissions of a turn that was refused nothing', async () => {
   const f = watchFixture()
   await configureFactory(f, QUEUE.slice(0, 1))
-  await f.scripted('policy', 'grant', '--points', 'spec', '--until', 'built', '--hours', '0.1,1')
+  await f.scripted(
+    'policy',
+    'grant',
+    '--without-walls',
+    '--points',
+    'spec',
+    '--until',
+    'built',
+    '--hours',
+    '0.1,1',
+  )
   Object.assign(f.env, refused(CHECK, START))
   const { report } = await f.watch([f.stop])
   expect(report.items).toEqual([

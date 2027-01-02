@@ -7,7 +7,17 @@ import { MERGE, merging } from './merge-fixture.js'
 import { STOPS } from './task-stops.js'
 
 const [ITEM] = QUEUE
-const GRANT = ['policy', 'grant', '--review', 'angles', '--runs', '4', '--hours', '1,2']
+const GRANT = [
+  'policy',
+  'grant',
+  '--without-walls',
+  '--review',
+  'angles',
+  '--runs',
+  '4',
+  '--hours',
+  '1,2',
+]
 const PATHS = ['--paths', 'titles.js,titles.test.js']
 
 /** A change that only waits for its merge, and a task that the case edits. */

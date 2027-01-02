@@ -234,7 +234,7 @@ The same loop can be used in three ways. **They are not levels and they have no 
 
 **As a factory**, when there is work waiting: the issues with a label or the errors of production. It can also start a goal, or the small maintenance that nobody does (*experimental*). `wl factory --watch` takes one task after another, and what needs you waits for you without stopping the rest.
 
-What it may decide alone is in a [**policy**](docs/guides/policy.md) that you write: which decisions, which files, how many tokens and until which day. It begins with nothing allowed. `wl policy rehearse` shows how it would behave with an invented project, before you trust it with yours.
+What it may decide alone is in a [**policy**](docs/guides/policy.md) that you write: which decisions, which files, how many tokens and until which day. It begins with nothing allowed, and its turns work behind [walls](docs/guides/isolation.md) that `wl` tries first, unless you say that they go without them. `wl policy rehearse` shows how it would behave with an invented project, before you trust it with yours.
 
 And because the record is the same, you can mix them. Plan a change with Claude Code in the morning, let `wl run` build it during lunch, and answer from Codex what the factory left for you.
 

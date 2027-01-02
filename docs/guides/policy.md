@@ -26,11 +26,13 @@ one to write down.
 **Wait a little** when you still correct most plans. A policy does not make them better: it only takes away the moment
 in which you correct them.
 
-You need three things:
+You need four things:
 
 - The checks of the project pass. `wl setup --try` proves it.
 - You are in your own terminal, or you answer in the session of your client. [Nobody else can give a
   policy](../reference/decisions.md#where-you-can-decide).
+- [Walls for its turns](isolation.md#require-walls-that-hold), which `wl` tries before the policy counts. To go without
+  them, add `--without-walls`.
 - For `--review angles`, as in this page, you have [a minimum](angles.md#hold-a-build-back-until-it-is-good-enough):
   `wl config set review-minimum 8 --user`.
 

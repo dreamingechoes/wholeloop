@@ -168,7 +168,7 @@ it('decides nothing where the repository leaves it with a person', async () => {
   await f.say(['config', 'set', 'policy-person', 'learn'])
   await f.pass()
   await f.say(['config', 'set', 'policy-person', 'none'])
-  await f.say(['policy', 'grant', '--until', 'released', '--points', 'release'])
+  await f.say(['policy', 'grant', '--without-walls', '--until', 'released', '--points', 'release'])
   await f.pass()
   expect(f.run().learned).toBeNull()
 })

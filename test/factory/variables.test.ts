@@ -14,7 +14,8 @@ it('takes nothing while the checks miss a variable, and goes on once it is grant
   )
   await configureFactory(f, [QUEUE[0]])
   Object.assign(f.env, { DATABASE_URL: 'value-of-the-database', REGISTRY_TOKEN: 'value' })
-  const grant = () => f.scripted('policy', 'grant', '--points', 'spec', '--until', 'built')
+  const grant = () =>
+    f.scripted('policy', 'grant', '--without-walls', '--points', 'spec', '--until', 'built')
   const pass = () => f.command(['factory', '--client', 'opencode'])
   await grant()
   const { output } = await pass()

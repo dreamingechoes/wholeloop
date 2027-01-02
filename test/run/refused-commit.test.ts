@@ -68,10 +68,10 @@ it.each([[`${COMMIT} && git push`], ['git commit --amend --no-edit']])(
 
 it('waits for the person when their approval comes before the commit', async () => {
   const f = await fixture('spec-and-result')
-  await f.invoke(['policy', 'grant', '--until', 'planned', '--hours', '0.1'])
+  await f.invoke(['policy', 'grant', '--without-walls', '--until', 'planned', '--hours', '0.1'])
   const { slug } = (await f.invoke(idea, { WHOLELOOP_TEST_RUN_SPEC: SPEC })).result
   await f.invoke(['run', slug, '--reply', 'I approve the spec as written.'])
-  await f.invoke(['policy', 'grant', '--until', 'built', '--hours', '0.1'])
+  await f.invoke(['policy', 'grant', '--without-walls', '--until', 'built', '--hours', '0.1'])
   const { result } = await f.invoke(['run', slug], refused(COMMIT))
   expect(result.stop, JSON.stringify(result)).toMatchObject({ reason: 'person', step: 'build' })
   expect(builds(f.log)).toHaveLength(1)
@@ -79,7 +79,7 @@ it('waits for the person when their approval comes before the commit', async () 
 
 it('says nothing about a commit in a plan', async () => {
   const f = await fixture()
-  await f.invoke(['policy', 'grant', '--until', 'planned', '--hours', '0.1'])
+  await f.invoke(['policy', 'grant', '--without-walls', '--until', 'planned', '--hours', '0.1'])
   await f.invoke(idea, { ...refused(COMMIT), WHOLELOOP_TEST_RUN_MODE: 'idle-once' })
   const rule = turnsIn(f.log).at(-1)?.prompt.split('\n').at(-1)
   expect(rule).toContain('only plain wl commands run in this step')

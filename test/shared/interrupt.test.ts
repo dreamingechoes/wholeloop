@@ -173,7 +173,7 @@ const KINDS: [string, object, string[], ((f: Project) => Promise<unknown>)?][] =
     async (f) => {
       await f.wl('config', 'bind', 'tasks.queue', 'command', 'hang', '--user')
       await f.wl('config', 'set', 'queue-authors', 'anyone', '--user')
-      await f.wl('policy', 'grant', '--points', 'spec', '--runs', '1')
+      await f.wl('policy', 'grant', '--without-walls', '--points', 'spec', '--runs', '1')
     },
   ],
 ]

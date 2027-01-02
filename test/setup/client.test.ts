@@ -12,7 +12,9 @@ import { machine, project } from './fixture.js'
 
 const bare = { 'package.json': '{"scripts":{"test":"node --test"}}\n' }
 const session = { CLAUDE_CODE_SESSION_ID: 'fixture-main' }
-const ALONE = ['work=alone', 'client=claude', 'tasks=github-issues']
+const WALLED = ['work=alone', 'client=claude', 'tasks=github-issues']
+/** The person said that the turns can work on this computer. */
+const ALONE = [...WALLED, 'alone.walls=none']
 
 function client() {
   const f = machine()
@@ -68,6 +70,19 @@ it('works alone only after an answer to its limits, and leaves what a terminal l
   await refusedElsewhere('setup/command 1', ['setup', ...args], other.io(same))
   expect((await other.call(same, args)).code).toBe(0)
   expect(other.left(same).settings).toEqual(settings)
+})
+
+it('does not let wl work alone without walls until the person says it', async () => {
+  const f = client()
+  const repo = project(bare)
+  for (const more of [[], ['--preview']]) {
+    const { code, err } = await f.apply(repo, ...WALLED, ...more)
+    expect([code, err]).toEqual([3, expect.stringContaining('no environment is connected')])
+    expect(err).toContain('alone.walls=none')
+  }
+  expect(f.left(repo)).toEqual({ settings: null, policy: null })
+  const shown = await f.apply(repo, ...ALONE, '--preview')
+  expect(shown.out).toContain('work without walls: on this computer, as you')
 })
 
 it('asks again when the limits are not the ones that were shown', async () => {

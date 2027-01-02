@@ -57,7 +57,15 @@ it.concurrent('puts the urgent corrections before the queue and the others after
 it.concurrent('ends at the draft when the policy goes on to the integration branch', async () => {
   const f = await source([failure('E-1')])
   await f.scripted(
-    ...['policy', 'grant', '--points', 'spec,result,ready,integrate', '--until', 'integrated'],
+    ...[
+      'policy',
+      'grant',
+      '--without-walls',
+      '--points',
+      'spec,result,ready,integrate',
+      '--until',
+      'integrated',
+    ],
     ...['--integration', 'review/queue', ...HOURS],
     ...['--signals', 'app-errors=1'],
   )

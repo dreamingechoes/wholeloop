@@ -868,6 +868,9 @@
                   "type": "string"
                 }
               },
+              "withoutWalls": {
+                "const": true
+              },
               "goals": {
                 "type": "array",
                 "items": {

@@ -164,7 +164,7 @@ const CASES: Record<Outside, () => Promise<void>> = {
     await f.set('signals-action', 'create')
     await f.must('config', 'bind', 'tasks.queue', 'command', 'echo "[]"', '--user')
     await f.set('queue-authors', 'anyone')
-    await f.must('policy', 'grant', '--points', 'spec', '--until', 'planned')
+    await f.must('policy', 'grant', '--without-walls', '--points', 'spec', '--until', 'planned')
     const policy = storedPolicy(f.store, f.repo)
     saveFactory(f.store, f.repo, { phase: 'running', started: '2027-01-12T10:00:00.000Z' })
     const notes: string[] = []
@@ -178,7 +178,7 @@ const CASES: Record<Outside, () => Promise<void>> = {
     await f.wl('config', 'bind', 'tasks.comment', 'command', `echo sent >> "${sent}"`, '--user')
     await f.wl('config', 'bind', 'tasks.queue', 'command', 'echo "[]"', '--user')
     await f.wl('config', 'set', 'queue-authors', 'anyone', '--user')
-    const grant = () => f.wl('policy', 'grant', '--points', 'spec', '--comment')
+    const grant = () => f.wl('policy', 'grant', '--without-walls', '--points', 'spec', '--comment')
     expect((await grant()).code).toBe(0)
     f.take('titles')
     f.stop('titles')
@@ -211,7 +211,7 @@ describe.concurrent('nothing goes outside once the grant is taken away', () => {
 describe('the last look', () => {
   const project = async () => {
     const f = await recorded()
-    await f.wl('policy', 'grant', '--points', 'spec')
+    await f.wl('policy', 'grant', '--without-walls', '--points', 'spec')
     const all = {
       ...storedPolicy(f.store, f.root),
       ...{ id: 'policy-1', until: 'integrated', integration: 'next', comment: true, move: 'm' },

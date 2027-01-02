@@ -7,7 +7,18 @@ import { READY } from './held-ready-fixture.js'
 import { MERGE, merging } from './merge-fixture.js'
 
 const PATHS = ['--paths', 'titles.js,titles.test.js,verify.js']
-const GRANT = ['policy', 'grant', '--review', 'angles', '--runs', '4', '--hours', '1,2', ...PATHS]
+const GRANT = [
+  'policy',
+  'grant',
+  '--without-walls',
+  '--review',
+  'angles',
+  '--runs',
+  '4',
+  '--hours',
+  '1,2',
+  ...PATHS,
+]
 const LINE = 'verify.js: a check runs it (test)'
 
 /** The check of the project is a script of its own, and the change replaces it too. */

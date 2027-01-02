@@ -10,7 +10,17 @@ it('resumes factory work in a session under its first flow and a later explicit 
   await configureFactory(f, [item], 'spec')
   await f.scripted('config', 'set', 'flow', 'full', '--user')
   await f.scripted('config', 'set', 'plan-minimum', 'none', '--user')
-  await f.scripted('policy', 'grant', '--until', 'built', '--points', 'spec', '--attempts', '3')
+  await f.scripted(
+    'policy',
+    'grant',
+    '--without-walls',
+    '--until',
+    'built',
+    '--points',
+    'spec',
+    '--attempts',
+    '3',
+  )
   f.env.WHOLELOOP_TEST_RUN_MODE = 'force-policy'
   const intake = await f.command(['factory', '--client', 'opencode', '--json'])
   const slug = JSON.parse(intake.output).items[0].slug
@@ -31,7 +41,7 @@ it('refuses a factory override before intake', async () => {
   const f = watchFixture()
   const [item] = QUEUE
   await configureFactory(f, [item])
-  await f.scripted('policy', 'grant', '--until', 'planned')
+  await f.scripted('policy', 'grant', '--without-walls', '--until', 'planned')
   const result = await f.command(['factory', '--flow', 'full', '--json'])
   expect(result.code).toBe(2)
   expect(result.output).toContain('--flow')

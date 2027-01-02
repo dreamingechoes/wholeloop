@@ -82,7 +82,7 @@ export function reservedLines(policy: Policy, place: Place): string[] {
     ...(policy.isolated
       ? []
       : [
-          '  The builder could look for them when its turns run on this machine. Grant with --isolated to keep it away from them.',
+          '  The builder could look for them, because its turns run on this machine. Without --without-walls it cannot.',
         ]),
   ]
 }

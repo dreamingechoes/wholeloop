@@ -17,7 +17,7 @@ import { watchFixture } from './watch-fixture.js'
 
 const [first, second] = QUEUE
 type Watch = ReturnType<typeof watchFixture>
-const grant = ['policy', 'grant', '--points', 'spec', '--until']
+const grant = ['policy', 'grant', '--without-walls', '--points', 'spec', '--until']
 
 const steps = (f: Watch) =>
   existsSync(f.log)

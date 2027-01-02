@@ -31,7 +31,17 @@ async function parked(
   ] as const)
     await f.scripted('config', 'set', key, value, '--user')
   await f.scripted(
-    ...['policy', 'grant', '--review', 'angles', '--points', 'spec,result', '--until', 'draft'],
+    ...[
+      'policy',
+      'grant',
+      '--without-walls',
+      '--review',
+      'angles',
+      '--points',
+      'spec,result',
+      '--until',
+      'draft',
+    ],
     ...['--runs', '4', '--hours', '1,2'],
   )
   Object.assign(f.env, told({ correctness: { rounds: [[], []] } }))

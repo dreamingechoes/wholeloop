@@ -19,7 +19,17 @@ async function held() {
   await f.scripted('config', 'set', 'review-rounds', '1', '--user')
   await f.scripted('config', 'set', 'review-angles', 'correctness', '--user')
   await f.scripted(
-    ...['policy', 'grant', '--points', 'spec', '--until', 'draft', '--hours', '1,2'],
+    ...[
+      'policy',
+      'grant',
+      '--without-walls',
+      '--points',
+      'spec',
+      '--until',
+      'draft',
+      '--hours',
+      '1,2',
+    ],
     ...['--runs', '4'],
   )
   // Only the first review finds something, so only the first item is held back.

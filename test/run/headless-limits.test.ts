@@ -7,7 +7,17 @@ import { fixture, idea, slug } from './headless-fixture.js'
 
 it('reports token limit use by step and refusal, with both next steps', async () => {
   const f = await fixture('spec')
-  await f.invoke(['policy', 'grant', '--until', 'draft', '--tokens', '16,100', '--hours', '0.01'])
+  await f.invoke([
+    'policy',
+    'grant',
+    '--without-walls',
+    '--until',
+    'draft',
+    '--tokens',
+    '16,100',
+    '--hours',
+    '0.01',
+  ])
   const stopped = await f.invoke(idea, { WHOLELOOP_TEST_RUN_MODE: 'refusal' })
   expect(stopped.result.turns[0]).toMatchObject({ refused: true, tokens: 4 })
   await f.invoke(['run', stopped.result.slug])
@@ -35,7 +45,7 @@ it('reports token limit use by step and refusal, with both next steps', async ()
 
 it('counts prior runs even when they stopped without a delegated decision', async () => {
   const f = await fixture()
-  await f.invoke(['policy', 'grant', '--until', 'planned', '--runs', '1'])
+  await f.invoke(['policy', 'grant', '--without-walls', '--until', 'planned', '--runs', '1'])
   await f.invoke(idea)
   const next = await f.invoke(['run', '--idea', slug, '--type', 'fix'])
   expect(next).toMatchObject({ code: 3, result: { message: 'The daily run limit is 1.' } })
@@ -45,7 +55,7 @@ it.each(['compound', 'compound-once'])(
   'corrects %s once without widening permissions',
   async (mode) => {
     const f = await fixture()
-    await f.invoke(['policy', 'grant', '--until', 'planned', '--hours', '0.01'])
+    await f.invoke(['policy', 'grant', '--without-walls', '--until', 'planned', '--hours', '0.01'])
     const result = await f.invoke(idea, { WHOLELOOP_TEST_RUN_MODE: mode })
     expect(result.result.turns, JSON.stringify(result.result)).toHaveLength(2)
     const turns = readFileSync(f.log, 'utf8')
@@ -63,7 +73,7 @@ it.each(['compound', 'compound-once'])(
 
 it('keeps the limits of a step whatever environment the client asks for', async () => {
   const f = await fixture()
-  await f.invoke(['policy', 'grant', '--until', 'planned'])
+  await f.invoke(['policy', 'grant', '--without-walls', '--until', 'planned'])
   const headless = ADAPTERS.opencode?.headless
   if (!headless) throw new Error('The fixture client has no headless adapter.')
   const start = headless.start

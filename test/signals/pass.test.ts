@@ -21,7 +21,8 @@ async function granted() {
   await f.must('config', 'bind', 'tasks.queue', 'command', `cat ${f.file('queue')}`, '--user')
   await f.set('queue-authors', 'anyone')
   f.prints([], 'queue')
-  const grant = () => f.wl('policy', 'grant', '--points', 'spec', '--until', 'planned')
+  const grant = () =>
+    f.wl('policy', 'grant', '--without-walls', '--points', 'spec', '--until', 'planned')
   const pass = async () => {
     const notes: string[] = []
     const policy = storedPolicy(f.store, f.repo)
@@ -58,7 +59,7 @@ it('reads the granted sources at their interval, and makes their tasks', async (
 it('stops reading a source whose command or rules changed after the grant', async () => {
   const f = await granted()
   f.prints([reported('E-1')])
-  await f.must('policy', 'grant', '--points', 'spec', '--until', 'planned')
+  await f.must('policy', 'grant', '--without-walls', '--points', 'spec', '--until', 'planned')
   await f.set('signals.app-errors.when', 'people >= 1')
   expect(await f.pass()).toEqual([
     'Signals of app-errors: Its command or its rules changed after the grant. Review them and grant a policy again.',
@@ -146,6 +147,15 @@ it.each([
   ['app-errors=1,app-errors=2', [], 2, 'Name each source once'],
 ])('refuses a grant of %s with %j', async (signals, more, code, message) => {
   const f = await granted()
-  const refused = await f.wl('policy', 'grant', '--points', 'spec', '--signals', signals, ...more)
+  const refused = await f.wl(
+    'policy',
+    'grant',
+    '--without-walls',
+    '--points',
+    'spec',
+    '--signals',
+    signals,
+    ...more,
+  )
   expect(refused).toMatchObject({ code, err: expect.stringContaining(message) })
 })

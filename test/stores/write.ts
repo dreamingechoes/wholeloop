@@ -84,9 +84,19 @@ async function goesOff({ root, env, change }: Opened, own: Computer) {
   rmSync(own.at('paused'))
 }
 
-const GRANT = ['--tokens', '9000,90000', '--hours', '1,8', '--runs', '4']
+const GRANT = ['--without-walls', '--tokens', '9000,90000', '--hours', '1,8', '--runs', '4']
 /** With nobody who reads the result, as a night of work. */
 const ALONE = [...GRANT, '--review', 'angles']
+
+/** What the projects that go on without the person were given. */
+export const GRANTS = {
+  interrupted: ['--points', 'spec,result', '--expires', '30', ...ALONE],
+  unrecorded: ['--points', 'spec,result', '--expires', '30', ...ALONE],
+  merging: [
+    ...['--until', 'merged', '--points', 'spec,result,ready,merge', '--merges', '1'],
+    ...['--expires', '30', ...ALONE],
+  ],
+}
 
 const STATES: Record<Project, (opened: Opened, own: Computer) => Promise<void>> = {
   async ended(opened, own) {
@@ -116,11 +126,11 @@ const STATES: Record<Project, (opened: Opened, own: Computer) => Promise<void>> 
       ['review-angles', 'correctness'],
     ] as const)
       await opened.person('config', 'set', name, value, '--user')
-    await opened.person('policy', 'grant', '--points', 'spec,result', '--expires', '30', ...ALONE)
+    await opened.person('policy', 'grant', ...GRANTS.interrupted)
     await goesOff(opened, own)
   },
   async unrecorded(opened) {
-    await opened.person('policy', 'grant', '--points', 'spec,result', '--expires', '30', ...ALONE)
+    await opened.person('policy', 'grant', ...GRANTS.unrecorded)
     writeFileSync(join(opened.bin, 'fault-ends-create'), '')
     let said = ''
     for (let looks = 0; looks < 6; looks += 1) {
@@ -133,8 +143,7 @@ const STATES: Record<Project, (opened: Opened, own: Computer) => Promise<void>> 
     await opened.person('policy', 'grant', '--points', 'spec', '--expires', '1', ...GRANT)
   },
   async merging(opened) {
-    const until = ['--until', 'merged', '--points', 'spec,result,ready,merge', '--merges', '1']
-    await opened.person('policy', 'grant', ...until, '--expires', '30', ...ALONE)
+    await opened.person('policy', 'grant', ...GRANTS.merging)
   },
 }
 

@@ -114,7 +114,17 @@ async function measure(
   await f.scripted('config', 'set', 'approvals', 'spec')
   f.saveSetup()
   await f.scripted(
-    ...['policy', 'grant', '--until', 'built', '--points', 'spec', '--questions', 'model'],
+    ...[
+      'policy',
+      'grant',
+      '--without-walls',
+      '--until',
+      'built',
+      '--points',
+      'spec',
+      '--questions',
+      'model',
+    ],
     ...['--kinds', 'feat,fix', '--attempts', '4', '--runs', '1', '--max-diff', '1000'],
     ...['--tokens', '400000,400000', '--hours', '3,3'],
   )

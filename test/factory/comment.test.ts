@@ -35,7 +35,16 @@ exit 0
     ...(repeatable ? ['--repeatable'] : []),
   )
   const grant = () =>
-    f.scripted('policy', 'grant', '--points', 'spec', '--until', 'planned', '--comment')
+    f.scripted(
+      'policy',
+      'grant',
+      '--without-walls',
+      '--points',
+      'spec',
+      '--until',
+      'planned',
+      '--comment',
+    )
   await grant()
   const lines = (name: string) =>
     existsSync(file(name)) ? readFileSync(file(name), 'utf8').trim().split('\n') : []

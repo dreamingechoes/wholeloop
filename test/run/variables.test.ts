@@ -136,7 +136,7 @@ async function printing() {
   }
   return { ...f, extra, received, built }
 }
-const GRANT = ['policy', 'grant', '--until', 'built']
+const GRANT = ['policy', 'grant', '--without-walls', '--until', 'built']
 
 it('limits a whole run to the list of its grant, and writes no value anywhere', async () => {
   const f = await printing()

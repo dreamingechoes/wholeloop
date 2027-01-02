@@ -55,11 +55,15 @@ The error stops the attempt without recording a failed check or spending an atte
 ### Container
 
 `wl config detect` proposes `container-docker` when Docker is on PATH. Only an explicit
-`wl config apply container-docker` records its binding. The recipe uses an existing local
+`wl config apply container-docker --value hosts=registry.npmjs.org` records its binding, with the addresses of
+your setup, or `none`. `--value memory=8g`, `cpus` and `processes` change a limit, and the same command with
+other values changes them later. The recipe uses an existing local
 `node:22` image, mounts only the worktree at `/work` and forwards no variable of the host.
 
-- **The setup of a build has a network**, because it downloads the dependencies. Each command has its
-  own container, and checks, criteria and the formatter have no network.
+- **The setup of a build reaches only the addresses that you name**, because it downloads the dependencies.
+  Each command has its own container, and checks, criteria and the formatter have no network.
+- **It has no special permission and no way to get one**, and limits that you can change: 4 GB of memory, two
+  processors and 512 processes. A check that asks for more memory ends and says so.
 - **The files belong to you.** The commands run with your user, so what the setup installs in the
   worktree can be removed. Docker without root does this by itself.
 - **Dependencies have to be in the worktree**, as `node_modules` is. What a setup writes anywhere else
@@ -105,8 +109,18 @@ esac
 ```
 
 Bind it with `wl config bind run.project command "sh .wholeloop/run-container.sh"`. A binding keeps
-the text that a recipe had when you applied it. To get a newer one, run
+the text that a recipe had when you applied it, and `wl doctor` says when your version has another one. To get it, run
 `wl config bind run.project none`, remove that binding from the file it names and apply it again.
+
+#### When a check needs more
+
+| It needs | What to do |
+| --- | --- |
+| A port | Open it on `127.0.0.1`. Each check has its own container, so no other program has that port |
+| A service, such as a database | Start it in the same command, before the tests, in an image that has it. Or write a wrapper that makes a closed network with both |
+| The network | Keep an answer that was recorded, as in any test that cannot fail because of somebody else. If it has to ask, leave that check to your pipeline |
+| More memory, processors or processes | Apply the recipe with a larger limit |
+| A system that has no containers, such as the one that builds for a phone | Run it on your computer, and give the policy with `--without-walls` |
 
 ### Remote host
 

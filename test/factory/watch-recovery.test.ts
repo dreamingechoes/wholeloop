@@ -10,7 +10,17 @@ import { endedProcess } from '../helpers/crash.js'
 import { watchFixture } from './watch-fixture.js'
 
 const [firstTask, secondTask] = QUEUE
-const grant = ['policy', 'grant', '--points', 'spec', '--until', 'planned', '--hours', '0.5,1']
+const grant = [
+  'policy',
+  'grant',
+  '--without-walls',
+  '--points',
+  'spec',
+  '--until',
+  'planned',
+  '--hours',
+  '0.5,1',
+]
 type NewEvent = Parameters<typeof appendEvent>[3]
 
 let gone: number

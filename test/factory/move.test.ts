@@ -64,12 +64,12 @@ it('follows the run that took a dropped task again, from where the card is', asy
 
 it('moves nothing without the permission, a name or the command that was granted', async () => {
   const f = await recorded({ 'queue-states': 'review=In review' })
-  const without = await f.wl('policy', 'grant', '--points', 'spec', '--move')
+  const without = await f.wl('policy', 'grant', '--without-walls', '--points', 'spec', '--move')
   expect(without).toMatchObject({ code: 3 })
   expect(without.out).toContain('wl config bind tasks.move command')
   f.take('titles')
   await f.wl('config', 'bind', 'tasks.move', 'command', f.board.command, '--user')
-  await f.wl('policy', 'grant', '--points', 'spec')
+  await f.wl('policy', 'grant', '--without-walls', '--points', 'spec')
   await f.move()
   await f.grant()
   // Taken has no name here.
@@ -154,7 +154,16 @@ it('keeps the board right through a watch and a run of the person', async () => 
   ])
   await f.scripted('config', 'set', 'queue-states', STATES, '--user')
   await f.scripted('config', 'bind', 'tasks.move', 'command', board.command, '--user')
-  await f.scripted('policy', 'grant', '--points', 'spec', '--runs', '2', '--move')
+  await f.scripted(
+    'policy',
+    'grant',
+    '--without-walls',
+    '--points',
+    'spec',
+    '--runs',
+    '2',
+    '--move',
+  )
   const before: string[][] = []
   const { code, text } = await f.watch(
     [

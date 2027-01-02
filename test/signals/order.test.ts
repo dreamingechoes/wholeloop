@@ -18,7 +18,7 @@ it.each([
   await f.set('queue-signals', order)
   f.prints([reported('E-1', { people: 40 }), reported('E-2', { people: 60 })])
   await f.must(
-    ...['policy', 'grant', '--points', 'spec', '--until', 'planned'],
+    ...['policy', 'grant', '--without-walls', '--points', 'spec', '--until', 'planned'],
     ...['--signals', 'app-errors=2'],
   )
   const policy = storedPolicy(f.store, f.repo)

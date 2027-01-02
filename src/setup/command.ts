@@ -71,7 +71,7 @@ function proposal(look: Look): Plan {
         configs: {},
         outside: [],
       },
-      ...{ policy: null, answers: null },
+      ...{ policy: null, withoutWalls: false, answers: null },
     }
   }
 }
@@ -230,7 +230,7 @@ async function write(
     await confirmed(io, 'Set it, and let wl work alone like this?', 'Nothing was written')
   }
   const installed = applySetup(found, plan)
-  const policy = plan.policy ? await grantAlone(root, io) : undefined
+  const policy = plan.policy ? await grantAlone(root, io, plan.withoutWalls) : undefined
   const lacking = plan.variables.map(({ recipe }) => recipe)
   const readings = await readOnce(
     root,

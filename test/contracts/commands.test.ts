@@ -116,7 +116,7 @@ const cases: Case[] = [
   { name: name('guides'), args: ['guides', 'standard', 'build'] },
   { name: 'wholeloop/template@2', args: ['template', 'spec'] },
   { name: name('signal-template'), args: ['template', 'signal'] },
-  { name: name('policy'), decides: 'policy/give 2', args: ['policy', 'grant'] },
+  { name: name('policy'), decides: 'policy/give 2', args: ['policy', 'grant', '--without-walls'] },
   { name: name('policy-report'), args: ['policy', 'report'] },
   { name: name('factory'), args: ['factory', 'report'] },
   {
@@ -883,7 +883,10 @@ Flag: flag.checkout
     },
   },
   { name: name('signals'), args: ['signals', 'errors'] },
-  { name: name('policy'), args: ['policy', 'grant', '--maintain', 'licenses=1'] },
+  {
+    name: name('policy'),
+    args: ['policy', 'grant', '--without-walls', '--maintain', 'licenses=1'],
+  },
   { name: 'wholeloop/status@2', args: ['status'] },
   { name: name('goal-start'), args: ['goal', 'start', goal, 'A light page'] },
   {

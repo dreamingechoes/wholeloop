@@ -16,7 +16,7 @@ import { isolationTrial } from '../contracts/isolation.js'
 import { matches } from '../contracts/validate.js'
 import { EXIT } from '../shared/errors.js'
 import { readRepositoryState, writeRepositoryState } from '../state/store.js'
-import { DAY, type Policy } from './policy.js'
+import { DAY, type Policy, WITHOUT_WALLS } from './policy.js'
 
 /**
  * The last trial of an environment, or null. It can be of another one, so compare it before
@@ -107,8 +107,8 @@ export function isolationLines(
     if (environment) requireProjectEnvironment(environment, root, env)
     return [
       environment
-        ? `The turns run in ${environment.location}. Its limits were not tried: grant with --isolated to require them.`
-        : 'The turns run on this machine with your permissions. Grant with --isolated to require an environment.',
+        ? `The turns run in ${environment.location}, and nobody tried its limits. Grant without --without-walls to require them.`
+        : `${WITHOUT_WALLS} The commands that they may use are limited, which stops a mistake and is not a wall.`,
     ]
   } catch (error) {
     return [error instanceof Error ? error.message : String(error)]

@@ -48,6 +48,7 @@ const args = process.argv.slice(2)
 fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify(args) + '\\n')
 if (args[0] === 'info') console.log(process.env.WHOLELOOP_TEST_DOCKER_ROOTLESS ? '[name=rootless]' : '[name=seccomp]')
 if (args[0] === 'create') { if (process.env.WHOLELOOP_TEST_DOCKER_FAIL) { console.error('fixture image missing'); process.exit(1) } console.log('fixture-id') }
+if (args[0] === 'logs') console.log('ready')
 if (args[0] === 'start') process.exit(125)
 if (args[0] === 'inspect') console.log('exited:125:')
 `,
@@ -61,7 +62,9 @@ if (args[0] === 'inspect') console.log('exited:125:')
     expect.objectContaining({
       recipe: 'container-docker',
       unbound: ['run.project'],
-      note: expect.stringContaining('The setup of a build has a network'),
+      note: expect.stringContaining(
+        'The setup of a build reaches only the addresses that you name',
+      ),
     }),
   )
   expect(detected.result.recipeCatalog).toContainEqual(
@@ -70,7 +73,9 @@ if (args[0] === 'inspect') console.log('exited:125:')
   expect(readFileSync(join(f.root, '.wholeloop/config.json'), 'utf8')).toBe(before)
   expect(existsSync(log)).toBe(false)
   expect(projectRunner(f.root, f.env).location).toBe('local')
-  expect((await f.invoke('config', 'apply', 'container-docker')).code).toBe(0)
+  expect((await f.invoke('config', 'apply', 'container-docker')).code).toBe(3)
+  const apply = ['config', 'apply', 'container-docker', '--value', 'hosts=none']
+  expect((await f.invoke(...apply)).code).toBe(0)
   const runner = projectRunner(f.root, f.env)
   expect(runner.location).toBe('container-docker')
   const checked = await f.invoke('check')
@@ -83,48 +88,51 @@ if (args[0] === 'inspect') console.log('exited:125:')
       .map((line) => JSON.parse(line) as string[])
   const created = () => calls().filter(([command]) => command === 'create')
   const user = ['--user', `${process.getuid?.()}:${process.getgid?.()}`]
-  // The marks of the container are those that the order to remove it looks for.
-  const marks = [
-    '--label',
-    'wholeloop.run=',
-    '--label',
-    expect.stringMatching(/^wholeloop\.turn=wl-check-[0-9a-f]{12}$/),
-  ]
-  expect(created()[0]).toEqual([
+  const turn = expect.stringMatching(/^wholeloop\.turn=wl-check-[0-9a-f]{12}$/)
+  const sealed = ['--pull', 'never', '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges']
+  const limits = ['--memory', '4g', '--memory-swap', '4g', '--cpus', '2', '--pids-limit', '512']
+  const [first = []] = created()
+  expect(first.slice(0, -1)).toEqual([
     'create',
-    ...marks,
-    '--pull',
-    'never',
-    '--network',
-    'none',
     ...user,
-    '--env',
-    'HOME=/tmp',
-    '--mount',
-    `type=bind,source=${f.root},target=/work`,
-    '--workdir',
-    '/work',
-    'node:22',
-    'sh',
-    '-c',
-    'exit 125',
+    // The marks of the container are those that the order to remove it looks for.
+    ...['--label', 'wholeloop.run=', '--label', turn],
+    ...sealed,
+    ...['--network', 'none'],
+    ...limits,
+    ...['--env', 'HOME=/tmp/home'],
+    ...['--mount', `type=bind,source=${f.root},target=/work`, '--workdir', '/work'],
+    ...['node:22', 'sh', '-c'],
   ])
+  expect(first.at(-1)?.split('\n').at(-1)).toBe('exit 125')
   expect(calls().at(-1)).toEqual(['rm', '-f', 'fixture-id'])
   expect(JSON.stringify(calls())).not.toContain('fixture-value')
-  // The setup alone downloads something, so it alone has a network.
+  // The setup alone downloads something, so it alone has a way out, to the addresses that were given.
+  const reach = ['--value', 'hosts=registry.npmjs.org', '--value', 'memory=8g']
+  expect((await f.invoke('config', 'apply', 'container-docker', ...reach)).code).toBe(0)
+  const open = projectRunner(f.root, f.env)
   const options = { cwd: f.root, env: f.env, timeoutMs: 120_000 }
-  await runProjectCommand('npm ci', options, runner, 'setup')
-  expect(created().at(-1)?.slice(7, 11)).toEqual(['--network', 'bridge', ...user])
-  await runProjectCommand('npm test', options, runner)
-  expect(created().at(-1)?.slice(7, 11)).toEqual(['--network', 'none', ...user])
-  // Without root, the user of the container already is the person.
-  await runProjectCommand(
-    'npm ci',
-    { ...options, env: { ...f.env, WHOLELOOP_TEST_DOCKER_ROOTLESS: '1' } },
-    runner,
-    'setup',
+  await runProjectCommand('npm ci', options, open, 'setup')
+  const setup = created().at(-1) ?? []
+  const network = setup[setup.indexOf('--network') + 1] ?? ''
+  expect(network).toMatch(/^wl-/)
+  expect(setup).toEqual(
+    expect.arrayContaining([...user, ...sealed, 'HTTPS_PROXY=http://proxy:8080', '8g']),
   )
-  expect(created().at(-1)?.slice(7, 11)).toEqual(['--network', 'bridge', '--env', 'HOME=/tmp'])
+  expect(calls()).toContainEqual(
+    expect.arrayContaining(['network', 'create', '--internal', network]),
+  )
+  const proxy = calls().find(([command]) => command === 'run')
+  expect(proxy).toEqual(
+    expect.arrayContaining([`${network}-proxy`, ...sealed, 'ALLOW=registry.npmjs.org']),
+  )
+  expect(calls()).toContainEqual(['network', 'rm', network])
+  await runProjectCommand('npm test', options, open)
+  expect(created().at(-1)).toEqual(expect.arrayContaining(['--network', 'none']))
+  // Without root, the user of the container already is the person.
+  const rootless = { ...f.env, WHOLELOOP_TEST_DOCKER_ROOTLESS: '1' }
+  await runProjectCommand('npm ci', { ...options, env: rootless }, open, 'setup')
+  expect(created().at(-1)).not.toContain('--user')
   // A repository can pass a selected variable by name, without exposing its value in argv.
   const source =
     runner.source?.replace('--network "$network"', '--network bridge --env FIXTURE_CREDENTIAL') ??
