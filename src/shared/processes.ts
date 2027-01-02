@@ -124,6 +124,25 @@ const groupAlive = (pid: number) => {
 }
 
 /**
+ * Ends by force everything in this group, also what one of them was starting at that moment, which a single
+ * signal does not reach. The caller knows whose the group is: its number is not given again while it has
+ * somebody. False when something of it goes on after some seconds.
+ */
+export async function endGroup(pid: number): Promise<boolean> {
+  const until = Date.now() + 5000
+  while (groupAlive(pid)) {
+    if (Date.now() >= until) return false
+    try {
+      process.kill(-pid, 'SIGKILL')
+    } catch {
+      // It ended meanwhile.
+    }
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  }
+  return true
+}
+
+/**
  * Stop a process that leads its own group, with everything it started. Only a process that is
  * certainly the recorded one is stopped. False when something may still be running.
  */
@@ -133,14 +152,9 @@ export async function stopGroup(leader: ProcessRecord): Promise<'stopped' | 'gon
   if (state === 'reused') return 'gone'
   if (state === 'gone') return groupAlive(leader.pid) ? false : 'gone'
   if (state === 'unknown') return false
-  try {
-    process.kill(-leader.pid, 'SIGKILL')
-  } catch {
-    // It may have ended by itself. The wait below decides.
-  }
   const until = Date.now() + 5000
-  while (Date.now() < until) {
-    if (!groupAlive(leader.pid) && processState(leader) !== 'same') return 'stopped'
+  while ((await endGroup(leader.pid)) && Date.now() < until) {
+    if (processState(leader) !== 'same') return 'stopped'
     await new Promise((resolve) => setTimeout(resolve, 20))
   }
   return false

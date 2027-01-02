@@ -3,6 +3,7 @@
 import { createServer } from 'node:net'
 import type { AppSettings } from '../check/chosen.js'
 import { endWithWl, interrupted } from '../shared/interrupt.js'
+import { endGroup } from '../shared/processes.js'
 import { startRecorded } from '../shared/running.js'
 
 interface RunningApp {
@@ -101,7 +102,7 @@ export async function startApp(
     (stopped ??= (async () => {
       signalGroup('SIGTERM')
       await Promise.race([exited, new Promise((resolve) => setTimeout(resolve, STOP_GRACE_MS))])
-      signalGroup('SIGKILL')
+      if (child.pid) await endGroup(child.pid)
       await exited
       child.stdout.destroy()
       child.stderr.destroy()

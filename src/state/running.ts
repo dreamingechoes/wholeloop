@@ -14,6 +14,7 @@ import {
 import { join } from 'node:path'
 import { endOutside } from '../shared/process.js'
 import {
+  endGroup,
   ownProcess,
   type ProcessRecord,
   processStart,
@@ -151,8 +152,6 @@ function hasMark(pid: number, mark: string): boolean | undefined {
   }
 }
 
-const gone = (pid: number) => processState({ pid }) === 'gone'
-
 /** How long a process that is ending can show nothing of itself. */
 const ENDING_MS = 1000
 
@@ -190,16 +189,7 @@ async function endProcesses(record: Running): Promise<{ left: number[]; stopped?
   const { members, marks } = await knownMembers(record)
   // A number is not given again while its group has somebody, so one of them says whose all of them are.
   if (!marks.includes(true)) return { left: marks.includes(false) ? [] : members }
-  for (const pid of members)
-    try {
-      process.kill(pid, 'SIGKILL')
-    } catch {
-      // It ended meanwhile.
-    }
-  const until = Date.now() + 5000
-  while (members.some((pid) => !gone(pid)) && Date.now() < until)
-    await new Promise((resolve) => setTimeout(resolve, 20))
-  return { left: membersOf(record.pid) }
+  return { left: (await endGroup(record.pid)) ? [] : membersOf(record.pid) }
 }
 
 /** Something that may be of wl and that nobody can tell. */

@@ -1,6 +1,7 @@
 // Ask a program one thing and end it as soon as it has answered. Some clients only say how their
 // connections are while they run, and would go on to a turn that nobody wants to pay for (#525).
 import { spawn } from 'node:child_process'
+import { endGroup } from './processes.js'
 
 interface Question<T> {
   args: string[]
@@ -32,7 +33,8 @@ export function askProgram<T>(program: string, question: Question<T>): Promise<T
       clearTimeout(timer)
       process.removeListener('exit', kill)
       kill()
-      resolve(answer)
+      // What it was starting at that moment ends too.
+      Promise.resolve(child.pid && endGroup(child.pid)).then(() => resolve(answer))
     }
     // The servers that it started belong to its group, and none of them may stay behind.
     function kill() {
