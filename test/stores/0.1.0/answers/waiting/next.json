@@ -1,0 +1,9 @@
+{
+  "schema": "wholeloop/next@1",
+  "kind": "plan",
+  "slug": "waiting-titles",
+  "text": "waiting-titles is being planned: finish its spec and ask the person to approve it.",
+  "command": "wl plan approve waiting-titles",
+  "more": 0,
+  "followNow": false
+}

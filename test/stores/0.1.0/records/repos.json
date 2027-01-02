@@ -1,0 +1,35 @@
+{
+  "schema": "wholeloop/repos@1",
+  "repos": [
+    {
+      "path": "/home/ada/dropped/titles",
+      "remote": "/home/ada/dropped/origin.git",
+      "lastUsed": "2026-12-01T21:21:00.000Z"
+    },
+    {
+      "path": "/home/ada/ended/titles",
+      "remote": "/home/ada/ended/origin.git",
+      "lastUsed": "2026-12-01T18:00:00.000Z"
+    },
+    {
+      "path": "/home/ada/interrupted/titles",
+      "remote": "/home/ada/interrupted/origin.git",
+      "lastUsed": "2026-12-01T21:45:00.000Z"
+    },
+    {
+      "path": "/home/ada/open/titles",
+      "remote": "/home/ada/open/origin.git",
+      "lastUsed": "2026-12-01T20:54:00.000Z"
+    },
+    {
+      "path": "/home/ada/unrecorded/titles",
+      "remote": "/home/ada/unrecorded/origin.git",
+      "lastUsed": "2026-12-01T21:54:00.000Z"
+    },
+    {
+      "path": "/home/ada/waiting/titles",
+      "remote": "/home/ada/waiting/origin.git",
+      "lastUsed": "2026-12-01T21:15:00.000Z"
+    }
+  ]
+}

@@ -1,0 +1,70 @@
+{
+  "schema": "wholeloop/log@1",
+  "scope": "repository",
+  "since": "2026-12-01T09:00:00.000Z",
+  "lastLook": null,
+  "entries": [
+    {
+      "at": "2026-12-01T21:54:00.000Z",
+      "run": "unrecorded-titles-f56590",
+      "slug": "unrecorded-titles",
+      "type": "plan.started",
+      "text": "Taken from the queue: “unrecorded titles”",
+      "details": [
+        "Why now: place 1 in the queue",
+        "https://code.invalid/tour/titles/issues/7"
+      ]
+    },
+    {
+      "at": "2026-12-01T21:54:00.000Z",
+      "run": "unrecorded-titles-f56590",
+      "slug": "unrecorded-titles",
+      "type": "plan.approved",
+      "text": "Spec approved by policy",
+      "details": [
+        "Checked spec bf64501b7cf1b1736f8b6ea09c181241275e95da3c7b1d78b1e93572f0d7f9c2 for tracker item 7."
+      ]
+    },
+    {
+      "at": "2026-12-01T21:54:00.000Z",
+      "run": "unrecorded-titles-f56590",
+      "slug": "unrecorded-titles",
+      "type": "build.started",
+      "text": "Build started on fix/7-unrecorded-titles"
+    },
+    {
+      "at": "2026-12-01T21:54:00.000Z",
+      "run": "unrecorded-titles-f56590",
+      "slug": "unrecorded-titles",
+      "type": "reserved.written",
+      "text": "rehearsed-model another-script wrote 1 reserved check"
+    },
+    {
+      "at": "2026-12-01T21:54:00.000Z",
+      "run": "unrecorded-titles-f56590",
+      "slug": "unrecorded-titles",
+      "type": "build.reviewed",
+      "text": "Review round 1 passed. correctness 10"
+    },
+    {
+      "at": "2026-12-01T21:54:00.000Z",
+      "run": "unrecorded-titles-f56590",
+      "slug": "unrecorded-titles",
+      "type": "build.committed",
+      "text": "Committed 2b6acde, approved by policy",
+      "details": [
+        "Review by angles 10, minimum 8. No person read the change. Passing attempt 1 for tree 4f82da77ecc66dd94794209a68fb838d7f65bbeb. 1 reserved check passed. A model wrote them, and no person read them."
+      ]
+    },
+    {
+      "at": "2026-12-01T21:54:00.000Z",
+      "run": "unrecorded-titles-f56590",
+      "slug": "unrecorded-titles",
+      "type": "headless.stopped",
+      "text": "Stopped by a refusal: The pull request step failed: wl pr exited null",
+      "details": [
+        "Next: Fix the cause, then continue with wl run unrecorded-titles."
+      ]
+    }
+  ]
+}

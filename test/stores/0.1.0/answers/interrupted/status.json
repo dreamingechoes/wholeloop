@@ -1,0 +1,267 @@
+{
+  "schema": "wholeloop/status@2",
+  "policy": {
+    "policy": {
+      "attempts": 3,
+      "maxDiff": 300,
+      "runs": 4,
+      "tokens": {
+        "run": 9000,
+        "day": 90000
+      },
+      "seconds": {
+        "run": 3600,
+        "day": 28800
+      },
+      "root": "/home/ada/interrupted/titles",
+      "id": "policy-94b789",
+      "grantedAt": "2026-12-01T21:36:00.000Z",
+      "changedAt": "2026-12-01T21:36:00.000Z",
+      "expiresAt": "2026-12-31T21:36:00.000Z",
+      "revoked": false,
+      "until": "draft",
+      "integration": null,
+      "points": [
+        "spec",
+        "result"
+      ],
+      "kinds": [
+        "fix"
+      ],
+      "paths": [
+        "."
+      ],
+      "forbid": [],
+      "comment": false,
+      "variables": [],
+      "queue": "e8c5482849d820407fd30f9489b4884bbbb522ae58163934d805e34c5f33e4d7",
+      "authors": [
+        "an-owner"
+      ],
+      "review": {
+        "by": "angles",
+        "minimum": 8,
+        "angles": [
+          {
+            "angle": "correctness",
+            "minimum": 8
+          }
+        ]
+      }
+    },
+    "active": true
+  },
+  "factory": {
+    "phase": "running",
+    "started": "2026-12-01T21:45:00.000Z"
+  },
+  "scope": "repository",
+  "runs": [
+    {
+      "id": "interrupted-titles-50c9e6",
+      "repo": "/home/ada/interrupted/titles",
+      "slug": "interrupted-titles",
+      "flow": "light",
+      "workType": "fix",
+      "issue": 7,
+      "tracker": {
+        "id": "7",
+        "title": "interrupted titles",
+        "body": "Type: fix\n\nTitles that people paste often have several spaces in a row.\n\n## Acceptance criteria\n- [ ] Several spaces become one — checked by test \"several spaces become one\"\n- [ ] The ends of a title are trimmed — checked by test \"the ends are trimmed\"\n",
+        "url": "https://code.invalid/tour/titles/issues/7",
+        "assignees": [],
+        "author": "an-owner"
+      },
+      "chosen": "place 1 in the queue",
+      "after": null,
+      "lesson": null,
+      "kind": "change",
+      "planBudget": {
+        "budget": 10000,
+        "spent": 1,
+        "writing": null
+      },
+      "slices": null,
+      "partOf": null,
+      "phase": "building",
+      "specHash": "9b8c67da19af46716d7d74c280ff734311f60688b8c109907a79a74c1d1c7002",
+      "branch": "fix/7-interrupted-titles",
+      "worktree": "/home/ada/work/titles-f37f70e8e9/worktrees/interrupted-titles",
+      "base": "04809273e1a22e911f27a78b9dc9573e2e7f8d59",
+      "setupCommits": [],
+      "attempts": 0,
+      "limit": 3,
+      "approvals": "spec-and-result",
+      "verify": "standard",
+      "lastCheck": null,
+      "history": [],
+      "followUp": 0,
+      "updates": 0,
+      "merging": null,
+      "baseline": {
+        "at": "2026-12-01T21:45:00.000Z",
+        "commit": "04809273e1a22e911f27a78b9dc9573e2e7f8d59",
+        "tree": "0113e84b5f1599b272aed36c18c2f4169923adb5",
+        "passed": true,
+        "checks": [
+          {
+            "name": "test",
+            "command": "node --test --test-reporter=spec",
+            "passed": true,
+            "location": "local"
+          }
+        ],
+        "variables": []
+      },
+      "commit": null,
+      "notes": [],
+      "buildStartedAt": "2026-12-01T21:45:00.000Z",
+      "buildCommits": [],
+      "committedTree": null,
+      "why": null,
+      "pr": null,
+      "merge": null,
+      "learned": null,
+      "lastSession": null,
+      "updatedAt": "2026-12-01T21:45:00.000Z",
+      "headless": {
+        "started": "2026-12-01T21:45:00.000Z",
+        "client": "rehearsed-model",
+        "model": "a-script",
+        "steps": {
+          "plan": {
+            "client": "rehearsed-model",
+            "model": "a-script"
+          },
+          "build": {
+            "client": "rehearsed-model",
+            "model": "a-script"
+          },
+          "review": {
+            "client": "rehearsed-model",
+            "model": "a-script"
+          }
+        },
+        "turns": [
+          {
+            "step": "plan",
+            "at": "2026-12-01T21:45:00.000Z",
+            "seconds":1,
+            "tokens": 1,
+            "inputTokens": 1,
+            "recorded": [
+              "plan.checked",
+              "plan.approved"
+            ],
+            "session": {
+              "client": "rehearsed-model",
+              "id": "plan-1000"
+            },
+            "client": "rehearsed-model",
+            "model": "a-script"
+          },
+          {
+            "step": "build",
+            "review": "reserved-77459d",
+            "reserves": "rules",
+            "at": "2026-12-01T21:45:00.000Z",
+            "seconds":1,
+            "recorded": [],
+            "tokens": 1,
+            "session": {
+              "client": "rehearsed-model",
+              "id": "reserve-1001"
+            },
+            "client": "rehearsed-model",
+            "model": "another-script"
+          },
+          {
+            "step": "build",
+            "review": "reserved-165404",
+            "reserves": "second look",
+            "at": "2026-12-01T21:45:00.000Z",
+            "seconds":1,
+            "recorded": [],
+            "tokens": 1,
+            "session": {
+              "client": "rehearsed-model",
+              "id": "reserve-1002"
+            },
+            "client": "rehearsed-model",
+            "model": "a-script"
+          }
+        ],
+        "current": {
+          "step": "build",
+          "at": "2026-12-01T21:45:00.000Z"
+        },
+        "interrupted": {
+          "step": "build",
+          "at": "2026-12-01T21:45:00.000Z"
+        }
+      },
+      "guides": [
+        {
+          "at": "2026-12-01T21:45:00.000Z",
+          "step": "plan",
+          "name": "standard"
+        },
+        {
+          "at": "2026-12-01T21:45:00.000Z",
+          "step": "build",
+          "name": "standard"
+        }
+      ],
+      "policyDecisions": [
+        {
+          "id": "policy-94b789",
+          "point": "spec",
+          "heard": "policy",
+          "evidence": "Checked spec c8e6216894c7f4fd1350da6d511c21891c0f7572fb170f5ff06ecd401eedb7b9 for tracker item 7.",
+          "at": "2026-12-01T21:45:00.000Z"
+        }
+      ],
+      "startChecks": [
+        {
+          "name": "test",
+          "command": "node --test --test-reporter=spec"
+        }
+      ],
+      "gate": {
+        "minimum": 8,
+        "from": "user",
+        "rounds": 3,
+        "angles": [
+          {
+            "angle": "correctness",
+            "minimum": 8
+          }
+        ],
+        "used": 0,
+        "reviews": []
+      },
+      "reservedWritten": {
+        "at": "2026-12-01T21:45:00.000Z",
+        "count": 1,
+        "left": 0,
+        "writer": {
+          "client": "rehearsed-model",
+          "model": "another-script"
+        },
+        "grant": "policy-94b789"
+      },
+      "reserved": {
+        "hash": "cdd09da9027163d40f370b35e981fd74aae8519b2063214e18df617d7a83ab4b",
+        "count": 1,
+        "by": "model"
+      },
+      "group": "stopped",
+      "since": "2026-12-01T21:45:00.000Z",
+      "spent": {
+        "turns": 3,
+        "seconds":1,
+        "tokens": 3
+      }
+    }
+  ]
+}

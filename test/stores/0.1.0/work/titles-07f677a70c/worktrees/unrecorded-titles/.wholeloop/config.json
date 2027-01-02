@@ -1,0 +1,19 @@
+{
+  "checks": [
+    {
+      "name": "test",
+      "command": "node --test --test-reporter=spec"
+    }
+  ],
+  "bindings": {
+    "metric.titles-edited-by-hand": {
+      "channel": "person",
+      "source": "a count of the edited titles"
+    },
+    "tasks.queue": {
+      "channel": "command",
+      "source": "service queue"
+    }
+  },
+  "workspace": "user"
+}

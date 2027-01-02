@@ -1,0 +1,44 @@
+{
+  "schema": "wholeloop/log@1",
+  "scope": "repository",
+  "since": "2026-12-01T09:00:00.000Z",
+  "lastLook": null,
+  "entries": [
+    {
+      "at": "2026-12-01T20:54:00.000Z",
+      "run": "open-titles-34f9a9",
+      "slug": "open-titles",
+      "type": "plan.started",
+      "text": "Plan started: Collapse repeated spaces"
+    },
+    {
+      "at": "2026-12-01T21:00:00.000Z",
+      "run": "open-titles-34f9a9",
+      "slug": "open-titles",
+      "type": "plan.approved",
+      "text": "Spec approved by the person"
+    },
+    {
+      "at": "2026-12-01T21:03:00.000Z",
+      "run": "open-titles-34f9a9",
+      "slug": "open-titles",
+      "type": "build.started",
+      "text": "Build started on fix/open-titles"
+    },
+    {
+      "at": "2026-12-01T21:09:00.000Z",
+      "run": "open-titles-34f9a9",
+      "slug": "open-titles",
+      "type": "build.committed",
+      "text": "Committed fa3bed7"
+    },
+    {
+      "at": "2026-12-01T21:12:00.000Z",
+      "run": "open-titles-34f9a9",
+      "slug": "open-titles",
+      "type": "pr.opened",
+      "text": "Pull request opened: https://code.invalid/tour/titles/pull/1",
+      "seen": "Seen on the code host"
+    }
+  ]
+}

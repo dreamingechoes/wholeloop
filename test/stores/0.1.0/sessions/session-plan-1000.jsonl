@@ -1,0 +1,2 @@
+{"at":"2026-12-01T21:45:00.000Z","role":"other"}
+{"at":"2026-12-01T21:45:00.000Z","role":"agent","message":"plan-1000-1","model":"script","usage":{"input":1,"cacheRead":0,"cacheWrite":0,"output":1}}

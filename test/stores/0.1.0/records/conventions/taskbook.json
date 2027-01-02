@@ -1,0 +1,21 @@
+{
+  "title": "Taskbook",
+  "detect": {
+    "files": [
+      "taskbook"
+    ]
+  },
+  "runner": true,
+  "run": "taskbook {name}",
+  "targets": {
+    "pattern": "^([a-z]+):"
+  },
+  "checks": [
+    {
+      "name": "test",
+      "targets": [
+        "test"
+      ]
+    }
+  ]
+}

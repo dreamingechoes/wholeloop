@@ -60,19 +60,21 @@ hand, and the first version already comes from the workflow. These steps need th
 
 1. Write what changes in [CHANGELOG.md](../../CHANGELOG.md), under its number. What breaks goes first, with what to do about it.
 2. Change the number with `npm version <number> --no-git-tag-version`, which writes the package and its lock file.
-3. On the day, write the date in the changelog. A candidate, as in `0.2.0-next.1`, does not need one.
-4. Open a pull request with the three files, and merge it.
-5. Wait until the checks of that commit in `main` are green.
-6. Rehearse it: start **Publish** by hand, or run `gh workflow run publish.yml`. It does the first three steps and says what it would publish.
+3. Keep the records of this version with `npm run build && npm run keep-store`. They go to `test/stores/<number>`, and every later
+   version has to go on with them. Nobody changes them once the version is published. A candidate does not need them.
+4. On the day, write the date in the changelog. A candidate, as in `0.2.0-next.1`, does not need one.
+5. Open a pull request with all of it, and merge it.
+6. Wait until the checks of that commit in `main` are green.
+7. Rehearse it: start **Publish** by hand, or run `gh workflow run publish.yml`. It does the first three steps and says what it would publish.
    With something missing it goes on too, so one rehearsal names everything, and it ends in red.
-7. Write the tag on that commit and send it:
+8. Write the tag on that commit and send it:
 
    ```sh
    git tag -s v0.2.0 -m "0.2.0"
    git push origin v0.2.0
    ```
 
-8. When it ends, look at the page of the package on npm and at the release.
+9. When it ends, look at the page of the package on npm and at the release.
 
 A candidate goes to the channel `next`, so only who writes `wholeloop@next` gets it. Everything else goes to `latest`.
 

@@ -46,6 +46,7 @@
     "docs:examples": "WHOLELOOP_WRITE_EXAMPLES=yes vitest run test/docs/examples.test.ts test/docs/stories.test.ts && npm run docs",
     "docs": "npm run build --silent && node scripts/documentation.mjs",
     "prepare": "node scripts/install-hooks.mjs",
+    "keep-store": "node scripts/measure.mjs test/stores/write.ts",
     "measure": "node scripts/measure.mjs measure/run.ts",
     "measure:speed": "npm run build --silent && node scripts/measure.mjs measure/speed/run.ts",
     "measure:tool": "node scripts/measure.mjs measure/tool/run.ts",

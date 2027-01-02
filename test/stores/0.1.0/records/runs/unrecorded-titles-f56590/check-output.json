@@ -1,0 +1,10 @@
+{
+  "attempt": 1,
+  "tree": "4f82da77ecc66dd94794209a68fb838d7f65bbeb",
+  "checks": [
+    {
+      "name": "test",
+      "output": "✔ a title without spaces is kept (1ms)\n✔ one space is kept (1ms)\n✔ several spaces become one (1ms)\n✔ the ends are trimmed (1ms)\nℹ tests 4\nℹ suites 0\nℹ pass 4\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 1"
+    }
+  ]
+}

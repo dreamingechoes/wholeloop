@@ -1,0 +1,9 @@
+{
+  "note": "The tasks of the invented board.",
+  "bindings": {
+    "tasks.queue": {
+      "channel": "command",
+      "source": "service queue"
+    }
+  }
+}

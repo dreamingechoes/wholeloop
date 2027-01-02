@@ -1,0 +1,6 @@
+{
+  "schema": "wholeloop/error@1",
+  "code": 2,
+  "message": "Choose add-check, set, show, personal, copy-checks, bind, apply or detect.",
+  "next": "run it as wl config add-check <name> \"<command>\" [--replace] [--shared] [--json] | wl config set <setting> <value> [--user | --shared] [--json] | wl config show [--all] [--json] | wl config personal [--json] | wl config copy-checks [--for <slug>] [--json] | wl config bind <point> <channel> [\"<source>\"] [--args '<json>'] [--value '<path|re:pattern>'] [--fields '<json>'] [--change \"<template>\"] [--about \"<what for>\"] [--repeatable] [--user | --shared] [--json] | wl config apply <recipe> [--value <name>=<text>]... [--user | --shared] [--json] | wl config detect [--json]"
+}

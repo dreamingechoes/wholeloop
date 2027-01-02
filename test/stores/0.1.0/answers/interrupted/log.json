@@ -1,0 +1,43 @@
+{
+  "schema": "wholeloop/log@1",
+  "scope": "repository",
+  "since": "2026-12-01T09:00:00.000Z",
+  "lastLook": null,
+  "entries": [
+    {
+      "at": "2026-12-01T21:45:00.000Z",
+      "run": "interrupted-titles-50c9e6",
+      "slug": "interrupted-titles",
+      "type": "plan.started",
+      "text": "Taken from the queue: “interrupted titles”",
+      "details": [
+        "Why now: place 1 in the queue",
+        "https://code.invalid/tour/titles/issues/7"
+      ]
+    },
+    {
+      "at": "2026-12-01T21:45:00.000Z",
+      "run": "interrupted-titles-50c9e6",
+      "slug": "interrupted-titles",
+      "type": "plan.approved",
+      "text": "Spec approved by policy",
+      "details": [
+        "Checked spec c8e6216894c7f4fd1350da6d511c21891c0f7572fb170f5ff06ecd401eedb7b9 for tracker item 7."
+      ]
+    },
+    {
+      "at": "2026-12-01T21:45:00.000Z",
+      "run": "interrupted-titles-50c9e6",
+      "slug": "interrupted-titles",
+      "type": "build.started",
+      "text": "Build started on fix/7-interrupted-titles"
+    },
+    {
+      "at": "2026-12-01T21:45:00.000Z",
+      "run": "interrupted-titles-50c9e6",
+      "slug": "interrupted-titles",
+      "type": "reserved.written",
+      "text": "rehearsed-model another-script wrote 1 reserved check"
+    }
+  ]
+}

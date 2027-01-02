@@ -1,0 +1,18 @@
+diff --git a/titles.js b/titles.js
+index 6ccb359..53aa692 100644
+--- a/titles.js
++++ b/titles.js
+@@ -1,2 +1,2 @@
+ // Cleans the title of a task before it is saved.
+-module.exports = (value) => value
++module.exports = (value) => value.trim().replaceAll(/ +/g, ' ')
+diff --git a/titles.test.js b/titles.test.js
+index 3a3aab3..d5d0d0d 100644
+--- a/titles.test.js
++++ b/titles.test.js
+@@ -4,3 +4,5 @@ const title = require('./titles.js')
+ 
+ test('a title without spaces is kept', () => assert.equal(title('Report'), 'Report'))
+ test('one space is kept', () => assert.equal(title('Weekly report'), 'Weekly report'))
++test('several spaces become one', () => assert.equal(title('Weekly   report  2'), 'Weekly report 2'))
++test('the ends are trimmed', () => assert.equal(title(' Report '), 'Report'))

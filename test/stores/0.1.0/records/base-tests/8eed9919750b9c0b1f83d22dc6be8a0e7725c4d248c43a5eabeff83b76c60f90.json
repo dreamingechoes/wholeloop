@@ -1,0 +1,11 @@
+[
+  {
+    "tree": "0113e84b5f1599b272aed36c18c2f4169923adb5",
+    "tests": {
+      "test": [
+        "a title without spaces is kept",
+        "one space is kept"
+      ]
+    }
+  }
+]

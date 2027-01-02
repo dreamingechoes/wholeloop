@@ -1,0 +1,19 @@
+{
+  "rules": [
+    {
+      "text": "A title with nothing but spaces ends up empty",
+      "checks": [
+        {
+          "kind": "command",
+          "command": "node reserved/blank.cjs"
+        }
+      ]
+    }
+  ],
+  "files": [
+    {
+      "path": "blank.cjs",
+      "hash": "cbe42f33cd415320679cc0c1c52308c4805c448bfaaf189b57739c6dfeb09c2e"
+    }
+  ]
+}
