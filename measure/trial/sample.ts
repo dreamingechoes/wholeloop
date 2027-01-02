@@ -26,7 +26,7 @@ export interface Found {
 
 export interface Sample {
   at: string
-  /** When the computer started, to tell a restart from a pause. */
+  /** When the computer started, to tell a restart from a pause. The clock moves it a little each time. */
   started: string
   processes: Found[]
   /** Null when nobody answers for the containers. */
@@ -151,10 +151,7 @@ export function takeSample(store: string, projects: string, now = new Date()): S
   const disk = statfsSync(folders[0] ?? process.cwd())
   return {
     at: now.toISOString(),
-    // The clock moves a little, and a restart takes longer than this.
-    started: new Date(
-      Math.round((now.getTime() - uptime() * 1000) / 10_000) * 10_000,
-    ).toISOString(),
+    started: new Date(now.getTime() - uptime() * 1000).toISOString(),
     processes: found,
     containers: containers(new Set(working.flatMap(({ ends }) => ends?.turn ?? []))),
     memory: { ours: Math.round(kb / 1024), free: Math.round(freemem() / MB) },

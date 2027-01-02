@@ -50,6 +50,22 @@ The clients are the real ones with the same kind of stand-in, so it spends nothi
 Claude Code and OpenCode are also stopped when they read a file outside. With Codex it shows what a turn can reach, and
 that nothing is left after a limit, an interruption or a killed `wl`. The image needs the clients, Git and Node.js.
 
+## A storm of tasks
+
+`npm run storm` sends a hundred tasks through the real factory without a model. The client, the code host and the
+queue are scripts that fail on purpose, and a number decides the tasks, what fails in each one and when.
+
+1. Run `npm run storm -- --seeds 10` for the storms 1 to 10. Each one prints how its tasks ended, and a
+   result that is the same on every computer. One takes some minutes, with every core at work.
+2. When something was not as it must be, it prints the rule, the task and the command that repeats it, such as
+   `npm run storm -- --seed 7 --tasks 100`.
+3. It also prints the shortest storm that it found with the same failure. Put it in `test/measure/storm.test.ts` with
+   the correction, so the gate has that case from then on.
+
+Add `--keep` to leave the projects on disk. In each one, `bin/received.jsonl` has what the host was asked to change and
+`store` the records of `wl`. It runs each week on macOS and Linux, and by hand with the workflow `Storm`. Run it before a
+version too. To add a failure, give it a name in `measure/storm/plan.ts` and make a stand-in do it.
+
 `npm run measure:research -- --client <client> --model <model> --confirm` researches one question with ten known facts
 in four sources, once in one conversation and once with a reader for each source, described in `research/README.md`.
 

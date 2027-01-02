@@ -150,6 +150,11 @@ it('tells a process that stayed from one that wl waits for, and from another com
   expect(stayed([at('21:00', true), at('21:05', false), at('21:10', false)])).toMatchObject([
     { name: 'node', from: at('21:05', false).at, to: at('21:10', false).at },
   ])
+  // The start of the computer is taken from its clock, so it is not the same to the second.
+  const later = { ...at('21:10', false), started: '2027-03-01T08:00:09.000Z' }
+  expect(stayed([at('21:05', false), later])).toHaveLength(1)
+  const again = { ...later, started: '2027-03-01T21:08:00.000Z' }
+  expect(stayed([at('21:05', false), again])).toEqual([])
   const container = { containers: [{ id: 'c1', name: 'node:22', expected: false }] }
   expect(stayed([sample('21:00', container), sample('21:05', container)])).toHaveLength(1)
 })
