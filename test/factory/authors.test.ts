@@ -191,7 +191,7 @@ it('knows a queue of the code host by the command that reads it', () => {
     expect(reads(source), source).toBe(false)
 })
 
-const GRANT = ['policy', 'grant', '--points', 'spec', '--until', 'planned']
+const GRANT = ['policy', 'grant', '--without-walls', '--points', 'spec', '--until', 'planned']
 
 it('gives no policy for another tracker before somebody says whose tasks count', async () => {
   const f = place('other')

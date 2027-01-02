@@ -122,7 +122,17 @@ it('uses only the chosen clients, each for its part, and leaves other repositori
 it('gives a policy only after its limits, and never to a team', async () => {
   const f = terminal()
   const repo = project(bare)
-  const { code, out, err } = await f.talk(repo, '3', '1', '1', 'github-issues', '', 'y', 'n')
+  const { code, out, err } = await f.talk(
+    repo,
+    '3',
+    'none',
+    '1',
+    '1',
+    'github-issues',
+    '',
+    'y',
+    'n',
+  )
   expect(code, out + err).toBe(0)
   const [before = '', after = ''] = out.split('Set review-minimum')
   for (const limit of [/3 attempts, 300 changed lines, 60k tokens/, /ends in 7 days/, /8 or more/])
@@ -130,14 +140,14 @@ it('gives a policy only after its limits, and never to a team', async () => {
   expect(after).toMatch(/Granted policy-/)
   expect(f.policy(repo)).toMatchObject({
     ...{ until: 'draft', points: ['spec', 'result'], kinds: ['fix', 'feat'], questions: 'model' },
-    ...{ attempts: 3, maxDiff: 300, review: { by: 'angles', minimum: 8 } },
+    ...{ attempts: 3, maxDiff: 300, review: { by: 'angles', minimum: 8 }, withoutWalls: true },
     tokens: { run: 60_000, day: 160_000 },
   })
 
   const shared = project(bare)
   const { code: page } = await f.look(shared)
   const applied = await f.call(shared, [
-    ...['--apply', page, 'work=alone', 'tasks=github-issues', '--shared'],
+    ...['--apply', page, 'work=alone', 'alone.walls=none', 'tasks=github-issues', '--shared'],
   ])
   expect(applied.code, applied.err).toBe(0)
   const file = f.everything(shared)[0]?.['.wholeloop/config.json'] ?? ''
@@ -150,7 +160,7 @@ it('proposes the last answers in the next repository, without its policy and aft
   const f = terminal(['claude', 'codex', 'opencode'])
   const first = project(bare)
   const parts = ['', 'opencode:fixture/small', '', '', '']
-  await f.talk(first, '3', '2,3', '3', ...parts, 'none', '', 'y', 'n')
+  await f.talk(first, '3', 'none', '2,3', '3', ...parts, 'none', '', 'y', 'n')
   expect(f.policy(first)).not.toBeNull()
 
   const next = project(bare)
@@ -158,7 +168,7 @@ it('proposes the last answers in the next repository, without its policy and aft
   expect(asked.out).toMatch(/3 {2}Alone .+ \(recommended\)/)
   expect(f.policy(next)).toBeNull()
   // Enter takes each proposal, and only the yes at the end gives another policy.
-  const { code, out, err } = await f.talk(next, '', '', '', '', '', 'y', 'n')
+  const { code, out, err } = await f.talk(next, '', 'none', '', '', '', '', 'y', 'n')
   expect(code, out + err).toBe(0)
   expect(out).toContain('As in your last repository: easy tasks with opencode:fixture/small')
   expect(f.settings(next)).toMatchObject({
@@ -193,7 +203,7 @@ it('keeps the page without a terminal and with --page, and gives the questions a
   expect(report.questions.map(({ name }: { name: string }) => name)).toEqual([
     ...['work', 'client', 'tasks', 'recipes', 'flow'],
   ])
-  const answers = ['work=alone', 'client=claude', 'tasks=github-milestone']
+  const answers = ['work=alone', 'alone.walls=none', 'client=claude', 'tasks=github-milestone']
   const preview = (...more: string[]) =>
     f.call(repo, ['--apply', report.code, ...answers, ...more, '--preview', '--json'])
   const missing = await preview()
@@ -244,7 +254,12 @@ it('asks whose tasks count in a list that the code host does not have, before it
       ?.needs?.map(({ name }: { name: string }) => name) ?? []
   expect([needs('markdown-list'), needs('github-issues')]).toEqual([['file', 'authors'], []])
   const before = f.everything(repo)
-  const chosen = ['work=alone', 'tasks=markdown-list', 'markdown-list.file=TODO.md']
+  const chosen = [
+    'work=alone',
+    'alone.walls=none',
+    'tasks=markdown-list',
+    'markdown-list.file=TODO.md',
+  ]
   const refused = await f.call(repo, ['--apply', code, ...chosen, '--preview'])
   expect(refused.code).toBe(3)
   expect(refused.err).toContain('wl cannot know whose tasks count')

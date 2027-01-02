@@ -18,7 +18,7 @@ it.each(['requested', 'revoked', 'expired', 'changed'] as const)(
     const file = await configureFactory(f)
     const active = join(f.project, '..', 'queue-active')
     f.env.WL_SMOKE_TASK_SIGNAL = active
-    await f.scripted('policy', 'grant', '--points', 'spec')
+    await f.scripted('policy', 'grant', '--without-walls', '--points', 'spec')
     const completion = f.command(['factory', '--client', 'opencode', '--json'])
     const until = Date.now() + 4000
     while (!existsSync(active) && Date.now() < until)
@@ -26,7 +26,7 @@ it.each(['requested', 'revoked', 'expired', 'changed'] as const)(
     expect(existsSync(active)).toBe(true)
     if (kind === 'requested') f.wl('factory', 'stop')
     else if (kind === 'revoked') f.wl('policy', 'revoke')
-    else if (kind === 'changed') f.wl('policy', 'grant', '--points', 'spec')
+    else if (kind === 'changed') f.wl('policy', 'grant', '--without-walls', '--points', 'spec')
     else {
       const policy = storedPolicy(f.store, f.project)
       writeRepositoryState(f.store, 'policy', f.project, {
@@ -51,7 +51,7 @@ it.each([
 ])('stops intake at the daily $reason limit', async ({ flag, value, tokens, seconds, reason }) => {
   const f = fixture()
   await configureFactory(f)
-  await f.scripted('policy', 'grant', '--points', 'spec', flag, value)
+  await f.scripted('policy', 'grant', '--without-walls', '--points', 'spec', flag, value)
   const id = 'previous-work-fixture'
   appendEvent(f.store, id, f.project, {
     type: 'plan.started',

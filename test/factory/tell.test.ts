@@ -21,7 +21,7 @@ import { watchFixture } from './watch-fixture.js'
 
 const [first, second] = QUEUE
 const HOUR = 60 * 60_000
-const grant = ['policy', 'grant', '--points', 'spec', '--until', 'planned']
+const grant = ['policy', 'grant', '--without-walls', '--points', 'spec', '--until', 'planned']
 type Watch = ReturnType<typeof watchFixture>
 /** In the time of the machine, as the quiet hours are. */
 const local = (day: number, hour: number, minute = 0) =>

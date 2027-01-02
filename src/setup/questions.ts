@@ -22,6 +22,11 @@ export const AUTHORS = 'authors'
 const AUTHORS_HELP =
   'whose tasks wl starts with nobody there: names of accounts separated by commas, or anyone'
 
+/** Asked with “alone” while no environment is connected (#790), as in alone.walls=none. */
+export const WALLS = 'walls'
+const WALLS_HELP =
+  'its turns would work on this computer as you, with everything that you can read. Write none to let them, or leave it empty to connect an environment first'
+
 interface Open {
   /** Nobody chose here when wl waits for the person, and no policy is in force. */
   work: boolean
@@ -33,6 +38,8 @@ interface Open {
   /** Tracker recipes with a sign of them here, whatever the sign is. */
   trackers: string[]
   onGithub: boolean
+  /** Whether the turns have an environment that wl can try. */
+  walls: boolean
   recipes?: SetupChoice | undefined
   last: SetupAnswers
 }
@@ -93,7 +100,7 @@ export const projectQuestions = (
   ...(tests ? [testsQuestion(tests)] : []),
 ]
 
-function work({ last }: Open): SetupQuestion {
+function work({ last, walls }: Open): SetupQuestion {
   const recommended = isWork(last.work) ? last.work : 'spec'
   const labels: Record<Work, string> = {
     each: 'With me at each decision: the spec, and the result before its commit',
@@ -107,6 +114,7 @@ function work({ last }: Open): SetupQuestion {
       value,
       label: labels[value],
       ...(value === recommended ? { recommended: true } : {}),
+      ...(value === 'alone' && !walls ? { needs: [{ name: WALLS, help: WALLS_HELP }] } : {}),
     })),
   }
 }

@@ -16,7 +16,16 @@ it.concurrent.each(['plan', 'build', 'pull request'])(
     const f = watchFixture()
     hangPublishing(f.env)
     await configureFactory(f, [task])
-    await f.scripted('policy', 'grant', '--points', 'spec', '--until', 'draft', '--comment')
+    await f.scripted(
+      'policy',
+      'grant',
+      '--without-walls',
+      '--points',
+      'spec',
+      '--until',
+      'draft',
+      '--comment',
+    )
     let working = ''
     const client = await crashDuring(step, watch, f.project, f.env, async () => {
       working = await f.scripted('status')
@@ -88,7 +97,7 @@ it.concurrent.each(['plan', 'build', 'pull request'])(
 it.concurrent('has the smoke kill its watch while the client builds', async () => {
   const f = watchFixture()
   await configureFactory(f, [task])
-  await f.scripted('policy', 'grant', '--points', 'spec', '--until', 'built')
+  await f.scripted('policy', 'grant', '--without-walls', '--points', 'spec', '--until', 'built')
   f.env.WHOLELOOP_TEST_RUN_HANG = 'build'
   const [line] = await killWatch(f, ['--client', 'opencode'], 5)
   delete f.env.WHOLELOOP_TEST_RUN_HANG

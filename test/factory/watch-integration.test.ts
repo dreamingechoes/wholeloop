@@ -12,6 +12,7 @@ it('integrates a pull request once the person answers its ready decision', async
   await f.scripted(
     'policy',
     'grant',
+    '--without-walls',
     '--until',
     'integrated',
     '--integration',

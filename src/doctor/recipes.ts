@@ -1,6 +1,6 @@
 // The recipes that wl doctor can name: the ones that would work here and the ones that are broken.
 import type { AdapterContext, ClientAdapter } from '../install/adapter.js'
-import { resolveBindings } from '../integrations/bindings.js'
+import { type Binding, resolveBindings } from '../integrations/bindings.js'
 import {
   detectRecipes,
   recipeCatalog,
@@ -48,7 +48,11 @@ export function recipeFindings(
   // A recipe that nobody uses here can lack its key. One that is bound would fail when it is needed.
   let used = new Set<string>()
   try {
-    if (checkout) used = new Set(recipesInUse(checkout, store).map(({ recipe }) => recipe))
+    if (checkout) {
+      const same = recipesInUse(checkout, store)
+      used = new Set(same.map(({ recipe }) => recipe))
+      findings.push(...olderRecipes(resolveBindings(checkout, store), same))
+    }
   } catch {
     // Settings that cannot be read have a finding of their own.
   }
@@ -61,4 +65,27 @@ export function recipeFindings(
         next: 'set what is missing where wl runs, and never in a file of the repository',
       })
   return findings
+}
+
+/**
+ * A binding keeps the text that its recipe had when it was applied, so an update of wl does not change what
+ * runs here. The person is told, because the new text can close what the earlier one left open.
+ */
+function olderRecipes(
+  bindings: readonly Binding[],
+  same: readonly { recipe: string; binding: Binding }[],
+): Checked[] {
+  return bindings.flatMap(({ point, recipe }) =>
+    recipe && !same.some((one) => one.binding.point === point && one.recipe === recipe)
+      ? [
+          {
+            name: `recipe ${recipe}`,
+            ok: true,
+            detail: `${point} has another text than the one of this version. Somebody edited it, or it is from an earlier one`,
+            next: `to take the new one, run wl config bind ${point} none, remove that binding from the file it names and run wl config apply ${recipe}`,
+            offer: true as const,
+          },
+        ]
+      : [],
+  )
 }

@@ -54,6 +54,7 @@ Nothing is granted yet. This is what the policy would let wl do:
 …
 Nobody reads a change before it is merged.
 A change that alters how it is checked waits for you. --check-changes lets the policy accept it.
+Its turns and their checks work behind walls, which wl tries before the policy counts.
 wl merges into main with nobody there, up to 3 changes a day.
   It needs   the check that the repository requires, passed on the exact commit
              a review from 4 angles, 8 or more in each

@@ -20,7 +20,7 @@ async function withClaude() {
   const f = await fixture()
   const script = readFileSync('test/fixtures/run/opencode.mjs', 'utf8')
   writeExecutable(join(dirname(f.log), 'claude'), script)
-  await f.invoke(['policy', 'grant', '--until', 'planned', '--hours', '1'])
+  await f.invoke(['policy', 'grant', '--without-walls', '--until', 'planned', '--hours', '1'])
   return f
 }
 

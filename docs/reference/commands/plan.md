@@ -121,8 +121,6 @@ Reserved checks of clear-dates: ~/.local/share/wholeloop/runs/clear-dates-4c21d7
   reserved.md   the rules, with the command that checks each one
 Write them there, and run wl plan reserve clear-dates --check.
 Whoever builds this change is never told what they are. It only learns the rule that failed.
-They are not secret on this machine: a turn that builds can read what you can. In an environment of
-its own it cannot, and wl config apply agent-docker sets one up.
 ```
 
 ## Options

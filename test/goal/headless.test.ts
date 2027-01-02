@@ -50,6 +50,7 @@ async function attempt(
   await must(
     'policy',
     'grant',
+    '--without-walls',
     '--points',
     'spec,result',
     '--until',

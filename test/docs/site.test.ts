@@ -9,7 +9,7 @@ import { readRun } from '../../src/state/store.js'
 import { eventually } from '../helpers/crash.js'
 import { tempDir } from '../helpers/temp.js'
 import * as project from './examples-project.js'
-import { alone, atTheSameMoment, invented, MINUTE, scripted } from './invented.js'
+import { alone, atTheSameMoment, enclose, invented, MINUTE, scripted } from './invented.js'
 
 const HTML = readFileSync('site/index.html', 'utf8')
 const CSS = readFileSync('site/site.css', 'utf8')
@@ -23,6 +23,7 @@ const RUNS: Record<string, () => Promise<unknown>> = {
   'wl view': () => invented().wl('wl view'),
   'wl run clear-dates': async () => {
     const f = await scripted(project.FULL_FLOW)
+    await enclose(f)
     await f.wl('wl policy grant --until draft')
     await f.wl('wl plan start clear-dates --type fix "Name the month of an invoice"')
     // It stops at the first decision of the person, as the page says.

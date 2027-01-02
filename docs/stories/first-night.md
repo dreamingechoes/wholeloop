@@ -14,6 +14,7 @@ your numbers will be others.
 ## Table of contents
 
 - [In the afternoon: the tasks](#in-the-afternoon-the-tasks)
+- [Before the first night: the walls](#before-the-first-night-the-walls)
 - [At nine: the permission](#at-nine-the-permission)
 - [At ten: it starts](#at-ten-it-starts)
 - [At ten past ten: it asks](#at-ten-past-ten-it-asks)
@@ -55,6 +56,12 @@ Not now:
 ```
 
 It does not take the second one, and says why. Nothing has started: this only looks.
+
+## Before the first night: the walls
+
+Nobody will be there to see what a model does. So last week she [gave the turns and the checks an
+environment](../guides/isolation.md), where they have the project and nothing else of her computer. `wl` tries it before
+each grant, and refuses when something gets through.
 
 ## At nine: the permission
 

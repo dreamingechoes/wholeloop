@@ -353,7 +353,17 @@ it.each([
   expect(strayRead(path, '/project/.wholeloop/worktrees/tidy')).toBe(stray)
 })
 
-const built = ['policy', 'grant', '--points', 'spec', '--until', 'built', '--hours', '0.1']
+const built = [
+  'policy',
+  'grant',
+  '--without-walls',
+  '--points',
+  'spec',
+  '--until',
+  'built',
+  '--hours',
+  '0.1',
+]
 
 it('explains a read of the main checkout once in each step, and the step goes on', async () => {
   const f = watchFixture()
@@ -395,7 +405,7 @@ it.each([
   'stops a %s turn refused on %s after %i turn(s) of files',
   async (mode, file, count, message) => {
     const f = await fixture()
-    await f.invoke(['policy', 'grant', '--until', 'planned', '--hours', '0.01'])
+    await f.invoke(['policy', 'grant', '--without-walls', '--until', 'planned', '--hours', '0.01'])
     const { result } = await f.invoke(idea, {
       WHOLELOOP_TEST_RUN_MODE: mode,
       WHOLELOOP_TEST_RUN_DENIED_FILE: file.replace('<root>', f.root),
@@ -410,7 +420,7 @@ it.each([
 
 it('gives a refused inspection one corrected turn with the same permissions', async () => {
   const f = await fixture()
-  await f.invoke(['policy', 'grant', '--until', 'planned', '--hours', '0.01'])
+  await f.invoke(['policy', 'grant', '--without-walls', '--until', 'planned', '--hours', '0.01'])
   const denied = 'git status; git log'
   const { result } = await f.invoke(idea, {
     WHOLELOOP_TEST_RUN_MODE: 'compound-once',
@@ -446,7 +456,7 @@ it.each([
   ['refusal', 'git status', 1, 'outside the recorded headless step'],
 ])('stops a %s turn refused on %s after %i turn(s)', async (mode, denied, turns, message) => {
   const f = await fixture()
-  await f.invoke(['policy', 'grant', '--until', 'planned', '--hours', '0.01'])
+  await f.invoke(['policy', 'grant', '--without-walls', '--until', 'planned', '--hours', '0.01'])
   const { result } = await f.invoke(idea, {
     WHOLELOOP_TEST_RUN_MODE: mode,
     WHOLELOOP_TEST_RUN_DENIED: denied,
@@ -465,7 +475,7 @@ const REFUSED = {
 
 it('repeats a typed answer in the session that asked', async () => {
   const f = await fixture('spec')
-  await f.invoke(['policy', 'grant', '--until', 'planned', '--hours', '0.01'])
+  await f.invoke(['policy', 'grant', '--without-walls', '--until', 'planned', '--hours', '0.01'])
   const { slug } = (await f.invoke(idea)).result
   const words = 'I approve the spec as written.'
   const answered = await f.invoke(['run', slug, '--reply', words], REFUSED)
@@ -488,7 +498,7 @@ it('repeats a typed answer in the session that asked', async () => {
 
 it('does not repeat an answer once the refused turn has moved its step', async () => {
   const f = await fixture('spec')
-  await f.invoke(['policy', 'grant', '--until', 'planned', '--hours', '0.01'])
+  await f.invoke(['policy', 'grant', '--without-walls', '--until', 'planned', '--hours', '0.01'])
   const { slug } = (await f.invoke(idea)).result
   const { result } = await f.invoke(['run', slug, '--reply', 'I approve the spec as written.'], {
     ...REFUSED,
@@ -506,7 +516,9 @@ it('does not repeat an answer once the refused turn has moved its step', async (
 it('repeats a recorded answer when the watch resumes the run', async () => {
   const f = watchFixture()
   await configureFactory(f, [{ ...firstTask, body: `fixture question\n${firstTask.body}` }])
-  await f.scripted(...['policy', 'grant', '--points', 'spec', '--until', 'planned'])
+  await f.scripted(
+    ...['policy', 'grant', '--without-walls', '--points', 'spec', '--until', 'planned'],
+  )
   const words = 'Use an ellipsis.'
   const result = await f.watch([
     async () => {
@@ -574,7 +586,7 @@ it('corrects a turn that calls wl by its path, and no other program of that fold
 
 it('tells a turn that called wl by its path how to call it', async () => {
   const f = await fixture()
-  await f.invoke(['policy', 'grant', '--until', 'planned', '--hours', '0.01'])
+  await f.invoke(['policy', 'grant', '--without-walls', '--until', 'planned', '--hours', '0.01'])
   const { result } = await f.invoke(idea, {
     WHOLELOOP_TEST_RUN_MODE: 'compound-once',
     WHOLELOOP_TEST_RUN_DENIED: '../bin/wl plan check tidy-titles',

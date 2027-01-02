@@ -37,7 +37,7 @@ import { reservedFrom } from './reserved-grant.js'
 import { turnEnv } from './variables.js'
 
 export const GRANT =
-  'wl policy grant [--preset overnight|week] [--until planned|built|draft|ready|integrated|merged|released|exposed|learned] [--integration <branch>] [--points <list>] [--kinds <list>] [--paths <list>] [--forbid <list>] [--attempts <n>] [--max-diff <n>] [--runs <n>] [--tokens <run,day>] [--hours <run,day>] [--expires <days>] [--review person|angles] [--check-changes] [--questions person|model] [--criteria person|proposed] [--comment] [--move] [--maintain <routine>=<n>,...] [--signals <source>=<n>,...] [--goals <goal>=<n>,...] [--merges <n>] [--revert] [--expose <flag>=<percent>,...] [--follow-ups] [--iterations <n>] [--isolated] [--reserved] [--preview] [--json]'
+  'wl policy grant [--preset overnight|week] [--until planned|built|draft|ready|integrated|merged|released|exposed|learned] [--integration <branch>] [--points <list>] [--kinds <list>] [--paths <list>] [--forbid <list>] [--attempts <n>] [--max-diff <n>] [--runs <n>] [--tokens <run,day>] [--hours <run,day>] [--expires <days>] [--review person|angles] [--check-changes] [--questions person|model] [--criteria person|proposed] [--comment] [--move] [--maintain <routine>=<n>,...] [--signals <source>=<n>,...] [--goals <goal>=<n>,...] [--merges <n>] [--revert] [--expose <flag>=<percent>,...] [--follow-ups] [--iterations <n>] [--isolated|--without-walls] [--reserved] [--preview] [--json]'
 
 /**
  * The limits that a person accepts by one name. Raising one gives more to whoever uses it next, so
@@ -327,6 +327,13 @@ function afterMergeFrom(
   }
 }
 
+/** Walls are what nobody has to ask for, and living without them is what somebody has to say. */
+function wallsOf(values: { isolated?: boolean; 'without-walls'?: boolean }) {
+  if (values.isolated && values['without-walls'])
+    throw usageError('Choose --isolated or --without-walls, and not both.', GRANT)
+  return values['without-walls'] ? { withoutWalls: true as const } : { isolated: true as const }
+}
+
 /**
  * The policy that these options describe, with nothing written. `asked` is what goes between reading the
  * options and looking at what the policy would do, such as who may decide it.
@@ -367,7 +374,7 @@ export function proposedPolicy(
       expose: text,
       'follow-ups': bool,
       iterations: text,
-      isolated: bool,
+      ...{ isolated: bool, 'without-walls': bool },
       'check-changes': bool,
       reserved: bool,
       preview: bool,
@@ -519,7 +526,7 @@ export function proposedPolicy(
     ...(reserved ? { reserved } : {}),
     ...(questions ? { questions } : {}),
     ...(criteria ? { criteria } : {}),
-    ...(values.isolated ? { isolated: true } : {}),
+    ...wallsOf(values),
     ...(values['check-changes'] ? { checkChanges: true } : {}),
   }
   return { policy, summary, values }

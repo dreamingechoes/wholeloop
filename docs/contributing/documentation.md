@@ -75,8 +75,9 @@ The gate looks at what can be counted:
 - **Say which client an example is from**, and that the words of a model change from one time to another.
 - **Invent the project.** Use a list of tasks, a shop or a newsletter. Never use a real person, company or address.
 
-The examples of the steps and the guides run in the invented project of `test/docs/examples.test.ts`. Add the command to a
-scene there, run `npm run docs:examples` and copy its text from `docs/reference/examples.json`. One that is too slow for
+The examples of the steps and the guides run in the invented project of `test/docs/examples.test.ts`, or of
+`alone.test.ts` when a policy works in it. Add the command to a scene there, run `npm run docs:examples` and copy its text
+from `docs/reference/examples.json` or `alone.json`. One that is too slow for
 that goes in `BY_HAND`, with the reason.
 
 ## The pages of the commands
@@ -278,7 +279,8 @@ moment, and links to the pages that have the rest.
 **To go on:** <Two or three links.>
 ```
 
-Each story is also a case of `test/docs/stories.test.ts`, which runs its commands in that order. What `wl` prints in the
+Each story is also a case of `test/docs/stories.test.ts`, or of `alone-stories.test.ts` when a policy works in it, which runs
+its commands in that order. What `wl` prints in the
 page comes from there, so a story cannot promise something that does not happen.
 
 ## A reference

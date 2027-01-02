@@ -4,7 +4,7 @@
 
 import type { GoalStop } from '../goal/intake.js'
 import { type Binding, resolveBindings } from '../integrations/bindings.js'
-import { policyProblem, readPolicy } from '../policy/policy.js'
+import { beforeWalls, policyProblem, readPolicy, wallsText } from '../policy/policy.js'
 import { unsent } from '../rollout/state.js'
 import { count } from '../shared/count.js'
 import type { Io } from '../shared/io.js'
@@ -62,6 +62,14 @@ export function policyNotices(
     ]
   if (!policy || policy.revoked) return []
   const ends = Date.parse(policy.expiresAt)
+  if (ends > now && beforeWalls(policy))
+    return [
+      {
+        key: `walls ${policy.id}`,
+        text: wallsText(policy),
+        next: 'see both ways with wl policy grant --help.',
+      },
+    ]
   const next = 'wl policy extend --expires 7'
   if (ends <= now)
     return [

@@ -27,7 +27,15 @@ const onlyWl = (log: string) => {
     expect(allowed).toEqual([{ action: 'shell', resource: 'wl *', effect: 'allow' }])
   }
 }
-const grant = (until: string) => ['policy', 'grant', '--until', until, '--hours', '0.1']
+const grant = (until: string) => [
+  'policy',
+  'grant',
+  '--without-walls',
+  '--until',
+  until,
+  '--hours',
+  '0.1',
+]
 
 it('keeps a plan that tried the expression of a criterion on a line of text', async () => {
   const f = await fixture()
@@ -96,7 +104,17 @@ it('goes on to the end of its step in the same turn, for a plan and for a build'
 it('takes a factory item to its endpoint, and the report shows what was refused', async () => {
   const f = watchFixture()
   await configureFactory(f, QUEUE.slice(0, 1))
-  await f.scripted('policy', 'grant', '--points', 'spec', '--until', 'draft', '--hours', '0.1,1')
+  await f.scripted(
+    'policy',
+    'grant',
+    '--without-walls',
+    '--points',
+    'spec',
+    '--until',
+    'draft',
+    '--hours',
+    '0.1,1',
+  )
   Object.assign(f.env, looks('ls -la'))
   const { report } = await f.watch([f.stop])
   expect(report.items).toEqual([

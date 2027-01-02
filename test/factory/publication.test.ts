@@ -70,6 +70,7 @@ it.concurrent('takes two labelled items to drafts and reworks a review finding w
   await f.scripted(
     'policy',
     'grant',
+    '--without-walls',
     '--until',
     'ready',
     '--points',

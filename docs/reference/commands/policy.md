@@ -67,6 +67,7 @@ Tasks that it starts: those of ada.
 A review by angles counts for result: 4 angles, minimum 8.
 Nobody reads a change before its draft. Merging it is yours.
 A change that alters how it is checked waits for you. --check-changes lets the policy accept it.
+Its turns and their checks work behind walls, which wl tries before the policy counts.
 Policy policy-4c21d7: active, expires 2026-12-14T09:00:00Z.
 …
 ```
@@ -84,6 +85,7 @@ Tasks that it starts: those of ada.
 A review by angles counts for result and ready: 4 angles, minimum 8.
 Nobody reads a change before it is merged.
 A change that alters how it is checked waits for you. --check-changes lets the policy accept it.
+Its turns and their checks work behind walls, which wl tries before the policy counts.
 wl merges into main with nobody there, up to 3 changes a day.
 …
 ```
@@ -131,7 +133,8 @@ wl policy grant [--preset overnight|week]
                 [--check-changes] [--questions person|model] [--criteria person|proposed]
                 [--comment] [--move] [--maintain <routine>=<n>,...] [--signals <source>=<n>,...]
                 [--goals <goal>=<n>,...] [--merges <n>] [--revert] [--expose <flag>=<percent>,...]
-                [--follow-ups] [--iterations <n>] [--isolated] [--reserved] [--preview] [--json]
+                [--follow-ups] [--iterations <n>] [--isolated|--without-walls] [--reserved]
+                [--preview] [--json]
 ```
 
 | Option | What it does | When you want it |
@@ -163,7 +166,8 @@ wl policy grant [--preset overnight|week]
 | `--expose <flag>=<percent>,...` | How far it can take each flag, as in new-search=100. Experimental. | It can give the change to more people |
 | `--follow-ups` | Make a task of a decision to iterate or to remove. Experimental. | What it learns should become work |
 | `--iterations <n>` | How many times in a row it can decide to iterate. Without it, 2. Experimental. | You want it to insist more, or less |
-| `--isolated` | Run each turn in the environment that you connected, and nowhere else. | A task can come from somebody that you do not know |
+| `--isolated` | Run each turn behind walls that wl tries. It is so without it too. | A task can come from somebody that you do not know |
+| `--without-walls` | Let its turns work on this computer as you, with everything that you can read. | A container cannot do the work, and you trust the tasks and the model with that |
 | `--reserved` | Do not start a build without checks that the builder never sees. | You want proof that the builder could not prepare for |
 | `--preview` | Show the whole grant and give nothing. | Always the first time |
 | `--json` | Print one object for a script. | A script reads it |

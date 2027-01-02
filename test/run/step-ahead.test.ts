@@ -14,7 +14,15 @@ const asked = (log: string) =>
 /** A run to a draft whose model asks for something else once a command has worked. */
 async function after(command: string, next: string[]) {
   const f = await fixture()
-  await f.invoke(['policy', 'grant', '--until', 'draft', '--preset', 'overnight'])
+  await f.invoke([
+    'policy',
+    'grant',
+    '--without-walls',
+    '--until',
+    'draft',
+    '--preset',
+    'overnight',
+  ])
   const ahead = { WHOLELOOP_TEST_RUN_AHEAD: JSON.stringify({ [command]: next }) }
   const planned = await f.invoke(idea, ahead)
   const name = planned.result.slug

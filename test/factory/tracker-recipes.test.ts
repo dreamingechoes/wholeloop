@@ -163,7 +163,15 @@ it.each(Object.entries(TRACKERS))('takes a task of %s to its draft', async (reci
     )
     const applied = JSON.parse(
       await f.scripted(
-        ...['setup', '--apply', code, 'work=alone', 'client=opencode', `tasks=${recipe}`],
+        ...[
+          'setup',
+          '--apply',
+          code,
+          'work=alone',
+          'alone.walls=none',
+          'client=opencode',
+          `tasks=${recipe}`,
+        ],
         ...[...values, '--json'],
       ),
     )
@@ -176,6 +184,7 @@ it.each(Object.entries(TRACKERS))('takes a task of %s to its draft', async (reci
       ...[
         'policy',
         'grant',
+        '--without-walls',
         '--points',
         'spec,result',
         '--review',

@@ -34,7 +34,17 @@ export async function prepared(
   }))
     await f.scripted('config', 'set', key, value, '--user')
   await f.scripted(
-    ...['policy', 'grant', '--points', 'spec', '--until', 'draft', '--hours', '1,2'],
+    ...[
+      'policy',
+      'grant',
+      '--without-walls',
+      '--points',
+      'spec',
+      '--until',
+      'draft',
+      '--hours',
+      '1,2',
+    ],
     ...['--runs', '4', '--attempts', '5', ...(settles ? ['--questions', 'model'] : [])],
   )
   Object.assign(

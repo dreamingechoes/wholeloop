@@ -86,6 +86,8 @@ export async function* takeTour(tour: Tour, ask: Ask | null): AsyncGenerator<Tou
     await wl([
       ...['policy', 'grant', '--until', 'draft', '--points', 'spec,result', '--kinds', 'fix'],
       ...['--attempts', '4', '--tokens', '1000,1000', '--hours', '1,1', '--expires', '1'],
+      // A script plays the model, and it only has the invented project.
+      '--without-walls',
     ])
   setEventSession(null)
   await withLocationEnv(env, async () => {

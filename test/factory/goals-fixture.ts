@@ -68,7 +68,17 @@ export async function goalFactory({
     host: (answer: object) => writeFileSync(feedback, JSON.stringify(answer)),
     grant: (...more: string[]) =>
       f.scripted(
-        ...['policy', 'grant', '--points', 'spec,result', '--hours', '1,8', '--runs', '9'],
+        ...[
+          'policy',
+          'grant',
+          '--without-walls',
+          '--points',
+          'spec,result',
+          '--hours',
+          '1,8',
+          '--runs',
+          '9',
+        ],
         ...['--tokens', '90000,900000', ...more],
       ),
     attempts: () =>

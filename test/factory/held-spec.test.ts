@@ -25,7 +25,17 @@ async function granted(queue: (typeof QUEUE)[number][], angles: Parameters<typeo
   ] as const)
     await f.scripted('config', 'set', key, value, '--user')
   await f.scripted(
-    ...['policy', 'grant', '--until', 'draft', '--points', 'spec,result', '--runs', '4'],
+    ...[
+      'policy',
+      'grant',
+      '--without-walls',
+      '--until',
+      'draft',
+      '--points',
+      'spec,result',
+      '--runs',
+      '4',
+    ],
     ...['--hours', '1,2', '--paths', 'titles.js,titles.test.js'],
   )
   Object.assign(f.env, told(angles))

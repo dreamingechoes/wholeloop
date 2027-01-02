@@ -25,7 +25,10 @@ async function twoClients() {
 const set = async (f: Fixture, key: string, value: string) =>
   expect((await f.invoke(['config', 'set', key, value, '--user'])).code).toBe(0)
 const grant = async (f: Fixture, until: string) =>
-  expect((await f.invoke(['policy', 'grant', '--until', until, '--hours', '0.1,0.2'])).code).toBe(0)
+  expect(
+    (await f.invoke(['policy', 'grant', '--without-walls', '--until', until, '--hours', '0.1,0.2']))
+      .code,
+  ).toBe(0)
 const started = (f: Fixture) =>
   readFileSync(f.log, 'utf8')
     .split('\n')

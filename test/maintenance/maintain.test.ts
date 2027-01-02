@@ -195,11 +195,13 @@ it.each([
 
 it('pins a granted routine to its command and counts what the factory started', async () => {
   const f = maintained()
-  expect((await f.wl('policy', 'grant', '--maintain', 'dependencies=2')).code).toBe(3)
+  expect(
+    (await f.wl('policy', 'grant', '--without-walls', '--maintain', 'dependencies=2')).code,
+  ).toBe(3)
   await f.bind()
   for (const wrong of ['dependencies', 'dependencies=0', 'dependencies=1=2', '', 'a=1,a=2'])
-    expect((await f.wl('policy', 'grant', '--maintain', wrong)).code).not.toBe(0)
-  const granted = await f.wl('policy', 'grant', '--maintain', 'dependencies=2')
+    expect((await f.wl('policy', 'grant', '--without-walls', '--maintain', wrong)).code).not.toBe(0)
+  const granted = await f.wl('policy', 'grant', '--without-walls', '--maintain', 'dependencies=2')
   expect(granted.code, granted.err).toBe(0)
   const line = 'Maintenance dependencies: 0 of 2 started in seven days, 0 of 2 unfinished'
   expect((await f.wl('policy', 'show')).out).toContain(line)

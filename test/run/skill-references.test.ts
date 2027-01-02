@@ -58,7 +58,10 @@ it.each(Object.values(BUNDLED_ADAPTERS))(
     io.env.WHOLELOOP_TEST_GUIDES = JSON.stringify(guides)
     io.env.WHOLELOOP_TEST_READS = log
     expect(await run(['plan', 'start', slug, 'Read the guide'], io), io.stderr.join('\n')).toBe(0)
-    expect(await run(['policy', 'grant', '--until', 'planned'], io), io.stderr.join('\n')).toBe(0)
+    expect(
+      await run(['policy', 'grant', '--without-walls', '--until', 'planned'], io),
+      io.stderr.join('\n'),
+    ).toBe(0)
     const plan = loadRun(io, slug, 'plan')
     const work = openPlanWorktree(plan)
     // The guide of its model is one more file, in the checkout of the turn.

@@ -16,7 +16,17 @@ it('takes a ready slice from each scope, in the order of the PRD', async () => {
   }
   await ok('plan', 'start', NAME, '--type', 'initiative', 'Readers follow the site by email')
   writeFileSync(join(f.root, '.wholeloop', 'work', NAME, 'initiative.md'), INDEPENDENT)
-  await ok('policy', 'grant', '--until', 'draft', '--kinds', 'feat', '--points', 'spec')
+  await ok(
+    'policy',
+    'grant',
+    '--without-walls',
+    '--until',
+    'draft',
+    '--kinds',
+    'feat',
+    '--points',
+    'spec',
+  )
   for (const args of [
     ['plan', 'approve', NAME, '--by', 'policy'],
     ['run', NAME],
@@ -31,7 +41,7 @@ it('takes a ready slice from each scope, in the order of the PRD', async () => {
     `email-signup is a scope of ${NAME}, and is planned there.`,
   )
 
-  await ok('policy', 'grant', '--until', 'draft', '--kinds', 'feat')
+  await ok('policy', 'grant', '--without-walls', '--until', 'draft', '--kinds', 'feat')
   const first = await f.invoke(['run', NAME])
   expect(first.result).toMatchObject({ slug: 'signup-form', stop: { reason: 'person' } })
   // The first scope waits for the person, and the second one goes on.

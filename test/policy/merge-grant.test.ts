@@ -43,7 +43,7 @@ async function project(merging: object = {}) {
     return { code, asked, out: io.stdout.join('\n'), err: io.stderr.join('\n') }
   }
   const grant = (args: string[], line?: string, env?: NodeJS.ProcessEnv) =>
-    invoke(['grant', ...args], line, env)
+    invoke(['grant', '--without-walls', ...args], line, env)
   return { ...f, invoke, grant, stored: () => storedPolicy(f.store, f.project) }
 }
 
@@ -59,7 +59,7 @@ it.concurrent('shows what a merge needs before it asks, and grants only after a 
   After it   it waits for the pipeline of main. If that fails, it stops and prepares the way back
   To end it  wl policy revoke, or wl factory stop`
   const args = [...MERGED, '--merges', '3']
-  await refusedElsewhere('policy/give 1', ['policy', 'grant', ...args], {
+  await refusedElsewhere('policy/give 1', ['policy', 'grant', '--without-walls', ...args], {
     ...{ cwd: f.project, env: f.env },
   })
   const seen = await f.grant([...args, '--preview'])
@@ -116,7 +116,7 @@ it.concurrent('takes a merge only by its name, with a review by angles and a way
   expect([code, err]).toEqual([3, expect.stringContaining('does not accept squash here')])
   expect(f.stored()).toBeNull()
   // Every other way to give a policy stops before the merge.
-  await f.scripted('policy', 'grant', '--preset', 'overnight')
+  await f.scripted('policy', 'grant', '--without-walls', '--preset', 'overnight')
   expect(f.stored()?.merge).toBeUndefined()
 })
 

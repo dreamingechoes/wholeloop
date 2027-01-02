@@ -33,7 +33,17 @@ async function watched(
     ] as const)
       await f.scripted('config', 'set', key, value, '--user')
   await f.scripted(
-    ...['policy', 'grant', '--until', 'draft', '--points', 'spec,result', '--runs', '4'],
+    ...[
+      'policy',
+      'grant',
+      '--without-walls',
+      '--until',
+      'draft',
+      '--points',
+      'spec,result',
+      '--runs',
+      '4',
+    ],
     ...['--hours', '1,2', '--questions', options.questions ?? 'model'],
   )
   Object.assign(f.env, options.env)

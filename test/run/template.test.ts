@@ -23,7 +23,15 @@ it.each(['shared', 'personal'])('follows a %s template', async (whose) => {
     writeFileSync(outside, TEMPLATE)
     await f.invoke(['config', 'set', 'spec-template', outside, '--user'])
   }
-  await f.invoke(['policy', 'grant', '--until', 'planned', '--preset', 'overnight'])
+  await f.invoke([
+    'policy',
+    'grant',
+    '--without-walls',
+    '--until',
+    'planned',
+    '--preset',
+    'overnight',
+  ])
   const planned = await f.invoke(idea)
   expect(planned.result.stop, JSON.stringify(planned.result)).toMatchObject({ reason: 'person' })
   const run = findRun(f.store, f.root, planned.result.slug)

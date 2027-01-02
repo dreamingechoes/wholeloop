@@ -45,7 +45,7 @@ If you find a way around one of these, it is a security problem, and we want to 
 | A decision is never recorded as yours when `wl` found that you did not take it | [What counts as your decision](docs/reference/decisions.md#where-you-can-decide) | [person](test/shared/person.test.ts), [heard](test/shared/heard.test.ts) |
 | A model that `wl` starts cannot give a policy, or make one larger | [What each decision needs](docs/reference/decisions.md#what-each-decision-needs) | [person](test/shared/person.test.ts), [policy](test/policy/policy.test.ts) |
 | A turn with nobody there receives only the variables of its list, and their values are not in the records | [Which variables it receives](docs/reference/turns.md#which-variables-it-receives) | [variables](test/run/variables.test.ts) |
-| With `--isolated`, no turn starts while something gets through its walls | [Require walls that hold](docs/guides/isolation.md#require-walls-that-hold) | [isolation](test/run/isolation.test.ts) |
+| With a policy, no turn starts while something gets through its walls, unless the person said that it works without them | [Require walls that hold](docs/guides/isolation.md#require-walls-that-hold) | [isolation](test/run/isolation.test.ts) |
 | A task, a comment or an error that somebody else wrote does not change the spec, the paths or the policy | [What a text from outside can do](docs/reference/turns.md#what-a-text-from-outside-can-do) | [stranger](test/factory/stranger.test.ts), [task-changed](test/factory/task-changed.test.ts) |
 
 We also want to know about a path or a link that leaves the project, a text of others that reaches a shell, and a key that ends
@@ -55,7 +55,8 @@ in an argument, a record, a page or a message.
 
 It is better that you know these before you trust it with something:
 
-- **Without an environment of its own, a model can read what you can read.** On your computer, a turn runs as your user. [Limit
+- **Without an environment of its own, a model can read what you can read.** So it is while you are there, and in a policy
+  that you gave with `--without-walls`. [Limit
   what a turn can reach](docs/guides/isolation.md) says how to close your files and the network.
 - **A program that wants to pass for you can do it.** What `wl` looks at stops mistakes and silent guesses. It does not stop
   somebody who already runs programs with your permissions.

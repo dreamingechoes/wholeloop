@@ -22,7 +22,16 @@ it.concurrent('runs a second item while one waits for the person, and honors dai
   f.env.WHOLELOOP_TEST_LATE_EDIT = 'A late correction.'
   // Its second task is in another tracker, so only a name can say whose tasks count.
   await f.scripted('config', 'set', 'queue-authors', 'maintainer', '--user')
-  await f.scripted('policy', 'grant', '--points', 'spec', '--runs', '2', '--comment')
+  await f.scripted(
+    'policy',
+    'grant',
+    '--without-walls',
+    '--points',
+    'spec',
+    '--runs',
+    '2',
+    '--comment',
+  )
   const result = await f.command(['factory', '--parallel', '2', '--client', 'opencode', '--json'])
   const report = JSON.parse(result.output)
   expect(result.code, result.output).toBe(0)

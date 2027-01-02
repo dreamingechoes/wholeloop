@@ -33,7 +33,7 @@ import {
 
 /**
  * `wl config apply`. It keeps every binding that is already there, so applying twice changes
- * nothing.
+ * nothing. Only the same recipe with other values takes the place of what it wrote, such as a limit.
  */
 export function applyRecipe(args: string[], io: Io): number {
   const {
@@ -69,7 +69,12 @@ export function applyRecipe(args: string[], io: Io): number {
       EXIT.refused,
       'run wl config detect for matching recipes.',
     )
-  const result = withRecipe(config, [...bindingsIn(repo), ...bindingsIn(config)], name, {
+  const own = values.value?.length
+    ? bindingsIn(config).flatMap((binding) => (binding.recipe === name ? [binding.point] : []))
+    : []
+  const existing = [...bindingsIn(repo), ...bindingsIn(config)]
+  const others = existing.filter(({ point }) => !own.includes(point))
+  const result = withRecipe(config, others, name, {
     bindings: filled(name, recipe, values.value ?? []),
   })
   const { added, kept } = result
@@ -84,7 +89,10 @@ export function applyRecipe(args: string[], io: Io): number {
     io.out(
       [
         `Recipe ${name} (${values.user ? 'per-user config.json' : targetName(target)}).`,
-        ...added.map(({ point, channel }) => `Added ${point} (${channel}).`),
+        ...added.map(
+          ({ point, channel }) =>
+            `${own.includes(point) ? 'Changed' : 'Added'} ${point} (${channel}).`,
+        ),
         ...kept.map(({ point, channel }) => `Kept ${point} (${channel}).`),
         ...(recipe.note && added.length ? [recipe.note] : []),
         ...missingVariables(recipe, io.env).map(

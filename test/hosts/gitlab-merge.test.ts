@@ -100,7 +100,17 @@ it('merges a change on GitLab with nobody there', async () => {
   })
   await f.scripted('config', 'set', 'queue-authors', 'maintainer', '--user')
   await f.scripted(
-    ...['policy', 'grant', '--review', 'angles', '--runs', '4', '--hours', '1,2'],
+    ...[
+      'policy',
+      'grant',
+      '--without-walls',
+      '--review',
+      'angles',
+      '--runs',
+      '4',
+      '--hours',
+      '1,2',
+    ],
     ...['--paths', 'titles.js,titles.test.js', ...MERGE],
   )
   // Somebody who can only look gets the project without its settings.
@@ -115,7 +125,7 @@ it('merges a change on GitLab with nobody there', async () => {
   const { factory } = await f.pass()
   expect(factory.notes.join('\n')).toContain('The rules of the project could not be read')
   await expect(
-    f.scripted('policy', 'grant', '--review', 'angles', '--runs', '4', ...MERGE),
+    f.scripted('policy', 'grant', '--without-walls', '--review', 'angles', '--runs', '4', ...MERGE),
   ).rejects.toThrow('The rules of the project could not be read')
   unread({})
   await f.pass()

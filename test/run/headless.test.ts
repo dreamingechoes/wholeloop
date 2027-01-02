@@ -16,7 +16,17 @@ it('requires a grant, stops for a spec reply and reaches the configured draft fr
     result: { message: expect.stringContaining('no policy') },
   })
   expect(
-    (await f.invoke(['policy', 'grant', '--until', 'draft', '--preset', 'overnight'])).code,
+    (
+      await f.invoke([
+        'policy',
+        'grant',
+        '--without-walls',
+        '--until',
+        'draft',
+        '--preset',
+        'overnight',
+      ])
+    ).code,
   ).toBe(0)
   const planned = await f.invoke(idea)
   expect(planned).toMatchObject({

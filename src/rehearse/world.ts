@@ -97,6 +97,8 @@ function policyIn(given: Policy, root: string, now: number): Policy {
     // The days of the trial go by at once, and it is about what the policy does while it is valid.
     expiresAt: new Date(now + 90 * DAY).toISOString(),
     ...{ paths: ['.'], forbid: [], variables: [] },
+    // A script plays the model, and it only has the invented project.
+    withoutWalls: true,
     maxDiff: Math.max(given.maxDiff, LIMIT_LEAST.maxDiff),
     runs: Math.max(given.runs, LIMIT_LEAST.runs),
     tokens: {

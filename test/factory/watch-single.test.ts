@@ -11,7 +11,7 @@ import { watchFixture } from './watch-fixture.js'
 it('refuses a second watch, reports a stale one and lets a new one replace it', async () => {
   const f = watchFixture()
   await configureFactory(f, [])
-  await f.scripted('policy', 'grant', '--points', 'spec')
+  await f.scripted('policy', 'grant', '--without-walls', '--points', 'spec')
   const children: ReturnType<typeof spawn>[] = []
   const start = async () => {
     const child = spawn(

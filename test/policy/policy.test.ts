@@ -67,18 +67,27 @@ function fixture(extra: Record<string, string> = {}) {
 it('bounds a grant, warns before expiry and renews or revokes in the person’s terminal', async () => {
   const { invoke, repo, store } = fixture()
   for (const point of ['rollout', 'confirm'])
-    expect(await invoke('policy', 'grant', '--points', point)).toMatchObject({
+    expect(await invoke('policy', 'grant', '--without-walls', '--points', point)).toMatchObject({
       code: 3,
       err: expect.stringContaining('stays with the person'),
     })
   expect(
-    await invoke('policy', 'grant', '--until', 'integrated', '--integration', 'main'),
+    await invoke(
+      'policy',
+      'grant',
+      '--without-walls',
+      '--until',
+      'integrated',
+      '--integration',
+      'main',
+    ),
   ).toMatchObject({ code: 3 })
   const noReply = memoryIo(repo, { WHOLELOOP_HOME: store, WHOLELOOP_HEADLESS: '1' })
-  expect(await run(['policy', 'grant'], noReply)).toBe(3)
+  expect(await run(['policy', 'grant', '--without-walls'], noReply)).toBe(3)
   const granted = await invoke(
     'policy',
     'grant',
+    '--without-walls',
     '--preset',
     'overnight',
     '--until',
@@ -129,7 +138,7 @@ it.each([
 ] as const)('checks a spec approval with %s', async (_name, tracker, extra, problem) => {
   const { invoke, seed } = fixture(extra)
   seed(tracker)
-  expect((await invoke('policy', 'grant', '--points', 'spec')).code).toBe(0)
+  expect((await invoke('policy', 'grant', '--without-walls', '--points', 'spec')).code).toBe(0)
   expect((await invoke('plan', 'check', slug)).code).toBe(0)
   const decision = await invoke('plan', 'approve', slug, '--by', 'policy', '--json')
   if (problem) {
@@ -168,17 +177,17 @@ it('checks result review and limits against the exact tree', async () => {
     '--by',
     'policy',
   ]
-  await invoke('policy', 'grant', '--points', 'result', '--forbid', 'README.md')
+  await invoke('policy', 'grant', '--without-walls', '--points', 'result', '--forbid', 'README.md')
   expect(await invoke(...commit)).toMatchObject({
     code: 3,
     err: expect.stringContaining('does not allow changes to README.md'),
   })
-  await invoke('policy', 'grant', '--points', 'result', '--max-diff', '1')
+  await invoke('policy', 'grant', '--without-walls', '--points', 'result', '--max-diff', '1')
   expect(await invoke(...commit)).toMatchObject({
     code: 3,
     err: expect.stringContaining('policy allows 1'),
   })
-  await invoke('policy', 'grant', '--points', 'result')
+  await invoke('policy', 'grant', '--without-walls', '--points', 'result')
   expect(await invoke(...commit)).toMatchObject({
     code: 3,
     err: expect.stringContaining('recorded review'),
@@ -196,7 +205,7 @@ it('checks result review and limits against the exact tree', async () => {
     code: 3,
     err: expect.stringContaining('revoked'),
   })
-  await invoke('policy', 'grant', '--points', 'result')
+  await invoke('policy', 'grant', '--without-walls', '--points', 'result')
   const done = await invoke(...commit)
   expect(done.code, done.err).toBe(0)
   expect(done.out).toContain('result decided by policy')
@@ -210,11 +219,17 @@ it('records readiness with its proof in the fixture pull request', async () => {
     const code = await run(args, out)
     return { code, text: out.stdout.join('\n'), error: out.stderr.join('\n') }
   }
-  expect((await invoke('policy', 'grant', '--until', 'draft', '--points', 'ready')).code).toBe(0)
+  expect(
+    (await invoke('policy', 'grant', '--without-walls', '--until', 'draft', '--points', 'ready'))
+      .code,
+  ).toBe(0)
   expect((await invoke('pr', SLUG, '--ready', '--by', 'policy')).error).toContain(
     'endpoint is draft',
   )
-  expect((await invoke('policy', 'grant', '--until', 'ready', '--points', 'ready')).code).toBe(0)
+  expect(
+    (await invoke('policy', 'grant', '--without-walls', '--until', 'ready', '--points', 'ready'))
+      .code,
+  ).toBe(0)
   expect((await invoke('policy', 'review', SLUG)).code).toBe(0)
   const ready = await invoke('pr', SLUG, '--ready', '--by', 'policy')
   expect(ready.code, ready.error).toBe(0)
@@ -276,10 +291,17 @@ it('takes default wall time from completed work of the allowed kind', async () =
       new Date(Date.UTC(2026, 0, 1, 0, 0, seconds)),
     )
   }
-  const result = await invoke('policy', 'grant', '--json')
+  const result = await invoke('policy', 'grant', '--without-walls', '--json')
   expect(result.code, result.err).toBe(0)
   expect(JSON.parse(result.out).policy.seconds).toEqual({ run: 180, day: 720 })
-  const overnight = await invoke('policy', 'grant', '--preset', 'overnight', '--json')
+  const overnight = await invoke(
+    'policy',
+    'grant',
+    '--without-walls',
+    '--preset',
+    'overnight',
+    '--json',
+  )
   expect(JSON.parse(overnight.out).policy).toMatchObject({
     runs: 40,
     seconds: { run: 180, day: 7200 },
@@ -288,7 +310,8 @@ it('takes default wall time from completed work of the allowed kind', async () =
 
 it('leaves the questions of a plan to the person unless the grant says otherwise', async () => {
   const { invoke } = fixture()
-  const grant = (...args: string[]) => invoke('policy', 'grant', '--until', 'draft', ...args)
+  const grant = (...args: string[]) =>
+    invoke('policy', 'grant', '--without-walls', '--until', 'draft', ...args)
   expect(await grant('--points', 'result', '--questions', 'model')).toMatchObject({ code: 2 })
   expect(await grant('--points', 'spec', '--questions', 'nobody')).toMatchObject({ code: 2 })
   expect((await grant('--points', 'spec', '--questions', 'person')).out).not.toContain('Questions')

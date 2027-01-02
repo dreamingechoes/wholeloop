@@ -18,7 +18,7 @@ it('sends a stop once, tries a failed one again, and hides what is secret', asyn
     Object.assign(f.env, towards(server.url), {
       ...{ SLACK_WEBHOOK_URL: ADDRESS, FIXTURE_API_TOKEN: 'fixture-value-to-hide' },
     })
-    await f.scripted('policy', 'grant', '--points', 'spec', '--until', 'planned')
+    await f.scripted('policy', 'grant', '--without-walls', '--points', 'spec', '--until', 'planned')
     await f.scripted('config', 'apply', 'slack-notice', '--user')
     const id = f.parked(task, 'shorten-titles')
     appendEvent(f.store, id, f.project, {

@@ -41,6 +41,8 @@ export const recipeSchema = object({
   note: optional(string),
   /** What the person has to give when they apply it, with what each value is. */
   values: optional(record(string)),
+  /** What each of those values is when the person gives none. One without it has to be given. */
+  defaults: optional(record(string)),
   /** The variables of the environment that its commands read, with what each one is. Never a value. */
   variables: optional(record(string)),
   bindings: record(

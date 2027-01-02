@@ -178,7 +178,10 @@ it('takes a headless change to its draft and leaves the checkout as it was', asy
   const projects = join(f.store, 'my projects')
   const extra = { WHOLELOOP_WORKSPACE: 'user', WHOLELOOP_PROJECTS: projects }
   const before = contents(f.root)
-  await f.invoke(['policy', 'grant', '--until', 'draft', '--preset', 'overnight'], extra)
+  await f.invoke(
+    ['policy', 'grant', '--without-walls', '--until', 'draft', '--preset', 'overnight'],
+    extra,
+  )
   const planned = await f.invoke(idea, extra)
   const { slug } = planned.result
   const done = await f.invoke(['run', slug, '--reply', 'I approve the spec as written.'], extra)

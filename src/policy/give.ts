@@ -1,4 +1,5 @@
 // Gives a policy, once the person has read what it lets wl do.
+import { agentEnvironment } from '../agent/environment.js'
 import { enoughFor, enoughLine } from '../cost/forecast.js'
 import { readSamples } from '../cost/samples.js'
 import { authorsLine } from '../factory/authors.js'
@@ -207,17 +208,27 @@ const checkChangeLines = ({ review, checkChanges }: Policy) =>
 /** The person reads what a policy gives before they give it, wherever they give it from. */
 async function confirmGrant(
   { later, all }: { later: readonly string[]; all: readonly string[] },
-  given: { summary: string; json: boolean | undefined },
+  given: { summary: string; json: boolean | undefined; answered: boolean },
   root: string,
   io: Io,
 ): Promise<void> {
-  if (later.length)
+  if (later.length && !given.answered)
     requirePerson(root, io, given.summary, 'ask the person to run it in their own terminal.')
   // A caller that reads the answer still has a person in front, who sees this before it is given.
   const say = given.json ? io.err : io.out
   if (inOwnTerminal(io)) say(all.join('\n'))
   else if (later.length) say(later.join('\n'))
   await confirmed(io, 'Grant it?', 'The policy was not granted')
+}
+
+/** Asked before the person reads anything, because without an environment there is nothing to try. */
+function requireWalls(policy: Policy, root: string, io: Io) {
+  if (policy.withoutWalls || agentEnvironment(root, io.env)) return
+  throw new CliError(
+    'A policy needs walls for its turns, and no environment is connected. Nothing was granted.',
+    EXIT.refused,
+    'connect one with wl config apply agent-docker and wl config apply container-docker. If its turns can work on this computer as you, add --without-walls.',
+  )
 }
 
 /** Before the policy is written, so that nothing starts with one whose limits do not hold. */
@@ -240,9 +251,10 @@ const NOT_GRANTED = 'nothing was granted'
 
 /**
  * `wl policy grant`. Nothing is written before the person has read the whole of it and said yes.
- * The new one takes the place of the old one.
+ * The new one takes the place of the old one. `answered` is for a caller that showed the same limits and
+ * has the answer of the person to them.
  */
-export async function grant(args: string[], io: Io, root: string, store: string) {
+export async function grant(args: string[], io: Io, root: string, store: string, answered = false) {
   const { policy, summary, values } = proposedPolicy(args, io, root, store, {
     asked: () =>
       personDecides(
@@ -263,10 +275,17 @@ export async function grant(args: string[], io: Io, root: string, store: string)
     policy,
     args.filter((arg) => arg !== '--json'),
   )
-  const conditions = conditionsOf(policy)
-  const lines = { later: conditions, all: givenLines(policy, io, root, store) }
-  await confirmGrant(lines, { summary, json: values.json }, root, io)
-  if (values.isolated) await tryBefore(policy, io, root, store)
+  requireWalls(policy, root, io)
+  // What nobody would guess is said again beside the question, also to who did not see the preview.
+  const later = [
+    ...(policy.withoutWalls
+      ? isolationLines(policy, root, store, io.env, io.clock?.now() ?? Date.now())
+      : []),
+    ...conditionsOf(policy),
+  ]
+  const lines = { later, all: givenLines(policy, io, root, store) }
+  await confirmGrant(lines, { summary, json: values.json, answered }, root, io)
+  if (policy.isolated) await tryBefore(policy, io, root, store)
   writeRepositoryState(store, 'policy', root, policy)
   keepGrant(store, policy.id, policy)
   return show(io, root, store, values.json, enoughFor(readSamples(store).items, root, policy))
@@ -284,6 +303,9 @@ export const givenLines = (policy: Policy, io: Io, root: string, store: string) 
     ...reviewLines(policy, root, store, io.env),
     ...checkChangeLines(policy),
     ...reservedLines(policy, { root, store, env: io.env }),
+    ...(policy.isolated
+      ? ['Its turns and their checks work behind walls, which wl tries before the policy counts.']
+      : isolationLines(policy, root, store, io.env, io.clock?.now() ?? Date.now())),
     ...conditionsOf(policy),
     ...experimentalLine(policy),
   ]

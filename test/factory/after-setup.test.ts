@@ -19,7 +19,15 @@ it('takes a task to its draft after answering that wl works alone', async () => 
   const { code, questions } = JSON.parse((await f.command(['setup', '--json'])).output)
   expect(questions.map(({ name }: { name: string }) => name)).toContain('work')
   await f.scripted(
-    ...['setup', '--apply', code, 'work=alone', 'client=opencode', 'tasks=github-issues'],
+    ...[
+      'setup',
+      '--apply',
+      code,
+      'work=alone',
+      'alone.walls=none',
+      'client=opencode',
+      'tasks=github-issues',
+    ],
   )
   const { code: ended, output } = await f.command(['factory', '--json'])
   expect(ended, output).toBe(0)

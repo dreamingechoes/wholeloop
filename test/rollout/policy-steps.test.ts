@@ -83,7 +83,7 @@ it('needs a new grant for another command, and moves no other flag', async () =>
   const other = await project(100, 'checkout')
   await other.bind('flag.other', 'echo 0%', '--change', 'echo {flag} {percent}')
   await other.invoke([
-    ...['policy', 'grant', '--until', 'exposed', '--points', 'release,expose'],
+    ...['policy', 'grant', '--without-walls', '--until', 'exposed', '--points', 'release,expose'],
     ...['--expose', 'other=100'],
   ])
   await other.pass()

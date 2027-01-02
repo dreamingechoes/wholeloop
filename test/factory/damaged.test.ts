@@ -65,7 +65,17 @@ it('takes nothing of an answer that was cut in any place', () => {
 })
 
 const FACTORY = ['factory', '--client', 'opencode']
-const GRANT = ['policy', 'grant', '--points', 'spec', '--until', 'planned', '--runs', '5']
+const GRANT = [
+  'policy',
+  'grant',
+  '--without-walls',
+  '--points',
+  'spec',
+  '--until',
+  'planned',
+  '--runs',
+  '5',
+]
 async function granted(queue: readonly object[]) {
   const f = watchFixture()
   const file = await configureFactory(f, queue as typeof QUEUE)

@@ -23,7 +23,17 @@ export async function granted(queue: (typeof QUEUE)[number][], ...policy: string
   /** Again, for a case that changes what a grant keeps. */
   const grant = () =>
     f.scripted(
-      ...['policy', 'grant', '--review', 'angles', '--runs', '4', '--hours', '1,2'],
+      ...[
+        'policy',
+        'grant',
+        '--without-walls',
+        '--review',
+        'angles',
+        '--runs',
+        '4',
+        '--hours',
+        '1,2',
+      ],
       ...['--paths', 'titles.js,titles.test.js', ...policy],
     )
   await grant()

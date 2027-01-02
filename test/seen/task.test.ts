@@ -22,7 +22,7 @@ async function tracked(answer?: object | string) {
     const command = `echo "$WHOLELOOP_TASK_ID" >> "${file}.read"; cat "${file}"`
     await f.say(['config', 'bind', 'tasks.item', 'command', command, '--user'])
     await f.say([
-      ...['policy', 'grant', '--until', 'learned', '--points', 'release,learn'],
+      ...['policy', 'grant', '--without-walls', '--until', 'learned', '--points', 'release,learn'],
       ...['--expires', '30', '--follow-ups'],
     ])
   }

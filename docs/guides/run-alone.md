@@ -45,7 +45,7 @@ which a person started and approves:
 ```text
 $ wl run clear-dates
 clear-dates: none.
-- plan: plan.checked (local-model with its default model, 40s, 1400 output tokens).
+- plan: plan.checked (local-model with its default model in agent-docker, 40s, 1400 output tokens).
 The checked spec needs the person’s approval.
 To approve: ~/.wholeloop/projects/dates-5b0e7c91d2/work/clear-dates/spec.md
 Goal: Everybody reads the date of an invoice the same way.

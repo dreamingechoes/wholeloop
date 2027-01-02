@@ -23,6 +23,8 @@ export type Recipe = {
   note?: string
   /** The name of each value that it asks for, with what it is. */
   values: Record<string, string>
+  /** What a value is when the person gives none, such as the memory of a check. */
+  defaults: Record<string, string>
   /** The variables of the environment that it reads, with what each one is. */
   variables: Record<string, string>
   bindings: Binding[]
@@ -47,8 +49,9 @@ export const withValues = (source: string, values: Record<string, string>) =>
   )
 
 /** How a person gives the values, in the command that applies the recipe. */
-export const valueArgs = ({ values }: Pick<Recipe, 'values'>) =>
+export const valueArgs = ({ values, defaults }: Pick<Recipe, 'values' | 'defaults'>) =>
   Object.entries(values)
+    .filter(([name]) => !(name in defaults))
     .map(([name, help]) => ` --value ${name}="<${help}>"`)
     .join('')
 
@@ -90,6 +93,9 @@ function parseRecipe(raw: unknown): Recipe {
     [...used].some((name) => !(name in values))
   )
     throw new Error('Declare each value that a source uses, and no other.')
+  const defaults = raw.defaults ?? {}
+  if (Object.entries(defaults).some(([name, value]) => !(name in values) || !value))
+    throw new Error('Give a default only to a value that the recipe declares.')
   const variables = raw.variables ?? {}
   if (Object.keys(variables).some((name) => !VARIABLE.test(name)))
     throw new Error('Name each variable as the environment does, such as TRACKER_TOKEN.')
@@ -104,6 +110,7 @@ function parseRecipe(raw: unknown): Recipe {
   return {
     ...(raw.note ? { note: oneLine(raw.note, 300) } : {}),
     values,
+    defaults,
     variables,
     bindings,
     mcp: indicators(detect.mcp),

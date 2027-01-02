@@ -103,6 +103,11 @@ export const policyGrant = object({
   variables: optional(strings),
   /** Its turns only run in an environment whose limits were tried (#610). */
   isolated: optional(literal(true)),
+  /**
+   * The person gave it knowing that its turns work as them (#790). A grant with neither this nor
+   * `isolated` is from before anybody was asked, so it starts nothing.
+   */
+  withoutWalls: optional(literal(true)),
   /** It also accepts a change that alters how it is checked (#664). */
   checkChanges: optional(literal(true)),
   /** Who settles a question of a plan. Without it, only the person. */

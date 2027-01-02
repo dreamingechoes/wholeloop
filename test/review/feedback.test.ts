@@ -71,6 +71,7 @@ it('runs the review smoke, then answers reviewer changes and stops for questions
     f.scripted(
       'policy',
       'grant',
+      '--without-walls',
       '--until',
       'draft',
       '--points',

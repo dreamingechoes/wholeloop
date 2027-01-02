@@ -66,6 +66,8 @@ everybody who uses the repository:
 - **`values`** are what the person says once, such as the name of a list. They go into the command as one quoted
   word each, so `--` before them keeps one that starts with a dash from being an option. The name of a point can be
   one of them too, as in `flag.{{flag}}`, and the recipe then serves for each flag.
+- **`defaults`** has what a value is when nobody gives it, such as the memory of a check. A value without one is
+  asked for.
 - **`variables`** are what the command reads from the environment. `wl setup`, `wl config detect` and `wl doctor`
   name the ones that are missing. Never write a key in the file.
 - **`detect`** is the sign: a tool that is connected to the client, a command on the PATH, a file at the root of

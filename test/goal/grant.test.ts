@@ -18,7 +18,7 @@ async function granted(limit = 2) {
   const goal = f.goal()
   const policy = async (...given: string[]) => {
     const { code, err } = await f.invoke(
-      ...['policy', 'grant', '--points', 'spec', '--until', 'planned'],
+      ...['policy', 'grant', '--without-walls', '--points', 'spec', '--until', 'planned'],
       ...['--goals', `${GOAL}=${limit}`, ...given],
     )
     if (code) throw new Error(err)
@@ -151,7 +151,7 @@ describe('a grant', () => {
   ])('refuses %s', async (_, more, said) => {
     const f = await agreedGoal()
     const { code, err } = await f.invoke(
-      ...['policy', 'grant', '--points', 'spec', '--until', 'planned', ...more],
+      ...['policy', 'grant', '--without-walls', '--points', 'spec', '--until', 'planned', ...more],
     )
     expect(code).not.toBe(0)
     expect(err).toContain(said)
@@ -161,7 +161,17 @@ describe('a grant', () => {
   it('refuses one that nobody agreed, and one that is over', async () => {
     const f = await agreedGoal()
     const grant = (name: string) =>
-      f.invoke('policy', 'grant', '--points', 'spec', '--until', 'planned', '--goals', `${name}=1`)
+      f.invoke(
+        'policy',
+        'grant',
+        '--without-walls',
+        '--points',
+        'spec',
+        '--until',
+        'planned',
+        '--goals',
+        `${name}=1`,
+      )
     await f.invoke('goal', 'start', 'fewer-errors', 'Fewer errors')
     expect(await grant('fewer-errors')).toMatchObject({
       code: 3,
@@ -183,7 +193,7 @@ describe('a grant', () => {
     expect((await f.json('policy', 'show')).goals).toEqual([
       expect.objectContaining({ goal: GOAL, started: 1, limit: 3 }),
     ])
-    await f.invoke('policy', 'grant', '--points', 'spec', '--until', 'planned')
+    await f.invoke('policy', 'grant', '--without-walls', '--points', 'spec', '--until', 'planned')
     expect((await f.invoke('policy', 'show')).out).not.toContain('Goal ')
     expect(await f.json('policy', 'show')).not.toHaveProperty('goals')
     expect(await f.work()).toEqual({ work: [], stops: [], notes: [] })

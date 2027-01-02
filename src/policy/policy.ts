@@ -120,16 +120,33 @@ export function grantNamed(store: string, root: string, id: string): Policy | nu
   return now?.id === id ? now : null
 }
 
+/** Nobody was asked whether its turns can work as the person, so it does not decide it for them. */
+export const beforeWalls = ({
+  isolated,
+  withoutWalls,
+}: Pick<Policy, 'isolated' | 'withoutWalls'>) => !isolated && !withoutWalls
+
+/** What the person reads once about a policy from before walls were needed. */
+export const wallsText = ({ id }: Pick<Policy, 'id'>) =>
+  `Policy ${id} is from before a policy needed walls for its turns, so it starts nothing. What is open waits. Grant another one with wl policy grant, or with --without-walls if its turns can reach what you can.`
+
+/** The same words wherever a person looks at the work of a policy. */
+export const WITHOUT_WALLS =
+  'Its turns work without walls: on this computer, as you, with everything that you can read and reach.'
+
 /** The last grant, whether it counts now, and a warning when it is about to end. */
 export function policySummary(store: string, root: string, now = Date.now()) {
   const policy = storedPolicy(store, root)
   const remaining = policy ? Date.parse(policy.expiresAt) - now : 0
-  const active = Boolean(policy && !policy.revoked && remaining > 0)
+  const active = Boolean(policy && !policy.revoked && remaining > 0 && !beforeWalls(policy))
   return {
     policy,
     active,
     ...(policy && active && remaining <= DAY
       ? { warning: `Policy ${policy.id} expires within 24 hours (${policy.expiresAt}).` }
+      : {}),
+    ...(policy && !policy.revoked && remaining > 0 && beforeWalls(policy)
+      ? { warning: wallsText(policy) }
       : {}),
   }
 }
@@ -140,6 +157,7 @@ export function activePolicy(store: string, root: string, now = Date.now()): Pol
   if (!policy) return ask(policyProblem(store, root) ?? 'There is no policy for this repository.')
   if (policy.revoked) return ask(`Policy ${policy.id} was revoked.`)
   if (Date.parse(policy.expiresAt) <= now) return ask(`Policy ${policy.id} expired.`)
+  if (beforeWalls(policy)) return ask(wallsText(policy))
   return policy
 }
 

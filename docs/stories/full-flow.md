@@ -47,7 +47,7 @@ The last line is a hint and not an error. Somebody else sees other things, so
 
 ## What she keeps for herself
 
-A run without her needs limits. This is the smallest [policy](../guides/policy.md): the plan and the result stay hers, and
+A run without her needs limits and [walls](../guides/isolation.md), and her turns already have an environment. This is the smallest [policy](../guides/policy.md): the plan and the result stay hers, and
 the work ends at a draft.
 
 ```text
@@ -108,7 +108,7 @@ has the case:
 ```text
 $ wl log name-the-month
 …
-  10:10  Review round 1 did not pass
+  10:24  Review round 1 did not pass
            1. dates.js:5:1 An invoice without a date says “No date”
            Command: shown=$(node -p "require('./dates.js')('')"); echo "It shows: $shown"; test "$shown" = "No date"
            Output (exit 1): It shows: undefined undefined 0 (important, reader-1, reader-2, reader-3)

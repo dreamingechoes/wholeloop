@@ -18,7 +18,7 @@ import { successIn } from '../learn/decision-due.js'
 import { maintenanceStanding } from '../maintenance/routines.js'
 import { ownerOf } from '../plan/initiative.js'
 import { agreedLines } from '../plan/proposal.js'
-import { policySummary } from '../policy/policy.js'
+import { policySummary, WITHOUT_WALLS } from '../policy/policy.js'
 import { withInterruption } from '../run/interruption.js'
 import { parse } from '../shared/args.js'
 import type { Command } from '../shared/command.js'
@@ -73,6 +73,11 @@ const goalLines = (goals: (GoalSummary & { repo: string })[], all: boolean): str
     (goal) =>
       `Goal ${goal.slug}${all ? ` in ${basename(goal.repo)}` : ''}: ${standingText(goal)}${goal.state === 'proposed' ? ' It waits for your agreement.' : ''}`,
   )
+
+const signalsLine = ({ open, readAt }: { open: number; readAt?: string | null }, now: number) =>
+  readAt
+    ? `Signals: ${open} ${open === 1 ? 'deserves' : 'deserve'} a task and ${open === 1 ? 'has' : 'have'} none, read ${duration(Math.max(0, Math.round((now - Date.parse(readAt)) / 1000)))} ago. See wl signals.`
+    : 'Signals: a source was never read. Read it with wl signals.'
 
 const unreadLines = (
   store: string,
@@ -234,6 +239,7 @@ export const statusCommand: Command = {
     const [ends] = root && factory ? policyNotices({ root, store }, now) : []
     if (ends) io.out(`${ends.text} Next: ${ends.next}`)
     else if (policy?.warning) io.out(policy.warning)
+    if (policy?.active && policy.policy?.withoutWalls) io.out(WITHOUT_WALLS)
     if (factory) io.out(`Factory ${factory.phase}.${factory.message ? ` ${factory.message}` : ''}`)
     for (const line of watchLines(factory, false)) io.out(line)
     for (const line of serviceLines(service, factory?.phase === 'stopping')) io.out(line)
@@ -249,12 +255,7 @@ export const statusCommand: Command = {
           ? `Maintenance: ${maintenance.open} open ${maintenance.open === 1 ? 'proposal' : 'proposals'}, read ${duration(Math.max(0, Math.round((now - Date.parse(maintenance.readAt)) / 1000)))} ago. See wl maintain.`
           : 'Maintenance: a routine was never read. Read it with wl maintain.',
       )
-    if (signals)
-      io.out(
-        signals.readAt
-          ? `Signals: ${signals.open} ${signals.open === 1 ? 'deserves' : 'deserve'} a task and ${signals.open === 1 ? 'has' : 'have'} none, read ${duration(Math.max(0, Math.round((now - Date.parse(signals.readAt)) / 1000)))} ago. See wl signals.`
-          : 'Signals: a source was never read. Read it with wl signals.',
-      )
+    if (signals) io.out(signalsLine(signals, now))
     for (const { repo, worktree } of leftovers)
       io.out(statusLeftoverLine(worktree, repo === root ? undefined : repo))
     if (replaced)

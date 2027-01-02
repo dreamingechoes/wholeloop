@@ -56,6 +56,7 @@ export async function standaloneRun(
   fixture.wl(
     'policy',
     'grant',
+    '--without-walls',
     '--until',
     'draft',
     '--preset',

@@ -45,7 +45,16 @@ const waits = (part: number) =>
 it.each(PARTS)('leaves nothing of a turn, whenever it was ended (%i)', async (part) => {
   const f = await fixture()
   const env = f.environment()
-  const policy = ['policy', 'grant', '--until', 'draft', '--points', 'spec', ...LIMITS]
+  const policy = [
+    'policy',
+    'grant',
+    '--without-walls',
+    '--until',
+    'draft',
+    '--points',
+    'spec',
+    ...LIMITS,
+  ]
   expect((await f.invoke(policy)).code).toBe(0)
   let found = 0
   for (const wait of waits(part))
@@ -72,7 +81,8 @@ it.concurrent.each(PARTS)(
     await configureFactory(f, tasks)
     // What an ended turn used is not known, so several tasks stop at their limit, and the factory would wait.
     await f.scripted('config', 'set', 'factory-pause-after', 'off', '--user')
-    await f.scripted('policy', 'grant', '--points', 'spec', '--until', 'draft', ...LIMITS)
+    const ends = ['--points', 'spec', '--until', 'draft', ...LIMITS]
+    await f.scripted('policy', 'grant', '--without-walls', ...ends)
     const watch = ['factory', '--watch', '--client', 'opencode', '--json']
     let found = 0
     for (const wait of waits(part)) found += await endedAt(wait, watch, f.project, f.env)

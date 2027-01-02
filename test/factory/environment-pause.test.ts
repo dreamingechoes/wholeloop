@@ -10,7 +10,7 @@ it('waits for the environment of the turns, and asks again by itself', async () 
   const f = watchFixture()
   await configureFactory(f, QUEUE.slice(0, 2))
   await f.notifier()
-  await f.scripted('policy', 'grant', '--points', 'spec', '--until', 'planned')
+  await f.scripted('policy', 'grant', '--without-walls', '--points', 'spec', '--until', 'planned')
   const folder = join(dirname(f.log), 'box')
   mkdirSync(folder)
   writeExecutable(

@@ -36,7 +36,17 @@ it.concurrent('takes the queue in the order that it gave before, and tells each 
   ])
   await f.scripted('config', 'set', 'queue-order', 'priority,oldest')
   await f.scripted(
-    ...['policy', 'grant', '--points', 'spec', '--until', 'planned', '--hours', '0.5,1'],
+    ...[
+      'policy',
+      'grant',
+      '--without-walls',
+      '--points',
+      'spec',
+      '--until',
+      'planned',
+      '--hours',
+      '0.5,1',
+    ],
     ...['--runs', '5'],
   )
   const before = contents(f.store)
@@ -100,7 +110,9 @@ const started = (f: ReturnType<typeof watchFixture>, id: string) =>
 it.concurrent('takes each item once in a single pass, and keeps what stays in its report', async () => {
   const f = watchFixture()
   await configureFactory(f, [item(41), item(44, { blockedBy: [99] }), item(45)])
-  await f.scripted(...['policy', 'grant', '--points', 'spec', '--until', 'planned'])
+  await f.scripted(
+    ...['policy', 'grant', '--without-walls', '--points', 'spec', '--until', 'planned'],
+  )
   const { output } = await f.command(['factory', '--client', 'opencode', '--json'])
   const { items, factory } = JSON.parse(output)
   expect(items.map(({ id }: { id: string }) => id).sort()).toEqual(['41', '45'])

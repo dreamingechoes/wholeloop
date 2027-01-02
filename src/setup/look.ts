@@ -2,6 +2,7 @@
 // wl setup, wl doctor and wl plan start ask here, so that they never disagree.
 import { createHash } from 'node:crypto'
 import { ADAPTERS, DEFAULT_ADAPTER } from '../../adapters/index.js'
+import { agentEnvironment } from '../agent/environment.js'
 import { detectSession } from '../agent/session.js'
 import { setupCommand, testPaths, worktreeLinks, worktreesOn } from '../check/chosen.js'
 import { type Config, readConfig, readSharedConfig } from '../check/config.js'
@@ -412,6 +413,7 @@ export function lookAt(root: string, io: Io): Look {
             .proposals.map(({ recipe }) => recipe)
             .filter((name) => queues.has(name)),
           onGithub: hostFor(root, io.env).id === 'github',
+          walls: agentEnvironment(root, io.env) !== null,
           recipes: choices.find(({ name }) => name === 'recipes'),
           last,
         },

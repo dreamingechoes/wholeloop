@@ -22,7 +22,7 @@ import { watchFixture } from './watch-fixture.js'
 
 const [first, second] = QUEUE
 const MINUTE = 60_000
-const grant = ['policy', 'grant', '--points', 'spec', '--until', 'planned']
+const grant = ['policy', 'grant', '--without-walls', '--points', 'spec', '--until', 'planned']
 
 it.concurrent('waits for a policy, goes on with a new one, and keeps a stop after a restart', async () => {
   const f = watchFixture()
@@ -82,7 +82,7 @@ it.concurrent('waits for a policy, goes on with a new one, and keeps a stop afte
 it.concurrent('leaves its work when the system ends it, and goes on with it at the next start', async () => {
   const f = watchFixture()
   await configureFactory(f, [first])
-  await f.scripted('policy', 'grant', '--points', 'spec', '--until', 'built')
+  await f.scripted('policy', 'grant', '--without-walls', '--points', 'spec', '--until', 'built')
   const stay = ['factory', '--watch', '--stay', '--client', 'opencode']
   const client = await crashDuring('build', stay, f.project, f.env, undefined, 'SIGTERM')
   // Its end is not recorded as an error of the client, which would leave the run to the person.
@@ -220,7 +220,7 @@ it.concurrent.each([
 it.concurrent('ends the turn with its own wl, and begins the next one with the wl that was installed', async () => {
   const f = watchFixture()
   await configureFactory(f, [first])
-  await f.scripted('policy', 'grant', '--points', 'spec', '--until', 'built')
+  await f.scripted('policy', 'grant', '--without-walls', '--points', 'spec', '--until', 'built')
   const installed = tempDir()
   cpSync('dist', join(installed, 'dist'), { recursive: true })
   // The stand-in of the client uses the wl of this repository, and only a patch writes in the same records.

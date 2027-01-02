@@ -33,7 +33,7 @@ export function withRecipe(
 
 /** The bindings with what the person gave. A recipe without values takes none. */
 export function filled(name: string, recipe: Recipe, given: readonly string[]): Binding[] {
-  const values: Record<string, string> = {}
+  const values: Record<string, string> = { ...recipe.defaults }
   for (const entry of given) {
     const [key = '', ...text] = entry.split('=')
     if (!(key in recipe.values))
@@ -43,7 +43,8 @@ export function filled(name: string, recipe: Recipe, given: readonly string[]): 
           : `${name} asks for no value.`,
         APPLY,
       )
-    values[key] = text.join('=').trim()
+    // Left empty, it stays as the recipe has it.
+    values[key] = text.join('=').trim() || (recipe.defaults[key] ?? '')
   }
   if (Object.keys(recipe.values).some((key) => !values[key]))
     throw new CliError(

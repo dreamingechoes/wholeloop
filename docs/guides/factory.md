@@ -29,6 +29,7 @@ old dependencies.
 
 You need:
 
+- [Walls for its turns](isolation.md#require-walls-that-hold), or to say in the policy that it goes without them.
 - A [policy](policy.md), and [somewhere to take tasks from](queue.md).
 - [A way to tell you](away.md#hear-from-it-without-looking). Without it, you have to look.
 

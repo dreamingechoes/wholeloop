@@ -291,6 +291,7 @@ it('refuses GitLab factory integration before reading its queue', async () => {
   await f.scripted(
     'policy',
     'grant',
+    '--without-walls',
     '--until',
     'integrated',
     '--integration',

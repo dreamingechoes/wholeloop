@@ -155,7 +155,7 @@ Example:
   wl policy extend --expires 14
 
 More: https://github.com/dreamingechoes/wholeloop/blob/main/docs/reference/commands/policy.md`)
-    const grant = await help('policy', 'grant')
+    const grant = await help('policy', 'grant', '--without-walls')
     expect(grant).toContain('--max-diff <n>')
     expect(grant).not.toContain('wl policy override')
   })

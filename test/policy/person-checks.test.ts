@@ -55,7 +55,7 @@ it('names the check in wl plan check and in the refusal, and lets the person app
     const code = await run(args, io)
     return { code, out: io.stdout.join('\n'), err: io.stderr.join('\n') }
   }
-  await wl('policy', 'grant', '--points', 'spec')
+  await wl('policy', 'grant', '--without-walls', '--points', 'spec')
   expect((await wl('plan', 'check', slug)).out).toContain(
     `A policy cannot approve them:\n- [ ] ${LOOKS}\nProve it with a test, a command or the running app`,
   )

@@ -100,7 +100,7 @@ export async function recorded(settings: Record<string, string> = { 'queue-state
     card: (slug: string) => findRun(store, root, slug)?.card,
     async grant(command = board.command) {
       await wl('config', 'bind', 'tasks.move', 'command', command, '--user')
-      const granted = await wl('policy', 'grant', '--points', 'spec', '--move')
+      const granted = await wl('policy', 'grant', '--without-walls', '--points', 'spec', '--move')
       expect(granted.code, granted.out).toBe(0)
       return granted.out
     },

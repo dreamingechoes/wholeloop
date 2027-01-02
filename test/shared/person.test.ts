@@ -18,7 +18,7 @@ import { isolatedClientEnv, memoryIo } from '../helpers/io.js'
 import { tempDir, tempRepo } from '../helpers/temp.js'
 import { inTerminal } from '../helpers/terminal.js'
 
-const GRANT = ['policy', 'grant', '--until', 'draft', '--points', 'spec,result']
+const GRANT = ['policy', 'grant', '--without-walls', '--until', 'draft', '--points', 'spec,result']
 
 function project() {
   const repo = tempRepo({ 'README.md': 'Titles.\n' })

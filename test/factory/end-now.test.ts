@@ -45,7 +45,7 @@ function longCheck(f: ReturnType<typeof watchFixture>) {
 it('ends two tasks and a check in ten seconds, and goes on later from their last step', async () => {
   const f = watchFixture()
   await configureFactory(f, [first, second])
-  await f.scripted('policy', 'grant', '--points', 'spec', '--until', 'built')
+  await f.scripted('policy', 'grant', '--without-walls', '--points', 'spec', '--until', 'built')
   const hangs = { WHOLELOOP_TEST_RUN_HANG: 'build', WHOLELOOP_TEST_RUN_HANGS: 'each run' }
   const watch = controller(STAY, f.project, { ...f.env, ...hangs })
   const ended = once(watch, 'exit')
@@ -92,7 +92,7 @@ it('ends two tasks and a check in ten seconds, and goes on later from their last
 it('ends a reader too, and works when the factory does not answer', async () => {
   const f = watchFixture()
   await configureFactory(f, [first])
-  await f.scripted('policy', 'grant', '--points', 'spec', '--until', 'built')
+  await f.scripted('policy', 'grant', '--without-walls', '--points', 'spec', '--until', 'built')
   await f.scripted('config', 'set', 'run-review', 'on', '--user')
   await f.scripted('config', 'set', 'review-model', 'fixture/reader', '--user')
   const watch = controller(STAY, f.project, { ...f.env, WHOLELOOP_TEST_RUN_REVIEW_HANG: '1' })

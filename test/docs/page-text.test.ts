@@ -1,6 +1,6 @@
 // A page says how wl works today: its parts, its examples, its messages and its diagrams. A temporary folder
 // of documentation has one of each mistake.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
@@ -12,8 +12,10 @@ import {
   partProblems,
 } from '../../scripts/page-text.mjs'
 import { documentPages } from '../../scripts/pages.mjs'
+import { COMMANDS } from '../../src/cli/commands.js'
 import { tempDir } from '../helpers/temp.js'
 import { BY_HAND } from './examples-project.js'
+import { EXAMPLES, keptOf, linesOf } from './invented.js'
 
 const GUIDE = 'docs/contributing/documentation.md'
 const DIAGRAM = 'flowchart LR\n  a(One) --> b{{Two}}\n'
@@ -72,11 +74,19 @@ function pages(change: Partial<typeof step> = {}) {
 describe('the pages of this repository', () => {
   const root = process.cwd()
   it('have the parts of their kind', () => expect(partProblems(root)).toEqual([]))
-  it('show what the commands print', () => {
-    const recorded = (folder: string) =>
-      JSON.parse(readFileSync(`docs/${folder}/examples.json`, 'utf8'))
-    const [reference, stories] = [recorded('reference'), recorded('stories')]
-    expect(exampleProblems(root, reference, BY_HAND, stories)).toEqual([])
+  const kept = (folder: 'reference' | 'stories') => Object.assign({}, ...keptOf(folder))
+  it('show what the commands print', () =>
+    expect(exampleProblems(root, kept('reference'), BY_HAND, kept('stories'))).toEqual([]))
+  it.each(['reference', 'stories'] as const)('keep each line of the %s, and no other', (folder) => {
+    const kept = keptOf(folder).flatMap((lines) => Object.keys(lines))
+    expect(kept.sort()).toEqual(linesOf(folder).sort())
+  })
+  it('have an example for every command', () => {
+    expect(new Set(EXAMPLES).size).toBe(EXAMPLES.length)
+    const without = Object.entries(COMMANDS).filter(([, { forms }]) =>
+      forms.every(({ example }) => !example),
+    )
+    expect(without.map(([name]) => name)).toEqual([])
   })
   it('name only messages that wl has', () =>
     expect(messageProblems(root, codeOf(root))).toEqual([]))

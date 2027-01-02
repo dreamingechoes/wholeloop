@@ -10,6 +10,7 @@ it.concurrent('answers the repository approval stop from the terminal', async ()
   const grant = await f.scripted(
     'policy',
     'grant',
+    '--without-walls',
     '--until',
     'planned',
     '--points',

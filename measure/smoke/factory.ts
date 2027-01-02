@@ -245,6 +245,7 @@ export async function factorySmoke(
   await fixture.scripted(
     'policy',
     'grant',
+    '--without-walls',
     '--until',
     'draft',
     '--points',

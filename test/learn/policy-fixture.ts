@@ -101,7 +101,15 @@ export function measuredChange(days = 'D+1', success = '') {
     }
     await done(
       f.invoke([
-        ...['policy', 'grant', '--until', 'learned', '--points', 'release,learn'],
+        ...[
+          'policy',
+          'grant',
+          '--without-walls',
+          '--until',
+          'learned',
+          '--points',
+          'release,learn',
+        ],
         ...['--expires', '30', ...grant],
       ]),
     )

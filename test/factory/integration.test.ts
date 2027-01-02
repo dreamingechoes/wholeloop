@@ -43,6 +43,7 @@ it.concurrent('fast-forwards the reviewed integration branch and unblocks its de
   await f.scripted(
     'policy',
     'grant',
+    '--without-walls',
     '--until',
     'integrated',
     '--integration',

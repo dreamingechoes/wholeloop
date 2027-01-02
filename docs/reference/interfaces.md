@@ -335,6 +335,15 @@ export interface SessionEntry {
       },
       "minProperties": 0
     },
+    "defaults": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": {
+        "type": "string"
+      },
+      "minProperties": 0
+    },
     "variables": {
       "type": "object",
       "properties": {},
