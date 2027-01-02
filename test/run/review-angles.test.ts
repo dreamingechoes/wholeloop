@@ -204,7 +204,8 @@ it.each([
     { type: 'headless.turn', turn: { ...turn, at: new Date().toISOString() } },
   ] as const)
     appendEvent(f.store, 'other-work-fixture', f.root, event)
-  const limit = others ? `${others},${spent + others + 2}` : String(spent + 2)
+  // One answer of the client uses 4, so the first reader fits exactly and nothing is left for the second.
+  const limit = others ? `${others},${spent + others + 4}` : String(spent + 4)
   await grant(f, 'draft', '--points', 'spec', '--attempts', '3', '--hours', '1', '--tokens', limit)
   const { result } = await f.invoke(['run', slug])
   expect(result.stop).toMatchObject({ reason: 'limit', review: true })
