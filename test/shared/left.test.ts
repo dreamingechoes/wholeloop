@@ -113,6 +113,18 @@ describe('a wl that is ended by force', () => {
   )
 })
 
+it('ends also what a group was starting when it ended', async () => {
+  // One signal to the group misses a program that begins at that moment. It happens in most of these tries.
+  for (let tried = 0; tried < 8; tried += 1) {
+    const starts = 'n=0; while [ $n -lt 400 ]; do sleep 20 & n=$((n+1)); done; wait'
+    const leader = spawn('sh', ['-c', starts], { detached: true, stdio: 'ignore' })
+    const pid = leader.pid ?? 0
+    const start = processStart(pid)
+    expect(await stopGroup({ pid, ...(start ? { process: start } : {}) })).toBe('stopped')
+    expect(() => process.kill(-pid, 0)).toThrow()
+  }
+})
+
 describe('a process that is not known to be ours', () => {
   /** A group whose first process ended, with one that goes on, and its record by a wl that is gone. */
   async function orphan(own: (mark: string) => NodeJS.ProcessEnv) {

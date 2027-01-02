@@ -1,5 +1,6 @@
 // Run one bounded native turn and retain its output for the adapter's trace.
 import { realpathSync } from 'node:fs'
+import { endGroup } from './processes.js'
 import { type Starting, startRecorded } from './running.js'
 
 /** Set in the turns that wl starts itself, with the run they work on. */
@@ -39,7 +40,7 @@ export function runTurn(
     const stop = () => {
       error = 'client interrupted'
       signal('SIGTERM')
-      killing ??= setTimeout(() => signal('SIGKILL'), GRACE_MS)
+      killing ??= setTimeout(() => void (child.pid && endGroup(child.pid)), GRACE_MS)
     }
     // Before the start: a signal that arrives between the two would end wl and leave the client.
     process.once('SIGINT', stop)
@@ -80,7 +81,7 @@ export function runTurn(
       if (killing) {
         clearTimeout(killing)
         // What it started can go on after it, still in its group.
-        signal('SIGKILL')
+        if (child.pid) await endGroup(child.pid)
       }
       await forget()
       resolve({

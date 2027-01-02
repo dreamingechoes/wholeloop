@@ -15,6 +15,7 @@ import { EXIT } from '../shared/errors.js'
 import { git } from '../shared/git.js'
 import { runTurn } from '../shared/headless.js'
 import { forIsolatedTurn } from '../shared/isolated.js'
+import { endGroup } from '../shared/processes.js'
 import { shellWord } from '../shared/shell.js'
 import { checkNames, matches } from '../shared/variables.js'
 import { refusedCall } from './allowed.js'
@@ -141,14 +142,6 @@ export const gitFolders = (work: string) => [
   ),
 ]
 
-function endGroup(pid: number) {
-  try {
-    process.kill(-pid, 'SIGKILL')
-  } catch {
-    // It had ended.
-  }
-}
-
 /** Removes what the turns of a run left when their wl died, here and in the environment. */
 export async function endLeftovers(
   root: string,
@@ -271,7 +264,7 @@ export async function runInEnvironment(turn: EnvironmentTurn): Promise<TurnResul
     if (unavailable) result = { ...result, unavailable }
   } finally {
     // A turn that was cut takes with it what it had asked for, as it does on this machine.
-    for (const pid of working) endGroup(pid)
+    await Promise.all([...working].map(endGroup))
     await answering.close()
     checkout.restore()
     dropWorkLinks(work)

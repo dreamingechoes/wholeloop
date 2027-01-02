@@ -1,6 +1,7 @@
 // Runs a shell command in its own process group with a timeout, so a check that hangs or leaves
 // children behind is stopped completely. Output is kept to a bounded tail.
 import { endWithWl, interrupted } from './interrupt.js'
+import { endGroup } from './processes.js'
 import { type Ending, type Starting, startRecorded } from './running.js'
 
 export interface CommandResult {
@@ -90,7 +91,7 @@ export function runCommand(command: string, options: CommandOptions): Promise<Co
     let killTimer: NodeJS.Timeout | undefined
     const end = () => {
       signalGroup('SIGTERM')
-      killTimer ??= setTimeout(() => signalGroup('SIGKILL'), killGraceMs)
+      killTimer ??= setTimeout(() => void (child.pid && endGroup(child.pid)), killGraceMs)
     }
     const letGo = () => {
       child.stdout.destroy()
@@ -108,7 +109,7 @@ export function runCommand(command: string, options: CommandOptions): Promise<Co
       if (killTimer) clearTimeout(killTimer)
       options.signal?.removeEventListener('abort', end)
       // Children that outlived the shell still belong to the group; end them too.
-      if (killTimer) signalGroup('SIGKILL')
+      if (killTimer && child.pid) await endGroup(child.pid)
       await forget()
       ended()
       resolve({
