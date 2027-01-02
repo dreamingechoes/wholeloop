@@ -1,9 +1,12 @@
 // Run one bounded native turn and retain its output for the adapter's trace.
-import { spawn } from 'node:child_process'
 import { realpathSync } from 'node:fs'
+import { type Starting, startRecorded } from './running.js'
 
 /** Set in the turns that wl starts itself, with the run they work on. */
 export const HEADLESS = 'WHOLELOOP_HEADLESS'
+
+/** How long a client has to end, so that a wl inside it can end its check before everything is stopped. */
+const GRACE_MS = 3000
 
 /**
  * Run a client until it ends, passes its time or prints the line that stops it. It always answers:
@@ -19,29 +22,36 @@ export function runTurn(
   stopOnLine?: (line: string) => boolean,
   /** Called with the process that leads the client's group, before anything is read from it. */
   started?: (pid: number) => void,
+  /** What the records say of it, when its environment does not. */
+  records?: Partial<Omit<Starting, 'mark'>>,
 ): Promise<{ output: string; stderr: string; code: number | null; error?: string }> {
   const directory = realpathSync(cwd)
   return new Promise((resolve) => {
     let error: string | undefined
-    const stop = () => {
-      error = 'client interrupted'
+    let killing: NodeJS.Timeout | undefined
+    const signal = (name: NodeJS.Signals) => {
       try {
-        if (child.pid) process.kill(-child.pid, 'SIGKILL')
+        if (child.pid) process.kill(-child.pid, name)
       } catch {
         // The process may already have exited.
       }
     }
+    const stop = () => {
+      error = 'client interrupted'
+      signal('SIGTERM')
+      killing ??= setTimeout(() => signal('SIGKILL'), GRACE_MS)
+    }
     // Before the start: a signal that arrives between the two would end wl and leave the client.
     process.once('SIGINT', stop)
     process.once('SIGTERM', stop)
-    const child = spawn(client, args, {
-      cwd: directory,
+    const { child, forget } = startRecorded(
+      client,
+      args,
       // Some clients use the shell directory to select the workspace for a turn.
-      env: { ...env, PWD: directory, INIT_CWD: directory },
-      detached: true,
-      stdio: ['ignore', 'pipe', 'pipe'],
-    })
-    if (child.pid) started?.(child.pid)
+      { cwd: directory, env: { ...env, PWD: directory, INIT_CWD: directory } },
+      { command: client, run: env[HEADLESS], ...records },
+      started,
+    )
     let output = ''
     let tail = ''
     child.stdout.setEncoding('utf8').on('data', (data: string) => {
@@ -63,10 +73,16 @@ export function runTurn(
       stop()
       error = 'client timed out'
     }, timeout)
-    child.on('close', (code) => {
+    child.on('close', async (code) => {
       process.removeListener('SIGINT', stop)
       process.removeListener('SIGTERM', stop)
       clearTimeout(timer)
+      if (killing) {
+        clearTimeout(killing)
+        // What it started can go on after it, still in its group.
+        signal('SIGKILL')
+      }
+      await forget()
       resolve({
         output,
         stderr,

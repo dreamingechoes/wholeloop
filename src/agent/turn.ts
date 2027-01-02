@@ -265,6 +265,7 @@ export async function runInEnvironment(turn: EnvironmentTurn): Promise<TurnResul
       turn.limit,
       turn.stopOnLine,
       turn.started,
+      { run: id, ends: { ...environment, run: id, turn: name } },
     )
     const unavailable = wrapperFailure(environment, failure)
     if (unavailable) result = { ...result, unavailable }

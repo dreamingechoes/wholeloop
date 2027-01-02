@@ -16,6 +16,7 @@ import {
 import type { Criterion } from '../plan/criteria.js'
 import { type Reserved, readReserved } from '../plan/reserved.js'
 import { headCommit } from '../shared/git.js'
+import { HEADLESS } from '../shared/headless.js'
 import { runCommand } from '../shared/process.js'
 import { RESERVED, reservedFolder } from '../state/reserved.js'
 import { readRunFile, writeRunFile } from '../state/store.js'
@@ -144,6 +145,7 @@ export async function runReserved(
           const result = await runCommand(check.command, {
             ...given,
             env: { ...given.env, WHOLELOOP_APP_URL: started.app.url },
+            records: { command: check.command, run: env[HEADLESS] },
           })
 
           return outcomeOf(result, check.command, checkout, seconds)

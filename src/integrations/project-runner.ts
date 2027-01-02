@@ -1,13 +1,16 @@
 // A project command can run in a chosen environment while the loop's own subprocesses stay local.
 
+import { randomBytes } from 'node:crypto'
 import { existsSync, lstatSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { type Config, readConfig } from '../check/config.js'
 import { CliError, EXIT } from '../shared/errors.js'
 import { repositoryRoots } from '../shared/git.js'
+import { HEADLESS } from '../shared/headless.js'
 import { untilCleaned } from '../shared/interrupt.js'
-import { type CommandOptions, runCommand } from '../shared/process.js'
+import { type CommandOptions, endOutside, runCommand } from '../shared/process.js'
+import { oneLine } from '../shared/text.js'
 import { checkVariables } from '../shared/variables.js'
 import { storeRoot } from '../state/location.js'
 import { readUserConfig } from '../state/store.js'
@@ -99,15 +102,19 @@ export async function runProjectCommand(
   purpose: 'setup' | 'command' = 'command',
 ) {
   // Here, because everything that runs the code of a change passes through it.
-  const options = given.env ? { ...given, env: checkVariables(given.env) } : given
+  const records = { command: oneLine(command, 80), run: given.env?.[HEADLESS] }
+  const options = { ...given, records, env: given.env && checkVariables(given.env) }
   const { source } = runner
   if (!source) return runCommand(command, options)
   return untilCleaned(async () => {
+    // The names of a container are as those of a turn, so the same order removes it.
+    const names = { run: records.run ?? '', turn: `wl-check-${randomBytes(6).toString('hex')}` }
+    const ends = { source, directory: runner.directory ?? options.cwd, ...names }
     const folder = mkdtempSync(join(tmpdir(), 'wl-project-runner-'))
     const failure = join(folder, 'error')
     try {
       const result = await runCommand(source, {
-        ...options,
+        ...{ ...options, records: { ...records, ends } },
         // A detached trial must use the selected wrapper even if its script differs on the base.
         cwd: runner.directory ?? options.cwd,
         env: {
@@ -116,8 +123,11 @@ export async function runProjectCommand(
           WHOLELOOP_PURPOSE: purpose,
           WHOLELOOP_WORKTREE: realpathSync(options.cwd),
           WHOLELOOP_WRAPPER_ERROR: failure,
+          ...{ WHOLELOOP_RUN: names.run, WHOLELOOP_TURN: names.turn },
         },
       })
+      // A wrapper that was ended by force had no time to remove what it started.
+      if (result.exitCode === null) await endOutside(ends, options.env)
       if (existsSync(failure)) {
         const reason =
           readFileSync(failure, 'utf8').trim() || 'The wrapper could not start the environment.'

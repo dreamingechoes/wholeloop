@@ -16,6 +16,7 @@ import { type CriterionCheck, criterionLines, parseCriterion } from '../plan/cri
 import { locateScripts } from '../plan/scripts.js'
 import { parseSpec } from '../plan/spec.js'
 import { withFailureOutput } from '../shared/evidence.js'
+import { HEADLESS } from '../shared/headless.js'
 import { runCommand } from '../shared/process.js'
 import { checkVariables } from '../shared/variables.js'
 import type { CriterionResult, CriterionStatus } from '../state/events.js'
@@ -168,6 +169,7 @@ export async function runAppCommand(
     cwd: options.cwd,
     env: { ...commandEnv(options.env), WHOLELOOP_APP_URL: url },
     timeoutMs: options.timeoutMs,
+    records: { command, run: options.env[HEADLESS] },
   })
   const name = `app command ${quoted(command)}`
   if (result.timedOut)

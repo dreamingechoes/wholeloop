@@ -5,6 +5,7 @@ import { endLeftovers } from '../agent/turn.js'
 import { answerTo, refusedStop } from '../plan/proposal.js'
 import { ask } from '../policy/policy.js'
 import { pullRequest } from '../pr/open.js'
+import { endLeft, leftLine } from '../state/running.js'
 import { newRunId, takeRepositoryTask } from '../state/store.js'
 import type { Admitted, Before } from './admission.js'
 import { choiceOf, type Drive, record, type Talk } from './driving.js'
@@ -85,6 +86,7 @@ function hear(drive: Drive, talk: Talk, text: string, prior: Stop | undefined): 
  */
 export async function begin({ drive, before, unread }: Admitted): Promise<Talk | Stop> {
   const { slug, root, store, io, run, options, grant } = drive
+  const { last } = before
   started(drive)
   if (unread) return hostStop(unread)
   try {
@@ -97,7 +99,15 @@ export async function begin({ drive, before, unread }: Admitted): Promise<Talk |
       project: environmentProblem(agentEnvironment(root, io.env)),
     }
   }
-  const { last } = before
+  // What may still be at work in this checkout could change it behind the next turn.
+  const left = (await endLeft(store, io.env)).find(({ record }) => record.run === run.id)
+  if (left)
+    return needsPerson(
+      slug,
+      last?.step ?? (run.specHash ? 'build' : 'plan'),
+      leftLine(left),
+      `when it has ended, continue with wl run ${slug}.`,
+    )
   const talk: Talk = {
     session: sessionOf(drive, before),
     about: last?.review ? 'review' : last?.step,

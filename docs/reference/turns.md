@@ -15,6 +15,7 @@ never what the turn says about itself. The pull request, the merge and the relea
 - [Which variables it receives](#which-variables-it-receives)
 - [What it can reach](#what-it-can-reach)
 - [What a text from outside can do](#what-a-text-from-outside-can-do)
+- [When it ends suddenly](#when-it-ends-suddenly)
 - [What it costs](#what-it-costs)
 <!-- end of the contents -->
 
@@ -72,6 +73,28 @@ Your own sessions, a research and what you run in that checkout are always on th
 A task, a comment, an error or a log can be written by somebody that you do not know. `wl` gives it to the model quoted, as
 evidence. It cannot change the approved spec, the allowed paths, the commands or the policy. A model can still believe
 something false that it says, so read the change as you would read one from a stranger.
+
+## When it ends suddenly
+
+A full memory, a power cut or the system can end `wl` without asking. Everything that it starts is written down before it can
+do anything: clients, readers, checks, the setup, the formatter, the app and the criteria. The next `wl` that records
+something, or the next look of the factory, ends what was left before any new work.
+
+| What it finds | What it does |
+| --- | --- |
+| The process that it wrote down | Ends it, with everything in its group |
+| Another program with the same number | Nothing. It is not ours |
+| The first process is gone, and others of its group go on | Ends the group when one of them has the mark of that turn |
+| A process with nothing that says whose it is | It goes on. You read its number once, and how to look at it |
+| A container of a turn or of a check | Asks its wrapper to remove it |
+
+What holds depends on where the turn runs:
+
+- **In a container, nothing stays.** That is one reason to have [walls](../guides/isolation.md).
+- **On your computer**, a program that leaves its group on purpose can go on.
+- **With systemd**, the service also ends its own processes. It does not see the containers, and macOS has nothing like it.
+
+A turn that is stopped in order has three seconds, so that a `wl` inside it can end its check.
 
 ## What it costs
 
