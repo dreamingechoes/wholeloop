@@ -6,6 +6,7 @@ import type { Command } from '../shared/command.js'
 import { EXIT } from '../shared/errors.js'
 import { repositoryRoots } from '../shared/git.js'
 import { printJson } from '../shared/output.js'
+import { eachMinute } from '../shared/progress.js'
 import { requireRoot } from '../shared/root.js'
 import { checkOrigin, type Detection } from './detect.js'
 import {
@@ -48,7 +49,9 @@ export const checkCommand: Command = {
     for: 'Check that build against its spec too, and record the result. It counts as an attempt.',
   },
   negative: 'A check failed.',
-  async run(args, io) {
+  async run(args, given) {
+    // Whoever reads this without a terminal, such as a model, has to know that a slow check goes on.
+    const io = { ...given, live: given.live ?? eachMinute(given.err) }
     const { values } = parse(
       args,
       {

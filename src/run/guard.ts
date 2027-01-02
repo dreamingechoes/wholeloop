@@ -107,6 +107,7 @@ const inspect = new Set([
   'cost',
   'doctor',
   'guides',
+  'template',
   'view',
 ])
 

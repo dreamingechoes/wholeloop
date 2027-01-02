@@ -11,12 +11,16 @@ export interface CommandResult {
   timedOut: boolean
   truncated: boolean
   durationMs: number
+  /** It was ended because it printed nothing for `silenceMs`. It also timed out. */
+  silent?: true
 }
 
 export interface CommandOptions {
   cwd: string
   env: NodeJS.ProcessEnv
   timeoutMs: number
+  /** Ends a command that prints nothing for this long, before its timeout. */
+  silenceMs?: number | undefined
   /** Time between SIGTERM and SIGKILL when the timeout expires. */
   killGraceMs?: number
   maxBytes?: number
@@ -63,6 +67,7 @@ export function runCommand(command: string, options: CommandOptions): Promise<Co
     let size = 0
     let truncated = false
     const keep = (chunk: Buffer) => {
+      quiet?.refresh()
       chunks.push(chunk)
       size += chunk.length
       // Drop the oldest output past the limit: failure details are usually at the end.
@@ -101,11 +106,20 @@ export function runCommand(command: string, options: CommandOptions): Promise<Co
       timedOut = true
       end()
     }, timeoutMs)
+    let silent = false
+    const quiet = options.silenceMs
+      ? setTimeout(() => {
+          silent = true
+          timedOut = true
+          end()
+        }, options.silenceMs)
+      : undefined
     options.signal?.addEventListener('abort', end, { once: true })
     if (options.signal?.aborted) end()
 
     child.on('close', async (code) => {
       clearTimeout(timer)
+      clearTimeout(quiet)
       if (killTimer) clearTimeout(killTimer)
       options.signal?.removeEventListener('abort', end)
       // Children that outlived the shell still belong to the group; end them too.
@@ -117,6 +131,7 @@ export function runCommand(command: string, options: CommandOptions): Promise<Co
         output: Buffer.concat(chunks).toString('utf8'),
         ...(options.captureStdout ? { stdout: Buffer.concat(stdout).toString('utf8') } : {}),
         timedOut,
+        ...(silent ? { silent } : {}),
         truncated,
         durationMs: Math.round(performance.now() - started),
       })

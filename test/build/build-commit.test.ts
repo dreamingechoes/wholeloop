@@ -134,7 +134,7 @@ describe('wl build finish and commit', () => {
   ])('refuses the message %j', async (message, reason) => {
     const { io } = await passing()
     const out = io()
-    expect(await run(['build', 'commit', SLUG, '--message', message], out)).toBe(3)
+    expect(await run(['build', 'commit', SLUG, '--message', message], out)).toBe(2)
     expect(out.stderr.join('')).toContain(reason)
   })
 

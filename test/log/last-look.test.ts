@@ -63,6 +63,9 @@ it('can be read in a headless turn, which is not a look either', async () => {
   const headless = { WHOLELOOP_HEADLESS: slug, WHOLELOOP_HEADLESS_STEP: 'plan' }
   const read = await f.wl(['log'], { at: 30, extra: headless })
   expect(read, read.err).toMatchObject({ code: 0 })
+  // Neither is the shape of a document, which a plan asks for.
+  const shape = await f.wl(['template', 'spec'], { at: 31, extra: headless })
+  expect(shape, shape.err).toMatchObject({ code: 0 })
   expect((await f.wl(['log'], { at: 60 })).out).toContain('because you had not looked before')
 })
 

@@ -74,10 +74,11 @@ export async function commit(args: string[], io: Io): Promise<number> {
     changedRulePaths(work, run.base, run.lastCheck?.after ?? run.lastCheck?.tree),
   )
   const problem = commitProblem(work, subject, rules)
+  // A badly written argument and no refusal, so a model alone can write it again in its turn.
   if (problem)
     throw new CliError(
       [...rulesLines(rules), problem].join('\n'),
-      EXIT.refused,
+      EXIT.usage,
       `wl build commit ${run.slug} --message "<type>(<scope>): <description>" --why "<paragraph>"`,
     )
   if (run.phase === 'committed' || run.phase === 'in review')

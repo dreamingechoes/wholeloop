@@ -60,6 +60,12 @@ to try a test without the change. The same happens with any other command that `
 terminal is closed. An interrupted check spends no attempt. If a check takes too long to leave, press
 Ctrl-C again to end it at once.
 
+Where there is no terminal, as in the turn of a model, `wl check` says each minute what it is still doing.
+
+On the code of before, a test can wait for what only the change has, as when a server starts as soon as it is imported. That
+comparison ends when it prints nothing for three minutes, or for five times what the check took with the change when that is longer. It proves
+nothing then, and the evidence says why.
+
 A check whose command does not exist, or has no permission to run, is told apart from one that fails:
 
 ```text

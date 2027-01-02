@@ -14,7 +14,7 @@ export const MAX_LOOKS = 5
 const GIT = String.raw`^git(?:\s+(?:--no-pager|-C\s+[^\s-]\S*))*\s+`
 const LOOKS = [
   new RegExp(String.raw`${GIT}(?:status|log|diff|show)(?=\s|$)(?!.*\s--output\b)`),
-  new RegExp(String.raw`${GIT}(?:ls-files|ls-tree|rev-parse|blame)(?=\s|$)`),
+  new RegExp(String.raw`${GIT}(?:ls-files|ls-tree|rev-parse|blame|check-ignore)(?=\s|$)`),
   // -O opens the files it finds in a program. It can be joined to other options, and Git also takes
   // the start of its long name.
   new RegExp(String.raw`${GIT}grep(?=\s|$)(?!.*\s-(?:\w*O|-op))`),
@@ -34,6 +34,8 @@ const LOOKS = [
   /^awk(?:\s+-F\s*(?:'[^']*'|"[^"]*"|\S+))?\s+'(?!.*(?:system|getline))[^'_]*'(?:\s+[^\s-]\S*)*$/,
   // They say where a program is, without running it.
   /^(?:command\s+-v|which|type)\s+\S/,
+  // Any program answers this and ends. Another word after it could ask for something else.
+  /^[A-Za-z][\w.+-]*\s+--version$/,
 ]
 // Only wl commits, so a model that tries it has skipped a step and asks nothing of the person. What
 // rewrites a commit or skips the hooks is another matter, also with the short names that Git takes.

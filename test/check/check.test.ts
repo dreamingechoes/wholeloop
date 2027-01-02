@@ -214,6 +214,20 @@ describe('wl check', () => {
     expect(await run(['check'], io)).toBe(3)
   })
 
+  it('ends a check that prints nothing more, and not one that goes on printing', async () => {
+    const prints = 'for i in 1 2 3 4 5 6 7 8 9 10 11 12; do echo $i; sleep 0.25; done'
+    const options = { cwd: repo({}), env: checkEnv(), timeoutMs: 120_000, silenceMs: 2000 }
+    const checks = [
+      { name: 'waits', command: 'echo began; sleep 300' },
+      { name: 'prints', command: prints },
+    ]
+    const [waits, goesOn] = (await runChecks(checks, options)).checks
+    expect(waits).toMatchObject({ silent: true, timedOut: true, exitCode: null })
+    expect(waits?.summary.join()).toContain('printed nothing more')
+    expect(goesOn).toMatchObject({ timedOut: false, exitCode: 0 })
+    expect(goesOn).not.toHaveProperty('silent')
+  })
+
   it('stops a check that outlives its timeout, together with a child that ignores SIGTERM', async () => {
     const dir = repo({})
     const report = await runChecks(

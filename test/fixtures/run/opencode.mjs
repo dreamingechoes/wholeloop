@@ -92,6 +92,17 @@ async function call(...given) {
       delete env.WHOLELOOP_TEST_SUMMARY
     }
     summarize(args[2])
+    const written = env.WHOLELOOP_TEST_MESSAGE_FIRST
+    if (written) {
+      delete env.WHOLELOOP_TEST_MESSAGE_FIRST
+      const { status, stderr } = await call(
+        ...given.map((arg, index) => (given[index - 1] === '--message' ? written : arg)),
+      )
+      appendFileSync(
+        env.WHOLELOOP_TEST_RUN_LOG,
+        `${JSON.stringify({ message: status, said: stderr })}\n`,
+      )
+    }
   }
   if (!env.WHOLELOOP_TEST_CLI) return spawnSync('wl', args, { env, encoding: 'utf8' })
   const { argv: own, stdout, stderr } = process

@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setupCommand } from '../check/chosen.js'
-import { type Check, readConfig } from '../check/config.js'
+import { readConfig } from '../check/config.js'
 import { type CheckOutcome, type RunOptions, runChecks } from '../check/run.js'
 import {
   ProjectEnvironmentError,
@@ -225,6 +225,16 @@ export const onBase = <T>(
     use,
   )
 
+/** A cold build can say nothing for a while. */
+const SILENCE_MS = 3 * 60_000
+
+/**
+ * How long a check can print nothing on the code of before. There a test can wait for what only the change
+ * brings, as with a server that starts when it is imported, and whoever builds would wait the whole timeout.
+ */
+export const silenceOnBase = ({ durationMs }: Pick<CheckOutcome, 'durationMs'>) =>
+  Math.max(SILENCE_MS, 5 * durationMs)
+
 /**
  * Run one check on the code of before with the tests of now. A test that passes there does not need
  * the change.
@@ -234,12 +244,13 @@ export async function trialOnBase(
   base: string,
   tree: string,
   files: string[],
-  check: Check,
+  check: CheckOutcome,
   options: RunOptions,
 ): Promise<TrialResult> {
   const project = options.project ?? projectRunner(options.cwd, options.env)
   return onBase(root, base, tree, files, options, async (checkout, env): Promise<TrialResult> => {
-    const report = await runChecks([check], { ...options, cwd: checkout, env, project })
+    const silenceMs = silenceOnBase(check)
+    const report = await runChecks([check], { ...options, cwd: checkout, env, project, silenceMs })
     const outcome = report.checks[0]
     return outcome ? { outcome } : { reason: 'the base check did not run' }
   })
