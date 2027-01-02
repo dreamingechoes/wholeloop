@@ -22,9 +22,11 @@ import { eventSchemaName } from '../contracts/event-envelope.js'
 import { eventSchema } from '../contracts/events.js'
 import type { Schema } from '../contracts/schema.js'
 import { matches, valid } from '../contracts/validate.js'
+import { onDisk } from '../shared/durable.js'
 import { ownProcess, type ProcessRecord, processState } from '../shared/processes.js'
 import { VERSION } from '../version.js'
 import type { ClientSession, NewEvent, RunEvent } from './events.js'
+import { canRepeat } from './repeatable.js'
 import { repositoryKey } from './repositories.js'
 import { beforeWriting, laterVersion } from './written-by.js'
 
@@ -84,7 +86,8 @@ export function fullEvent(
 
 /**
  * Add what happened to the end of the log of a run. This is the only way to change a run, and
- * nothing written before is ever touched. The event is complete when this returns.
+ * nothing written before is ever touched. The event is complete when this returns. What a person decided,
+ * what is about to happen outside and what came of it are on the disk too, so a power cut does not take them.
  */
 export function appendEvent(
   store: string,
@@ -95,8 +98,14 @@ export function appendEvent(
 ): RunEvent {
   const full = fullEvent(run, repo, event, now)
   beforeWriting(store)
+  const file = eventsFile(store, run)
+  const isNew = !existsSync(file)
   mkdirSync(runDir(store, run), { recursive: true })
-  appendLine(eventsFile(store, run), JSON.stringify(full))
+  appendLine(file, JSON.stringify(full))
+  // The first event of a run also gives a name to its file and to its folder, which the later ones count on.
+  if (canRepeat(event.type) && !isNew) return full
+  onDisk(file)
+  if (isNew) for (const folder of [runDir(store, run), runsDir(store)]) onDisk(folder)
   return full
 }
 
@@ -267,6 +276,8 @@ export function lockRepositoryTask(store: string, root: string, task: string): (
   const content = `${JSON.stringify({ ...ownProcess(), at: new Date().toISOString(), id: randomBytes(6).toString('hex') })}\n`
   const pending = `${path}.${randomBytes(6).toString('hex')}`
   writeFileSync(pending, content)
+  // A power cut could leave the name of the lock without its owner, and then nobody could take it over.
+  onDisk(pending)
   try {
     linkSync(pending, path)
   } catch (error) {
@@ -348,6 +359,8 @@ function writeRepos(store: string, repos: RepoEntry[]): void {
   writeAtomic(
     reposFile(store),
     `${JSON.stringify({ schema: 'wholeloop/repos@1', repos }, null, 2)}\n`,
+    // Each command adds its own again.
+    { keeps: false },
   )
 }
 
@@ -436,14 +449,25 @@ export function readViewFile(store: string, name: string): string | null {
 export function writeViewFile(store: string, name: string, content: string): string {
   const file = viewFile(store, name)
   mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
-  writeAtomic(file, content, 0o600)
+  writeAtomic(file, content, { mode: 0o600, keeps: false })
   return file
 }
 
-function writeAtomic(file: string, content: string, mode?: number): void {
+/**
+ * Replaces a file with all of its content, or leaves the one before. The content is always on the disk before it
+ * has the name, because a power cut could leave the name with nothing inside. With `keeps`, the name is on the disk
+ * too when this returns. Without it, a cut can bring back the file before, which is right for what is worked out.
+ */
+function writeAtomic(
+  file: string,
+  content: string,
+  { mode, keeps = true }: { mode?: number; keeps?: boolean } = {},
+): void {
   const temporary = `${file}.${process.pid}.tmp`
   writeFileSync(temporary, content, { mode })
+  onDisk(temporary)
   renameSync(temporary, file)
+  if (keeps) onDisk(dirname(file))
 }
 
 const REPOSITORY_STATES = [
@@ -471,6 +495,10 @@ const REPOSITORY_STATES = [
   'accepted',
 ] as const
 type RepositoryState = (typeof REPOSITORY_STATES)[number]
+/** What a pass or a check writes again by itself. The rest was decided by somebody, or says what was sent. */
+const WORKED_OUT: readonly RepositoryState[] = [
+  ...(['factory', 'watch', 'service', 'base-tests', 'runner', 'log', 'isolation'] as const),
+]
 
 /** Repository-scoped authorization and queue state stay out of branch-controlled files. */
 export function repositoryStatePath(store: string, kind: RepositoryState, root: string) {
@@ -502,7 +530,9 @@ export function writeRepositoryState(
 ): void {
   beforeWriting(store)
   mkdirSync(join(store, kind), { recursive: true })
-  writeAtomic(repositoryStatePath(store, kind, root), `${JSON.stringify(value, null, 2)}\n`)
+  writeAtomic(repositoryStatePath(store, kind, root), `${JSON.stringify(value, null, 2)}\n`, {
+    keeps: !WORKED_OUT.includes(kind),
+  })
 }
 
 /**

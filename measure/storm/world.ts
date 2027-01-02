@@ -51,8 +51,21 @@ const GRANT = [
   ...['--runs', '50', '--tokens', `${LIMIT},900000`, '--hours', '4,24', '--expires', '30'],
 ]
 
+/** Who cuts the power of the computer where a storm is played (#798). */
+export interface Power {
+  /** What the disk has of a project that was prepared long before. */
+  settle(): void
+  /** Takes the disk away, ends every process, and gives back what the disk has. */
+  cut(moment: string): Promise<void>
+}
+
 /** Prepares the project, lets its factory work until nothing changes, and says what is left. */
-export async function play(folder: string, queue: Queue, cli: string): Promise<Evidence> {
+export async function play(
+  folder: string,
+  queue: Queue,
+  cli: string,
+  power?: Power,
+): Promise<Evidence> {
   mkdirSync(join(folder, 'bin'), { recursive: true })
   const clock = ['--import', join(folder, 'bin', 'clock.mjs')]
   const project = inventProject(folder, process.env, FILES, clock)
@@ -114,12 +127,14 @@ export async function play(folder: string, queue: Queue, cli: string): Promise<E
   })
 
   const said = new Map<string, string>()
+  let cutting: Promise<void> | undefined
   /** One process of wl. Its id is there before its client or its host can ask for it. */
   const wl = async (
     args: string[],
     own: NodeJS.ProcessEnv,
     whileItWorks?: (pid: number, end: () => void) => void,
   ) => {
+    await cutting
     const child = spawn(process.execPath, [...clock, cli, ...args], {
       ...{ cwd: root, env: own, stdio: ['ignore', 'ignore', 'pipe'] },
     })
@@ -128,9 +143,14 @@ export async function play(folder: string, queue: Queue, cli: string): Promise<E
     child.stderr?.on('data', (chunk) => {
       errors += chunk
     })
-    const seen = whileItWorks && setInterval(whileItWorks, 25, child.pid, () => child.kill())
+    const look = () => {
+      // Without its disk there is nothing to read.
+      if (!cutting) whileItWorks?.(child.pid as number, () => child.kill())
+    }
+    const seen = setInterval(look, 25)
     const [code] = (await once(child, 'exit')) as [number | null]
     clearInterval(seen)
+    await cutting
     return { code, errors }
   }
   // The policy of this invented project is granted by the script, as in the other measurements.
@@ -142,6 +162,30 @@ export async function play(folder: string, queue: Queue, cli: string): Promise<E
   const invalidEvents: InvalidEvent[] = []
   const unreadable: Unreadable[] = []
   const runs = () => here(() => listRuns(store, { repo: root }))
+  power?.settle()
+  /** The cuts that wait until wl has recorded what the code host answered. */
+  const told = queue.tasks.flatMap(({ id, faults }) =>
+    faults.flatMap((fault) =>
+      fault.startsWith('cut-told-') ? [{ id, what: fault.slice(9) }] : [],
+    ),
+  )
+  const recorded = ({ id, what }: (typeof told)[number]) => {
+    const run = runs().find(({ tracker }) => tracker?.id === String(id))
+    return Boolean(
+      what === 'create' ? run?.pr : what === 'ready' ? run?.ready : run?.policyMerge?.commit,
+    )
+  }
+  const powered = setInterval(() => {
+    if (!power || cutting) return
+    const now = existsSync(at('cut-now')) ? String(read('cut-now')) : undefined
+    const index = now ? -1 : told.findIndex(recorded)
+    if (!now && index < 0) return
+    if (index >= 0) told.splice(index, 1)
+    rmSync(at('cut-now'), { force: true })
+    cutting = power.cut(now ?? 'told').finally(() => {
+      cutting = undefined
+    })
+  }, 5)
   const person = setInterval(() => {
     if (!existsSync(at('policy-ends.json'))) return
     here(() => {
@@ -175,6 +219,7 @@ export async function play(folder: string, queue: Queue, cli: string): Promise<E
     }
   } finally {
     clearInterval(person)
+    clearInterval(powered)
   }
 
   const all = here(() => listRuns(store, { repo: root, invalidEvents, unreadable }))
@@ -190,7 +235,8 @@ export async function play(folder: string, queue: Queue, cli: string): Promise<E
     ],
     unread: [
       ...unreadable.map(({ problem }) => problem),
-      ...invalidEvents.map((one) => JSON.stringify(one)),
+      // A power cut can leave half of the last line, which wl knows and leaves out.
+      ...invalidEvents.filter(({ cut }) => !(power && cut)).map((one) => JSON.stringify(one)),
     ],
   }
 }

@@ -12,6 +12,7 @@ import {
   fetchBranch,
   git,
   headCommit,
+  kept,
   mergeHead,
   treeOf,
 } from '../shared/git.js'
@@ -63,7 +64,7 @@ export function mergeBase(root: string, work: string, run: RunState): Update {
     // Not contained yet: merge it.
   }
   try {
-    execFileSync(program('git'), ['merge', '--no-ff', '--no-commit', '--quiet', base], {
+    execFileSync(program('git'), kept('merge', '--no-ff', '--no-commit', '--quiet', base), {
       cwd: work,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],

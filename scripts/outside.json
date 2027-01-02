@@ -1,0 +1,163 @@
+{
+  "acts": {
+    "src/pr/push.ts": [
+      {
+        "does": "push the branch of a build",
+        "by": "its branch and its commit",
+        "looks": "Git changes nothing when the origin has it"
+      }
+    ],
+    "src/pr/publish.ts": [
+      {
+        "does": "open a pull request",
+        "by": "its branch",
+        "looks": "the open ones of that branch, before it"
+      },
+      { "does": "mark it ready", "by": "its number", "looks": "whether it is a draft, before it" }
+    ],
+    "src/pr/description.ts": [
+      {
+        "does": "change a description",
+        "by": "the number and the text",
+        "looks": "the text that it has, before it"
+      }
+    ],
+    "src/pr/branch.ts": [
+      {
+        "does": "open or change the pull request of a branch",
+        "by": "its branch",
+        "looks": "the open ones of that branch, before it"
+      }
+    ],
+    "src/factory/merge.ts": [
+      {
+        "does": "merge",
+        "by": "the commit that was reviewed",
+        "looks": "whether the host merged it, in the next look"
+      },
+      {
+        "does": "tell a merge in its pull request",
+        "by": "its first line",
+        "looks": "the comments that it has, before it"
+      }
+    ],
+    "src/factory/after-merge.ts": [
+      {
+        "does": "merge what takes a merge back",
+        "by": "its commit",
+        "looks": "whether the host merged it, in the next look"
+      }
+    ],
+    "src/factory/revert.ts": [
+      {
+        "does": "open what takes a merge back",
+        "by": "its branch",
+        "looks": "the open ones of that branch, before it"
+      }
+    ],
+    "src/factory/integration.ts": [
+      {
+        "does": "add a commit to the integration branch",
+        "by": "the commit",
+        "looks": "whether the branch has it, before it"
+      },
+      {
+        "does": "open the pull request of that branch",
+        "by": "its branch",
+        "looks": "the open ones of that branch, before it"
+      }
+    ],
+    "src/factory/comment.ts": [
+      {
+        "does": "comment in a task",
+        "by": "WHOLELOOP_TASK_KEY",
+        "looks": "the command does, and without one that can, nobody sends it again"
+      }
+    ],
+    "src/factory/move.ts": [
+      {
+        "does": "move a card",
+        "by": "the name of its column",
+        "looks": "where the card is, before it"
+      }
+    ],
+    "src/factory/notify.ts": [
+      {
+        "does": "tell the person",
+        "by": null,
+        "looks": "nobody can, so one that may have arrived is not sent again and the report says it"
+      }
+    ],
+    "src/factory/rollouts.ts": [
+      { "does": "move a flag", "by": "its percentage", "looks": "where the flag is, before it" }
+    ],
+    "src/signals/send.ts": [
+      {
+        "does": "make the task of a signal",
+        "by": "its mark",
+        "looks": "the tasks with that mark, after an answer was lost"
+      },
+      {
+        "does": "put it in the queue",
+        "by": "the name of its column",
+        "looks": "moving it again leaves it in the same place"
+      }
+    ],
+    "src/learn/follow-up.ts": [
+      {
+        "does": "make the task that a decision asks for",
+        "by": "WHOLELOOP_TASK_KEY",
+        "looks": "the command does"
+      }
+    ],
+    "src/learn/rehearsal-comment.ts": [
+      {
+        "does": "tell a refused rehearsal in its pull request",
+        "by": null,
+        "looks": "a person runs it and reads what it says"
+      }
+    ],
+    "src/review/command.ts": [
+      {
+        "does": "post a review",
+        "by": null,
+        "looks": "its record says that it was tried, and a person looks before it is posted again"
+      }
+    ],
+    "src/publication/target.ts": [
+      {
+        "does": "publish a plan",
+        "by": "the mark of each part",
+        "looks": "the parts with that mark, before it"
+      }
+    ],
+    "src/board/target.ts": [
+      {
+        "does": "create a board",
+        "by": "its name",
+        "looks": "a person does, because only they create one"
+      }
+    ]
+  },
+  "reads": {
+    "src/agent/environment.ts": "starts the environment of a turn on this computer",
+    "src/agent/trial.ts": "tries that environment on this computer",
+    "src/build/criteria.ts": "runs a check of the project",
+    "src/build/reserved.ts": "runs a check of the project",
+    "src/discover/ask.ts": "asks a source",
+    "src/factory/queue.ts": "reads the queue",
+    "src/factory/task-now.ts": "reads one task",
+    "src/integrations/project-runner.ts": "runs a command of the project",
+    "src/learn/success.ts": "runs a check of the project",
+    "src/maintenance/routines.ts": "runs a routine that only reads",
+    "src/metrics/read.ts": "reads a number",
+    "src/product-errors/read.ts": "reads the errors",
+    "src/rollout/exposure.ts": "reads where a flag is",
+    "src/service/command.ts": "asks the shell of the person for its variables",
+    "src/service/signin.ts": "asks a client whether it has an account",
+    "src/service/system.ts": "speaks with the service manager of this computer",
+    "src/setup/reading.ts": "reads what a command answers",
+    "src/shared/process.ts": "is how every command runs",
+    "src/signals/sources.ts": "reads the signals"
+  }
+}

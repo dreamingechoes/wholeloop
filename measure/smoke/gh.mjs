@@ -77,13 +77,16 @@ async function reply({ args, env, cwd }, { print, complain, exit }) {
     complain('HTTP 502: Bad Gateway')
     exit(1)
   }
-  const git = (...values) =>
+  const gitIn = (folder, values) =>
     execFileSync('git', values, {
-      cwd,
+      cwd: folder,
       env,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'ignore'],
     }).trim()
+  const git = (...values) => gitIn(cwd, values)
+  /** A host works in its own repository, and never writes in the one of the person. */
+  const onHost = (...values) => gitIn(git('remote', 'get-url', 'origin'), values)
   /** A branch can be only on the origin, such as one that wl pushed without a branch here. */
   function createdHead(head) {
     try {
@@ -207,21 +210,21 @@ async function reply({ args, env, cwd }, { print, complain, exit }) {
     git('ls-remote', 'origin', `refs/heads/${branch}`).split(/\s/)[0] || null
   function mergedTree(base) {
     try {
-      return git('merge-tree', '--write-tree', base, request.headRefOid).split('\n')[0]
+      return onHost('merge-tree', '--write-tree', base, request.headRefOid).split('\n')[0]
     } catch {
       return null
     }
   }
   /** The branch of the bare origin moves, as it does on a host, and no checkout of the person does. */
   function mergeRequest(method) {
-    git('fetch', '--quiet', 'origin')
     const base = remoteHead(request.baseRefName)
     const parents = method === 'merge' ? [base, request.headRefOid] : [base]
-    const commit = git(
+    const commit = onHost(
+      ...['-c', 'user.name=host', '-c', 'user.email=host@example.invalid'],
       ...['commit-tree', mergedTree(base), ...parents.flatMap((parent) => ['-p', parent])],
       ...['-m', `${request.title} (#${request.number})`],
     )
-    git('push', '--quiet', 'origin', `${commit}:refs/heads/${request.baseRefName}`)
+    onHost('update-ref', `refs/heads/${request.baseRefName}`, commit, base)
     keep({
       ...request,
       ...{ state: 'MERGED', mergeCommit: { oid: commit }, mergedAt: new Date().toISOString() },

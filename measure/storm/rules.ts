@@ -1,6 +1,6 @@
 // What must be true at the end of a storm, whatever failed (#797). It is judged by what the services received
 // and by what is left on the computer. Of the records of wl it only asks that they can be read and that they say an end.
-import type { Change, Fault } from './plan.js'
+import type { Change, StormTask } from './plan.js'
 
 /** One change that the code host made, as it wrote it down at that moment. */
 export interface Received {
@@ -12,7 +12,7 @@ export interface Received {
 
 export interface TaskEnd {
   id: number
-  faults: readonly Fault[]
+  faults: Readonly<StormTask['faults']>
   /** Where its work ended, or nothing when it goes on. */
   end: 'merged' | 'ready' | 'draft' | 'stopped' | 'not taken' | null
   reason?: string

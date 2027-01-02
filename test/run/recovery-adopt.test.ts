@@ -1,6 +1,6 @@
 // Recovery adopts what Git and the host already have only when it is exactly what passed the checks.
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { git } from '../../src/shared/git.js'
 import { findRun } from '../../src/state/runs.js'
@@ -23,6 +23,37 @@ describe('a controller killed between an effect and its record', () => {
         done: [`Recorded the commit ${commit?.slice(0, 7)}, which matches the checked tree.`],
       }),
     )
+  })
+
+  it('settles what a power cut left half written, and touches no other change', async () => {
+    const { f, slug } = await finished('built')
+    const { worktree = '', branch } = findRun(f.store, f.root, slug) ?? {}
+    const work = join(f.root, worktree ?? '')
+    const before = readFileSync(join(work, 'titles.js'), 'utf8')
+    crashBefore(f, 'build.committed')
+    const crashed = readFileSync(file(f), 'utf8')
+    // The system can also keep its length, without what was inside.
+    writeFileSync(join(work, 'titles.js'), '\0'.repeat(before.length))
+    const lock = join(f.root, '.git/refs/remotes/origin', `${branch}.lock`)
+    mkdirSync(dirname(lock), { recursive: true })
+    writeFileSync(lock, '')
+    expect((await f.invoke(['run', slug])).code).toBe(0)
+    expect(readFileSync(join(work, 'titles.js'), 'utf8')).toBe(before)
+    expect(existsSync(lock)).toBe(false)
+    expect(eventsOf(f)).toContainEqual(
+      expect.objectContaining({
+        type: 'headless.interrupted',
+        done: [
+          `Removed the lock that an ended Git command left on ${branch}.`,
+          'Brought back a file left empty.',
+          expect.stringContaining('Recorded the commit'),
+        ],
+      }),
+    )
+    writeFileSync(file(f), crashed)
+    writeFileSync(join(work, 'titles.js'), 'mine\n')
+    await f.invoke(['run', slug])
+    expect(readFileSync(join(work, 'titles.js'), 'utf8')).toBe('mine\n')
   })
 
   it('adopts a commit the person had approved, and asks about one they had not', async () => {

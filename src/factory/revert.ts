@@ -13,7 +13,7 @@ import { readConfig } from '../check/config.js'
 import { hostFor } from '../hosts/index.js'
 import { projectRunner, runProjectCommand } from '../integrations/project-runner.js'
 import { CliError, EXIT } from '../shared/errors.js'
-import { fetchBranch, git, revision, treeOf } from '../shared/git.js'
+import { fetchBranch, git, kept, revision, treeOf } from '../shared/git.js'
 import type { Io } from '../shared/io.js'
 import { program } from '../shared/program.js'
 import { wrap } from '../shared/text.js'
@@ -101,7 +101,7 @@ export async function openRevert(
     async (checkout) => {
       await prepared(root, checkout, io)
       try {
-        execFileSync(program('git'), ['revert', '--no-commit', ...commitsOf(root, merge)], {
+        execFileSync(program('git'), kept('revert', '--no-commit', ...commitsOf(root, merge)), {
           cwd: checkout,
           stdio: ['ignore', 'pipe', 'pipe'],
         })
@@ -123,12 +123,16 @@ export async function openRevert(
       )
       const made = commitTree(checkout, tree, hooked.message)
       goesOn()
-      execFileSync(program('git'), ['push', '--quiet', 'origin', `${made}:refs/heads/${branch}`], {
-        cwd: checkout,
-        env: { ...io.env, GIT_TERMINAL_PROMPT: '0' },
-        timeout: PUSH_TIMEOUT,
-        stdio: ['ignore', 'pipe', 'pipe'],
-      })
+      execFileSync(
+        program('git'),
+        kept('push', '--quiet', 'origin', `${made}:refs/heads/${branch}`),
+        {
+          cwd: checkout,
+          env: { ...io.env, GIT_TERMINAL_PROMPT: '0' },
+          timeout: PUSH_TIMEOUT,
+          stdio: ['ignore', 'pipe', 'pipe'],
+        },
+      )
       return made
     },
   )

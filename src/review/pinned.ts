@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { openWorktree } from '../build/worktree.js'
-import { git } from '../shared/git.js'
+import { git, kept } from '../shared/git.js'
 import { program } from '../shared/program.js'
 import type { ReviewSession } from '../state/reviews.js'
 import { checkoutPath, WORK_DIR, worktreePath } from '../workspace/paths.js'
@@ -31,7 +31,7 @@ export function pinTree(root: string, tree: string, parent: string): string {
     for (const [name, value] of Object.entries(who)) env[`GIT_${role}_${name}`] = value
   return execFileSync(
     program('git'),
-    ['commit-tree', tree, '-p', parent, '-m', 'The checked tree of a build, for its review'],
+    kept('commit-tree', tree, '-p', parent, '-m', 'The checked tree of a build, for its review'),
     { cwd: root, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
   ).trim()
 }

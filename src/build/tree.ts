@@ -15,7 +15,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { CONFIG_PATH } from '../check/config.js'
-import { git, headCommit, indexFile, mergeHead } from '../shared/git.js'
+import { git, headCommit, indexFile, kept, mergeHead } from '../shared/git.js'
 import { program } from '../shared/program.js'
 
 /**
@@ -57,7 +57,7 @@ function withIndex<T>(
     const env = { ...process.env, GIT_INDEX_FILE: index }
     return use(
       (...args) =>
-        execFileSync(program('git'), args, {
+        execFileSync(program('git'), kept(...args), {
           cwd: root,
           env,
           encoding: 'utf8',
@@ -82,19 +82,19 @@ interface TreeSnapshot {
  * the index kept in memory says so with one process, without a tree for either moment.
  */
 export function treeSnapshot(root: string): TreeSnapshot {
-  const kept = withIndex(root, readIndex(indexFile(root)), (run, index) => {
+  const before = withIndex(root, readIndex(indexFile(root)), (run, index) => {
     run('add', '--all')
     return readIndex(index)
   })
   let known: string | undefined
   const tree = () => {
-    known ??= withIndex(root, kept, (run) => run('write-tree'))
+    known ??= withIndex(root, before, (run) => run('write-tree'))
     return known
   }
   const changed = () => {
     // Git lists what it would stage. It can also name a file that only looks changed, so any answer
     // other than nothing is settled by comparing the trees.
-    if (!withIndex(root, kept, (run) => run('add', '--all', '--dry-run'))) return null
+    if (!withIndex(root, before, (run) => run('add', '--all', '--dry-run'))) return null
     const now = workingTree(root)
     return now === tree() ? null : now
   }
@@ -110,7 +110,7 @@ export function treeWithoutSettings(root: string, tree: string) {
   try {
     const env = { ...process.env, GIT_INDEX_FILE: join(dir, 'index') }
     const run = (args: string[]) =>
-      execFileSync(program('git'), args, {
+      execFileSync(program('git'), kept(...args), {
         cwd: root,
         env,
         encoding: 'utf8',
@@ -132,7 +132,7 @@ export function commitTree(root: string, tree: string, message: string): string 
   const parent = headCommit(root)
   const merged = mergeHead(root)
   const parents = ['-p', parent, ...(merged ? ['-p', merged] : [])]
-  const commit = execFileSync(program('git'), ['commit-tree', tree, ...parents, '-F', '-'], {
+  const commit = execFileSync(program('git'), kept('commit-tree', tree, ...parents, '-F', '-'), {
     cwd: root,
     input: message,
     encoding: 'utf8',

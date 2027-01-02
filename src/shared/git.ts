@@ -1,6 +1,7 @@
 // Git queries and commands, always through execFile with explicit arguments so paths and messages
 // are never interpreted by a shell.
 import { execFileSync } from 'node:child_process'
+import { existsSync, readFileSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import {
   knownBranch,
@@ -11,14 +12,25 @@ import {
   knownOrigin,
   knownTree,
 } from './checkout.js'
+import { onDisk } from './durable.js'
 import { program } from './program.js'
+
+/**
+ * The arguments of a Git command, whose commits, trees and branches wait for the disk. Git leaves them in the
+ * memory of the system by itself, and after a power cut a record could name a commit that is not there, or an
+ * empty branch could stop every command of the repository (#798). Only a command that writes waits.
+ */
+export const kept = (...args: string[]): string[] => [
+  ...['-c', 'core.fsync=committed,reference', '-c', 'core.fsyncMethod=batch'],
+  ...args,
+]
 
 /**
  * Run Git and give what it printed, without the last line break. It throws when Git fails, so a
  * caller that expects a failure has to catch it. The arguments never go through a shell.
  */
 export function git(cwd: string, args: string[]): string {
-  return execFileSync(program('git'), args, {
+  return execFileSync(program('git'), kept(...args), {
     cwd,
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -83,6 +95,25 @@ export function repositoryRoots(cwd: string): { checkout: string; main: string }
   } catch {
     return { checkout: top, main: top }
   }
+}
+
+/**
+ * Wait until the disk has the place of a new worktree in its repository. Git writes those files without waiting,
+ * whatever its settings say, and after a power cut an empty one stops the commands of every worktree.
+ */
+export function worktreeOnDisk(dir: string): void {
+  const place = readFileSync(join(dir, '.git'), 'utf8')
+    .replace(/^gitdir: /, '')
+    .trim()
+  for (const name of ['HEAD', 'commondir', 'gitdir', 'index'])
+    if (existsSync(join(place, name))) onDisk(join(place, name))
+  for (const path of [place, dirname(place), join(dir, '.git'), dir]) onDisk(path)
+}
+
+/** Create a worktree in this folder, which is still one of its repository after a power cut. */
+export function addWorktree(root: string, dir: string, args: string[]): void {
+  git(root, ['worktree', 'add', '--quiet', ...args])
+  worktreeOnDisk(dir)
 }
 
 /** The checkout's index, which a linked worktree keeps apart from the main one. */
@@ -235,7 +266,7 @@ export function fetchBranch(
 ): { ok: true } | { ok: false; missing: boolean; detail: string } {
   if (!hasOrigin(root)) return { ok: false, missing: true, detail: 'there is no origin' }
   try {
-    execFileSync(program('git'), ['fetch', '--quiet', 'origin', branch], {
+    execFileSync(program('git'), kept('fetch', '--quiet', 'origin', branch), {
       cwd: root,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
