@@ -64,6 +64,9 @@ in `guides/README.md`.
 with two false findings and an answer that does not follow from them, described in `brief/README.md`.
 It writes what the model caught, its false alarms and its tokens to `brief.md`.
 
+`npm run measure:trial` takes samples of the computer while a trial lasts, and makes its tables at the end, described in
+`trial/README.md`. It only reads the records of `wl`, and calls no model.
+
 Each scenario copies the task-title project to a temporary repository with a bare local origin,
 a local pull request record and an isolated wholeloop store. The runner sets the shell directory to
 the fixture before launching the client. The fixture command refuses calls outside that checkout.
