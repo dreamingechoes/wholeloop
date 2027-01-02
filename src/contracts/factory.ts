@@ -196,6 +196,8 @@ const factoryCost = object({
 })
 export const factoryReport = object({
   factory: nullable(factoryState),
+  /** After wl factory stop --now: the commands that it ended, and what may go on. */
+  endedNow: optional(object({ ended: strings, left: strings })),
   service: optional(factoryService),
   items: array(
     object({

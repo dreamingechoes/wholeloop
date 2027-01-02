@@ -39,17 +39,24 @@ export function logService(store: string, root: string, env: NodeJS.ProcessEnv, 
 interface Hold {
   held: boolean
   at: string
+  /** Everything was ended, so no other command takes work either until the person says so. */
+  now?: boolean
 }
 
 /** The last word of the person: that the factory stops, or that it goes on. */
 export function readHold(store: string, root: string): Hold | null {
-  const { held, at } = (readRepositoryState(store, 'hold', root) ?? {}) as Partial<Hold>
-  return typeof held === 'boolean' && typeof at === 'string' ? { held, at } : null
+  const { held, at, now } = (readRepositoryState(store, 'hold', root) ?? {}) as Partial<Hold>
+  return typeof held === 'boolean' && typeof at === 'string'
+    ? { held, at, ...(now ? { now } : {}) }
+    : null
 }
 
 /** Whether the person stopped the service. A restart of the computer does not change it. */
-export const saveHold = (store: string, root: string, held: boolean, now = Date.now()) =>
-  writeRepositoryState(store, 'hold', root, { held, at: new Date(now).toISOString() })
+export const saveHold = (store: string, root: string, held: boolean, ended = false) =>
+  writeRepositoryState(store, 'hold', root, {
+    ...{ held, at: new Date().toISOString() },
+    ...(ended ? { now: true } : {}),
+  })
 
 /**
  * When this computer started, to know whether something recorded before it can still be running.

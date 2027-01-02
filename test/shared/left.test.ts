@@ -2,10 +2,19 @@
 // real binary is ended by force, because what is tested are its processes.
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { delimiter, join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { writeExecutable } from '../../measure/smoke/executable.js'
+import { endNow } from '../../src/factory/end-now.js'
 import { processStart, processState, stopGroup } from '../../src/shared/processes.js'
 import { MARK } from '../../src/shared/running.js'
 import { endLeft, leftLine, listRunning } from '../../src/state/running.js'
@@ -246,6 +255,23 @@ describe('a container of a check', () => {
       process.kill(-record.pid, 'SIGKILL')
       expect(boxes()).toHaveLength(1)
       expect(await endLeft(store, env)).toEqual([])
+      expect(boxes()).toEqual([])
+      expect(listRunning(store)).toEqual([])
+    },
+    END,
+  )
+
+  it.concurrent(
+    'ends with everything else when the person says so',
+    async () => {
+      const { boxes, wl, store, env, repo } = docked()
+      const ended = once(wl('check'), 'exit')
+      await eventually(() => boxes().length === 1)
+      expect(await endNow(realpathSync(repo), store, env)).toEqual({
+        ended: ['npm test'],
+        left: [],
+      })
+      await ended
       expect(boxes()).toEqual([])
       expect(listRunning(store)).toEqual([])
     },

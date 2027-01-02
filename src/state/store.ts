@@ -18,7 +18,8 @@ import {
 } from 'node:fs'
 import { dirname, join } from 'node:path'
 import eventV1 from '../../schemas/event@1.json' with { type: 'json' }
-import { eventSchema, eventSchemaName } from '../contracts/events.js'
+import { eventSchemaName } from '../contracts/event-envelope.js'
+import { eventSchema } from '../contracts/events.js'
 import type { Schema } from '../contracts/schema.js'
 import { matches, valid } from '../contracts/validate.js'
 import { ownProcess, type ProcessRecord, processState } from '../shared/processes.js'

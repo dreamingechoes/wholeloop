@@ -217,6 +217,8 @@ export const headlessInterruption = object({
   step: optional(headlessStep),
   review: optional(string),
   reserves: optional(reservesTurn),
+  /** The person ended it with wl factory stop --now. */
+  person: optional(literal(true)),
 })
 export const headlessState = object({
   started: string,

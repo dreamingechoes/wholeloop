@@ -40,8 +40,8 @@ description: Change an event that wholeloop records or the JSON that it prints, 
 - **A field that changes its meaning, or a value that a list no longer has.** Both need the next version.
 - **Something worked out that is recorded.** Record what happened, and work out the rest when it is read.
 - **The clock inside of the state.** The same events have to give the same state on any day.
-- **More lines in a file that is at its limit.** `scripts/sizes.json` names `events.ts` and `story.ts`: what you add
-  there needs something of the same size to move to a file of its own.
+- **More lines in a file that is at its limit.** The gate refuses it. The events of
+  turns and of the factory are in `unattended-events.ts`, and the words that several entries share in `words.ts`.
 - **A line of `recorded.jsonl` that is edited.** Those are the records that people have. Only add to it.
 
 ## Prove it

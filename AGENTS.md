@@ -88,6 +88,8 @@ repository's own checks, commit exactly what passed, open a pull request. Read i
   checkout, index, records and local remote, and are restored before each case. Run the CLI
   in-process through `memoryIo` unless the case exercises a native process boundary. Use the
   single-file Node test command for a fixture with one test file, keeping discovery scenarios.
+- No test finds a client of the computer: the setup takes them out of the PATH, because one would spend the
+  tokens of whoever runs it. Each fixture brings its stand-in, and its cases name it with `--client`.
 - Files share the modules of their worker, so a project that `repeatFixture` prepared in a fixture
   module also serves the next file. Put back every variable, clock and folder that a case changes:
   `test/helpers/file-state.ts` fails the file that does not.

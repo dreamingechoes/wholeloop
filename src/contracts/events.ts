@@ -3,14 +3,7 @@ import { caseEnded, casePoint, caseSettles, caseStarted, decisionOption } from '
 import { boardContent } from './board.js'
 import { checkpoint, flagRemoval, impactRow, nextTask } from './checkpoints.js'
 import { personCheck } from './confirm.js'
-import {
-  cardMove,
-  escalationKind,
-  intakePause,
-  leftItem,
-  notificationState,
-  watchStarted,
-} from './factory.js'
+import { event } from './event-envelope.js'
 import { keptForecast, stepCost } from './forecast.js'
 import {
   goalAmount,
@@ -22,16 +15,7 @@ import {
   goalUnmeasured,
 } from './goal.js'
 import { givenGuide } from './guides.js'
-import {
-  headlessInterruption,
-  headlessMove,
-  headlessStep,
-  headlessStop,
-  headlessTurn,
-  stepChoice,
-  stepChoices,
-  turnStarted,
-} from './headless.js'
+import { stepChoice } from './headless.js'
 import { maintenanceOrigin } from './maintenance.js'
 import {
   metricDefinition,
@@ -71,19 +55,16 @@ import {
 } from './research.js'
 import {
   acceptedReview,
-  angleScore,
   gateRound,
   hostFeedback,
   planAccepted,
   planRound,
   prObservation,
   replanned,
-  reviewFinding,
   reviewGate,
 } from './review.js'
 import { releaseLaunch, rollout } from './rollout.js'
 import { preparation } from './rules.js'
-import type { Shape } from './schema.js'
 import {
   array,
   boolean,
@@ -96,7 +77,6 @@ import {
   string,
   union,
 } from './schema.js'
-import { actionSeen } from './seen.js'
 import {
   adoptedLesson,
   afterRun,
@@ -105,7 +85,6 @@ import {
   buildSettingsDecision,
   changeFlow,
   checkResult,
-  clientSession,
   criterionResult,
   deployment,
   frameDecision,
@@ -124,20 +103,7 @@ import {
   worktreeSetup,
 } from './shared.js'
 import { signalOrigin, unreproduced } from './signals.js'
-
-export const eventSchemaName = 'wholeloop/event@2'
-
-function event<const T extends string, const F extends Shape>(type: T, fields: F) {
-  return object({
-    schema: literal(eventSchemaName),
-    at: string,
-    run: string,
-    repo: string,
-    session: optional(clientSession),
-    type: literal(type),
-    ...fields,
-  })
-}
+import { unattendedEvents } from './unattended-events.js'
 
 export const eventSchema = union(
   event('discover.started', researchStart),
@@ -429,67 +395,7 @@ export const eventSchema = union(
   event('pr.followUp', { feedback: hostFeedback }),
   event('pr.opened', { url: string, number: number, policy: optional(policyDecision) }),
   event('pr.ready', { url: string, number: number, policy: optional(policyDecision) }),
-  event('factory.worktree', { path: string }),
-  event('factory.stopped', { stop: headlessStop }),
-  event('factory.commented', { state: oneOf('attempted', 'sent', 'unconfirmed') }),
-  event('factory.moved', { card: cardMove }),
-  event('factory.seen', { seen: actionSeen }),
-  // A watch keeps its own log. These have no run: `run` carries the watch's id.
-  event('factory.watch-started', watchStarted),
-  event('factory.passed', {
-    pass: number,
-    queued: number,
-    answered: number,
-    waiting: optional(string),
-    notes: optional(strings),
-    /** What stays in the queue for a reason that no earlier pass told. */
-    left: optional(array(leftItem)),
-  }),
-  // The intake stopped for a problem of the project, and went on once it was solved (#549).
-  event('factory.paused', { pause: intakePause }),
-  event('factory.unpaused', { since: string }),
-  event('factory.watch-ended', { reason: string, message: string }),
-  event('factory.escalated', {
-    kind: escalationKind,
-    message: string,
-    next: string,
-    url: optional(string),
-  }),
-  event('factory.notified', { state: notificationState }),
-  event('factory.answered', { id: string, text: string }),
-  event('factory.resumed', { answer: string }),
-  event('factory.answer-refused', { answer: string, message: string }),
-  event('headless.started', {
-    client: string,
-    model: nullable(string),
-    steps: optional(stepChoices),
-  }),
-  event('headless.turn-started', turnStarted),
-  event('headless.client', { pid: number, process: optional(string) }),
-  event('headless.conversation', { conversation: clientSession }),
-  event('headless.interrupted', {
-    interruption: headlessInterruption,
-    found: strings,
-    done: strings,
-  }),
-  event('headless.turn', { turn: headlessTurn }),
-  event('headless.moved-up', headlessMove.properties),
-  // Another model read the commit. It never counts as the person's review, policy.reviewed.
-  event('headless.reviewed', {
-    review: string,
-    commit: string,
-    tree: string,
-    findings: array(reviewFinding),
-    scores: optional(array(angleScore)),
-  }),
-  event('headless.stopped', { stop: headlessStop }),
-  event('headless.refused', { step: headlessStep, message: string, next: string }),
-  event('headless.replied', {
-    id: string,
-    text: optional(string),
-    fingerprint: optional(string),
-    conversation: clientSession,
-  }),
+  ...unattendedEvents,
   // What was different in the task before the work was published (#665). Without a note, it is as it was.
   event('task.noted', { note: optional(string) }),
   // The person read that the task changed, and goes on with the work as it is.

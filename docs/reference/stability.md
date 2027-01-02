@@ -151,14 +151,14 @@ notes.retired pr.observed pr.followUp pr.opened pr.ready factory.worktree factor
 factory.commented factory.moved factory.seen factory.watch-started factory.passed factory.paused
 factory.unpaused factory.watch-ended factory.escalated factory.notified factory.answered
 factory.resumed factory.answer-refused headless.started headless.turn-started headless.client
-headless.conversation headless.interrupted headless.turn headless.moved-up headless.reviewed
-headless.stopped headless.refused headless.replied task.noted task.accepted policy.reviewed
-policy.overridden build.reopened build.updating pr.updated pr.body-updated pr.closed run.dropped
-outcome.started branch.started branch.checked outcome.updated outcome.written run.done pr.merged
-criterion.confirmed learn.checked learn.slice-completed learn.checkpoint learn.flag-removal
-learn.next-task learn.board-shown learn.board errors.read errors.known release.launch
-release.deployment-pending release.deployment-settled rollout.updated metric.defined metric.read
-metric.tool-defined metric.tool-read integration.tool-requested integration.prepared
+headless.conversation headless.interrupted headless.ended headless.turn headless.moved-up
+headless.reviewed headless.stopped headless.refused headless.replied task.noted task.accepted
+policy.reviewed policy.overridden build.reopened build.updating pr.updated pr.body-updated
+pr.closed run.dropped outcome.started branch.started branch.checked outcome.updated outcome.written
+run.done pr.merged criterion.confirmed learn.checked learn.slice-completed learn.checkpoint
+learn.flag-removal learn.next-task learn.board-shown learn.board errors.read errors.known
+release.launch release.deployment-pending release.deployment-settled rollout.updated metric.defined
+metric.read metric.tool-defined metric.tool-read integration.tool-requested integration.prepared
 success.before-change success.rehearsed rehearse.refused learn.recorded
 ```
 

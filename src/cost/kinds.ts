@@ -146,6 +146,7 @@ export const STEP: { [T in Type]: StepKind | 'around' | 'reading' | 'apart' } = 
   'headless.client': 'apart',
   'headless.conversation': 'apart',
   'headless.interrupted': 'apart',
+  'headless.ended': 'apart',
   'headless.moved-up': 'apart',
   'headless.refused': 'apart',
   'headless.replied': 'apart',

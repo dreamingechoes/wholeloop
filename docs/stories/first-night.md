@@ -207,6 +207,7 @@ invoices-show-month-as-number: Seen afterwards: its pull request.
 | She wants | Command |
 | --- | --- |
 | To use the computer for something else today | `wl factory stop`, and `wl factory start` when it can go on |
+| To have it free now | `wl factory stop --now`. Each task goes on later from its last step |
 | To take the permission away | `wl policy revoke` |
 | To have it every night, also after a restart | [Have your system keep it](../guides/factory.md#have-your-system-keep-it) |
 

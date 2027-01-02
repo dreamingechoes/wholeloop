@@ -19,7 +19,8 @@ import {
 } from '../state/store.js'
 import { laterVersion } from '../state/written-by.js'
 import { oneLine, spentLine } from '../status/attention.js'
-import { type Entry, tell } from './story.js'
+import { tell } from './story.js'
+import type { Entry } from './words.js'
 
 const USAGE = 'wl log [<slug>] [--since <date>] [--json]'
 const DAY = 86_400_000

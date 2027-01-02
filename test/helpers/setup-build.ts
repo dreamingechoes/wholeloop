@@ -1,12 +1,38 @@
 // Builds dist/wl.mjs once before the suite, so tests that run the real binary never see a stale one.
 import { execFileSync, fork } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import type { TestProject } from 'vitest/node'
+import { BUNDLED_ADAPTERS } from '../../adapters/index.js'
 import { LOGIN, writeExecutable } from '../../measure/smoke/executable.js'
 import { missingFromEnvironment } from '../../scripts/test-environment.mjs'
+
+/**
+ * The folders of a PATH without the clients of this computer. A case that names none would start the one of the
+ * person, and spend their tokens. Where a client is, the folder is another one with links to the rest of it.
+ */
+function withoutClients(path: string, temporary: string): string[] {
+  const clients = new Set(Object.keys(BUNDLED_ADAPTERS))
+  return path.split(delimiter).map((folder, index) => {
+    const names = existsSync(folder) ? readdirSync(folder) : []
+    if (!names.some((name) => clients.has(name))) return folder
+    const own = join(temporary, `programs-${index}`)
+    mkdirSync(own)
+    for (const name of names)
+      if (!clients.has(name)) symlinkSync(join(folder, name), join(own, name))
+    return own
+  })
+}
 
 export default async function setup({ config }: TestProject): Promise<() => void> {
   const missing = await missingFromEnvironment()
@@ -35,7 +61,7 @@ export default async function setup({ config }: TestProject): Promise<() => void
   mkdirSync(person)
   writeExecutable(join(person, 'ps'), LOGIN)
   const { PATH } = process.env
-  process.env.PATH = [person, PATH].join(delimiter)
+  process.env.PATH = [person, ...withoutClients(PATH ?? '', temporary)].join(delimiter)
   // Its Git commands need what the tests set for theirs.
   const host = fork('measure/smoke/gh-server.mjs', { env: { ...process.env, ...config.env } })
   // Waiting only for its message would never end when it does not start, and the runner then leaves

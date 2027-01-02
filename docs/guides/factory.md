@@ -96,6 +96,7 @@ The first line only shows what the second one writes.
 | --- | --- |
 | See whether it works, with which version, and why it waits | `wl factory service status` |
 | Pause it, also after a restart | `wl factory stop` |
+| End everything now | `wl factory stop --now` |
 | Go on | `wl factory start` |
 | Take it away | `wl factory service remove --apply` |
 
@@ -156,6 +157,13 @@ computer on, or use one that always is.
 
 **You need the machine for something else.** `wl factory stop` lets the active work finish and takes nothing new.
 `wl factory start` goes on.
+
+**You need it now, or a task does something that you did not expect.** `wl factory stop --now` ends the turns, the
+readers, the checks and their containers of this repository, in ten seconds at most, and says what it ended. No folder
+changes, and what was already done outside stays, such as a pull request.
+
+Nothing starts again until `wl factory start`, and then each task goes on from its last recorded step. When something
+cannot be ended, `wl` names it and says how to look at it.
 
 ## Questions
 

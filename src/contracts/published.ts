@@ -2,7 +2,8 @@
 
 import eventV1 from '../../schemas/event@1.json' with { type: 'json' }
 import { conventionSchema } from './conventions.js'
-import { eventSchema, eventSchemaName } from './events.js'
+import { eventSchemaName } from './event-envelope.js'
+import { eventSchema } from './events.js'
 import { recipeSchema } from './integrations.js'
 import { outputSchemas } from './output.js'
 import type { Schema } from './schema.js'

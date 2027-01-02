@@ -35,6 +35,7 @@ const ELSEWHERE = [
   'errors.read',
   'headless.client',
   'headless.conversation',
+  'headless.ended',
   'headless.refused',
   'integration.prepared',
   'integration.tool-requested',

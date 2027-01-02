@@ -139,7 +139,8 @@ with its default model (review: correctness, guidelines, security, tests) 5.6k o
 turns.
 ```
 
-`wl factory stop` stops after the step that is running. Nothing is lost, and `wl factory start` lets it go on.
+`wl factory stop` stops after the step that is running. Nothing is lost, and `wl factory start` lets it go on. With
+`--now` it ends that step too, and the step begins again later.
 
 ## Options
 
@@ -244,14 +245,15 @@ wl factory report [--since <date>] [--json]
 
 ### wl factory stop
 
-Take nothing new. What is at work ends first.
+Take nothing new. What is at work ends first, or at once with --now.
 
 ```text
-wl factory stop [--json]
+wl factory stop [--now] [--json]
 ```
 
 | Option | What it does | When you want it |
 | --- | --- | --- |
+| `--now` | End what is at work too, in ten seconds at most. | You need the machine now, or a task does something that you did not expect |
 | `--json` | Print one object for a script. | A script reads it |
 
 `--json` prints `wholeloop/factory@1`.
@@ -344,7 +346,7 @@ wl factory service check [--client <id>] [--model <id>] [--json]
 | Code | What it means | What to do |
 | --- | --- | --- |
 | 0 | It was done. | Go on |
-| 1 | The service is not running, or the client does not work without a terminal. | Run `wl factory service check`. It says which of the two it is |
+| 1 | Something could not be ended. The service is not running, or the client does not work without a terminal. | Look at what the message names. For the service, run `wl factory service check`, which says which of the two it is |
 | 2 | It was not called as it should. The message has the form that fits. | Look at the form that the message shows |
 | 3 | It could not start: something has to come first, and the message says what. | Do what the message says first, then run it again |
 | 4 | A fault of `wl`. | [Tell us](../../../CONTRIBUTING.md), with what `wl doctor` prints |
