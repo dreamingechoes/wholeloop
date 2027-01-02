@@ -159,7 +159,9 @@ async function dispatch(argv: string[], io: Io, atHome = false): Promise<number>
       // Nothing is waited for without it, because almost no command finds something.
       if ((records || (!atHome && STARTING.has(first))) && listRunning(store).length)
         for (const left of await endLeft(store, io.env)) if (left.first) io.err(leftLine(left))
-      return await keepStarted(store, io.env, () => command.run(rest, io, run))
+      return await keepStarted({ store, env: io.env, cwd: io.cwd }, () =>
+        command.run(rest, io, run),
+      )
     } catch (error) {
       // A refusal of its own is recorded in the store, unless it is the store that cannot be written.
       if (

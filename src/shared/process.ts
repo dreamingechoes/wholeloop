@@ -134,6 +134,7 @@ const END_MS = 60_000
 export async function endOutside(
   { source, directory, run, turn }: Ending,
   env: NodeJS.ProcessEnv,
+  timeoutMs = END_MS,
 ): Promise<boolean> {
   const { exitCode } = await runCommand(source, {
     cwd: directory,
@@ -144,7 +145,7 @@ export async function endOutside(
       WHOLELOOP_WORKTREE: directory,
       WHOLELOOP_WRAPPER_ERROR: '/dev/null',
     },
-    timeoutMs: END_MS,
+    timeoutMs,
   })
   return exitCode === 0
 }

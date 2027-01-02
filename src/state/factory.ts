@@ -5,6 +5,7 @@ import type { Value } from '../contracts/schema.js'
 import { matches } from '../contracts/validate.js'
 import { CliError, EXIT } from '../shared/errors.js'
 import { processState } from '../shared/processes.js'
+import { readHold } from './service.js'
 import {
   lockRepositoryTask,
   readRepositoryState,
@@ -81,6 +82,12 @@ export function claimFactory(
   root: string,
   record?: () => void,
 ): { release: () => void; replaced?: string } {
+  if (readHold(store, root)?.now)
+    throw new CliError(
+      'The person stopped this factory and ended everything.',
+      EXIT.refused,
+      'go on with wl factory start.',
+    )
   const watching = () => {
     const state = readFactory(store, root)
     return state?.phase === 'stopped' ? undefined : state?.watch

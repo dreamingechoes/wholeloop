@@ -36,6 +36,7 @@ import { lookAfterReady } from './after-ready.js'
 import { beforeOwnWork, type Choice, chooseItems } from './choose.js'
 import { onTracker } from './claims.js'
 import { repeatComments } from './comment.js'
+import { endedLines, endNow } from './end-now.js'
 import { dayResumes, letThrough, openRuns, pauseLine, standing } from './escalation.js'
 import { integrationPullRequest, prepareIntegration } from './integration.js'
 import { moveCards } from './move.js'
@@ -76,10 +77,26 @@ import {
 
 const START = 'wl factory [--parallel <n>] [--client <id>] [--model <id>] [--json]'
 const REPORT = 'wl factory report [--since <date>] [--json]'
-const STOP = 'wl factory stop [--json]'
+const STOP = 'wl factory stop [--now] [--json]'
 const STAY =
   'wl factory --watch --stay [--interval <minutes>] [--parallel <n>] [--client <id>] [--model <id>]'
 type Reason = NonNullable<FactoryState['reason']>
+
+/** Ends everything, and then says what is left. The state of a factory that was ended by force is corrected here. */
+async function stopNow(io: Io, root: string, store: string, json?: boolean) {
+  const result = await endNow(root, store, io.env)
+  const before = readFactory(store, root)
+  if (before && before.phase !== 'stopped' && !result.left.length)
+    saveFactory(store, root, {
+      ...before,
+      phase: 'stopped',
+      reason: 'requested',
+      message: 'You ended everything.',
+    })
+  if (json) printFactory(io, { ...factoryReportFor(root, store, io), endedNow: result }, true)
+  else io.out([...endedLines(result), 'It stays stopped until wl factory start.'].join('\n'))
+  return result.left.length ? EXIT.negative : EXIT.ok
+}
 
 async function intake(
   root: string,
@@ -362,7 +379,7 @@ export const factoryCommand: Command = {
     {
       usage: STOP,
       schemas: ['factory@1'],
-      does: 'Take nothing new. What is at work ends first.',
+      does: 'Take nothing new. What is at work ends first, or at once with --now.',
     },
     {
       usage: STARTS,
@@ -398,10 +415,12 @@ export const factoryCommand: Command = {
     client: 'The client for this time. Without it, the one of your settings.',
     model: 'The model for this time. Without it, the one of your settings.',
     preview: 'Show the task and what would run it, and accept nothing.',
+    now: 'End what is at work too, in ten seconds at most.',
     since: 'From this day, as in 2027-01-31. Without it, everything.',
     apply: 'Do it. Without it, wl only shows what it would do.',
   },
-  negative: 'The service is not running, or the client does not work without a terminal.',
+  negative:
+    'Something could not be ended. The service is not running, or the client does not work without a terminal.',
   async run(args, io) {
     const root = requireRoot(io.cwd)
     const store = storeRoot(io.env)
@@ -420,9 +439,14 @@ export const factoryCommand: Command = {
     if (sub === 'next') return showNext(remaining, io, root, store)
     if (sub === 'accept') return acceptTask(remaining, io, root, store)
     if (sub === 'stop') {
-      const { values } = parse(remaining, { json: { type: 'boolean' } }, STOP)
+      const { values } = parse(
+        remaining,
+        { now: { type: 'boolean' }, json: { type: 'boolean' } },
+        STOP,
+      )
       requestStop(store, root)
-      saveHold(store, root, true)
+      saveHold(store, root, true, values.now)
+      if (values.now) return stopNow(io, root, store, values.json)
       printFactory(io, factoryReportFor(root, store, io), values.json)
       const service = serviceStanding(store, root)
       if (!values.json && service && !service.stale && service.state !== 'ended')

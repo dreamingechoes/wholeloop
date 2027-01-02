@@ -52,6 +52,8 @@ type Turn = Value<typeof headlessTurn>
 
 const USAGE = 'wl run <slug>'
 
+const isEnded = ({ type }: { type: string }) => type === 'headless.ended'
+
 /** A step that wl runs by itself reserves no tokens, and has no session to measure. */
 const usesModel = (opened: Of<'headless.turn-started'>) => opened.reserved.tokens > 0
 
@@ -376,7 +378,9 @@ export async function settleRun(slug: string, io: Io, grant: Policy): Promise<St
   const reserves = opened?.reserves ?? measured?.reserves
   const name = reserves ? 'reserved checks' : review ? 'review' : step
   const at = opened?.at ?? measured?.at ?? attempt[0]?.at ?? new Date().toISOString()
-  const found: string[] = []
+  // What the person ended says nothing of the work, so it does not count as one without progress.
+  const byPerson = attempt.slice(opened ? attempt.indexOf(opened) : 0).some(isEnded)
+  const found: string[] = byPerson ? ['You ended it with wl factory stop --now.'] : []
   const done: string[] = []
   let parked: Stop | null = null
   try {
@@ -424,11 +428,13 @@ export async function settleRun(slug: string, io: Io, grant: Policy): Promise<St
     const now = readRun(store, run.id)
     const previous =
       step &&
+      !byPerson &&
       latest(
         now.filter(
           (event) =>
             event.type !== 'headless.interrupted' ||
             (event.interruption.step === step &&
+              !event.interruption.person &&
               Boolean(event.interruption.review) === Boolean(review) &&
               Boolean(event.interruption.reserves) === Boolean(reserves)),
         ),
@@ -473,6 +479,7 @@ export async function settleRun(slug: string, io: Io, grant: Policy): Promise<St
       ...(step ? { step } : {}),
       ...(review ? { review } : {}),
       ...(reserves ? { reserves } : {}),
+      ...(byPerson ? { person: true as const } : {}),
     },
     found,
     done,

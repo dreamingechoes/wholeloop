@@ -408,6 +408,7 @@ export async function startFactory(
   platform: NodeJS.Platform = process.platform,
 ): Promise<number> {
   const { values } = parse(args, { json: OPTIONS.json }, STARTS)
+  const ended = readHold(store, root)?.now
   saveHold(store, root, false)
   // Going on is also the answer to the tasks that stopped in a row for one cause (#549).
   saveIntake(store, root, { after: new Date(io.clock?.now() ?? Date.now()).toISOString() })
@@ -415,6 +416,13 @@ export async function startFactory(
   const alive = service && service.state !== 'ended' && !serviceGone(service)
   const place = alive ? null : placeOf(root, store, io, platform)
   if (place) {
+    if (place.text === null && ended) {
+      const next =
+        'Start one here with wl factory --watch, or for good with wl factory service install.'
+      if (values.json) printJson(io, 'wholeloop/factory-service@1', await reportOf(place))
+      else io.out(`The factory can take work again. ${next}`)
+      return EXIT.ok
+    }
     if (place.text === null)
       throw new CliError(
         'Nothing keeps a factory alive in this repository.',

@@ -7823,6 +7823,9 @@
             },
             "reserves": {
               "enum": ["rules", "second look"]
+            },
+            "person": {
+              "const": true
             }
           },
           "required": ["at"],
@@ -7842,6 +7845,47 @@
         }
       },
       "required": ["schema", "at", "run", "repo", "type", "interruption", "found", "done"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "wholeloop/event@2"
+        },
+        "at": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": ["client", "id"],
+          "additionalProperties": false
+        },
+        "type": {
+          "const": "headless.ended"
+        },
+        "commands": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": ["schema", "at", "run", "repo", "type", "commands"],
       "additionalProperties": false
     },
     {

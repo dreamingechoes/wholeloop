@@ -12,6 +12,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { join } from 'node:path'
+import { mainRoot } from '../shared/git.js'
 import { endOutside } from '../shared/process.js'
 import {
   endGroup,
@@ -24,11 +25,14 @@ import {
 import { program } from '../shared/program.js'
 import { MARK, recordStarted, type Starting } from '../shared/running.js'
 
-interface Running extends Starting, ProcessRecord {
+/** One of the records of what a wl started, until it ended. */
+export interface Running extends Starting, ProcessRecord {
   schema: 'wholeloop/running@1'
   /** The wl that started it. While that one goes on, it is the one that ends it. */
   owner: ProcessRecord
   at: string
+  /** The repository that it works for, by its first checkout. */
+  repo?: string
   /** The mark of the turn where that wl works, when something of this same store started it. */
   parent?: string
   /** The person already heard of it. */
@@ -54,20 +58,27 @@ const isClosed = (error: unknown) => CLOSED.includes((error as NodeJS.ErrnoExcep
  * What `act` starts is written down in this store. Where it cannot be written, as in the
  * sandbox of a client, it starts without it: whoever started that client is the one that ends everything.
  */
-export function keepStarted<T>(store: string, env: NodeJS.ProcessEnv, act: () => T): T {
+export function keepStarted<T>(
+  { store, env, cwd }: { store: string; env: NodeJS.ProcessEnv; cwd: string },
+  act: () => T,
+): T {
   const place = createHash('sha256').update(store).digest('hex').slice(0, 8)
   const above = env[MARK]
   const parent = above?.startsWith(`${place}-`) ? above : undefined
+  // Asked only when something starts, because most commands start nothing.
+  let repo: string | null | undefined
   const recorder = {
     place,
     write(starting: Starting, pid: number) {
       const start = processStart(pid)
+      if (repo === undefined) repo = mainRoot(cwd)
       try {
         save(store, {
           ...{ schema: 'wholeloop/running@1', ...starting, pid },
           ...(start ? { process: start } : {}),
           ...{ owner: ownProcess(), at: new Date().toISOString() },
           ...(parent ? { parent } : {}),
+          ...(repo ? { repo } : {}),
         })
       } catch (error) {
         if (!isClosed(error)) throw error
@@ -202,9 +213,14 @@ interface Left {
   first: boolean
 }
 
-async function endRecord(store: string, record: Running, env: NodeJS.ProcessEnv): Promise<Left[]> {
+async function endRecord(
+  store: string,
+  record: Running,
+  env: NodeJS.ProcessEnv,
+  outsideMs?: number,
+): Promise<Left[]> {
   const { left: pids, stopped } = await endProcesses(record)
-  const outside = record.ends ? !(await endOutside(record.ends, env)) : false
+  const outside = record.ends ? !(await endOutside(record.ends, env, outsideMs)) : false
   const inside = await endInside(store, record.mark, env)
   if (!pids.length && !outside) {
     if (stopped && record.run) save(store, { ...record, ended: new Date().toISOString() })
@@ -238,6 +254,19 @@ async function endOwner(owner: ProcessRecord): Promise<void> {
     while (processState(owner) === 'same' && Date.now() < until)
       await new Promise((resolve) => setTimeout(resolve, 20))
   }
+}
+
+/** Ends all of these at the same time, whoever started them, each one with this time for its environment. */
+export async function endRecords(
+  store: string,
+  records: readonly Running[],
+  env: NodeJS.ProcessEnv,
+  outsideMs: number,
+): Promise<Left[]> {
+  const marks = new Set(records.map(({ mark }) => mark))
+  // What works inside another one ends with it.
+  const first = records.filter(({ parent }) => !parent || !marks.has(parent))
+  return (await Promise.all(first.map((record) => endRecord(store, record, env, outsideMs)))).flat()
 }
 
 /**

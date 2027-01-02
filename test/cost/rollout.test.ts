@@ -109,6 +109,7 @@ const DURING_ROLLOUT: { [T in RunEvent['type']]: StepKind | null } = {
   'headless.interrupted': null,
   'guide.given': null,
   'headless.moved-up': null,
+  'headless.ended': null,
   'headless.refused': null,
   'headless.replied': null,
   'headless.reviewed': null,

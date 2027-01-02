@@ -240,6 +240,25 @@
         }
       ]
     },
+    "endedNow": {
+      "type": "object",
+      "properties": {
+        "ended": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "left": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": ["ended", "left"],
+      "additionalProperties": false
+    },
     "service": {
       "type": "object",
       "properties": {
@@ -559,6 +578,9 @@
               },
               "reserves": {
                 "enum": ["rules", "second look"]
+              },
+              "person": {
+                "const": true
               }
             },
             "required": ["at"],
