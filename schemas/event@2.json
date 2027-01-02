@@ -9277,6 +9277,9 @@
         },
         "update": {
           "const": true
+        },
+        "unattended": {
+          "const": true
         }
       },
       "required": ["schema", "at", "run", "repo", "type"],

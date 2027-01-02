@@ -364,12 +364,17 @@ export function settleMerges(place: Place): { waiting: boolean; stopped: RunStat
   return found
 }
 
-/** A change that was reopened to bring the last base in, and that has not come back yet. */
-function updating(run: RunState, store: string): boolean {
-  if (run.ready || !run.updates) return false
+/**
+ * A change that was reopened to bring the last base in, and that has not come back yet. `left` is one that
+ * the factory reopened and that nobody works on, because its pass was cut.
+ */
+function updating(run: RunState, store: string): { left: boolean } | null {
+  if (run.ready || !run.updates) return null
   const events = readRun(store, run.id)
   const last = events.filter(({ type }) => type === 'build.reopened').at(-1)
-  return last?.type === 'build.reopened' && last.update === true && !standing(run, events).stop
+  const { stop, running, answer } = standing(run, events)
+  if (last?.type !== 'build.reopened' || !last.update || stop) return null
+  return { left: last.unattended === true && !running && !answer }
 }
 
 export interface Merged {
@@ -397,15 +402,21 @@ export async function mergePass(
 ): Promise<Merged> {
   const { root, store, io, usage, notes } = place
   const found: Merged = { due: [], parked: [] }
+  const open = openRuns(store, root).reverse()
+  const coming = open.flatMap((run) => {
+    const state = updating(run, store)
+    return state ? [{ run, ...state }] : []
+  })
+  if (!spent && !pulls.silent)
+    for (const { run, left } of coming) if (left && !busy.has(run.slug)) found.due.push(run)
   if (held || pulls.silent || !mergesAlone(grant, root, store)) {
     if (grant.merge && keptPoints(root, store).includes('merge'))
       notes.push('The settings of this repository leave each merge with a person (policy-person).')
     return found
   }
   const branch = defaultBranch(root)
-  const open = openRuns(store, root).reverse()
   // The one that is being brought up to date goes first, or another merge would leave it behind again.
-  if (open.some((run) => updating(run, store))) return found
+  if (coming.length) return found
   const behind: RunState[] = []
   for (const seen of open) {
     if (!seen.ready || !pulls.read.has(seen.id) || busy.has(seen.slug)) continue

@@ -26,7 +26,11 @@ export async function startUpdate(
   const update = mergeBase(root, work, run)
   const short = update.base.slice(0, 7)
   if (!update.upToDate) {
-    if (reopening) appendEvent(store, run.id, root, { type: 'build.reopened', limit, update: true })
+    if (reopening)
+      appendEvent(store, run.id, root, {
+        ...{ type: 'build.reopened', limit, update: true },
+        ...(io.unattended ? { unattended: true } : {}),
+      })
     appendEvent(store, run.id, root, {
       type: 'build.updating',
       base: update.base,
