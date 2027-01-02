@@ -12,6 +12,7 @@ import {
   projectRunner,
   runProjectCommand,
 } from '../integrations/project-runner.js'
+import { worktreeOnDisk } from '../shared/git.js'
 import { untilCleaned } from '../shared/interrupt.js'
 import { program } from '../shared/program.js'
 
@@ -135,6 +136,7 @@ export async function inCopy<T>(
     try {
       if (mode === 'worktree') {
         worktree(['add', '--quiet', '--detach', checkout, commit])
+        worktreeOnDisk(checkout)
         added = true
       } else {
         // A linked worktree points back at the builder and exposes its other branches and messages.

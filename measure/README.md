@@ -66,6 +66,14 @@ Add `--keep` to leave the projects on disk. In each one, `bin/received.jsonl` ha
 `store` the records of `wl`. It runs each week on macOS and Linux, and by hand with the workflow `Storm`. Run it before a
 version too. To add a failure, give it a name in `measure/storm/plan.ts` and make a stand-in do it.
 
+## A cut of the power
+
+`npm run measure:power` plays small storms in a container whose disk stops in a chosen moment: before an intention, after
+it, after the action, after its result, while a file is replaced and just after a decision. The code host, the tracker
+and the origin are outside of that disk, so they keep what they were asked. It prints a table with the cuts of each
+moment. It needs Docker with Linux containers and a privileged one, and the disk is a file in memory, so nothing of your
+computer is at risk. It proves the order of the writes and the recovery. It cannot prove that a real disk keeps its word.
+
 `npm run measure:research -- --client <client> --model <model> --confirm` researches one question with ten known facts
 in four sources, once in one conversation and once with a reader for each source, described in `research/README.md`.
 

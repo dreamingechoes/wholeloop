@@ -2,6 +2,7 @@
 // the work that the factory finds by itself takes the places that are left.
 
 import type { Policy } from '../policy/policy.js'
+import { settleCuts } from '../run/after-cut.js'
 import { interruptionLine, interruptionOf } from '../run/interruption.js'
 import { recoverRun } from '../run/recovery.js'
 import { settleTasks } from '../seen/tasks.js'
@@ -188,6 +189,9 @@ export async function openPass(watch: Watch, now: number) {
     const { current, queue: binding } = watch.authorized()
     watch.waiting = spentDay(watch, current, now)
     const busy = busySlugs(watch)
+    // Whatever ended the last watch, a power cut too, is over when this one begins.
+    if (watch.pass === 1)
+      for (const line of settleCuts(store, root, openRuns(store, root))) say(watch, line)
     const open = await openWork(watch, current, busy, now)
     answered = open.answered
     await publishedWork(watch, current, busy, now)

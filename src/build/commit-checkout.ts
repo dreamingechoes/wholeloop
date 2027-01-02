@@ -3,7 +3,7 @@
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { git } from '../shared/git.js'
+import { addWorktree, git } from '../shared/git.js'
 import { untilCleaned } from '../shared/interrupt.js'
 import { realPath } from '../state/location.js'
 
@@ -22,7 +22,7 @@ export const inCommit = <T>(
     const checkout = join(folder, name)
     let added = false
     try {
-      git(root, ['worktree', 'add', '--quiet', '--detach', checkout, commit])
+      addWorktree(root, checkout, ['--detach', checkout, commit])
       added = true
       return await use(checkout)
     } finally {

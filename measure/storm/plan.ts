@@ -8,13 +8,17 @@ const HOST = ['refuses', 'loses', 'late'] as const
 /** What happens to the task itself. */
 const TASK = ['damaged', 'closed', 'changed', 'stranger'] as const
 const STEPS = ['plan', 'build'] as const
-const CHANGES = ['create', 'ready', 'merge'] as const
+export const CHANGES = ['create', 'ready', 'merge'] as const
 
 export type Change = (typeof CHANGES)[number]
 export type Fault =
   | `${(typeof CLIENT)[number] | 'ends'}-${(typeof STEPS)[number]}`
   | `${(typeof HOST)[number] | 'ends'}-${Change}`
   | (typeof TASK)[number]
+
+/** A moment around a change on the code host in which the power can go (#798). No storm has one by itself. */
+export const MOMENTS = ['before', 'asked', 'done', 'told'] as const
+export type Cut = `cut-${(typeof MOMENTS)[number]}-${Change}`
 
 /** Every fault that a storm can have, in an order that never depends on anything. */
 export const FAULTS: readonly Fault[] = [
@@ -25,7 +29,7 @@ export const FAULTS: readonly Fault[] = [
 
 export interface StormTask {
   id: number
-  faults: Fault[]
+  faults: (Fault | Cut)[]
 }
 
 /** One project with its queue. The ones of a storm do not know of each other, so several run at once. */

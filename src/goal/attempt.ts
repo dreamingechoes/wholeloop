@@ -6,7 +6,7 @@ import type { RunContext } from '../build/context.js'
 import { commitTree, workingTree } from '../build/tree.js'
 import { sha256 } from '../install/files.js'
 import { CliError, formatError } from '../shared/errors.js'
-import { currentBranch, headCommit, treeOf } from '../shared/git.js'
+import { currentBranch, headCommit, kept, treeOf } from '../shared/git.js'
 import type { Io } from '../shared/io.js'
 import { program } from '../shared/program.js'
 import { andList } from '../shared/text.js'
@@ -40,7 +40,7 @@ function looseCommit(root: string, tree: string, parent: string): string {
   const env = { ...process.env }
   for (const [part, value] of Object.entries(who))
     for (const role of ['AUTHOR', 'COMMITTER']) env[`GIT_${role}_${part}`] = value
-  return execFileSync(program('git'), ['commit-tree', tree, '-p', parent], {
+  return execFileSync(program('git'), kept('commit-tree', tree, '-p', parent), {
     ...{ cwd: root, env, input: 'Files of an attempt, only to measure them\n', encoding: 'utf8' },
   }).trim()
 }

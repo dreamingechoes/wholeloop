@@ -15,6 +15,7 @@ const steps = [
   ['size', ['node', join('scripts', 'size.mjs')]],
   ['explained', ['node', join('scripts', 'explained.mjs')]],
   ['map', ['node', join('scripts', 'code-map.mjs')]],
+  ['outside', ['node', join('scripts', 'outside.mjs')]],
 ]
 const GATE_LIMIT_MS = 360_000
 const started = Date.now()

@@ -13,6 +13,7 @@
 - [Go on](#go-on)
 - [What it does first](#what-it-does-first)
 - [Situations that you will meet](#situations-that-you-will-meet)
+- [When the power goes](#when-the-power-goes)
 - [Questions](#questions)
 <!-- end of the contents -->
 
@@ -57,6 +58,29 @@ make another commit.
 
 **`wl` says that a program may still be running.** It will not start a second one on the same files. Look at that
 process, end it if it is really forgotten, and run the command again.
+
+## When the power goes
+
+A power cut takes what the system had in memory and the disk did not have yet. So `wl` waits for the disk with what
+cannot be made again: what you decided, each policy, what it is about to do outside and what came of it. When a command
+says that it is done, a cut just after it does not take it back.
+
+Before it does something outside again, it looks for it there by its branch, its number or its key. What nobody can look
+for, such as a notice, is not sent again, and the report says that it may have arrived. The last step of a turn can be
+lost, and it costs only doing it again.
+
+A cut can also leave a file with its name and nothing inside. The commits, the branches and the checkouts that `wl`
+makes wait for the disk. When the factory starts again, it brings back the files that were left empty in its own
+checkouts, as the checks or the last commit saw them, and removes the lock that an ended Git command left on a branch of
+its own. It never touches your checkout for this.
+
+Three things are out of its reach:
+
+- **What another program writes**, such as a client that makes a commit by itself or a tool of your project.
+
+- **A disk that says that it wrote and did not.** Some do it to look faster.
+- **A folder that another program synchronizes**, such as one in the cloud. Keep the records in a folder of this
+  computer.
 
 ## Questions
 

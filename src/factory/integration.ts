@@ -15,6 +15,7 @@ import {
   fetchBranch,
   git,
   gitWorktrees,
+  kept,
   revision,
   validBranchName,
 } from '../shared/git.js'
@@ -68,12 +69,16 @@ function publish(
   const { branch: checked } = target(root, grant, io.env)
   if (checked !== branch) return ask('The integration branch changed.')
   requireLook({ root, store }, grant, 'integration')
-  execFileSync(program('git'), ['push', '--quiet', 'origin', `${commit}:${branchRef(branch)}`], {
-    cwd: root,
-    env: { ...io.env, GIT_TERMINAL_PROMPT: '0' },
-    timeout: 20_000,
-    stdio: ['ignore', 'pipe', 'pipe'],
-  })
+  execFileSync(
+    program('git'),
+    kept('push', '--quiet', 'origin', `${commit}:${branchRef(branch)}`),
+    {
+      cwd: root,
+      env: { ...io.env, GIT_TERMINAL_PROMPT: '0' },
+      timeout: 20_000,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    },
+  )
   git(root, ['update-ref', branchRef(branch), commit, local ?? '0'.repeat(commit.length)])
 }
 

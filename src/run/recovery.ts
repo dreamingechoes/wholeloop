@@ -32,6 +32,7 @@ import { checkedTree, type RunState } from '../state/run-state.js'
 import { takeEnded } from '../state/running.js'
 import { appendEvent, closePartialEvent, readRun, takeRepositoryTask } from '../state/store.js'
 import { checkoutPath } from '../workspace/paths.js'
+import { settleCut } from './after-cut.js'
 import { turnOfAngle } from './angles.js'
 import { buildChoice, type Choice } from './choice.js'
 import { buildLevel } from './escalation.js'
@@ -421,6 +422,7 @@ export async function settleRun(slug: string, io: Io, grant: Policy): Promise<St
     const plan = step ? step === 'plan' : !current.run.specHash
     done.push(...restoreWorkFiles(current, planFolder(root, current.run), plan))
     done.push(...restoreWorkFiles(current, current.work, false))
+    done.push(...settleCut(current))
     // First, because the commands that record a result only check the policy inside a turn.
     inspectChanges(current, io, grant, plan)
     done.push(...(await adoptCommit(current, io, grant)))

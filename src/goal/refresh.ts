@@ -2,7 +2,7 @@
 // A person who looks and the factory before it starts more work both do it here (#606).
 import { execFileSync } from 'node:child_process'
 import { CliError, formatError } from '../shared/errors.js'
-import { revision, treeOf } from '../shared/git.js'
+import { kept, revision, treeOf } from '../shared/git.js'
 import type { Io } from '../shared/io.js'
 import { program } from '../shared/program.js'
 import { findGoal, type GoalState } from '../state/goals.js'
@@ -22,7 +22,7 @@ const looksAgain = ({ phase, ended }: GoalState) => phase === 'open' || ended?.r
 /** Whether merging a commit would change something. One that conflicts does. */
 function brings(root: string, into: string, commit: string): boolean {
   try {
-    const merged = execFileSync(program('git'), ['merge-tree', '--write-tree', into, commit], {
+    const merged = execFileSync(program('git'), kept('merge-tree', '--write-tree', into, commit), {
       ...{ cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
     })
     return merged.split('\n')[0] !== treeOf(root, into)

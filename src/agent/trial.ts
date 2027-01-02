@@ -17,7 +17,7 @@ import type { isolationLine, isolationTrial } from '../contracts/isolation.js'
 import type { Value } from '../contracts/schema.js'
 import { projectRunner, runProjectCommand } from '../integrations/project-runner.js'
 import { EXIT } from '../shared/errors.js'
-import { git } from '../shared/git.js'
+import { addWorktree, git } from '../shared/git.js'
 import { untilCleaned } from '../shared/interrupt.js'
 import { runCommand } from '../shared/process.js'
 import { andList } from '../shared/text.js'
@@ -350,7 +350,7 @@ export async function tryEnvironment(place: TrialPlace, now: number): Promise<Tr
     try {
       for (const one of Object.values(folders)) writeFileSync(join(one, 'mark'), word)
       // Without its files, because only the place of the checkout matters.
-      git(root, ['worktree', 'add', '--quiet', '--detach', '--no-checkout', work, 'HEAD'])
+      addWorktree(root, work, ['--detach', '--no-checkout', work, 'HEAD'])
       added = true
       const [gitFolder = ''] = gitFolders(work)
       const marks: Marks = {

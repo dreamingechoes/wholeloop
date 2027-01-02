@@ -14,7 +14,8 @@ import {
 import { dirname, isAbsolute, join, resolve } from 'node:path'
 import { worktreeLinks } from '../check/chosen.js'
 import type { Config } from '../check/config.js'
-import { excludeFile, git } from '../shared/git.js'
+import { onDisk } from '../shared/durable.js'
+import { addWorktree, excludeFile, git } from '../shared/git.js'
 import { checkoutPath, openWorkFolder, WORK_DIR, worktreePath } from '../workspace/paths.js'
 import type { SetupResult } from './setup.js'
 
@@ -53,7 +54,7 @@ export function openWorktree(
       ? ['-b', branch, dir, base]
       : [dir, branch]
     : ['--detach', dir, base ?? 'HEAD']
-  git(root, ['worktree', 'add', '--quiet', ...target])
+  addWorktree(root, dir, target)
   linkWorkFolder(root, dir, dirname(openWorkFolder(root, slug)))
   return dir
 }
@@ -81,6 +82,7 @@ export function linkWorkFolder(root: string, dir: string, target: string): void 
       exclude,
       `${current && !current.endsWith('\n') ? '\n' : ''}# wholeloop: the work folder linked into build worktrees\n${line}\n`,
     )
+    onDisk(exclude)
   }
 }
 
