@@ -126,20 +126,26 @@ function membersOf(group: number): number[] {
   }
 }
 
-/** Whether a process was started with this mark. Undefined when its environment cannot be read. */
+/** What a process was started with. ps writes the variables after the command, and hides those of the system. */
+const startedWith = (pid: number): string[] =>
+  process.platform === 'linux'
+    ? readFileSync(`/proc/${pid}/environ`, 'utf8').split('\0')
+    : execFileSync(program('ps'), ['-E', '-ww', '-o', 'command=', '-p', String(pid)], {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+      })
+        .trim()
+        .split(/\s+/)
+
+/**
+ * Whether a process was started with this mark. Undefined when nothing says it: its environment cannot be
+ * read, or has no mark at all because the program that started it gave it a clean one.
+ */
 function hasMark(pid: number, mark: string): boolean | undefined {
-  const line = `${MARK}=${mark}`
   try {
-    if (process.platform === 'linux')
-      return readFileSync(`/proc/${pid}/environ`, 'utf8').split('\0').includes(line)
-    // ps writes the variables after the command, and none for a program that the system protects.
-    const shown = execFileSync(program('ps'), ['-E', '-ww', '-o', 'command=', '-p', String(pid)], {
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-    })
-    const words = shown.trim().split(/\s+/)
-    if (words.includes(line)) return true
-    return words.some((word) => word.startsWith(`${MARK}=`)) ? false : undefined
+    const all = startedWith(pid)
+    if (all.includes(`${MARK}=${mark}`)) return true
+    return all.some((one) => one.startsWith(`${MARK}=`)) ? false : undefined
   } catch {
     return undefined
   }

@@ -71,7 +71,7 @@ it.concurrent.each(PARTS)(
     }))
     await configureFactory(f, tasks)
     // What an ended turn used is not known, so several tasks stop at their limit, and the factory would wait.
-    await f.scripted('config', 'set', 'factory-pause-after', 'off')
+    await f.scripted('config', 'set', 'factory-pause-after', 'off', '--user')
     await f.scripted('policy', 'grant', '--points', 'spec', '--until', 'draft', ...LIMITS)
     const watch = ['factory', '--watch', '--client', 'opencode', '--json']
     let found = 0
