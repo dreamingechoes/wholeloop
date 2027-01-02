@@ -7,7 +7,7 @@
   "linter": { "enabled": true, "rules": { "preset": "recommended" } },
   "overrides": [
     {
-      "includes": ["src/view/page/page.css"],
+      "includes": ["src/view/page/page.css", "site/site.css"],
       "linter": { "rules": { "style": { "noDescendingSpecificity": "off" } } }
     }
   ]

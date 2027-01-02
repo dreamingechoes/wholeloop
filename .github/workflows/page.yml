@@ -1,0 +1,58 @@
+name: Page
+
+# The page tells how to install a version, so it is published from the tag of one and after npm has it. A
+# candidate, such as v1.2.0-next.1, publishes no page. By hand, choose the tag of the version.
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  make:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "lts/*"
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - env:
+          TAG: ${{ github.ref_name }}
+        run: node scripts/site.mjs "$RUNNER_TEMP/page" "$TAG"
+      - name: Wait until this version can be installed
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          for _ in $(seq 60); do
+            npm view "wholeloop@${TAG#v}" version --prefer-online | grep -Fx "${TAG#v}" && exit 0
+            sleep 60
+          done
+          echo "npm does not have ${TAG#v}. Run this again from its tag when it does." >&2
+          exit 1
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: ${{ runner.temp }}/page
+
+  # It can publish the page and nothing else, and it runs no code of the repository.
+  publish:
+    needs: make
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

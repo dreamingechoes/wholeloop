@@ -9,6 +9,8 @@ repository's own checks, commit exactly what passed, open a pull request. Read i
   place that may know about a specific client. `measure/` live measurement, not shipped.
 - `docs/` the documentation. `docs/pages.md` lists every page in its order, and
   `docs/contributing/documentation.md` says how to write one. `npm run docs` writes the links between them.
+- `site/` the page that presents wholeloop. `node scripts/site.mjs <folder>` puts it together to look at it.
+  It links to the documentation and promises nothing that is not there.
 - `.agents/skills/` how to make the changes that come back, such as adding a client, a tracker or a setting.
   They are for this repository and are not shipped. `.claude/skills` is a link to them.
 - Plans, tasks and decisions are GitHub issues, milestones and the wholeloop Project. Read an issue

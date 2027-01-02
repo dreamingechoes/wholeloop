@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>wholeloop: take an idea to a reviewed pull request</title>
+<meta name="description" content="wholeloop takes an idea to a reviewed pull request with the coding client that you already use. What does not pass goes back.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<a class="skip" href="#start">Go to the text</a>
+<header class="top">
+  <a class="name" href="#start"><img src="icon.svg" alt="" width="28" height="28">wholeloop</a>
+  <nav aria-label="Main">
+    <a href="#flow">The flow</a>
+    <a href="#example">Example</a>
+    <a href="https://github.com/dreamingechoes/wholeloop/blob/main/docs/README.md">Documentation</a>
+    <a href="https://github.com/dreamingechoes/wholeloop">GitHub</a>
+  </nav>
+</header>
+<svg class="icons" aria-hidden="true"><symbol id="person" viewBox="0 0 20 22"><circle cx="10" cy="6" r="5"/><path d="M1 22c0-6 4-9 9-9s9 3 9 9z"/></symbol></svg>
+<main id="start">
+  <section class="first">
+    <div class="say">
+      <h1>Take an idea to a reviewed pull request</h1>
+      <p class="lead">You bring the idea and the coding client that you already use. <code>wl</code>, a program with no model inside, takes the work from one phase to the next. What does not pass goes back.</p>
+      <pre><code>npm install --global wholeloop
+cd your-project
+wl setup</code></pre>
+      <p class="note">You need Node.js 22.13 and Git. It works in Claude Code and Codex, and in OpenCode, which is <em>experimental</em>.</p>
+    </div>
+    <figure class="change">
+      <figcaption>One change in the full flow</figcaption>
+      <ol>
+        <li><b>Plan</b><span>A spec with criteria that can be checked</span><i class="you">You approve it</i></li>
+        <li><b>Build</b><span>On a branch of its own</span><i>Checks passed</i></li>
+        <li class="back"><b>Quality assurance</b><span>“Two spaces in a row are still there”</span><i>Goes back to build</i></li>
+        <li><b>Build</b><span>The same change, corrected</span><i>Checks passed</i></li>
+        <li><b>Quality assurance</b><span>Every criterion has its proof</span><i>Passed</i></li>
+        <li><b>Review</b><span>By somebody who did not write it</span><i class="you">You accept it</i></li>
+        <li><b>Pull request</b><span>With what was proven in each phase</span><i>Draft open</i></li>
+      </ol>
+    </figure>
+  </section>
+
+  <section aria-labelledby="wrong">
+    <h2 id="wrong">What goes wrong between an idea and its pull request</h2>
+    <p class="intro">A model answers everybody with the same confidence. What makes one result better than another is what you ask before, what you check after and who looks at it. On a rushed day, that is what is left out.</p>
+    <p class="sides" aria-hidden="true"><span>What goes wrong</span><span>What <code>wl</code> does</span></p>
+    <ul class="talk">
+      <li class="card">
+        <div class="said"><h3>The idea had two meanings, and one was built</h3><p>“I added the dates to the emails too.”</p></div>
+        <div class="row"><b>Plan</b><span>It asks first. Nothing is built until you approve a spec of less than a page.</span><i class="you">You approve it</i></div>
+      </li>
+      <li class="card">
+        <div class="said"><h3>Nobody ran the tests</h3><p>“All tests pass.”</p></div>
+        <div class="row"><b>Build</b><span><code>wl</code> runs your checks itself, and commits exactly the files that passed.</span><i>Checks passed</i></div>
+      </li>
+      <li class="card back">
+        <div class="said"><h3>The test has the same mistake as the code</h3><p>“I added a test for it.”</p></div>
+        <div class="row"><b>Build</b><span>The new tests also run without the change. One that passes there proves nothing.</span><i>Goes back</i></div>
+      </li>
+      <li class="card back">
+        <div class="said"><h3>Who wrote it says that it is good</h3><p>“Everything you asked for is done.”</p></div>
+        <div class="row"><b>Quality assurance</b><span>Readers who never saw the conversation compare the change with what you asked for.</span><i>Goes back</i></div>
+      </li>
+      <li class="card">
+        <div class="said"><h3>The conversation ended, and with it the reasons</h3><p>“What were we doing?”</p></div>
+        <div class="row"><b>Record</b><span>Every decision stays on your computer. Another day, or another client, goes on from the last step.</span><i>Goes on</i></div>
+      </li>
+    </ul>
+  </section>
+
+  <section class="band" aria-labelledby="flow">
+    <h2 id="flow">The flow</h2>
+    <p class="intro">Always in this order. In the full flow, each phase has its own readers and its own way of sending the work back.</p>
+    <ol class="phases">
+      <li class="card">
+        <h3>Research</h3>
+        <span class="who"><svg aria-hidden="true"><use href="#person"/></svg></span>
+        <p>One reader for each source</p>
+        <p class="goes"><b>Goes back with</b> A finding without its source</p>
+      </li>
+      <li class="card">
+        <h3>Plan</h3>
+        <span class="who"><svg aria-hidden="true"><use href="#person"/></svg><svg aria-hidden="true"><use href="#person"/></svg><svg aria-hidden="true"><use href="#person"/></svg><svg aria-hidden="true"><use href="#person"/></svg></span>
+        <p>One writes the spec, and three look for what is wrong in it</p>
+        <p class="goes"><b>Goes back with</b> A score under your minimum</p>
+      </li>
+      <li class="card">
+        <h3>Build</h3>
+        <span class="who"><svg aria-hidden="true"><use href="#person"/></svg></span>
+        <p>One writes the code and its tests</p>
+        <p class="goes"><b>Goes back with</b> Your own checks</p>
+      </li>
+      <li class="card">
+        <h3>Quality assurance</h3>
+        <span class="who"><svg aria-hidden="true"><use href="#person"/></svg><svg aria-hidden="true"><use href="#person"/></svg><svg aria-hidden="true"><use href="#person"/></svg></span>
+        <p>They did not write it, and ask whether it does what was asked</p>
+        <p class="goes"><b>Goes back with</b> A failure that <code>wl</code> could repeat</p>
+      </li>
+      <li class="card">
+        <h3>Review</h3>
+        <span class="who"><svg aria-hidden="true"><use href="#person"/></svg><svg aria-hidden="true"><use href="#person"/></svg><svg aria-hidden="true"><use href="#person"/></svg><svg aria-hidden="true"><use href="#person"/></svg></span>
+        <p>One for each question: correctness, security, your rules and the tests</p>
+        <p class="goes"><b>Goes back with</b> A score under your minimum</p>
+      </li>
+      <li class="card">
+        <h3>Pull request</h3>
+        <span class="who"><img src="icon.svg" alt="" width="24" height="24"></span>
+        <p><code>wl</code> opens the draft, with what it recorded in each phase</p>
+        <p class="goes"><b>Goes back with</b> Your answer, when you read it</p>
+      </li>
+    </ol>
+    <p>The light flow, which you get at first, has one model and your own checks. You can turn on each phase by itself. After the merge, it can also go with you through the rollout and, a week later, ask whether the change helped. <a href="https://github.com/dreamingechoes/wholeloop/blob/main/docs/concepts.md">How the whole loop works</a></p>
+  </section>
+
+  <section aria-labelledby="change">
+    <h2 id="change">One change, from the beginning to the end</h2>
+    <p class="intro">An application shows the dates of its invoices as <code>2026-12-07</code>. Some people read the day as the month, and write to support.</p>
+    <ol class="story">
+      <li>
+        <div><h3>You say what you want</h3><p>In your client, as you would say it to a colleague. The model reads the code and asks what your idea leaves open.</p></div>
+        <div class="chat"><p class="mine">People read the dates of an invoice wrong. Write them in words.</p><p class="its">Only in the invoices, or also in the emails?</p><p class="mine">Only the invoices.</p></div>
+      </li>
+      <li>
+        <div><h3>The plan says how each thing will be proven</h3><p>By a test, by a number or by you. A criterion that nobody could check is refused.</p></div>
+        <div class="card change"><p class="cap">The spec</p><ul><li><b>The month has its name</b><span>Checked by a test</span></li><li><b>The day is the same in any time zone</b><span>Checked by a test</span></li><li><b>An invoice without a date says “No date”</b><span>Checked by a test</span></li><li><b>An invoice is easy to read</b><span>Checked by you</span><i class="you">You approve it</i></li></ul></div>
+      </li>
+      <li>
+        <div><h3>It is built, and it fails once</h3><p>In a folder of its own, so yours stays as you left it. The model reads the failure and corrects it, within a limit of attempts.</p></div>
+        <div class="card change"><p class="cap">The build</p><ul><li class="back"><b>Attempt 1</b><span>In New York, the invoice shows the day before</span><i>Goes back</i></li><li><b>Attempt 2</b><span>The new tests pass, and fail without the change</span><i>Checks passed</i></li></ul></div>
+      </li>
+      <li>
+        <div><h3>Somebody else finds what was missing</h3><p>A reader tries a date that is there and is empty, and writes the command that shows it. <code>wl</code> runs that command itself, so nobody has to believe the reader.</p></div>
+        <div class="card change"><p class="cap">Quality assurance</p><ul><li class="back"><b>An invoice without a date</b><span>It shows: undefined undefined 0</span><i>Goes back to build</i></li><li><b>The same command, after the correction</b><span>It shows: No date</span><i>Passed</i></li></ul></div>
+      </li>
+      <li>
+        <div><h3>You look at it</h3><p>Three criteria arrive with their proof, and one is yours to look at. You open an invoice, and you read it well.</p></div>
+        <div class="card change"><p class="cap">The result</p><ul><li><b>The month has its name</b><span></span><i>Met</i></li><li><b>The day is the same in any time zone</b><span></span><i>Met</i></li><li><b>An invoice without a date says “No date”</b><span></span><i>Met</i></li><li><b>An invoice is easy to read</b><span></span><i class="you">You accept it</i></li></ul></div>
+      </li>
+      <li>
+        <div><h3>The pull request tells the whole story</h3><p>Whoever reads it does not start from zero.</p></div>
+        <div class="card change"><p class="cap">fix: write the dates of an invoice in words</p><ul><li><b>Why</b><span>People read the day as the month</span></li><li><b>Proof</b><span>Each criterion, and how it was proven</span></li><li><b>Review</b><span>What the readers found</span></li><li><b>Files</b><span>Exactly the ones that passed</span><i>Draft open</i></li></ul></div>
+      </li>
+    </ol>
+    <p>The example is an illustration: the words of a model are never the same twice. <a href="https://github.com/dreamingechoes/wholeloop/blob/main/docs/stories/full-flow.md">The same path with every command</a></p>
+  </section>
+
+  <section aria-labelledby="ways">
+    <h2 id="ways">Three ways to use it</h2>
+    <p class="intro">They are not levels. Use the one that fits what you have in front of you. The record is the same, so you can plan in one and go on in another.</p>
+    <div class="three">
+      <div><div class="card scene chat"><p class="mine"><code>/wl-plan</code> Write the dates in words</p><p class="its">Is this what you want?</p><p class="mine">Yes</p></div>
+        <h3>With you</h3><p>In your client, when you want to think with the model and decide each thing. One phase for a small job, or all of them.</p></div>
+      <div><div class="card scene term"><p><code>wl run clear-dates</code></p><ul><li>Build</li><li>Quality assurance</li><li>Review</li></ul><p><i class="you">Waits for you</i></p></div>
+        <h3>One task alone</h3><p>In your terminal, when you know what you want. It stops at the first decision that is yours, and tells you how to answer.</p></div>
+      <div><div class="card scene change"><p class="cap"><code>wl factory --watch</code></p><ul><li><b>Dates in words</b><i>Draft open</i></li><li><b>Empty search</b><i class="you">Asks you</i></li><li class="now"><b>Slow export</b><i>Building</i></li><li class="next"><b>Lost filter</b><i>Next</i></li></ul></div>
+        <h3>As a factory</h3><p>It takes one task after another from your list, inside a policy that you write: which decisions, which files, how many tokens and until which day. It begins with nothing allowed.</p></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="sure">
+    <h2 id="sure">What it guarantees, and what it does not</h2>
+    <div class="two">
+      <div class="card yes">
+        <h3>You can count on it</h3>
+        <ul>
+          <li>Only the files that passed your checks are committed.</li>
+          <li>A model that <code>wl</code> starts cannot give a policy, or make one larger.</li>
+          <li>Nothing is merged or released alone, unless you wrote a policy that allows it.</li>
+          <li>A task that somebody else wrote does not change your spec or your policy.</li>
+          <li>There is no server and no account. Your code and your records are not sent to us.</li>
+        </ul>
+        <p><a href="https://github.com/dreamingechoes/wholeloop/blob/main/SECURITY.md#what-we-promise">Each promise, with the test that proves it</a></p>
+      </div>
+      <div class="card not">
+        <h3>We do not promise it</h3>
+        <ul>
+          <li>Better code than your client writes alone. We have not seen it.</li>
+          <li>That the readers find everything. They make mistakes too.</li>
+          <li>That a model cannot read your files, unless you give it an environment of its own.</li>
+          <li>That what your model reads stays at home. It goes to its service, as in any session.</li>
+        </ul>
+        <p><a href="https://github.com/dreamingechoes/wholeloop/blob/main/SECURITY.md#what-we-do-not-promise">What to know before you trust it</a></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" aria-labelledby="measured">
+    <h2 id="measured">What we measured, also what went against us</h2>
+    <p class="intro">The numbers are small and come from few models. None of them says that a change made with <code>wl</code> is better than one made without it.</p>
+    <dl class="numbers">
+      <div class="card"><dt>21 of 24</dt><dd><span class="dots" aria-hidden="true"><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="bad"></i><i class="bad"></i><i class="bad"></i></span>Small and medium tasks were right with a client alone, without <code>wl</code>. The starting point is good.</dd></div>
+      <div class="card"><dt>5 of 9</dt><dd><span class="dots" aria-hidden="true"><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="bad"></i><i class="bad"></i><i class="bad"></i><i class=""></i></span>Real changes in a large project were right when the model said that it had finished. Three did not do what was asked, and one is in doubt. Their tests passed.</dd></div>
+      <div class="card"><dt>Almost 4 times the tokens</dt><dd><span class="bars" aria-hidden="true"><i>One reader</i><i>Four readers</i></span>And the same six defects. So the light flow is the default, and the full one is a choice.</dd></div>
+      <div class="card"><dt>0 of 2</dt><dd><span class="dots" aria-hidden="true"><i class="bad"></i><i class="bad"></i></span>Trials of quality assurance met the rule that we had set before. Now a reader has to show a command that fails, and the phase is off until you ask for it.</dd></div>
+    </dl>
+    <p><a href="https://github.com/dreamingechoes/wholeloop/blob/main/docs/reference/measurements.md">All the numbers, and what they cannot say</a></p>
+  </section>
+
+  <section aria-labelledby="example">
+    <h2 id="example">See all the work in one page</h2>
+    <p class="intro"><code>wl view</code> opens it on your computer: what needs you first, how each change was proven, what it cost and whether it helped. This one has invented projects, and you can use it.</p>
+    <a class="shot card" href="example.html"><img src="../docs/images/view.svg" alt="The page of wl view with invented projects: what needs the person, a question about one change, the results and the factory" loading="lazy"></a>
+    <p><a class="button" href="example.html">Open the example</a></p>
+  </section>
+
+  <section aria-labelledby="early">
+    <h2 id="early">What is experimental</h2>
+    <p class="intro">This is version <!-- version -->, and not 1.0 yet. Until then a new version can change how something works, and its notes say so. What can change most is off until you ask for it:</p>
+    <ul class="trial">
+      <li><b>OpenCode</b>Claude Code and Codex are the clients that we hold to every guarantee.</li>
+      <li><b>After the pull request</b>What a policy does after a pull request is ready, such as merging or releasing.</li>
+      <li><b>Work that starts alone</b>Goals and maintenance that begin without you.</li>
+    </ul>
+    <p><a href="https://github.com/dreamingechoes/wholeloop/issues/778">What 1.0 has to prove before it is called that</a></p>
+  </section>
+
+  <section class="last" aria-labelledby="next">
+    <h2 id="next">Where to go on</h2>
+    <ul class="links">
+      <li><a href="https://github.com/dreamingechoes/wholeloop/blob/main/docs/getting-started.md">Make your first change</a><span>From the installation to a draft</span></li>
+      <li><a href="https://github.com/dreamingechoes/wholeloop/blob/main/docs/philosophy.md">Read the idea behind it</a><span>Why the process matters more than the model</span></li>
+      <li><a href="https://github.com/dreamingechoes/wholeloop/blob/main/docs/guides/models.md">Choose your models</a><span>One for each phase, also on your own computer</span></li>
+      <li><a href="https://github.com/dreamingechoes/wholeloop/blob/main/docs/stories/first-night.md">Give it a night of work</a><span>A first night of the factory, with its limits</span></li>
+      <li><a href="https://github.com/dreamingechoes/wholeloop">See the code</a><span>MIT license, with its plans and decisions in the issues</span></li>
+    </ul>
+  </section>
+</main>
+</body>
+</html>
