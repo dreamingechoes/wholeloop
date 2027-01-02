@@ -1,6 +1,6 @@
 // What wl asks the system to do with a service of the person. Each system has its own program, and
 // wl never asks for more than one user: no administrator is needed.
-import { userInfo } from 'node:os'
+import { account } from '../shared/account.js'
 import { CliError, EXIT } from '../shared/errors.js'
 import { findOnPath } from '../shared/path-command.js'
 import { type CommandResult, runCommand } from '../shared/process.js'
@@ -115,8 +115,8 @@ export function servicesOf(system: System, env: NodeJS.ProcessEnv, cwd: string):
       await control('start', unit(name))
     },
     async missing() {
-      const { username } = userInfo()
-      const { output } = await ask('loginctl', 'show-user', username, '--property=Linger')
+      const who = account().name ?? String(process.getuid?.() ?? '')
+      const { output } = await ask('loginctl', 'show-user', who, '--property=Linger')
       return /^Linger=yes$/m.test(output)
         ? []
         : [

@@ -2,12 +2,12 @@
 // one of each system and remembers what it was asked, and the shell of this machine is the real one.
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { userInfo } from 'node:os'
 import { delimiter, dirname, join } from 'node:path'
 import { expect, it } from 'vitest'
 import { writeExecutable } from '../../measure/smoke/executable.js'
 import { factoryService, startFactory } from '../../src/service/command.js'
 import { definitionText, isFor, programIn, serviceNames } from '../../src/service/definition.js'
+import { account } from '../../src/shared/account.js'
 import { CliError } from '../../src/shared/errors.js'
 import { ownProcess } from '../../src/shared/processes.js'
 import { withLocationEnv } from '../../src/state/location.js'
@@ -219,7 +219,7 @@ it.concurrent('finds what would only work in this terminal', async () => {
 })
 
 it('knows its own file from the one of another repository with the same name', () => {
-  const shell = userInfo().shell ?? '/bin/sh'
+  const { shell } = account()
   for (const system of ['launchd', 'systemd'] as const) {
     const [name, longer] = serviceNames(system, "/work/it's 100% $here/Titles & co")
     expect(name).toMatch(/titles-co$/)
