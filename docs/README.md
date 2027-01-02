@@ -76,6 +76,7 @@ in OpenCode (*experimental*).
 | [Skills](reference/skills.md) | What you can ask your client for |
 | [Settings](reference/settings.md) | Everything that you can change |
 | [Glossary](glossary.md) | What each word means |
+| [Changelog](../CHANGELOG.md) | What changes for you in each version |
 | [All the reference](pages.md#reference) | Evidence, decisions, formats, files and JSON |
 
 ## Make it fit
