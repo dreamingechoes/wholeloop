@@ -8,7 +8,8 @@ import { join, resolve } from 'node:path'
 import { SUMMARY, specOf } from '../../src/rehearse/text.js'
 import { CORRECT, NEW_TESTS } from '../../src/tour/project.js'
 import { VERSION } from '../../src/version.js'
-import { filesOf, keep } from './keep.js'
+import { left } from './keep.js'
+import { filesOf, type Texts, versionBefore, writeKept } from './kept.js'
 import {
   type Computer,
   computer,
@@ -137,8 +138,8 @@ const STATES: Record<Project, (opened: Opened, own: Computer) => Promise<void>> 
   },
 }
 
-/** Write them in a folder that does not exist yet. */
-export async function writeStore(target: string, cli: string): Promise<void> {
+/** What the person has after all of it. */
+async function written(cli: string): Promise<Texts> {
   const folder = realpathSync(mkdtempSync(join(tmpdir(), 'wl-store-')))
   try {
     const own = computer(folder, cli)
@@ -148,7 +149,7 @@ export async function writeStore(target: string, cli: string): Promise<void> {
       await STATES[name](one, own)
       opened.push(one)
     }
-    await keep(folder, target, opened)
+    return await left(folder, opened)
   } finally {
     rmSync(folder, { recursive: true, force: true, maxRetries: 5 })
   }
@@ -160,7 +161,11 @@ export async function main([given]: string[]): Promise<number> {
     console.error(`${target} already exists, and what a version wrote is never changed.`)
     return 3
   }
-  await writeStore(target, resolve('dist', 'wl.mjs'))
-  console.log(`Wrote the records of ${VERSION} in ${target}.`)
+  const count = writeKept(target, VERSION, await written(resolve('dist', 'wl.mjs')))
+  console.log(
+    count
+      ? `Wrote the records of ${VERSION} in ${target}: ${count} files that are not as before.`
+      : `${VERSION} writes the same as ${versionBefore(VERSION)}, so there is nothing to keep.`,
+  )
   return 0
 }

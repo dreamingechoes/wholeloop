@@ -60,8 +60,9 @@ hand, and the first version already comes from the workflow. These steps need th
 
 1. Write what changes in [CHANGELOG.md](../../CHANGELOG.md), under its number. What breaks goes first, with what to do about it.
 2. Change the number with `npm version <number> --no-git-tag-version`, which writes the package and its lock file.
-3. Keep the records of this version with `npm run build && npm run keep-store`. They go to `test/stores/<number>`, and every later
-   version has to go on with them. Nobody changes them once the version is published. A candidate does not need them.
+3. Keep the records of this version with `npm run build && npm run keep-store`. Only the files that are not as in the version
+   before go to `test/stores/<number>`, and when it writes the same there is nothing to keep. Every later version has to go on
+   with them. Nobody changes them once the version is published. A candidate does not need them.
 4. On the day, write the date in the changelog. A candidate, as in `0.2.0-next.1`, does not need one.
 5. Open a pull request with all of it, and merge it.
 6. Wait until the checks of that commit in `main` are green.

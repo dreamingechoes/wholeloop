@@ -1,15 +1,13 @@
 // Every version that was published left the records of an invented person. The current one opens them, says
 // the same of them and goes on with what was open (#785).
 import { execFileSync } from 'node:child_process'
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { tempDir } from '../helpers/temp.js'
-import { ASKED, filesOf, unpack } from './keep.js'
+import { ASKED, unpack } from './keep.js'
+import { filesOf, keptVersions, readKept } from './kept.js'
 import { computer, type Opened, PROJECTS, type Project, project } from './person.js'
-
-const KEPT = resolve('test', 'stores')
-const VERSIONS = readdirSync(KEPT).filter((name) => /^\d/.test(name))
 
 /** Whoever reads the answer of an earlier version finds the same fields in the one of this. */
 function lost(before: unknown, now: unknown, at = ''): string[] {
@@ -47,17 +45,20 @@ const policyOf = (answer: Record<string, unknown>) => answer.policy
 const HOUR = 60
 /** The policy of one day has ended, and the ones of thirty have not. */
 const LATER = 96 * HOUR
-/** The computer of the person as a version left it, with the wl of today and this time after they began. */
-async function opened(version: string, minutes: number) {
-  const kept = join(KEPT, version)
+/**
+ * The computer of the person as a version left it, with the wl of today and this time after they began. The
+ * records are always of all of them, and only these have their folder, because each one takes its time.
+ */
+async function opened(version: string, minutes: number, names: readonly Project[] = PROJECTS) {
+  const kept = readKept(version)
   const folder = tempDir()
   const own = computer(folder, resolve('dist', 'wl.mjs'))
   own.wait(minutes)
   const projects = {} as Record<Project, Opened>
-  for (const name of PROJECTS) projects[name] = project(folder, name, own)
-  const here = unpack(kept, folder)
+  for (const name of names) projects[name] = project(folder, name, own)
+  const here = unpack(kept, folder, names)
   const before = (name: Project, what: keyof typeof ASKED) =>
-    json(here(readFileSync(join(kept, 'answers', name, `${what}.json`), 'utf8')))
+    json(here(kept.get(`answers/${name}/${what}.json`) ?? ''))
   const now = async (name: Project, what: keyof typeof ASKED) =>
     json(await projects[name].ask(ASKED[what]))
   return { folder, own, projects, before, now }
@@ -69,20 +70,26 @@ const asked = ({ bin }: Opened, what: RegExp) =>
     .split('\n')
     .filter((line) => what.test(line)).length
 
-describe.concurrent.each(VERSIONS)('the records of %s', (version) => {
+describe.concurrent.each(keptVersions())('the records of %s', (version) => {
   it('are read, and a script finds what it read before', async () => {
     const { before, now } = await opened(version, 25 * HOUR)
-    for (const name of PROJECTS) {
-      for (const what of Object.keys(ASKED) as (keyof typeof ASKED)[])
-        expect(lost(before(name, what), await now(name, what)), `${name} ${what}`).toEqual([])
-      expect(wider(policyOf(before(name, 'policy')), policyOf(await now(name, 'policy')))).toEqual(
-        [],
-      )
-    }
+    // Each project reads only its own, so they are asked at the same time.
+    const found = await Promise.all(
+      PROJECTS.map(async (name) => {
+        const problems: string[] = []
+        for (const what of Object.keys(ASKED) as (keyof typeof ASKED)[]) {
+          const [was, is] = [before(name, what), await now(name, what)]
+          problems.push(...lost(was, is).map((one) => `${name} ${what}: ${one}`))
+          if (what === 'policy') problems.push(...wider(policyOf(was), policyOf(is)))
+        }
+        return problems
+      }),
+    )
+    expect(found.flat()).toEqual([])
   })
 
   it('let the person go on with what waited for them', async () => {
-    const { projects } = await opened(version, LATER)
+    const { projects } = await opened(version, LATER, ['open', 'waiting', 'interrupted'])
     const { open, waiting, interrupted } = projects
     await open.person('pr', open.slug, '--ready', '--no-wait')
     expect(open.invented.pull()).toMatchObject({ isDraft: false })
@@ -99,7 +106,7 @@ describe.concurrent.each(VERSIONS)('the records of %s', (version) => {
   })
 
   it('let the factory go on, and it does nothing outside twice', async () => {
-    const { projects } = await opened(version, LATER)
+    const { projects } = await opened(version, LATER, ['unrecorded', 'expired', 'merging'])
     const { unrecorded, expired, merging } = projects
     const without = asked(expired, /./)
     const look = async ({ look }: Opened, times: number) => {
@@ -117,7 +124,7 @@ describe.concurrent.each(VERSIONS)('the records of %s', (version) => {
   })
 
   it('would show that one was lost, or that a policy allows more', async () => {
-    const { own, before, now } = await opened(version, 25 * HOUR)
+    const { own, before, now } = await opened(version, 25 * HOUR, ['waiting', 'expired'])
     const runs = join(own.store, 'runs')
     const file = filesOf(runs).find((name) => name.startsWith('waiting-titles')) ?? ''
     writeFileSync(join(runs, file), '')

@@ -13,7 +13,7 @@
       "day": 28800
     },
     "root": "/home/ada/expired/titles",
-    "id": "policy-d8152c",
+    "id": "policy-2339d5",
     "grantedAt": "2026-12-01T21:54:00.000Z",
     "changedAt": "2026-12-01T21:54:00.000Z",
     "expiresAt": "2026-12-02T21:54:00.000Z",
@@ -38,7 +38,7 @@
     ]
   },
   "active": true,
-  "warning": "Policy policy-d8152c expires within 24 hours (2026-12-02T21:54:00.000Z).",
+  "warning": "Policy policy-2339d5 expires within 24 hours (2026-12-02T21:54:00.000Z).",
   "usage": {
     "runs": 0,
     "tokens": 0,

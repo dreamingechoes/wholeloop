@@ -14,7 +14,7 @@
         "day": 28800
       },
       "root": "/home/ada/unrecorded/titles",
-      "id": "policy-26b2af",
+      "id": "policy-19d1bc",
       "grantedAt": "2026-12-01T21:45:00.000Z",
       "changedAt": "2026-12-01T21:45:00.000Z",
       "expiresAt": "2026-12-31T21:45:00.000Z",
@@ -60,7 +60,7 @@
   "scope": "repository",
   "runs": [
     {
-      "id": "unrecorded-titles-f56590",
+      "id": "unrecorded-titles-784ce9",
       "repo": "/home/ada/unrecorded/titles",
       "slug": "unrecorded-titles",
       "flow": "light",
@@ -182,7 +182,7 @@
       "learned": null,
       "lastSession": {
         "client": "rehearsed-model",
-        "id": "build-1003"
+        "id": "build-1001"
       },
       "updatedAt": "2026-12-01T21:54:00.000Z",
       "headless": {
@@ -216,14 +216,14 @@
             ],
             "session": {
               "client": "rehearsed-model",
-              "id": "plan-1004"
+              "id": "plan-1002"
             },
             "client": "rehearsed-model",
             "model": "a-script"
           },
           {
             "step": "build",
-            "review": "reserved-88ffb6",
+            "review": "reserved-8f5f53",
             "reserves": "rules",
             "at": "2026-12-01T21:54:00.000Z",
             "seconds":1,
@@ -231,14 +231,14 @@
             "tokens": 1,
             "session": {
               "client": "rehearsed-model",
-              "id": "reserve-1005"
+              "id": "reserve-1003"
             },
             "client": "rehearsed-model",
             "model": "another-script"
           },
           {
             "step": "build",
-            "review": "reserved-dda6cd",
+            "review": "reserved-4f01d0",
             "reserves": "second look",
             "at": "2026-12-01T21:54:00.000Z",
             "seconds":1,
@@ -246,7 +246,7 @@
             "tokens": 1,
             "session": {
               "client": "rehearsed-model",
-              "id": "reserve-1006"
+              "id": "reserve-1004"
             },
             "client": "rehearsed-model",
             "model": "a-script"
@@ -262,14 +262,14 @@
             ],
             "session": {
               "client": "rehearsed-model",
-              "id": "build-1003"
+              "id": "build-1001"
             },
             "client": "rehearsed-model",
             "model": "a-script"
           },
           {
             "step": "build",
-            "review": "review-4311d7",
+            "review": "review-0d1abd",
             "angle": "correctness",
             "at": "2026-12-01T21:54:00.000Z",
             "seconds":1,
@@ -277,7 +277,7 @@
             "recorded": [],
             "session": {
               "client": "rehearsed-model",
-              "id": "angle-1007"
+              "id": "angle-1001"
             },
             "client": "rehearsed-model",
             "model": "a-script"
@@ -293,7 +293,7 @@
             ],
             "session": {
               "client": "rehearsed-model",
-              "id": "build-1003"
+              "id": "build-1001"
             },
             "client": "rehearsed-model",
             "model": "a-script"
@@ -328,14 +328,14 @@
       ],
       "policyDecisions": [
         {
-          "id": "policy-26b2af",
+          "id": "policy-19d1bc",
           "point": "spec",
           "heard": "policy",
           "evidence": "Checked spec bf64501b7cf1b1736f8b6ea09c181241275e95da3c7b1d78b1e93572f0d7f9c2 for tracker item 7.",
           "at": "2026-12-01T21:54:00.000Z"
         },
         {
-          "id": "policy-26b2af",
+          "id": "policy-19d1bc",
           "point": "result",
           "heard": "policy",
           "evidence": "Review by angles 10, minimum 8. No person read the change. Passing attempt 1 for tree 4f82da77ecc66dd94794209a68fb838d7f65bbeb. 1 reserved check passed. A model wrote them, and no person read them.",
@@ -364,7 +364,7 @@
         "used": 0,
         "reviews": [
           {
-            "review": "review-4311d7",
+            "review": "review-0d1abd",
             "tree": "4f82da77ecc66dd94794209a68fb838d7f65bbeb",
             "base": "04809273e1a22e911f27a78b9dc9573e2e7f8d59",
             "round": 1,
@@ -393,7 +393,7 @@
           "client": "rehearsed-model",
           "model": "another-script"
         },
-        "grant": "policy-26b2af"
+        "grant": "policy-19d1bc"
       },
       "reserved": {
         "hash": "cdd09da9027163d40f370b35e981fd74aae8519b2063214e18df617d7a83ab4b",

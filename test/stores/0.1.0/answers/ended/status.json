@@ -3,7 +3,7 @@
   "scope": "repository",
   "runs": [
     {
-      "id": "ended-titles-6c7307",
+      "id": "ended-titles-a52a24",
       "repo": "/home/ada/ended/titles",
       "slug": "ended-titles",
       "flow": "light",

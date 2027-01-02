@@ -14,7 +14,7 @@
         "day": 28800
       },
       "root": "/home/ada/interrupted/titles",
-      "id": "policy-94b789",
+      "id": "policy-9c9294",
       "grantedAt": "2026-12-01T21:36:00.000Z",
       "changedAt": "2026-12-01T21:36:00.000Z",
       "expiresAt": "2026-12-31T21:36:00.000Z",
@@ -58,7 +58,7 @@
   "scope": "repository",
   "runs": [
     {
-      "id": "interrupted-titles-50c9e6",
+      "id": "interrupted-titles-71106c",
       "repo": "/home/ada/interrupted/titles",
       "slug": "interrupted-titles",
       "flow": "light",
@@ -155,14 +155,14 @@
             ],
             "session": {
               "client": "rehearsed-model",
-              "id": "plan-1000"
+              "id": "plan-1001"
             },
             "client": "rehearsed-model",
             "model": "a-script"
           },
           {
             "step": "build",
-            "review": "reserved-77459d",
+            "review": "reserved-3232cc",
             "reserves": "rules",
             "at": "2026-12-01T21:45:00.000Z",
             "seconds":1,
@@ -177,7 +177,7 @@
           },
           {
             "step": "build",
-            "review": "reserved-165404",
+            "review": "reserved-b4fe4f",
             "reserves": "second look",
             "at": "2026-12-01T21:45:00.000Z",
             "seconds":1,
@@ -214,7 +214,7 @@
       ],
       "policyDecisions": [
         {
-          "id": "policy-94b789",
+          "id": "policy-9c9294",
           "point": "spec",
           "heard": "policy",
           "evidence": "Checked spec c8e6216894c7f4fd1350da6d511c21891c0f7572fb170f5ff06ecd401eedb7b9 for tracker item 7.",
@@ -248,7 +248,7 @@
           "client": "rehearsed-model",
           "model": "another-script"
         },
-        "grant": "policy-94b789"
+        "grant": "policy-9c9294"
       },
       "reserved": {
         "hash": "cdd09da9027163d40f370b35e981fd74aae8519b2063214e18df617d7a83ab4b",

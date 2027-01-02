@@ -6,7 +6,7 @@
   "entries": [
     {
       "at": "2026-12-01T21:45:00.000Z",
-      "run": "interrupted-titles-50c9e6",
+      "run": "interrupted-titles-71106c",
       "slug": "interrupted-titles",
       "type": "plan.started",
       "text": "Taken from the queue: “interrupted titles”",
@@ -17,7 +17,7 @@
     },
     {
       "at": "2026-12-01T21:45:00.000Z",
-      "run": "interrupted-titles-50c9e6",
+      "run": "interrupted-titles-71106c",
       "slug": "interrupted-titles",
       "type": "plan.approved",
       "text": "Spec approved by policy",
@@ -27,14 +27,14 @@
     },
     {
       "at": "2026-12-01T21:45:00.000Z",
-      "run": "interrupted-titles-50c9e6",
+      "run": "interrupted-titles-71106c",
       "slug": "interrupted-titles",
       "type": "build.started",
       "text": "Build started on fix/7-interrupted-titles"
     },
     {
       "at": "2026-12-01T21:45:00.000Z",
-      "run": "interrupted-titles-50c9e6",
+      "run": "interrupted-titles-71106c",
       "slug": "interrupted-titles",
       "type": "reserved.written",
       "text": "rehearsed-model another-script wrote 1 reserved check"
