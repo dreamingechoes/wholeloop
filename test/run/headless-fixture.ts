@@ -82,3 +82,9 @@ const automatic = reuse('none')
 const strict = reuse('spec-and-result')
 export const fixture = (approvals = 'spec') =>
   approvals === 'spec-and-result' ? strict() : approvals === 'none' ? automatic() : standard()
+
+/** The clients that a test left hanging, by their process. */
+export const hungProcesses = (log: string): number[] =>
+  [...readFileSync(log, { encoding: 'utf8', flag: 'a+' }).matchAll(/\{"hung":(\d+)\}/g)].map(
+    ([, pid]) => Number(pid),
+  )

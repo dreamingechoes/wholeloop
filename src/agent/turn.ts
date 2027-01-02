@@ -17,6 +17,7 @@ import { runTurn } from '../shared/headless.js'
 import { forIsolatedTurn } from '../shared/isolated.js'
 import { endGroup } from '../shared/processes.js'
 import { shellWord } from '../shared/shell.js'
+import type { Silence, Silent } from '../shared/silence.js'
 import { checkNames, matches } from '../shared/variables.js'
 import { refusedCall } from './allowed.js'
 import { type Answer, answerCalls, type Call, inside, openCalls } from './calls.js'
@@ -55,12 +56,16 @@ export interface EnvironmentTurn {
   limit: number
   stopOnLine?: (line: string) => boolean
   started?: (pid: number) => void
+  /** How long its client can say nothing. */
+  silence?: Silence
 }
 
 export interface TurnResult {
   output: string
   code: number | null
   error?: string
+  /** Its client stopped working, for this long. */
+  silent?: Silent
   /** The environment did not start, so the client never worked. */
   unavailable?: AgentEnvironmentError
 }
@@ -258,7 +263,10 @@ export async function runInEnvironment(turn: EnvironmentTurn): Promise<TurnResul
       turn.limit,
       turn.stopOnLine,
       turn.started,
-      { run: id, ends: { ...environment, run: id, turn: name } },
+      {
+        records: { run: id, ends: { ...environment, run: id, turn: name } },
+        ...(turn.silence ? { silence: turn.silence } : {}),
+      },
     )
     const unavailable = wrapperFailure(environment, failure)
     if (unavailable) result = { ...result, unavailable }

@@ -60,7 +60,7 @@ describe('withSetting', () => {
     [
       'colour',
       'blue',
-      'Unknown setting colour. The settings are approvals, branch, verify, limit, research-budget, research-sources, plan-budget, prd-budget, goal-readings, goal-patience, goal-files, chain, checkpoints, site, preview-header, run-client, run-model, plan-client, plan-model, build-client, build-model, build-easy-client, build-easy-model, build-hard-client, build-hard-model, escalate, guides, run-review, flow, qa, qa-rounds, qa-client, qa-model, qa-tests-client, qa-tests-model, qa-refute-client, qa-refute-model, qa-readers, reader-fallback, review-client, review-model, review-angles, review-parallel, review-minimum, review-rounds, reserved-rounds, reserve-client, reserve-model, reserved-limit, reserved-for, plan-angles, plan-minimum, plan-rounds, decision-against, against-client, against-model, review-refute-client, review-refute-model, verify-research, research-angles, research-parallel, research-required, research-client, research-model, worktrees, workspace, spec-template, prd-template, pr-template, issue-template, signal-template, attribution, signals-action, signals-details, signals-interval, queue-order, queue-priorities, queue-incomplete, queue-states, queue-assigned, queue-authors, queue-signals, queue-goals, factory-interval, factory-parallel, factory-restarts, factory-pause-after, factory-fallback, merge-method, merge-wait, merge-watch, expose-wait, expose-interval, policy-person, policy-rehearsal, proof-folder, notify-about, notify-before, notify-quiet, notify-summary, terminal, agent-programs, setup, format, worktree-links, turn-env, check-files, rewritten-files, test-paths, test-report, test-format, host, app-start, app-ready, app-timeout, test-sensitivity.',
+      'Unknown setting colour. The settings are approvals, branch, verify, limit, research-budget, research-sources, plan-budget, prd-budget, goal-readings, goal-patience, goal-files, chain, checkpoints, site, preview-header, run-client, run-model, plan-client, plan-model, build-client, build-model, build-easy-client, build-easy-model, build-hard-client, build-hard-model, escalate, guides, run-review, flow, qa, qa-rounds, qa-client, qa-model, qa-tests-client, qa-tests-model, qa-refute-client, qa-refute-model, qa-readers, reader-fallback, review-client, review-model, review-angles, review-parallel, review-minimum, review-rounds, reserved-rounds, reserve-client, reserve-model, reserved-limit, reserved-for, plan-angles, plan-minimum, plan-rounds, decision-against, against-client, against-model, review-refute-client, review-refute-model, verify-research, research-angles, research-parallel, research-required, research-client, research-model, worktrees, workspace, spec-template, prd-template, pr-template, issue-template, signal-template, attribution, signals-action, signals-details, signals-interval, queue-order, queue-priorities, queue-incomplete, queue-states, queue-assigned, queue-authors, queue-signals, queue-goals, factory-interval, factory-parallel, factory-restarts, factory-pause-after, factory-fallback, merge-method, merge-wait, merge-watch, expose-wait, expose-interval, policy-person, policy-rehearsal, proof-folder, notify-about, notify-before, notify-quiet, notify-summary, terminal, agent-programs, setup, format, worktree-links, turn-silence, turn-env, check-files, rewritten-files, test-paths, test-report, test-format, host, app-start, app-ready, app-timeout, test-sensitivity.',
     ],
   ])('refuses %s %s', (key, value, problem) => {
     expect(withSetting(null, key, value)).toEqual({ problem })
@@ -203,6 +203,7 @@ describe('wl config set and show', () => {
         '  setup                 detect  (default)',
         '  format                detect  (default)',
         '  worktree-links        none  (default)',
+        '  turn-silence          auto  (default)',
         '  turn-env              none  (default)',
         '  check-files           none  (default)',
         '  rewritten-files       none  (default)',
@@ -382,6 +383,7 @@ describe('wl config set and show', () => {
       { key: 'setup', value: 'detect', source: 'default' },
       { key: 'format', value: 'detect', source: 'default' },
       { key: 'worktree-links', value: 'none', source: 'default' },
+      { key: 'turn-silence', value: 'auto', source: 'default' },
       { key: 'turn-env', value: 'none', source: 'default' },
       { key: 'check-files', value: 'none', source: 'default' },
       { key: 'rewritten-files', value: 'none', source: 'default' },
