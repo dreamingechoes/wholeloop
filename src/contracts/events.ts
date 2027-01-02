@@ -427,7 +427,12 @@ export const eventSchema = union(
   // The release that follows is recorded by pr.merged, which does not say who decided it (#647).
   event('policy.released', { policy: laterDecision }),
   // Follow-ups count their attempts afresh (#83).
-  event('build.reopened', { limit: optional(number), update: optional(literal(true)) }),
+  event('build.reopened', {
+    limit: optional(number),
+    update: optional(literal(true)),
+    // The factory did it, so it may go on with it. What a person brings up to date is theirs.
+    unattended: optional(literal(true)),
+  }),
   // The merge stays uncommitted until the build checks its result (#247).
   event('build.updating', { base: string, conflicts: strings }),
   event('pr.updated', { url: string, number: number, commit: string }),
