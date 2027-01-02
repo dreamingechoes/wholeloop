@@ -710,6 +710,11 @@ const hang = async (at) => {
   appendFileSync(env.WHOLELOOP_TEST_RUN_LOG, `${JSON.stringify({ hung: process.pid })}\n`)
   await new Promise((resolve) => setTimeout(resolve, 60_000))
 }
+/** Stays in its turn while this file is there, so that a test can change something before the turn ends. */
+const held = async () => {
+  while (env.WHOLELOOP_TEST_RUN_HELD && existsSync(env.WHOLELOOP_TEST_RUN_HELD))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+}
 // The turn's own record already names its work. Asking wl status would start one more process in
 // every turn, only for the fixture.
 // An environment has no records. There a test says where they are, because this client is scripted.
@@ -844,6 +849,7 @@ if (mode === 'refusal') {
       readFileSync(spec, 'utf8').replace('\n\n## Checks', `${LOOKS}\n\n## Checks`),
     )
   await hang('plan')
+  await held()
   // A model can end its turn with the problems that the check found.
   if (env.WHOLELOOP_TEST_RUN_UNREADY) {
     const { status } = await call('plan', 'check', slug)

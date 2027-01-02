@@ -166,6 +166,15 @@ describe('a process that is not known to be ours', () => {
     expect(listRunning(store)).toEqual([])
   })
 
+  it('is not told to anybody when it was only ending', async () => {
+    const { store, env, end } = await orphan(() => ({}))
+    // The first look finds it, and it ends before the next one.
+    const look = endLeft(store, env)
+    end()
+    expect(await look).toEqual([])
+    expect(listRunning(store)).toEqual([])
+  })
+
   it('goes on when it took the number of one that ended', async () => {
     const { store, env, pid, record, end } = await orphan(() => ({}))
     record({ pid })
@@ -219,8 +228,9 @@ describe('a container of a check', () => {
       await eventually(() => boxes().length === 1)
       // All of wl ends at once, as when its memory ends, so no trap of the wrapper can remove it.
       const [record] = listRunning(store)
+      if (!record) throw new Error('Nothing was written down.')
       await force(child)
-      process.kill(-(record?.pid ?? 0), 'SIGKILL')
+      process.kill(-record.pid, 'SIGKILL')
       expect(boxes()).toHaveLength(1)
       expect(await endLeft(store, env)).toEqual([])
       expect(boxes()).toEqual([])
@@ -236,8 +246,9 @@ describe('a container of a check', () => {
       const child = wl('check')
       await eventually(() => boxes().length === 1)
       const [record] = listRunning(store)
+      if (!record) throw new Error('Nothing was written down.')
       await force(child)
-      process.kill(-(record?.pid ?? 0), 'SIGKILL')
+      process.kill(-record.pid, 'SIGKILL')
       writeFileSync(join(bin, 'silent'), '')
       const [left, ...others] = await endLeft(store, env)
       expect(others).toEqual([])

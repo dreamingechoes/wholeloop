@@ -153,6 +153,24 @@ function hasMark(pid: number, mark: string): boolean | undefined {
 
 const gone = (pid: number) => processState({ pid }) === 'gone'
 
+/** How long a process that is ending can show nothing of itself. */
+const ENDING_MS = 1000
+
+/**
+ * The processes of its group, and whether each one has its mark. One that is ending is still there and shows
+ * no mark, so nobody is told of it until it had time to end. After that, each look is at once.
+ */
+async function knownMembers({ pid, mark, told }: Running) {
+  const until = Date.now() + (told ? 0 : ENDING_MS)
+  for (;;) {
+    const members = membersOf(pid)
+    const marks = members.map((member) => hasMark(member, mark))
+    if (!members.length || marks.some((known) => known !== undefined) || Date.now() >= until)
+      return { members, marks }
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  }
+}
+
 /**
  * Ends what is certainly of this record. What is left is what goes on and could be of somebody else, with
  * nothing that says whose it is.
@@ -169,8 +187,7 @@ async function endProcesses(record: Running): Promise<{ left: number[]; stopped?
       ...(how === 'stopped' ? { stopped: true } : {}),
     }
   }
-  const members = membersOf(record.pid)
-  const marks = members.map((pid) => hasMark(pid, record.mark))
+  const { members, marks } = await knownMembers(record)
   // A number is not given again while its group has somebody, so one of them says whose all of them are.
   if (!marks.includes(true)) return { left: marks.includes(false) ? [] : members }
   for (const pid of members)

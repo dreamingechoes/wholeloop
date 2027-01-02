@@ -1,7 +1,7 @@
 // A watch that stays waits where another would end: after a stop, without a policy and after an error.
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { cpSync, readFileSync, writeFileSync } from 'node:fs'
+import { cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { configureFactory, QUEUE } from '../../measure/smoke/factory.js'
@@ -236,9 +236,13 @@ it.concurrent('ends the turn with its own wl, and begins the next one with the w
   }
   write(seven)
   const program = join(installed, 'dist', 'wl.mjs')
+  // The turn is at work until the next version is there, however slow this computer is.
+  const held = join(installed, 'held')
+  writeFileSync(held, '')
+  const env = { ...f.env, WHOLELOOP_TEST_RUN_HELD: held }
   const start = () =>
     spawn(process.execPath, [program, 'factory', '--watch', '--stay', '--client', 'opencode'], {
-      ...{ cwd: f.project, env: f.env, stdio: 'ignore' },
+      ...{ cwd: f.project, env, stdio: 'ignore' },
     })
   const turns = () => f.events(f.runFor('31').slug)
   const begun = () =>
@@ -249,6 +253,7 @@ it.concurrent('ends the turn with its own wl, and begins the next one with the w
   try {
     await eventually(() => listRuns(f.store, { repo: f.project }).length && begun().length)
     write(eight)
+    rmSync(held)
     // An error is what makes the system start it again.
     expect((await ended)[0]).toBe(4)
     expect(begun().map(({ step, wl }) => [step, wl])).toEqual([['plan', seven]])
