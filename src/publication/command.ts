@@ -14,7 +14,7 @@ import { printJson } from '../shared/output.js'
 import { requireRoot } from '../shared/root.js'
 import { storeRoot } from '../state/location.js'
 import type { RunState } from '../state/run-state.js'
-import { findRun, listRuns, noRunNamed } from '../state/runs.js'
+import { listRuns, noRunNamed, soundRun } from '../state/runs.js'
 import { appendEvent, readRun, readRunFile, takeRepositoryTask } from '../state/store.js'
 import { planTemplate } from '../templates/choice.js'
 import { initiativePath } from '../workspace/paths.js'
@@ -53,7 +53,7 @@ function approvedPlan(store: string, root: string, run: RunState): Spec {
 }
 
 function initiativeNamed(store: string, root: string, slug: string): RunState {
-  const run = findRun(store, root, slug)
+  const run = soundRun(store, root, slug)
   if (run?.scopeOf)
     throw refuse(
       `${slug} is a scope of ${run.scopeOf.slug}.`,

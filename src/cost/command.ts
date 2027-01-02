@@ -91,6 +91,7 @@ export const costCommand: Command = {
           allowDropped: true,
           allowProblem: true,
           allowOutside: true,
+          allowDamaged: true,
         }).run
       : null
     const context: AdapterContext = { home: io.env.HOME || homedir(), env: io.env, root }

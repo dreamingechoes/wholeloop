@@ -339,6 +339,8 @@ export interface RunState {
   /** The client session of the latest event, when one was recognised (#168). */
   lastSession: ClientSession | null
   updatedAt: string
+  /** The lines of its record that cannot be read. Nothing is done with the run while there is one. */
+  damaged?: number[]
 }
 
 /** Whether anything after the merge was done with its flag, its checkpoints or its decision. */

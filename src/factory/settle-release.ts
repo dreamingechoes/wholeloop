@@ -8,7 +8,7 @@ import { release } from '../release/release.js'
 import { countsFrom, holdsBack, onHost, record } from '../seen/record.js'
 import type { Io } from '../shared/io.js'
 import type { RunState } from '../state/run-state.js'
-import { findRun, listRuns } from '../state/runs.js'
+import { findRun, isSound, readableRuns } from '../state/runs.js'
 import { appendEvent } from '../state/store.js'
 import { takenByFactory } from './escalation.js'
 import { lastLook } from './last-look.js'
@@ -42,7 +42,7 @@ export async function releasePass(place: Place, grant: Policy, now: number) {
   const found = { released: [] as string[], notices: [] as Notice[] }
   if (!grant.release || keptPoints(root, store).includes('release')) return found
   const since = countsFrom(store, root)
-  for (const run of listRuns(store, { repo: root })) {
+  for (const run of readableRuns(store, root).filter(isSound)) {
     if (run.phase !== 'in review' || !run.pr || !takenByFactory(run)) continue
     if (!policyForRun(grant, run).release || holdsBack(run, ['merge'], since)) continue
     const { policyMerge: own } = run

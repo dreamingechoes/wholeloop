@@ -33,7 +33,7 @@ import { runCommand } from '../shared/process.js'
 import { oneLine } from '../shared/text.js'
 import { readIntake } from '../state/intake.js'
 import type { RunState } from '../state/run-state.js'
-import { listRuns } from '../state/runs.js'
+import { isSound, readableRuns } from '../state/runs.js'
 import {
   appendEvent,
   newRunId,
@@ -495,7 +495,7 @@ export async function followRollouts(place: Place, grant: Policy, now: number): 
   }
   const said: string[] = []
   const interval = Number(factoryPreference(root, store, 'expose-interval')) * MINUTE
-  const runs = listRuns(store, { repo: root })
+  const runs = readableRuns(store, root).filter(isSound)
   for (const { id, slug, phase, rollout } of runs) {
     const given = expose.flags.find(({ flag }) => flag === rollout?.flag)
     if (!given || phase === 'learned' || phase === 'dropped') continue

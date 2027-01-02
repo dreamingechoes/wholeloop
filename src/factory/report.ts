@@ -20,7 +20,7 @@ import type { Io } from '../shared/io.js'
 import { printJson } from '../shared/output.js'
 import { factoryStanding } from '../state/factory.js'
 import type { RunState } from '../state/run-state.js'
-import { listRuns } from '../state/runs.js'
+import { readableRuns } from '../state/runs.js'
 import { serviceLines, serviceStanding } from '../state/service.js'
 import { queueLines } from './choose.js'
 import { escalationLines, escalationsOf, takenByFactory, watchLines } from './escalation.js'
@@ -98,7 +98,7 @@ export function factoryReportFor(
   io: Io,
   since = 0,
 ): Value<typeof factoryReport> {
-  const claimed = listRuns(store, { repo: root }).filter(
+  const claimed = readableRuns(store, root).filter(
     (run) => takenByFactory(run) && Date.parse(run.updatedAt) >= since,
   )
   const items = projectCosts(root, store, io.env, new Set(claimed.map(({ id }) => id))).flatMap(
@@ -139,7 +139,7 @@ export function factoryReportFor(
     },
   )
   const warning = policySummary(store, root).warning
-  const messages = listRuns(store, { repo: root }).flatMap(({ slug, rollout }) =>
+  const messages = readableRuns(store, root).flatMap(({ slug, rollout }) =>
     rollout?.steps.at(-1)?.policy
       ? unsent(rollout).map(({ audience, text }) => ({ slug, audience, text }))
       : [],

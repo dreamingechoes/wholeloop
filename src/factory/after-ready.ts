@@ -3,7 +3,7 @@
 // released and what its numbers said (#647, #648).
 import type { Policy } from '../policy/policy.js'
 import type { RunState } from '../state/run-state.js'
-import { listRuns } from '../state/runs.js'
+import { readableRuns } from '../state/runs.js'
 import { brokenPause, lookAtMerges, mergedLine } from './after-merge.js'
 import { learnPass } from './learn-pass.js'
 import type { Factory } from './pass.js'
@@ -41,7 +41,7 @@ export async function lookAfterReady(
 ): Promise<AfterReady> {
   const { root, store } = place
   const said = await followRollouts(place, grant, given.now)
-  const harm = () => harmPause(listRuns(store, { repo: root }), store, root)
+  const harm = () => harmPause(readableRuns(store, root), store, root)
   if (!pulls || pulls.silent) return { due: [], parked: [], said, harm: harm() }
   const merges = await lookAtMerges(place, grant, pulls, { ...given, held: Boolean(harm()) })
   if (merges.merged) said.push(mergedLine(merges.merged))

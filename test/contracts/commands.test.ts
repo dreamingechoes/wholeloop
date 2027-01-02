@@ -173,7 +173,7 @@ const cases: Case[] = [
     name: name('config'),
     args: [
       ...['config', 'bind', 'tasks.queue', 'command'],
-      `printf '{"id":"%s","title":"Titles","body":"","blockedBy":[%s]}\\n' 1 '' 2 1 7 ''`,
+      `printf '{"id":"%s","title":"Titles","body":"","blockedBy":[%s]}\\n' 1 '' 2 1 7 '' && echo '{"complete":true}'`,
       '--user',
     ],
   },

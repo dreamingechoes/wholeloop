@@ -26,7 +26,7 @@ import { requireRoot } from '../shared/root.js'
 import type { NewEvent } from '../state/events.js'
 import { storeRoot } from '../state/location.js'
 import type { RunState } from '../state/run-state.js'
-import { findRun, listRuns, noRunNamed } from '../state/runs.js'
+import { listRuns, noRunNamed, soundRun } from '../state/runs.js'
 import { appendEvent, fullEvent, readRun, readRunFile } from '../state/store.js'
 import { initiativePath, linkedSpec, shownPath, specPath } from '../workspace/paths.js'
 import { type Approval, approvalHash, approvalLines, approvalOf } from './approval.js'
@@ -232,7 +232,7 @@ export function planCheck(args: string[], io: Io): number {
   if (!slug || positionals.length > 1) throw usageError('Name one plan.', CHECK_USAGE)
   const root = requireRoot(io.cwd)
   const store = storeRoot(io.env)
-  const run = findRun(store, root, slug)
+  const run = soundRun(store, root, slug)
   if (!run || (run.kind !== 'change' && run.kind !== 'initiative'))
     throw noRunNamed(slug, {
       what: 'plan *',

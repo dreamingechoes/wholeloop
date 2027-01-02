@@ -22,6 +22,12 @@ async function taskNamed(io: Io, root: string, store: string, id: string): Promi
   const queued = queue
     ? (await readQueue(root, io.env, queue.source)).find((item) => item.id === id)
     : undefined
+  if (queued?.unread)
+    throw new CliError(
+      `Task ${id} cannot be read: ${queued.unread}.`,
+      EXIT.refused,
+      'correct it where the queue reads it, then accept it.',
+    )
   const own = queued ? null : itemBinding(root, store)
   const found = own ? await readItem({ root, env: io.env }, own.source, { id, url: '' }) : null
   const task = queued ?? (found && found !== 'absent' ? found.item : undefined)

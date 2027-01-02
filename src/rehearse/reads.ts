@@ -103,7 +103,7 @@ export async function runReads(place: Place, policy: Policy, now: number): Promi
     else if (result.exitCode !== 0) add(false, `it ended with code ${result.exitCode}`)
     else if (point === 'tasks.queue') {
       try {
-        const queue = parseQueue(said)
+        const queue = parseQueue(said).filter(({ unread }) => !unread)
         first = queue[0]
         add(true, tasks(queue.length))
       } catch {

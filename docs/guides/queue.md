@@ -164,6 +164,9 @@ when it is merged, and its checks run again.
 | `Your queue is not the one of the code host, so wl cannot know whose tasks count.` | Set `queue-authors`, then grant it again |
 | `The task bindings changed or were never granted.` | You changed the command of the queue. Read it and grant again |
 | `The task queue needs a JSON list or one JSON item per line.` | Run the command by yourself. It prints something else |
+| `The task queue prints one item per line, and nothing says that it is complete.` | Print `{"complete": true}` in the last line |
+| `it cannot be read: …` beside a task | Correct that task. The others go on, and it comes back by itself |
+| `The record of … cannot be read` | `wl status` names the file and the line. Nothing is done with that work until then |
 | `Its task … changed after the factory took it.` | Look at the task. `wl answer <slug> "go on"` keeps the work as it is |
 
 **Related:** [Keep the factory running](factory.md) · [Connect a tracker](../extending/tracker.md) ·

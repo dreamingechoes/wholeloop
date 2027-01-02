@@ -2,7 +2,7 @@
 // and unknowns as context, and its success measure as the draft of the Success section.
 import { CliError, EXIT } from '../shared/errors.js'
 import type { RunState } from '../state/run-state.js'
-import { findRun, listRuns, noRunNamed } from '../state/runs.js'
+import { listRuns, noRunNamed, soundRun } from '../state/runs.js'
 import { readRunFile } from '../state/store.js'
 import { evidenceItems, parseProblem } from './problem.js'
 
@@ -19,7 +19,7 @@ const oneLine = (text: string | undefined) => (text ?? '').replace(/\s+/g, ' ').
 
 /** The problem a plan starts from, refused unless the person decided go on it. */
 export function goProblem(store: string, root: string, name: string): RunState {
-  const problem = findRun(store, root, name)
+  const problem = soundRun(store, root, name)
   if (problem?.kind !== 'problem')
     throw noRunNamed(name, {
       what: 'framed problem or brief *',

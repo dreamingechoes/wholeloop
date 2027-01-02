@@ -42,7 +42,7 @@ import type { RunEvent } from '../state/events.js'
 import { storeRoot } from '../state/location.js'
 import { type ReviewSession, readReviews } from '../state/reviews.js'
 import type { RunState } from '../state/run-state.js'
-import { findRun, listRuns, noRunNamed } from '../state/runs.js'
+import { listRuns, noRunNamed, soundRun } from '../state/runs.js'
 import {
   appendEvent,
   newRunId,
@@ -290,7 +290,7 @@ export async function planReview(args: string[], io: Io): Promise<number> {
   const root = requireRoot(io.cwd)
   const store = storeRoot(io.env)
   const load = (): RunState => {
-    const run = findRun(store, root, slug)
+    const run = soundRun(store, root, slug)
     if (run?.kind === 'change' || run?.kind === 'initiative') return run
     throw noRunNamed(slug, {
       what: 'plan *',

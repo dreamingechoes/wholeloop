@@ -27,7 +27,7 @@ import { CliError } from '../shared/errors.js'
 import { contains, defaultBranch, fetchBranch, revision, treeOf } from '../shared/git.js'
 import type { Io } from '../shared/io.js'
 import type { RunState } from '../state/run-state.js'
-import { findRun, listRuns } from '../state/runs.js'
+import { findRun, readableRuns } from '../state/runs.js'
 import { appendEvent, readRun } from '../state/store.js'
 import { openRuns, standing } from './escalation.js'
 import { lastLook } from './last-look.js'
@@ -50,7 +50,7 @@ type Verdict =
 
 /** The runs that the policy merged. The ones that a person merged are not there. */
 export const mergedRuns = (store: string, root: string) =>
-  listRuns(store, { repo: root }).filter(({ policyMerge }) => policyMerge)
+  readableRuns(store, root).filter(({ policyMerge }) => policyMerge)
 
 /** Asked of the host, and not yet known to have ended one way or the other. */
 const unsettled = (merge: Merge | undefined): merge is Merge =>

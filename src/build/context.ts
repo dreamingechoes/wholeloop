@@ -7,7 +7,7 @@ import type { Io } from '../shared/io.js'
 import { requireRoot } from '../shared/root.js'
 import { storeRoot } from '../state/location.js'
 import type { RunState } from '../state/run-state.js'
-import { findRun, listRuns, noRunNamed, refuseGoal } from '../state/runs.js'
+import { findRun, listRuns, noRunNamed, refuseGoal, requireSound } from '../state/runs.js'
 import { checkoutPath, specPath } from '../workspace/paths.js'
 
 export interface RunContext {
@@ -34,12 +34,15 @@ export function loadRun(
     allowProblem = false,
     allowQuestion = false,
     allowOutside = false,
+    allowDamaged = false,
   }: {
     allowDropped?: boolean
     allowProblem?: boolean
     allowQuestion?: boolean
     /** For a command that needs nothing of a plan or a build (#591). */
     allowOutside?: boolean
+    /** For a command that only shows it, and says nothing that the lines that it lacks could change. */
+    allowDamaged?: boolean
   } = {},
 ): RunContext {
   if (!slug) throw usageError('Name the work by its slug.', usage)
@@ -71,6 +74,7 @@ export function loadRun(
         ? `frame or plan from it with --from ${run.slug}. wl open ${run.slug} --print shows its brief.`
         : `finish its brief with wl discover finish ${run.slug}.`,
     )
+  if (!allowDamaged) requireSound(store, run)
   if (!allowDropped) requireActiveRun(run)
   if (!allowOutside) requireBuiltHere(run)
   const worktree = run.worktree ? checkoutPath(root, run.worktree) : null

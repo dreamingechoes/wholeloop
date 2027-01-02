@@ -15,6 +15,8 @@ export interface Queued extends Task {
   type?: string
   /** Who has it. Empty when the queue says that nobody does. */
   assignees?: string[]
+  /** Why its entry could not be read. It keeps its place, so that what depends on it waits. */
+  unread?: string
 }
 
 export const QUEUE_ORDER = ['source', 'priority', 'position', 'oldest'] as const

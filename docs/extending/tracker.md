@@ -48,8 +48,9 @@ API can be a queue:
 wl config bind tasks.queue command "./scripts/tasks"
 ```
 
-The command prints a JSON list, or one JSON object for each line. It ends with another code than 0 when
-the tracker cannot be read, because an empty list means that there is nothing to do.
+The command prints a JSON list, or one JSON object for each line with `{"complete": true}` in the last one. That
+line says that no other is missing: half a queue looks like a whole one, so `wl` takes nothing from it. The command
+ends with another code than 0 when the tracker cannot be read, because an empty list means that there is nothing to do.
 
 | Field | Needed | What it says |
 | --- | --- | --- |
@@ -80,6 +81,9 @@ console.log(JSON.stringify(cards.map((card, position) => ({
 }))))
 '
 ```
+
+A task without its `id`, its `title` or its `body` is set aside and named, and so are two with the same `id` or the same
+`url` and another text. What waits for it waits, and the rest keeps its order. It comes back once it can be read.
 
 An optional field that cannot be read does not count, and the report names it. The exception is
 `blockedBy`: the item stays until it is a list of ids. `wl factory next` shows the result without

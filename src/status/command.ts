@@ -33,9 +33,9 @@ import { RunLogs } from '../state/kept-runs.js'
 import { storeRoot } from '../state/location.js'
 import { reviewsAtWork } from '../state/reviews.js'
 import type { RunState } from '../state/run-state.js'
-import { listRuns, noRunNamed } from '../state/runs.js'
+import { listRuns, noRunNamed, type Unreadable } from '../state/runs.js'
 import { serviceLines, serviceStanding } from '../state/service.js'
-import { type InvalidEvent, invalidEventLine } from '../state/store.js'
+import { eventsFile, type InvalidEvent, invalidEventLine } from '../state/store.js'
 import { attentionOf } from './attention.js'
 import { leftoverWorktrees, statusLeftoverLine } from './leftover-worktrees.js'
 import { formatRuns, inOrder, type StatusRun, statusRuns } from './runs.js'
@@ -74,6 +74,18 @@ const goalLines = (goals: (GoalSummary & { repo: string })[], all: boolean): str
       `Goal ${goal.slug}${all ? ` in ${basename(goal.repo)}` : ''}: ${standingText(goal)}${goal.state === 'proposed' ? ' It waits for your agreement.' : ''}`,
   )
 
+const unreadLines = (
+  store: string,
+  events: readonly InvalidEvent[],
+  runs: readonly Unreadable[],
+): string[] => [
+  ...events.map(invalidEventLine),
+  ...runs.map(
+    ({ run, problem }) =>
+      `Run ${run} cannot be read: ${problem} Look at ${eventsFile(store, run)}.`,
+  ),
+]
+
 export const statusCommand: Command = {
   summary: 'Show where each piece of work is',
   forms: [
@@ -106,9 +118,11 @@ export const statusCommand: Command = {
     const invalidEvents: InvalidEvent[] = []
     const events = new RunLogs(store)
     const recordedGoals: GoalState[] = []
+    const unreadable: Unreadable[] = []
     const recorded = listRuns(store, {
       repo: all ? undefined : (root ?? ''),
       invalidEvents,
+      unreadable,
       events,
       goals: recordedGoals,
     })
@@ -177,16 +191,12 @@ export const statusCommand: Command = {
       })
       return EXIT.ok
     }
-    for (const invalid of invalidEvents) io.err(invalidEventLine(invalid))
+    for (const line of unreadLines(store, invalidEvents, unreadable)) io.err(line)
     const invoke = skillInvoker(io.env, root)
-    if (!runs.length && !goals.length) {
-      const plan = invoke('wl-plan', '<idea>').command
+    if (!runs.length && !goals.length)
       io.out(
-        all
-          ? `No work recorded yet. Start with ${plan}.`
-          : `No work in this repository yet. Start with ${plan}.`,
+        `No work ${all ? 'recorded' : 'in this repository'} yet. Start with ${invoke('wl-plan', '<idea>').command}.`,
       )
-    }
     const shown = all ? runs : runs.filter((run) => !run.replaced)
     const replaced = runs.length - shown.length
     if (shown.length) {

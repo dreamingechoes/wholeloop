@@ -5,7 +5,7 @@ import { endpoint } from '../run/stage.js'
 import { lastSeen, lostAnswer, notLookedAt, record } from '../seen/record.js'
 import { runCommand } from '../shared/process.js'
 import type { RunState } from '../state/run-state.js'
-import { findRun, listRuns } from '../state/runs.js'
+import { findRun, isSound, readableRuns } from '../state/runs.js'
 import { appendEvent, readRun, takeRepositoryTask } from '../state/store.js'
 import { onTracker } from './claims.js'
 import { takenByFactory } from './escalation.js'
@@ -86,7 +86,8 @@ function lostComment({ root, store }: Factory, id: string, since: string) {
   const release = takeRepositoryTask(store, root, `comment ${id}`)
   if (!release) return
   try {
-    const run = listRuns(store, { repo: root })
+    const run = readableRuns(store, root)
+      .filter(isSound)
       .filter(onTracker)
       .find((one) => one.id === id)
     if (run?.trackerComment !== 'attempted' || lastSeen(run, 'comment')) return
@@ -114,7 +115,7 @@ export async function repeatComments(factory: Factory) {
   try {
     const { current, comment } = authorized()
     if (!current.comment || !comment) return
-    for (const run of listRuns(store, { repo: root })) {
+    for (const run of readableRuns(store, root).filter(isSound)) {
       const { id, slug, trackerComment } = run
       if (leftComment(store, run, current.grantedAt)) await finishComment(factory, slug)
       if (!trackerComment || trackerComment === 'sent') continue

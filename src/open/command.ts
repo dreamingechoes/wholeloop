@@ -35,6 +35,7 @@ function opened(io: Io, slug: string | undefined) {
     allowProblem: true,
     allowQuestion: true,
     allowOutside: true,
+    allowDamaged: true,
   })
   // A scope has no folder of its own: its initiative's document describes it.
   const folder = run.scopeOf?.slug ?? run.slug

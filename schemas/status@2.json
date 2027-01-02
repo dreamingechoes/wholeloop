@@ -6570,6 +6570,12 @@
           "updatedAt": {
             "type": "string"
           },
+          "damaged": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
           "phase": {
             "enum": [
               "go",
@@ -6685,6 +6691,9 @@
           },
           "line": {
             "type": "number"
+          },
+          "cut": {
+            "const": true
           }
         },
         "required": ["run", "line"],

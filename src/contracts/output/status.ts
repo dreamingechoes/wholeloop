@@ -303,6 +303,8 @@ export const statusOutputs = {
         card: optional(cardMove),
         seen: optional(array(actionSeenRecord)),
         updatedAt: string,
+        /** The lines of its record that cannot be read. */
+        damaged: optional(array(number)),
         phase: oneOf(
           'go',
           'researching',

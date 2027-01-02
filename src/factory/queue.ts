@@ -129,51 +129,69 @@ function turnFields(entry: Record<string, unknown>, key: string, problems: strin
   }
 }
 
-/**
- * The tasks of what a tracker printed. One that is not complete refuses the whole queue, because it
- * can be the first one. What is wrong in a field that can be missing goes to `problems`.
- */
-export function parseQueue(text: string, problems: string[] = []): Queued[] {
+/** One object for each line says nothing about a line that is missing, so the last one has to say it. */
+const COMPLETE = 'complete'
+
+/** The entries of a complete answer. Half a queue looks like a whole one, so a cut one is refused. */
+function entriesOf(text: string): unknown[] {
   const entries = jsonEntries(text)
   if (!entries) return ask('The task queue needs a JSON list or one JSON item per line.')
-  const unique = new Map<string, Queued>()
-  const links = new Map<string, string>()
-  for (const entry of entries) {
-    if (!entry || typeof entry !== 'object') return ask('The task queue contains an invalid item.')
-    const { id, number, title, body, url } = entry as Record<string, unknown>
-    const key = idOf(id ?? number)
-    // A list in a file has no page for each task.
-    const link =
-      url === undefined || url === null || url === ''
-        ? ''
-        : typeof url === 'string'
-          ? webUrl(url)?.href
-          : undefined
-    if (
-      !ID.test(key) ||
-      typeof title !== 'string' ||
-      !title.trim() ||
-      typeof body !== 'string' ||
-      link === undefined ||
-      (link && links.has(link) && links.get(link) !== key)
-    )
-      return ask(
-        'A queued item needs a stable id, a title and a body, and its url has to be an HTTP link of its own.',
+  if (!text.trim() || text.trim().startsWith('[')) return entries
+  const last = entries.at(-1)
+  return last && typeof last === 'object' && (last as Record<string, unknown>)[COMPLETE] === true
+    ? entries.slice(0, -1)
+    : ask(
+        'The task queue prints one item per line, and nothing says that it is complete. Print {"complete": true} in the last line, or a JSON list.',
       )
-    const item = {
-      id: key,
-      title: title.trim(),
-      body,
-      url: link,
-      ...turnFields(entry as Record<string, unknown>, key, problems),
-    }
-    const prior = unique.get(key)
-    if (prior && JSON.stringify(prior) !== JSON.stringify(item))
-      return ask(`The task queue returned conflicting records for ${key}.`)
-    if (link) links.set(link, key)
-    unique.set(key, item)
+}
+
+const damaged = (id: string, title: unknown, unread: string): Queued => ({
+  ...{ id, title: typeof title === 'string' ? title.trim() : '', body: '', url: '', unread },
+})
+
+/** One entry, with what is wrong with it when it cannot be a task. */
+function itemOf(entry: unknown, place: number, problems: string[]): Queued {
+  const fields = (entry && typeof entry === 'object' ? entry : {}) as Record<string, unknown>
+  const { id, number, title, body, url } = fields
+  const key = idOf(id ?? number)
+  // No id has a space, so nothing can wait for this name by mistake.
+  if (!ID.test(key))
+    return damaged(`item ${place}`, title, 'it has no id, so nothing can wait for it by its name')
+  if (typeof title !== 'string' || !title.trim()) return damaged(key, title, 'it has no title')
+  if (typeof body !== 'string') return damaged(key, title, 'its body is not a text')
+  // A list in a file has no page for each task.
+  const none = url === undefined || url === null || url === ''
+  const link = none ? '' : typeof url === 'string' ? webUrl(url)?.href : undefined
+  if (link === undefined) return damaged(key, title, 'its url is not an HTTP link')
+  return { id: key, title: title.trim(), body, url: link, ...turnFields(fields, key, problems) }
+}
+
+/**
+ * The tasks of what a tracker printed. One that cannot be read stays in its place with the reason, and holds back
+ * only what waits for it. What is wrong in a field that can be missing goes to `problems`.
+ */
+export function parseQueue(text: string, problems: string[] = []): Queued[] {
+  const unique = new Map<string, Queued>()
+  for (const [index, entry] of entriesOf(text).entries()) {
+    const item = itemOf(entry, index + 1, problems)
+    const prior = unique.get(item.id)
+    unique.set(
+      item.id,
+      prior && JSON.stringify(prior) !== JSON.stringify(item)
+        ? damaged(
+            item.id,
+            item.title || prior.title,
+            'the queue has it twice, with different texts',
+          )
+        : item,
+    )
   }
-  return [...unique.values()]
+  const items = [...unique.values()]
+  // The page is how the work of a task is found again, so two with the same one could be confused.
+  return items.map((item) => {
+    const other = item.url && items.find(({ id, url }) => id !== item.id && url === item.url)
+    return other ? damaged(item.id, item.title, `${other.id} has the same url`) : item
+  })
 }
 
 /**

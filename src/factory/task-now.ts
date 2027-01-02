@@ -73,7 +73,8 @@ export function parseItem(text: string, wanted: Pick<Task, 'id' | 'url'>) {
   if (another || (state !== 'open' && state !== 'closed')) return null
   try {
     const [item] = parseQueue(JSON.stringify([entry]))
-    const same = item && (item.id === wanted.id || (item.url && item.url === wanted.url))
+    const same =
+      item && !item.unread && (item.id === wanted.id || (item.url && item.url === wanted.url))
     if (!same) return null
     const card = cardIn(entry)
     return { item, state: state as 'open' | 'closed', ...(card ? { card } : {}) }
@@ -128,6 +129,7 @@ async function look(
     const item = (await readQueue(root, env, queue.source)).find((one) =>
       isFor(one, { tracker } as RunState),
     )
+    if (item?.unread) return { is: 'unread' }
     return item ? { is: 'known', item, state: 'open' } : { is: 'unlisted' }
   } catch {
     return { is: 'unread' }

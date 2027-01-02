@@ -13,7 +13,7 @@ import type { NewEvent } from '../state/events.js'
 import { storeRoot } from '../state/location.js'
 import { readerTokens } from '../state/research-angles.js'
 import type { RunState } from '../state/run-state.js'
-import { findRun, listRuns, noRunNamed } from '../state/runs.js'
+import { listRuns, noRunNamed, soundRun } from '../state/runs.js'
 import { fullEvent } from '../state/store.js'
 import { placesOf } from './places.js'
 
@@ -28,7 +28,7 @@ export function questionRun(io: Io, slug: string | undefined, usage: string) {
   if (!slug) throw usageError('Name the question by its slug.', usage)
   const root = requireRoot(io.cwd)
   const store = storeRoot(io.env)
-  const run = findRun(store, root, slug)
+  const run = soundRun(store, root, slug)
   if (run?.kind !== 'question')
     throw noRunNamed(slug, {
       what: 'researched question *',

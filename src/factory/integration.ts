@@ -20,7 +20,7 @@ import {
 } from '../shared/git.js'
 import type { Io } from '../shared/io.js'
 import { program } from '../shared/program.js'
-import { listRuns } from '../state/runs.js'
+import { isSound, readableRuns } from '../state/runs.js'
 import { appendEvent } from '../state/store.js'
 import { type Looks, lastLook } from './last-look.js'
 
@@ -172,9 +172,9 @@ export function integrateRun(io: Io, slug: string, expected: Policy) {
 export function integrationPullRequest(root: string, store: string, io: Io, policy: Policy) {
   if (!hostFor(root, io.env).integration) return ask('Factory integration needs GitHub for now.')
   const { branch, main } = target(root, policy, io.env)
-  const items = listRuns(store, { repo: root }).filter(
-    ({ integrated }) => integrated?.branch === branch,
-  )
+  const items = readableRuns(store, root)
+    .filter(isSound)
+    .filter(({ integrated }) => integrated?.branch === branch)
   if (!items.length) return undefined
   const host = hostFor(root, io.env)
   const existing = host.listOpen(branch, main)

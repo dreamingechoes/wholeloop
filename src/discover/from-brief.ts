@@ -2,7 +2,7 @@
 // context, the findings with their sources kept, and the unknowns as open points.
 import { CliError, EXIT } from '../shared/errors.js'
 import type { RunState } from '../state/run-state.js'
-import { findRun, listRuns, noRunNamed } from '../state/runs.js'
+import { listRuns, noRunNamed, soundRun } from '../state/runs.js'
 import { readRunFile } from '../state/store.js'
 import { type BriefParts, briefParts } from './brief.js'
 import { type BriefResults, resultsOf } from './results.js'
@@ -15,7 +15,7 @@ export interface BriefOrigin extends BriefParts {
 
 /** The researched question named by --from, refused unless its brief is finished. */
 export function finishedBrief(store: string, root: string, name: string): RunState {
-  const brief = findRun(store, root, name)
+  const brief = soundRun(store, root, name)
   if (brief?.kind !== 'question')
     throw noRunNamed(name, {
       what: 'brief *',
