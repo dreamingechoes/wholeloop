@@ -107,6 +107,11 @@ const anotherReason = (outcome: CheckOutcome) => {
   return `the base check failed for another reason${cause ? `: ${cause}` : ''}`
 }
 
+const outOfTime = ({ silent, durationMs }: CheckOutcome) =>
+  silent
+    ? `the base check said nothing for too long and was ended after ${Math.round(durationMs / 1000)}s, so a test may wait there for what only the change has`
+    : 'the base check timed out'
+
 interface TriedTest {
   name: string
   /** The base names it already, so it cannot be what the change adds. */
@@ -154,7 +159,7 @@ async function unloadedProofs(
       'reason' in without
         ? without.reason
         : without.outcome.timedOut
-          ? 'the base check timed out'
+          ? outOfTime(without.outcome)
           : anotherReason(without.outcome)
     for (const { name } of tests) proofs.set(name, skipped(name, reason, check))
     return proofs
@@ -192,7 +197,7 @@ function proofFromTrial(
   const outcome = trial.outcome
   const results = testsOf(outcome)
   const base = findTest(results, test)
-  if (outcome.timedOut) return skipped(test, 'the base check timed out', check)
+  if (outcome.timedOut) return skipped(test, outOfTime(outcome), check)
   if (!results.size) return skipped(test, 'the base check does not list readable test names', check)
   if (base === 'unknown')
     return skipped(test, 'the base check ended this test with a word that wl does not know', check)

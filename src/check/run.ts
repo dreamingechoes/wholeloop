@@ -24,6 +24,8 @@ export interface CheckOutcome extends Check {
   exitCode: number | null
   durationMs: number
   timedOut: boolean
+  /** It printed nothing for so long that it was ended. */
+  silent?: true
   summary: string[]
   location: string
   /** What was missing, when the command could not start (#593). It never counts as passed. */
@@ -48,6 +50,8 @@ export interface RunOptions {
   cwd: string
   env: NodeJS.ProcessEnv
   timeoutMs: number
+  /** Ends a check that prints nothing for this long. */
+  silenceMs?: number
   bail?: boolean
   killGraceMs?: number
   project?: ProjectRunner
@@ -93,6 +97,7 @@ export async function runChecks(checks: Check[], options: RunOptions): Promise<C
             cwd: options.cwd,
             env,
             timeoutMs: options.timeoutMs,
+            silenceMs: options.silenceMs,
             ...(options.killGraceMs === undefined ? {} : { killGraceMs: options.killGraceMs }),
             ...(options.signal ? { signal: options.signal } : {}),
           },
@@ -105,6 +110,7 @@ export async function runChecks(checks: Check[], options: RunOptions): Promise<C
       exitCode: result.exitCode,
       durationMs: result.durationMs,
       timedOut: result.timedOut,
+      ...(result.silent ? { silent: result.silent } : {}),
       summary: [],
       location: runner.location,
       output: result.output,
@@ -115,7 +121,9 @@ export async function runChecks(checks: Check[], options: RunOptions): Promise<C
     if (!passed(outcome)) {
       outcome.summary = result.timedOut
         ? [
-            `Timed out after ${Math.round(options.timeoutMs / 1000)}s.`,
+            result.silent
+              ? `Ended after ${Math.round(result.durationMs / 1000)}s, because it printed nothing more.`
+              : `Timed out after ${Math.round(options.timeoutMs / 1000)}s.`,
             ...relevantLines(result.output, 10),
           ]
         : relevantLines(result.output)

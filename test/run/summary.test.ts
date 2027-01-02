@@ -31,3 +31,16 @@ it.each([
     `write ${join('.wholeloop', 'work', f.slug, 'summary.md')} for the person`,
   )
 })
+
+it.each([
+  ['Blank titles are written as Untitled', 'must be a Conventional Commit subject'],
+  [`fix(titles): ${'collapse spaces '.repeat(5).trim()}`, 'keep it to 72'],
+])('sends back a badly written commit message, in the same turn: %s', async (first, said) => {
+  const f = await approved()
+  const { result } = await f.build({ WHOLELOOP_TEST_MESSAGE_FIRST: first })
+  expect(result.stop, JSON.stringify(result)).toMatchObject({ reason: 'endpoint' })
+  expect(result.turns.filter(({ step }: { step: string }) => step === 'build')).toHaveLength(1)
+  const back = lines(f.log).find(({ message }) => message !== undefined)
+  expect(back.message).toBe(2)
+  expect(back.said).toContain(said)
+})

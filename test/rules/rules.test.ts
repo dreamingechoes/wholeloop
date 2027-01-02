@@ -313,7 +313,7 @@ it('lists each rule and uses it from plan through release', async () => {
   expect((await invoke('build', 'finish', SLUG)).code).toBe(0)
   const refusal = await invoke('build', 'commit', SLUG, '--message', 'fix(other): collapse spaces')
   expect(refusal).toMatchObject({
-    code: 3,
+    code: 2,
     err: expect.stringContaining('"scope-enum":[2,"always",["titles"]]'),
   })
   expect(existsSync(marker)).toBe(false)

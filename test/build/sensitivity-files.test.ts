@@ -3,6 +3,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { delimiter, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { silenceOnBase } from '../../src/build/sensitivity-trial.js'
 import { run } from '../../src/cli/run.js'
 import { findRun } from '../../src/state/runs.js'
 import { readRun } from '../../src/state/store.js'
@@ -224,4 +225,11 @@ describe('what is no proof', () => {
     expect(f.checked.out).toContain(says)
     expect(f.trials).toBe(trials)
   })
+})
+
+it.each([
+  [400, 180_000],
+  [60_000, 300_000],
+])('lets the code of before say nothing for longer than it took now: %i', (durationMs, silence) => {
+  expect(silenceOnBase({ durationMs })).toBe(silence)
 })

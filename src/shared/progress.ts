@@ -10,6 +10,24 @@ export interface Live {
   step(name: string, note?: () => string | undefined): Step
 }
 
+const MINUTE = 60_000
+
+/**
+ * Says each minute which step goes on, for a program that reads what wl prints. Without a word for minutes, a model
+ * takes a slow check for one that is stuck, and ends it.
+ */
+export const eachMinute = (say: (text: string) => void): Live => ({
+  step(name) {
+    let minutes = 0
+    const timer = setInterval(() => {
+      minutes += 1
+      say(`Still on ${name}, after ${minutes} min. It ends by itself, so wait for it.`)
+    }, MINUTE)
+    timer.unref()
+    return { end: () => clearInterval(timer) }
+  },
+})
+
 /** Runs work as a step where someone is watching, and only runs it anywhere else. */
 export async function during<T>(
   live: Live | undefined,
