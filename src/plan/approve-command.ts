@@ -32,7 +32,7 @@ import { requireRoot } from '../shared/root.js'
 import type { NewEvent } from '../state/events.js'
 import { storeRoot } from '../state/location.js'
 import { isUncommittedBuild, type RunState } from '../state/run-state.js'
-import { findRun, listRuns, noRunNamed } from '../state/runs.js'
+import { listRuns, noRunNamed, soundRun } from '../state/runs.js'
 import { appendEvent, readRun, readRunFile, writeRunFile } from '../state/store.js'
 import { checkoutPath, linkedSpec, specPath } from '../workspace/paths.js'
 import { approvalHash, isRequested, requireRequestedPlan } from './approval.js'
@@ -136,7 +136,7 @@ export async function approvePlan(args: string[], io: Io): Promise<number> {
 
 /** The plan that a name means, when it is one that can be approved. */
 function planNamed(root: string, store: string, slug: string): RunState {
-  const run = findRun(store, root, slug)
+  const run = soundRun(store, root, slug)
   if (!run)
     throw noRunNamed(slug, {
       what: 'plan *',

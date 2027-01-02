@@ -151,9 +151,12 @@ describe('the fields of a queue', () => {
         ]),
       ),
     ).toEqual(['a', 'b'].map((id) => ({ ...line, id, url: '' })))
-    for (const urls of [['nowhere'], [7], ['https://example.com/1', 'https://example.com/1']])
-      expect(() =>
-        parseQueue(JSON.stringify(urls.map((url, id) => ({ ...line, id: `t${id}`, url })))),
-      ).toThrow('its url has to be an HTTP link of its own')
+    const unread = (...urls: unknown[]) =>
+      parseQueue(JSON.stringify(urls.map((url, id) => ({ ...line, id: `t${id}`, url })))).map(
+        (item) => item.unread,
+      )
+    expect(unread('nowhere', 7)).toEqual(Array(2).fill('its url is not an HTTP link'))
+    const one = 'https://example.com/1'
+    expect(unread(one, one)).toEqual(['t1 has the same url', 't0 has the same url'])
   })
 })

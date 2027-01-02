@@ -26,7 +26,7 @@ import type { Io } from '../shared/io.js'
 import { parseIssue } from '../shared/issue-number.js'
 import type { AdoptedLesson, AfterRun, Slice } from '../state/events.js'
 import type { RunState } from '../state/run-state.js'
-import { findRun, listRuns, noRunNamed } from '../state/runs.js'
+import { findRun, listRuns, noRunNamed, soundRun } from '../state/runs.js'
 import { readRunFile } from '../state/store.js'
 import { planTemplate } from '../templates/choice.js'
 import { shownPath, specPath, workFolder } from '../workspace/paths.js'
@@ -330,7 +330,7 @@ function currentLesson(lessons: readonly Lesson[], id: string): AdoptedLesson {
 }
 
 function releasedRun(store: string, root: string, slug: string): RunState {
-  const run = findRun(store, root, slug)
+  const run = soundRun(store, root, slug)
   if (run) return run
   throw noRunNamed(slug, {
     what: 'run * to continue',

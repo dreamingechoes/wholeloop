@@ -4,7 +4,7 @@ import type { awaitedMerge, leftItem } from '../contracts/factory.js'
 import type { Value } from '../contracts/schema.js'
 import { writtenType } from '../maintenance/items.js'
 import { sliceRuns, waitingFor } from '../plan/initiative.js'
-import { isWorkType } from '../plan/naming.js'
+import { isWorkType, taskSlug } from '../plan/naming.js'
 import { writtenCriteria } from '../plan/tracker-criteria.js'
 import type { Policy } from '../policy/policy.js'
 import { wrongTasks } from '../seen/tasks.js'
@@ -12,7 +12,7 @@ import { andList, oneLine } from '../shared/text.js'
 import { recordedTasks } from '../signals/sources.js'
 import { signalNamed } from '../signals/text.js'
 import type { RunState } from '../state/run-state.js'
-import { findRun, listRuns } from '../state/runs.js'
+import { damagedText, findRun, isOfSlug, readableRuns, type Unreadable } from '../state/runs.js'
 import { type Asking, type Trust, trustOf } from './authors.js'
 import { claimOf, type HostReading, isFor, onTracker, requestState } from './claims.js'
 import {
@@ -97,6 +97,53 @@ const strangerNext = (id: string, trust: Trust): Pick<Left, 'next' | 'author'> =
           next: `read it, and accept its text as it is now with wl factory accept ${id}.`,
         }
 
+const UNCLAIMED: ReturnType<typeof claimOf> = { state: 'free' }
+
+/**
+ * Why nobody can say how each of these tasks is. What is not known can be that it was merged, so its task is
+ * neither free nor at work.
+ */
+function unknownItems(
+  queue: readonly Queued[],
+  attached: readonly RunState[],
+  unreadable: readonly Unreadable[],
+): Map<string, string> {
+  const problemOf = (item: Queued) => {
+    // It can be at work already, and then it does not matter.
+    if (item.unread) return undefined
+    const run = attached.find((one) => one.damaged && isFor(item, one))
+    if (run) return damagedText(run)
+    const slug = taskSlug(item.title, item.id, () => false)
+    const hidden = unreadable.find((one) => isOfSlug(one.run, slug))
+    return hidden && `the record of ${hidden.run} cannot be read: ${hidden.problem}`
+  }
+  return new Map(
+    queue.flatMap((item) => {
+      const problem = problemOf(item)
+      return problem ? [[item.id, problem] as const] : []
+    }),
+  )
+}
+
+function waitProblem(
+  { blockedBy }: Queued,
+  pending: readonly Blocker[],
+  circle?: readonly string[],
+): string | undefined {
+  if (blockedBy === null)
+    return 'its blockedBy is not a list of ids, so what it waits for is unknown'
+  if (circle)
+    return circle.length === 2 ? 'waits for itself' : `waits in a circle: ${circle.join(', ')}`
+  return pending.length
+    ? `waits for ${andList([...new Set(pending.map(({ words }) => words))])}`
+    : undefined
+}
+
+const signalProblem = ({ source, id }: { source: string; id: string }, grant?: Policy) =>
+  grant?.signals?.some((one) => one.limit && one.source === source)
+    ? `it comes from the signal ${id}, and the policy counts it with those of ${source}`
+    : `it comes from the signal ${id} of ${source}. Start it with wl signals start ${source} ${id}`
+
 /**
  * The tasks that can start, in order, and the reason of each one that cannot. It starts nothing and
  * changes nothing.
@@ -115,7 +162,8 @@ export function chooseItems({
 }): Choice {
   const { root, store } = reading
   const rules = queueRules(root, store)
-  const runs = listRuns(store, { repo: root })
+  const unreadable: Unreadable[] = []
+  const runs = readableRuns(store, root, unreadable)
   const attached = runs.filter(onTracker)
   const merged = (run: RunState) => {
     if (run.merge || run.policyMerge?.commit) return true
@@ -182,6 +230,7 @@ export function chooseItems({
     ]
   }
 
+  const unknowns = unknownItems(queue, attached, unreadable)
   const choice: Choice = { free: [], left: [], started: [], merges: [] }
   const signals = recordedTasks({ root, store })
   const wrong = wrongTasks(root, store)
@@ -191,7 +240,10 @@ export function chooseItems({
     return known ? { source: known.source, id: known.id } : signalNamed(body)
   }
   const claims = new Map(
-    queue.map((item) => [item.id, claimOf(item, attached, reading, notes)] as const),
+    queue.map((item) => [
+      item.id,
+      unknowns.has(item.id) ? UNCLAIMED : claimOf(item, attached, reading, notes),
+    ]),
   )
   const open = queue.filter(({ id }) => claims.get(id)?.state === 'free')
   const blockers = new Map(open.map((item) => [item.id, blockersOf(item)]))
@@ -212,11 +264,9 @@ export function chooseItems({
     const circle = round.get(id)
     const signal = signalOf(item)
     const reason =
-      (signal
-        ? grant?.signals?.some(({ source, limit }) => limit && source === signal.source)
-          ? `it comes from the signal ${signal.id}, and the policy counts it with those of ${signal.source}`
-          : `it comes from the signal ${signal.id} of ${signal.source}. Start it with wl signals start ${signal.source} ${signal.id}`
-        : undefined) ??
+      (item.unread && `it cannot be read: ${item.unread}`) ??
+      unknowns.get(id) ??
+      (signal ? signalProblem(signal, grant) : undefined) ??
       (url && wrong.has(url)
         ? 'it is not as wl made it. Look at it before anybody works on it'
         : undefined) ??
@@ -224,15 +274,7 @@ export function chooseItems({
       (item.assignees?.length && !rules.assigned
         ? `${andList(item.assignees)} ${item.assignees.length === 1 ? 'has' : 'have'} it`
         : undefined) ??
-      (item.blockedBy === null
-        ? 'its blockedBy is not a list of ids, so what it waits for is unknown'
-        : circle
-          ? circle.length === 2
-            ? 'waits for itself'
-            : `waits in a circle: ${circle.join(', ')}`
-          : pending.length
-            ? `waits for ${andList([...new Set(pending.map(({ words }) => words))])}`
-            : undefined) ??
+      waitProblem(item, pending, circle) ??
       (lacking ? incompleteProblem(body, rules.incomplete, earlier) : undefined)
     if (reason) {
       choice.left.push({ id, title, reason })

@@ -4,7 +4,7 @@
 import { policySummary } from '../policy/policy.js'
 import { rehearsalNotices } from '../rehearse/record.js'
 import { differentNotices } from '../seen/tasks.js'
-import { listRuns } from '../state/runs.js'
+import { readableRuns } from '../state/runs.js'
 import { openRuns, pauseLine } from './escalation.js'
 import { integrationPullRequest } from './integration.js'
 import { parkedRuns } from './notify.js'
@@ -12,11 +12,11 @@ import { cause as causeOf } from './pass.js'
 import { samePause } from './pause.js'
 import { heldNotices } from './rollouts.js'
 import {
-  authorNotices,
   emptyNotice,
   goalNotices,
   pauseNotices,
   policyNotices,
+  queueNotices,
   reviewNotices,
   tellNotices,
 } from './tell.js'
@@ -27,7 +27,7 @@ export function publishIntegration(watch: Watch) {
   const { root, store, io, notes, clock } = watch
   const current = policySummary(store, root, clock.now()).policy
   if (current?.until !== 'integrated' || watch.active.size) return
-  const count = listRuns(store, { repo: root }).filter(
+  const count = readableRuns(store, root).filter(
     (run) => run.integrated?.branch === current.integration,
   ).length
   if (!count || count === watch.integrated) return
@@ -65,8 +65,8 @@ export async function tell(watch: Watch, retry: boolean, now: number) {
         paused: [
           ...(brief ? [] : pauseNotices(paused)),
           ...watch.hostNotices,
-          ...heldNotices(listRuns(store, { repo: root })),
-          ...authorNotices(waits.left, policy?.id ?? ''),
+          ...heldNotices(readableRuns(store, root)),
+          ...queueNotices(waits.left, watch.queue, policy?.id),
           ...differentNotices(root, store),
         ],
         review: reviewNotices({ root, store }, waits.merges),

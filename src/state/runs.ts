@@ -7,7 +7,7 @@ import { type KeptRun, knownRun, type RunLogs } from './kept-runs.js'
 import { projectRun } from './project.js'
 import { movedPath, readMoves } from './repositories.js'
 import type { RunState } from './run-state.js'
-import { type InvalidEvent, listRunIds, readRun } from './store.js'
+import { eventsFile, type InvalidEvent, listRunIds, readRun } from './store.js'
 
 /** The state of one run, with the path its repository has now. */
 export function readRunState(
@@ -22,6 +22,12 @@ export function readRunState(
 const moved = (moves: ReturnType<typeof readMoves>, state: RunState | null, at?: string) =>
   state && at && moves.length ? { ...state, repo: movedPath(moves, state.repo, at) } : state
 
+/** A run whose record cannot be opened, or does not begin as one. */
+export interface Unreadable {
+  run: string
+  problem: string
+}
+
 /**
  * Every run of the store, or of one repository, also from the paths it had before. It looks at each
  * one, so ask once and keep the answer. A record that cannot be read stops it, unless the caller
@@ -35,7 +41,7 @@ export function listRuns(
     /** Receives the events that had to be read, for a caller that needs both. */
     events?: RunLogs
     /** With it, a record that cannot be read is named there and the others go on. */
-    unreadable?: { run: string; problem: string }[]
+    unreadable?: Unreadable[]
     /** Filled with the goals of the same repositories, which are not runs (#604). */
     goals?: GoalState[]
   } = {},
@@ -53,7 +59,7 @@ export function listRuns(
       continue
     }
     const { first, invalid } = known
-    filter.invalidEvents?.push(...invalid.map((line) => ({ run: id, line })))
+    filter.invalidEvents?.push(...invalid.map((one) => ({ run: id, ...one })))
     if (first?.type === 'goal.started') {
       const goal = filter.goals && readGoalState(store, readRun(store, id), moves)
       if (goal && (!filter.repo || goal.repo === filter.repo)) filter.goals?.push(goal)
@@ -62,15 +68,65 @@ export function listRuns(
     const state = moved(moves, known.state, first?.at)
     if (!state) filter.unreadable?.push({ run: id, problem: 'Its first event cannot be read.' })
     if (!state || (filter.repo && state.repo !== filter.repo)) continue
-    runs.push(state)
+    const damaged = invalid.flatMap(({ line, cut }) => (cut ? [] : [line]))
+    runs.push(damaged.length ? { ...state, damaged } : state)
   }
   return runs.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
 }
 
 /** The most recent run for a slug in a repository, or null. */
 export function findRun(store: string, repo: string, slug: string): RunState | null {
-  return listRuns(store, { repo }).find((run) => run.slug === slug) ?? null
+  const unreadable: Unreadable[] = []
+  const found = listRuns(store, { repo, unreadable }).find((run) => run.slug === slug)
+  if (found) return found
+  const hidden = unreadable.find(({ run }) => isOfSlug(run, slug))
+  // Saying that there is none would let somebody start it again.
+  if (hidden)
+    throw new CliError(
+      `The record of ${slug} cannot be read: ${hidden.problem}`,
+      EXIT.refused,
+      `look at ${eventsFile(store, hidden.run)}.`,
+    )
+  return null
 }
+
+/** The id of a run is the name of its work and six letters that are drawn by lot. */
+export const isOfSlug = (run: string, slug: string) =>
+  run.startsWith(`${slug}-`) && /^-[0-9a-z]+$/.test(run.slice(slug.length))
+
+/**
+ * The runs of a repository for who works with all of them: one that cannot be opened is left out, and
+ * named in `unreadable`, so that it does not stop the others.
+ */
+export const readableRuns = (store: string, repo: string, unreadable: Unreadable[] = []) =>
+  listRuns(store, { repo, unreadable })
+
+/**
+ * Refuses a run with lines that cannot be read. What they said is unknown, such as that somebody merged it, so
+ * nothing is done with it until a person corrects them.
+ */
+export function requireSound(store: string, { id, slug, damaged }: RunState): void {
+  if (damaged)
+    throw new CliError(
+      damagedText({ slug, damaged }),
+      EXIT.refused,
+      `look at ${eventsFile(store, id)}, and correct or remove what is there.`,
+    )
+}
+
+/** The run with this name, for a command that acts on it. It refuses one that `requireSound` refuses. */
+export function soundRun(store: string, repo: string, slug: string): RunState | null {
+  const run = findRun(store, repo, slug)
+  if (run) requireSound(store, run)
+  return run
+}
+
+/** Whether all of its record could be read. What acts on many runs leaves the others alone. */
+export const isSound = ({ damaged }: RunState) => !damaged
+
+/** What is wrong with the record of a run. */
+export const damagedText = ({ slug, damaged = [] }: Pick<RunState, 'slug' | 'damaged'>) =>
+  `The record of ${slug} cannot be read at ${damaged.length === 1 ? 'line' : 'lines'} ${damaged.join(', ')}, so nothing is done with it.`
 
 /** Refuses a goal where a command needs work, before it says that there is no such name. */
 export function refuseGoal(store: string, repo: string, slug: string): void {

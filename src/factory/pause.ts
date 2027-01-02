@@ -26,7 +26,7 @@ import { andList } from '../shared/text.js'
 import { readFactory } from '../state/factory.js'
 import { type CheckedBase, readIntake, saveIntake } from '../state/intake.js'
 import type { RunState } from '../state/run-state.js'
-import { latestBaseline, listRuns } from '../state/runs.js'
+import { latestBaseline, readableRuns } from '../state/runs.js'
 import { readRun } from '../state/store.js'
 import { harmPause } from './after-ready.js'
 import { takenByFactory } from './escalation.js'
@@ -260,7 +260,7 @@ export function openIntake(factory: Factory) {
     grant: Policy,
     now: number,
   ): Promise<{ paused: Found } | { paused?: undefined; options: Factory['options'] }> {
-    const all = listRuns(store, { repo: root })
+    const all = readableRuns(store, root)
     const broke = harmPause(all, store, root)
     if (broke) return { paused: broke }
     const runs = all.filter((run) => takenByFactory(run) && !OVER.includes(run.phase))

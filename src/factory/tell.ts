@@ -4,20 +4,21 @@
 
 import type { GoalStop } from '../goal/intake.js'
 import { type Binding, resolveBindings } from '../integrations/bindings.js'
-import { storedPolicy } from '../policy/policy.js'
+import { policyProblem, readPolicy } from '../policy/policy.js'
 import { unsent } from '../rollout/state.js'
 import { count } from '../shared/count.js'
 import type { Io } from '../shared/io.js'
 import { withoutSecrets } from '../shared/secrets.js'
 import { andList, oneLine } from '../shared/text.js'
 import { readNotices, type StoredNotice, saveNotices } from '../state/notices.js'
-import { listRuns } from '../state/runs.js'
+import { readableRuns } from '../state/runs.js'
 import { readRun } from '../state/store.js'
 import { attentionOf } from '../status/attention.js'
 import type { AwaitedMerge, Left } from './choose.js'
 import { duration, openRuns, standing, takenByFactory } from './escalation.js'
 import { isQuiet, NOTICE_KINDS, type NoticeKind } from './notice-rules.js'
 import { type About, SENDS, sendAbout, sendParked, type Told } from './notify.js'
+import type { Queued } from './order.js'
 import { cause, spentSince } from './pass.js'
 import type { Pause } from './pause.js'
 import { factoryPreference } from './settings.js'
@@ -50,7 +51,15 @@ export function policyNotices(
   { root, store }: Pick<Place, 'root' | 'store'>,
   now: number,
 ): Notice[] {
-  const policy = storedPolicy(store, root)
+  const { policy, problem } = readPolicy(store, root)
+  if (problem)
+    return [
+      {
+        key: `policy unread ${problem}`,
+        text: policyProblem(store, root) ?? '',
+        next: 'see it with wl policy show, and give another one with wl policy grant.',
+      },
+    ]
   if (!policy || policy.revoked) return []
   const ends = Date.parse(policy.expiresAt)
   const next = 'wl policy extend --expires 7'
@@ -107,7 +116,7 @@ export function reviewNotices(
 }
 
 /** The tasks that wait for somebody to read them, because of who opened them (#706). */
-export const authorNotices = (left: readonly Left[], policy: string): Notice[] => {
+const authorNotices = (left: readonly Left[], policy: string): Notice[] => {
   const queue = left.find(({ author }) => author === 'queue')
   return [
     ...(queue
@@ -128,6 +137,26 @@ export const authorNotices = (left: readonly Left[], policy: string): Notice[] =
       })),
   ]
 }
+
+/** The tasks that cannot be read, each one once. They come back by themselves when they can be. */
+const unreadNotices = (queue: readonly Queued[]): Notice[] =>
+  queue.flatMap(({ id, title, unread }) =>
+    unread
+      ? [
+          {
+            key: `unread ${id} ${unread}`,
+            text: `Left ${id}${title ? ` ${oneLine(title, 80)}` : ''}: it cannot be read, because ${unread}.`,
+            next: 'correct it where the queue reads it. The other tasks go on.',
+          },
+        ]
+      : [],
+  )
+
+/** What stays in the queue until the person does something: a text of somebody else, or one that cannot be read. */
+export const queueNotices = (left: readonly Left[], queue: readonly Queued[], policy = '') => [
+  ...authorNotices(left, policy),
+  ...unreadNotices(queue),
+]
 
 /** Why the factory starts nothing else for a goal, so that nobody waits for it (#606). */
 export const goalNotices = (stops: readonly GoalStop[]): Notice[] =>
@@ -163,7 +192,7 @@ export function summaryNotice(
   const waits: string[] = []
   const decided: string[] = []
   const spent = { tokens: 0, seconds: 0 }
-  for (const run of listRuns(store, { repo: root }).filter(takenByFactory)) {
+  for (const run of readableRuns(store, root).filter(takenByFactory)) {
     const events = readRun(store, run.id)
     const { stop, answer } = standing(run, events)
     const used = spentSince(store, run, Date.parse(since))
@@ -182,7 +211,7 @@ export function summaryNotice(
     if (stop && !answer && !stop.resumes) waits.push(run.slug)
     else if (finished) done.push(run.slug)
   }
-  const messages = listRuns(store, { repo: root }).flatMap(({ slug, rollout }) =>
+  const messages = readableRuns(store, root).flatMap(({ slug, rollout }) =>
     rollout?.steps.at(-1)?.policy
       ? unsent(rollout).map(({ audience }) => `${audience} (${slug})`)
       : [],

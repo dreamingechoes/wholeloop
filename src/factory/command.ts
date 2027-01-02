@@ -27,7 +27,7 @@ import {
 } from '../state/factory.js'
 import { storeRoot } from '../state/location.js'
 import type { RunState } from '../state/run-state.js'
-import { listRuns } from '../state/runs.js'
+import { readableRuns } from '../state/runs.js'
 import { saveHold, serviceStanding } from '../state/service.js'
 import { readRun } from '../state/store.js'
 import { keepProofs } from '../view/proof/keep.js'
@@ -51,10 +51,10 @@ import { heldNotices } from './rollouts.js'
 import { factorySetting } from './settings.js'
 import { stayFactory } from './stay.js'
 import {
-  authorNotices,
   goalNotices,
   pauseNotices,
   policyNotices,
+  queueNotices,
   reviewNotices,
   tellNotices,
 } from './tell.js'
@@ -119,6 +119,7 @@ async function intake(
     : 'Nothing that the policy lets the factory start.'
   let integrationPrepared = false
   let waits: Pick<Choice, 'left' | 'merges'> = { left: [], merges: [] }
+  let queue: Queued[] = []
   let paused: Pause | undefined
   let goalStops: GoalStop[] = []
   const stop = (why: Reason, explanation: string) => {
@@ -136,7 +137,7 @@ async function intake(
     ...(waits.merges.length ? { merges: waits.merges } : {}),
   })
   const attached = () =>
-    listRuns(store, { repo: root }).filter((run) => onTracker(run) || run.goalOf?.policy)
+    readableRuns(store, root).filter((run) => onTracker(run) || run.goalOf?.policy)
   const running = () => readFactory(store, root)?.phase === 'running'
   const authorized = () => {
     const current = activePolicy(store, root)
@@ -150,7 +151,6 @@ async function intake(
   const look = openIntake(factory)
   try {
     saveFactory(store, root, state('running'))
-    let queue: Queued[]
     // Before the queue, so that a task made now can already be in it.
     await signalsPass(factory, grant, io.env, io.clock?.now() ?? Date.now(), notes)
     try {
@@ -313,8 +313,8 @@ async function intake(
           paused: [
             ...pauseNotices(paused),
             ...(after.notices ?? []),
-            ...heldNotices(listRuns(store, { repo: root })),
-            ...authorNotices(waits.left, grant.id),
+            ...heldNotices(readableRuns(store, root)),
+            ...queueNotices(waits.left, queue, grant.id),
             ...differentNotices(root, store),
           ],
           review: reviewNotices({ root, store }, waits.merges),

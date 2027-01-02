@@ -26,7 +26,7 @@ import { printJson } from '../shared/output.js'
 import { requireRoot } from '../shared/root.js'
 import type { FrameDecision } from '../state/events.js'
 import { storeRoot } from '../state/location.js'
-import { findRun, listRuns, noRunNamed } from '../state/runs.js'
+import { listRuns, noRunNamed, soundRun } from '../state/runs.js'
 import { appendEvent, newRunId, readRun, registerRepo, writeRunFile } from '../state/store.js'
 import { openWorkFolder, problemPath, shownPath } from '../workspace/paths.js'
 import { PROBLEM_SECTIONS, parseProblem, problemProblems } from './problem.js'
@@ -140,7 +140,7 @@ async function decide(args: string[], io: Io): Promise<number> {
   if (!note && against === undefined) throw usageError('Say why with --note "<why>".', DECIDE_USAGE)
   const root = requireRoot(io.cwd)
   const store = storeRoot(io.env)
-  const run = findRun(store, root, slug)
+  const run = soundRun(store, root, slug)
   if (run?.kind !== 'problem')
     throw noRunNamed(slug, {
       what: 'framed problem *',

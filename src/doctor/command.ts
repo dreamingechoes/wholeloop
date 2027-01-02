@@ -61,7 +61,9 @@ function runFindings(ctx: AdapterContext, store: string, io: Io, all: boolean) {
       name: 'store event',
       ok: false,
       detail: invalidEventLine(invalid),
-      next: 'correct or remove that line. wl still reads the others',
+      next: invalid.cut
+        ? 'remove that line if you do not want to read this again. Nothing else was lost'
+        : 'correct or remove that line. wl still reads the others',
     })
   return { findings, invalidEvents, leftovers }
 }

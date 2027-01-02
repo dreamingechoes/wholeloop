@@ -18,7 +18,7 @@ export interface KeptRun {
   /** Null for a goal, and for a log that does not begin as a run does. */
   state: RunState | null
   /** The lines that could not be read. */
-  invalid: number[]
+  invalid: Omit<InvalidEvent, 'run'>[]
 }
 
 const FILE = 'state.json'
@@ -79,7 +79,7 @@ export function knownRun(
   const known: KeptRun = {
     first: first ? { type: first.type, at: first.at } : null,
     state: projectRun(all),
-    invalid: invalid.map(({ line }) => line),
+    invalid: invalid.map(({ run: _, ...line }) => line),
   }
   if (events && now - Date.parse(all.at(-1)?.at ?? '') > QUIET_MS) keep(store, run, events, known)
   return known

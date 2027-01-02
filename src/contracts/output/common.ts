@@ -1,7 +1,17 @@
 // What the output of several commands has in common.
 
 import { goalMeasured } from '../goal.js'
-import { array, boolean, nullable, number, object, oneOf, optional, string } from '../schema.js'
+import {
+  array,
+  boolean,
+  literal,
+  nullable,
+  number,
+  object,
+  oneOf,
+  optional,
+  string,
+} from '../schema.js'
 import {
   alteredCheck,
   checkResult,
@@ -60,6 +70,6 @@ export const lesson = object({
 
 export const budgetStanding = oneOf('unknown', 'under', 'near', 'over')
 
-export const invalidEvent = object({ run: string, line: number })
+export const invalidEvent = object({ run: string, line: number, cut: optional(literal(true)) })
 
 export const success = array(rehearsalResult)

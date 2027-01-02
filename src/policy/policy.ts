@@ -22,6 +22,7 @@ import { storeRoot } from '../state/location.js'
 import type { RunState } from '../state/run-state.js'
 import { listRuns } from '../state/runs.js'
 import { readGrant, readRepositoryState, readRun } from '../state/store.js'
+import { laterVersion } from '../state/written-by.js'
 
 export type Policy = Value<typeof policyGrant>
 export type Point = Value<typeof policyPoint>
@@ -75,8 +76,37 @@ export const personStartsSignal = (): never => {
  * another repository or that cannot be read is null.
  */
 export function storedPolicy(store: string, root: string): Policy | null {
-  const value = readRepositoryState(store, 'policy', root)
-  return matches(policyGrant, value) && (value as Policy).root === root ? (value as Policy) : null
+  return readPolicy(store, root).policy
+}
+
+/** The policy of this repository as it is stored, or why what is there cannot be used as one. */
+export function readPolicy(
+  store: string,
+  root: string,
+): { policy: Policy | null; problem?: string } {
+  let value: unknown
+  try {
+    value = readRepositoryState(store, 'policy', root)
+  } catch (error) {
+    const { code } = error as NodeJS.ErrnoException
+    return { policy: null, problem: code ? `it cannot be opened (${code})` : 'it is not JSON' }
+  }
+  if (matches(policyGrant, value) && (value as Policy).root === root)
+    return { policy: value as Policy }
+  if (value === null) return { policy: null }
+  const later = laterVersion(store)
+  return {
+    policy: null,
+    problem: later
+      ? `wl ${later} wrote it, and this one is older`
+      : 'it does not have what a policy has',
+  }
+}
+
+/** What the person reads of a policy that cannot be used. Nothing of it counts until they give another one. */
+export const policyProblem = (store: string, root: string): string | undefined => {
+  const { problem } = readPolicy(store, root)
+  return problem && `The policy cannot be read: ${problem}. Nothing is allowed without it.`
 }
 
 /**
@@ -107,7 +137,7 @@ export function policySummary(store: string, root: string, now = Date.now()) {
 /** The grant that counts at this moment, or a refusal that says why there is none. */
 export function activePolicy(store: string, root: string, now = Date.now()): Policy {
   const policy = storedPolicy(store, root)
-  if (!policy) return ask('There is no policy for this repository.')
+  if (!policy) return ask(policyProblem(store, root) ?? 'There is no policy for this repository.')
   if (policy.revoked) return ask(`Policy ${policy.id} was revoked.`)
   if (Date.parse(policy.expiresAt) <= now) return ask(`Policy ${policy.id} expired.`)
   return policy

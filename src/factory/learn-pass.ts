@@ -16,7 +16,7 @@ import { writeReleaseSection } from '../release/sections.js'
 import { countsFrom, holdsBack } from '../seen/record.js'
 import type { Io } from '../shared/io.js'
 import type { RunState } from '../state/run-state.js'
-import { findRun, listRuns } from '../state/runs.js'
+import { findRun, isSound, readableRuns } from '../state/runs.js'
 import { appendEvent, readRepositoryState, writeRepositoryState } from '../state/store.js'
 import { takenByFactory } from './escalation.js'
 import { lastLook } from './last-look.js'
@@ -64,7 +64,7 @@ async function reading(io: Io, slug: string) {
 
 async function decide(place: Place, grant: Policy, run: RunState, now: number): Promise<string> {
   const { root, store, io, notes } = place
-  const runs = listRuns(store, { repo: root })
+  const runs = readableRuns(store, root).filter(isSound)
   const progress = checkpointProgress(store, run, runs, now)
   const { days, plan } = checkpointPlan(store, run)
   const seen = await reading(io, run.slug)
@@ -155,7 +155,7 @@ export async function learnPass(place: Place, grant: Policy, now: number) {
   const { root, store, notes } = place
   const found = { said: [] as string[], notices: [] as Notice[] }
   if (!grant.learn || keptPoints(root, store).includes('learn')) return found
-  const runs = listRuns(store, { repo: root })
+  const runs = readableRuns(store, root).filter(isSound)
   const hasSuccess = successIn(store)
   const kept = seenIn(store, root)
   const since = countsFrom(store, root)

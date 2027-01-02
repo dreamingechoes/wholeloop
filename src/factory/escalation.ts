@@ -8,7 +8,7 @@ import { askedWords, isQuestion } from '../run/reply.js'
 import { type RunEvent, unattended } from '../state/events.js'
 import type { FactoryState } from '../state/factory.js'
 import type { RunState } from '../state/run-state.js'
-import { listRuns } from '../state/runs.js'
+import { readableRuns } from '../state/runs.js'
 import { readRun } from '../state/store.js'
 
 export type Escalation = Value<typeof escalation>
@@ -163,10 +163,11 @@ export const takenByFactory = (
         (!run.maintenance || run.maintenance.policy)),
   )
 /** The factory's own runs that can still move. Give it the runs when they were listed already. */
-export const openRuns = (store: string, root: string, runs = listRuns(store, { repo: root })) =>
+export const openRuns = (store: string, root: string, runs = readableRuns(store, root)) =>
   runs.filter(
     (run) =>
       run.repo === root &&
+      !run.damaged &&
       takenByFactory(run) &&
       !run.integrated &&
       !run.policyMerge?.commit &&

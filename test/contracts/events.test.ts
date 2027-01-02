@@ -85,14 +85,16 @@ it('skips malformed lines, reports the run and line, and tolerates a partial fin
   })
   const statusText = io()
   expect(await run(['status'], statusText)).toBe(0)
-  expect(statusText.stderr[1]).toBe(`Run ${id}, line 3 of events.jsonl: invalid event skipped.`)
+  expect(statusText.stderr[1]).toBe(
+    `Run ${id}, line 3 of events.jsonl cannot be read, so nothing is done with that run. Correct or remove the line.`,
+  )
   const doctor = io()
   expect(await run(['doctor', '--json'], doctor)).toBe(1)
   expect(JSON.parse(doctor.stdout.join('')).invalidEvents).toEqual(invalid)
   const doctorText = io()
   expect(await run(['doctor'], doctorText)).toBe(1)
   expect(doctorText.stdout.join('\n')).toContain(
-    `Run ${id}, line 4 of events.jsonl: invalid event skipped.`,
+    `Run ${id}, line 4 of events.jsonl cannot be read, so nothing is done with that run. Correct or remove the line.`,
   )
 })
 

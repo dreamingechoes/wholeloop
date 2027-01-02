@@ -105,6 +105,9 @@
           },
           "line": {
             "type": "number"
+          },
+          "cut": {
+            "const": true
           }
         },
         "required": ["run", "line"],

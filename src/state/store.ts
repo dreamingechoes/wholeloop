@@ -119,27 +119,49 @@ function endsOpen(file: string): boolean {
 }
 
 /**
+ * How a line that a crash cut short ends once wl found it. Its command never ended, so it says nothing. Without
+ * this, it would look like one that somebody damaged, of which nobody knows what it said.
+ */
+const CUT = ' (cut)'
+
+/** What ends the last line of a file, when a crash left it open. It can also have only lost its end of line. */
+function ending(file: string): string {
+  if (!endsOpen(file)) return ''
+  const line = readFileSync(file, 'utf8').split('\n').at(-1) ?? ''
+  try {
+    JSON.parse(line)
+    return '\n'
+  } catch {
+    return `${CUT}\n`
+  }
+}
+
+/**
  * One whole line in one write, so that a crash can at worst cut the last one. It is ended here before
  * the next, which would otherwise join it and be lost too.
  */
 function appendLine(file: string, line: string): void {
-  appendFileSync(file, `${endsOpen(file) ? '\n' : ''}${line}\n`)
+  appendFileSync(file, `${ending(file)}${line}\n`)
 }
 
 /** Ends a line that a crash cut short, before somebody reads what comes after it. */
 export function closePartialEvent(store: string, run: string): void {
   const file = eventsFile(store, run)
-  if (endsOpen(file) && !laterVersion(store)) appendFileSync(file, '\n')
+  const end = ending(file)
+  if (end && !laterVersion(store)) appendFileSync(file, end)
 }
 
 export interface InvalidEvent {
   run: string
   line: number
+  /** A crash cut it short, so nobody was told that it was done. The others could say anything. */
+  cut?: true
 }
 
 /** How a line that could not be read is told to the person. */
-export function invalidEventLine({ run, line }: InvalidEvent): string {
-  return `Run ${run}, line ${line} of events.jsonl: invalid event skipped.`
+export function invalidEventLine({ run, line, cut }: InvalidEvent): string {
+  if (cut) return `Run ${run}, line ${line} of events.jsonl was cut short by a crash, and skipped.`
+  return `Run ${run}, line ${line} of events.jsonl cannot be read, so nothing is done with that run. Correct or remove the line.`
 }
 
 /**
@@ -160,6 +182,10 @@ export function readRun(store: string, run: string, invalid?: InvalidEvent[]): R
     } catch {
       // Only a missing final newline can indicate an append interrupted before the line ended.
       if (index === lines.length - 1) continue
+      if (line.endsWith(CUT)) {
+        invalid?.push({ run, line: index + 1, cut: true })
+        continue
+      }
     }
     if (matches(eventSchema, value)) events.push(value)
     // The v1 schema is frozen: every valid v1 shape is also a v2 shape apart from its tag.

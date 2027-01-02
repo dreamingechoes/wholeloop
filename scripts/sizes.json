@@ -9,7 +9,7 @@
     "src/build/sensitivity.ts verifySensitivity": 173,
     "src/check/config-command.ts show": 172,
     "src/check/config-command.ts set": 155,
-    "src/factory/choose.ts chooseItems": 165,
+    "src/factory/choose.ts chooseItems": 160,
     "src/factory/command.ts intake": 240,
     "src/factory/pause.ts openIntake": 218,
     "src/factory/stay.ts stayFactory": 189,
@@ -25,7 +25,7 @@
     "src/review/run-angles.ts runAngles": 153,
     "src/run/reserve.ts writeReserved": 161,
     "src/setup/apply.ts planSetup": 213,
-    "src/status/command.ts run": 161,
+    "src/status/command.ts run": 159,
     "src/status/next.ts actionLevels": 213,
     "src/view/read.ts readView": 160
   }

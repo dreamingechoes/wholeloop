@@ -16,7 +16,7 @@ import { oneLine } from '../shared/text.js'
 import type { RunEvent } from '../state/events.js'
 import { RunLogs } from '../state/kept-runs.js'
 import type { RunState } from '../state/run-state.js'
-import { listRuns } from '../state/runs.js'
+import { isSound, listRuns, readableRuns } from '../state/runs.js'
 import { appendEvent, readUserConfig, takeRepositoryTask } from '../state/store.js'
 import { isFor, onTracker } from './claims.js'
 import { dayResumes, letThrough, standing } from './escalation.js'
@@ -222,12 +222,13 @@ async function moveOne(where: Where, board: Board, id: string) {
 /** Looks once more at each card that was not where wl had just put it. */
 async function settleCards(where: Where) {
   const { root, store } = where
-  for (const { id, card } of listRuns(store, { repo: root }).filter(onTracker)) {
+  for (const { id, card } of readableRuns(store, root).filter(isSound).filter(onTracker)) {
     if (card?.outcome !== 'moved') continue
     const release = takeRepositoryTask(store, root, `card ${id}`)
     if (!release) continue
     try {
-      const run = listRuns(store, { repo: root })
+      const run = readableRuns(store, root)
+        .filter(isSound)
         .filter(onTracker)
         .find((one) => one.id === id)
       if (run?.card && lastSeen(run, 'card')?.result === 'not known')

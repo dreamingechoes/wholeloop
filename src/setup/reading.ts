@@ -46,7 +46,7 @@ export async function readOnce(
       readings.push({
         ...{ recipe, what: 'tasks' },
         found: await readQueue(root, env, source).then(
-          (tasks) => tasks.length,
+          (tasks) => tasks.filter(({ unread }) => !unread).length,
           () => null,
         ),
       })
