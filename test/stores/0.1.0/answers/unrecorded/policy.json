@@ -1,0 +1,109 @@
+{
+  "schema": "wholeloop/policy@1",
+  "policy": {
+    "attempts": 3,
+    "maxDiff": 300,
+    "runs": 4,
+    "tokens": {
+      "run": 9000,
+      "day": 90000
+    },
+    "seconds": {
+      "run": 3600,
+      "day": 28800
+    },
+    "root": "/home/ada/unrecorded/titles",
+    "id": "policy-19d1bc",
+    "grantedAt": "2026-12-01T21:45:00.000Z",
+    "changedAt": "2026-12-01T21:45:00.000Z",
+    "expiresAt": "2026-12-31T21:45:00.000Z",
+    "revoked": false,
+    "until": "draft",
+    "integration": null,
+    "points": [
+      "spec",
+      "result"
+    ],
+    "kinds": [
+      "fix"
+    ],
+    "paths": [
+      "."
+    ],
+    "forbid": [],
+    "comment": false,
+    "variables": [],
+    "queue": "e8c5482849d820407fd30f9489b4884bbbb522ae58163934d805e34c5f33e4d7",
+    "authors": [
+      "an-owner"
+    ],
+    "review": {
+      "by": "angles",
+      "minimum": 8,
+      "angles": [
+        {
+          "angle": "correctness",
+          "minimum": 8
+        }
+      ]
+    }
+  },
+  "active": true,
+  "usage": {
+    "runs": 1,
+    "tokens": 6,
+    "seconds":1
+  },
+  "reach": {
+    "points": [
+      {
+        "point": "spec",
+        "delegated": true,
+        "detail": "Requires a checked spec preserving the tracker item’s criteria."
+      },
+      {
+        "point": "result",
+        "delegated": true,
+        "detail": "Requires passing checks and a review by angles at its minimum, or your clear wl policy review."
+      }
+    ],
+    "endpoint": "draft"
+  },
+  "variables": {
+    "all": false,
+    "received": [
+      "GIT_CONFIG_GLOBAL",
+      "GIT_CONFIG_NOSYSTEM",
+      "HOME",
+      "LANG",
+      "PATH",
+      "PWD",
+      "TMPDIR",
+      "WHOLELOOP_HOME",
+      "WHOLELOOP_LAST_READ_MS",
+      "WHOLELOOP_PROJECTS",
+      "WHOLELOOP_WORKSPACE"
+    ],
+    "signIn": [],
+    "credentials": [],
+    "missing": []
+  },
+  "reserving": {
+    "required": false,
+    "for": [
+      "easy",
+      "normal",
+      "hard"
+    ],
+    "limit": 3,
+    "writer": {
+      "client": "rehearsed-model",
+      "model": "another-script"
+    },
+    "reader": {
+      "client": "rehearsed-model",
+      "model": "a-script"
+    },
+    "usually": "Usually: not enough to compare yet (2 changes with these models, and it takes 5)"
+  }
+}

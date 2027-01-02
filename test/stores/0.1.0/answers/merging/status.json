@@ -1,0 +1,71 @@
+{
+  "schema": "wholeloop/status@2",
+  "policy": {
+    "policy": {
+      "attempts": 3,
+      "maxDiff": 300,
+      "runs": 4,
+      "tokens": {
+        "run": 9000,
+        "day": 90000
+      },
+      "seconds": {
+        "run": 3600,
+        "day": 28800
+      },
+      "root": "/home/ada/merging/titles",
+      "id": "policy-94b789",
+      "grantedAt": "2026-12-01T21:57:00.000Z",
+      "changedAt": "2026-12-01T21:57:00.000Z",
+      "expiresAt": "2026-12-31T21:57:00.000Z",
+      "revoked": false,
+      "until": "ready",
+      "integration": null,
+      "points": [
+        "spec",
+        "result",
+        "ready"
+      ],
+      "kinds": [
+        "fix"
+      ],
+      "paths": [
+        "."
+      ],
+      "forbid": [],
+      "comment": false,
+      "variables": [],
+      "queue": "e8c5482849d820407fd30f9489b4884bbbb522ae58163934d805e34c5f33e4d7",
+      "authors": [
+        "an-owner"
+      ],
+      "merge": {
+        "limit": 1,
+        "conditions": [
+          "wl merges into main with nobody there, up to 1 change a day.",
+          "  It needs   the check that the repository requires, passed on the exact commit",
+          "             a review from 1 angle, 8 or more in each",
+          "             its task still in the queue, because nothing reads one task here (tasks.item)",
+          "             a branch that has the last main",
+          "  It never   goes around a protected branch, or merges without a check",
+          "  It uses    squash",
+          "  After it   it waits for the pipeline of main. If that fails, it stops and prepares the way back",
+          "  To end it  wl policy revoke, or wl factory stop"
+        ]
+      },
+      "review": {
+        "by": "angles",
+        "minimum": 8,
+        "angles": [
+          {
+            "angle": "correctness",
+            "minimum": 8
+          }
+        ]
+      }
+    },
+    "active": true
+  },
+  "scope": "repository",
+  "runs": []
+}

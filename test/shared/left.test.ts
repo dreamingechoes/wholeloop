@@ -116,12 +116,13 @@ describe('a wl that is ended by force', () => {
 it('ends also what a group was starting when it ended', async () => {
   // One signal to the group misses a program that begins at that moment. It happens in most of these tries.
   for (let tried = 0; tried < 8; tried += 1) {
-    const starts = 'n=0; while [ $n -lt 400 ]; do sleep 20 & n=$((n+1)); done; wait'
+    const starts = 'n=0; while [ $n -lt 400 ]; do sleep 600 & n=$((n+1)); done; wait'
     const leader = spawn('sh', ['-c', starts], { detached: true, stdio: 'ignore' })
     const pid = leader.pid ?? 0
     const start = processStart(pid)
     expect(await stopGroup({ pid, ...(start ? { process: start } : {}) })).toBe('stopped')
-    expect(() => process.kill(-pid, 0)).toThrow()
+    // One that ended keeps its number until the system collects it, and one that was missed goes on longer than this.
+    await eventually(() => !alive(-pid))
   }
 })
 

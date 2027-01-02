@@ -1,0 +1,9 @@
+{
+  "client.rehearsed-model": "/home/ada/bin/client.mjs",
+  "run-client": "rehearsed-model",
+  "run-model": "a-script",
+  "reserve-model": "another-script",
+  "queue-authors": "an-owner",
+  "review-minimum": 8,
+  "review-angles": "correctness"
+}

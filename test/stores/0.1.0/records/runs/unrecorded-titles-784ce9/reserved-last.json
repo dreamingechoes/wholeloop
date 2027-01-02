@@ -1,0 +1,15 @@
+{
+  "at": "2026-12-01T21:54:00.000Z",
+  "tree": "4f82da77ecc66dd94794209a68fb838d7f65bbeb",
+  "results": [
+    {
+      "rule": "A title with nothing but spaces ends up empty",
+      "commands": [
+        "node reserved/blank.cjs"
+      ],
+      "status": "passed",
+      "output": "",
+      "exit": 0
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "base": {
+    "commit": "04809273e1a22e911f27a78b9dc9573e2e7f8d59",
+    "tree": "0113e84b5f1599b272aed36c18c2f4169923adb5",
+    "how": "0c326ee230c7e78f6f01904853bf86a41a55dc922c43e3df35be915f80f7dcdb",
+    "passed": true,
+    "at": "2026-12-01T21:45:00.000Z",
+    "checks": [
+      {
+        "name": "test",
+        "command": "node --test --test-reporter=spec",
+        "passed": true,
+        "location": "local"
+      }
+    ],
+    "variables": []
+  }
+}

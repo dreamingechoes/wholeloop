@@ -1,0 +1,9 @@
+{
+  "schema": "wholeloop/next@1",
+  "kind": "release",
+  "slug": "open-titles",
+  "text": "open-titles is in review at https://code.invalid/tour/titles/pull/1: once the person merges it, record the merge.",
+  "command": "wl release open-titles",
+  "more": 0,
+  "followNow": false
+}

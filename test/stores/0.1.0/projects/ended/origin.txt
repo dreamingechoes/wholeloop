@@ -1,0 +1,94 @@
+blob
+mark :1
+data 39
+.wholeloop/work/
+.wholeloop/worktrees/
+
+blob
+mark :2
+data 358
+{
+  "checks": [
+    {
+      "name": "test",
+      "command": "node --test --test-reporter=spec"
+    }
+  ],
+  "bindings": {
+    "metric.titles-edited-by-hand": {
+      "channel": "person",
+      "source": "a count of the edited titles"
+    },
+    "tasks.queue": {
+      "channel": "command",
+      "source": "service queue"
+    }
+  },
+  "workspace": "user"
+}
+
+blob
+mark :3
+data 84
+// Cleans the title of a task before it is saved.
+module.exports = (value) => value
+
+blob
+mark :4
+data 294
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const title = require('./titles.js')
+
+test('a title without spaces is kept', () => assert.equal(title('Report'), 'Report'))
+test('one space is kept', () => assert.equal(title('Weekly report'), 'Weekly report'))
+
+reset refs/heads/fix/ended-titles
+commit refs/heads/fix/ended-titles
+mark :5
+author wl tour <tour@example.invalid> 1796115600 +0000
+committer wl tour <tour@example.invalid> 1796115600 +0000
+data 34
+chore: start the invented project
+M 100644 :1 .gitignore
+M 100644 :2 .wholeloop/config.json
+M 100644 :3 titles.js
+M 100644 :4 titles.test.js
+
+blob
+mark :6
+data 114
+// Cleans the title of a task before it is saved.
+module.exports = (value) => value.trim().replaceAll(/ +/g, ' ')
+
+blob
+mark :7
+data 474
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const title = require('./titles.js')
+
+test('a title without spaces is kept', () => assert.equal(title('Report'), 'Report'))
+test('one space is kept', () => assert.equal(title('Weekly report'), 'Weekly report'))
+test('several spaces become one', () => assert.equal(title('Weekly   report  2'), 'Weekly report 2'))
+test('the ends are trimmed', () => assert.equal(title(' Report '), 'Report'))
+
+commit refs/heads/fix/ended-titles
+mark :8
+author wl tour <tour@example.invalid> 1796115600 +0000
+committer wl tour <tour@example.invalid> 1796115600 +0000
+data 206
+fix(titles): collapse repeated spaces
+
+A title never has two spaces in a row, so nobody has to correct it by
+hand.
+
+Checks: test passed on attempt 1 of 3. The base passed the same checks
+before the change.
+from :5
+M 100644 :6 titles.js
+M 100644 :7 titles.test.js
+
+reset refs/heads/main
+from :8
+

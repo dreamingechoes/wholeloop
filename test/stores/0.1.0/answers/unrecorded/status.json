@@ -1,0 +1,412 @@
+{
+  "schema": "wholeloop/status@2",
+  "policy": {
+    "policy": {
+      "attempts": 3,
+      "maxDiff": 300,
+      "runs": 4,
+      "tokens": {
+        "run": 9000,
+        "day": 90000
+      },
+      "seconds": {
+        "run": 3600,
+        "day": 28800
+      },
+      "root": "/home/ada/unrecorded/titles",
+      "id": "policy-19d1bc",
+      "grantedAt": "2026-12-01T21:45:00.000Z",
+      "changedAt": "2026-12-01T21:45:00.000Z",
+      "expiresAt": "2026-12-31T21:45:00.000Z",
+      "revoked": false,
+      "until": "draft",
+      "integration": null,
+      "points": [
+        "spec",
+        "result"
+      ],
+      "kinds": [
+        "fix"
+      ],
+      "paths": [
+        "."
+      ],
+      "forbid": [],
+      "comment": false,
+      "variables": [],
+      "queue": "e8c5482849d820407fd30f9489b4884bbbb522ae58163934d805e34c5f33e4d7",
+      "authors": [
+        "an-owner"
+      ],
+      "review": {
+        "by": "angles",
+        "minimum": 8,
+        "angles": [
+          {
+            "angle": "correctness",
+            "minimum": 8
+          }
+        ]
+      }
+    },
+    "active": true
+  },
+  "factory": {
+    "phase": "stopped",
+    "started": "2026-12-01T21:54:00.000Z",
+    "reason": "empty",
+    "message": "No untaken items in the queue."
+  },
+  "scope": "repository",
+  "runs": [
+    {
+      "id": "unrecorded-titles-784ce9",
+      "repo": "/home/ada/unrecorded/titles",
+      "slug": "unrecorded-titles",
+      "flow": "light",
+      "workType": "fix",
+      "issue": 7,
+      "tracker": {
+        "id": "7",
+        "title": "unrecorded titles",
+        "body": "Type: fix\n\nTitles that people paste often have several spaces in a row.\n\n## Acceptance criteria\n- [ ] Several spaces become one — checked by test \"several spaces become one\"\n- [ ] The ends of a title are trimmed — checked by test \"the ends are trimmed\"\n",
+        "url": "https://code.invalid/tour/titles/issues/7",
+        "assignees": [],
+        "author": "an-owner"
+      },
+      "chosen": "place 1 in the queue",
+      "after": null,
+      "lesson": null,
+      "kind": "change",
+      "planBudget": {
+        "budget": 10000,
+        "spent": 1,
+        "writing": null
+      },
+      "slices": null,
+      "partOf": null,
+      "phase": "committed",
+      "specHash": "9b8c67da19af46716d7d74c280ff734311f60688b8c109907a79a74c1d1c7002",
+      "branch": "fix/7-unrecorded-titles",
+      "worktree": "/home/ada/work/titles-07f677a70c/worktrees/unrecorded-titles",
+      "base": "04809273e1a22e911f27a78b9dc9573e2e7f8d59",
+      "setupCommits": [],
+      "attempts": 1,
+      "limit": 3,
+      "approvals": "spec-and-result",
+      "verify": "standard",
+      "lastCheck": {
+        "attempt": 1,
+        "passed": true,
+        "tree": "4f82da77ecc66dd94794209a68fb838d7f65bbeb",
+        "checks": [
+          {
+            "name": "test",
+            "location": "local",
+            "passed": true
+          }
+        ],
+        "criteria": [
+          {
+            "text": "Several spaces become one",
+            "status": "passed",
+            "evidence": "test \"several spaces become one\" passed in test; test \"several spaces become one\" fails without the change, passes with it",
+            "sensitivity": [
+              {
+                "test": "several spaces become one",
+                "check": "test",
+                "change": "passed",
+                "base": "failed",
+                "status": "sensitive"
+              }
+            ]
+          },
+          {
+            "text": "The ends of a title are trimmed",
+            "status": "passed",
+            "evidence": "test \"the ends are trimmed\" passed in test; test \"the ends are trimmed\" fails without the change, passes with it",
+            "sensitivity": [
+              {
+                "test": "the ends are trimmed",
+                "check": "test",
+                "change": "passed",
+                "base": "failed",
+                "status": "sensitive"
+              }
+            ]
+          }
+        ],
+        "reserved": {
+          "hash": "cdd09da9027163d40f370b35e981fd74aae8519b2063214e18df617d7a83ab4b",
+          "count": 1,
+          "failed": []
+        }
+      },
+      "history": [
+        {
+          "followUp": 0,
+          "attempt": 1,
+          "passed": true,
+          "failing": [],
+          "failedEvidence": []
+        }
+      ],
+      "followUp": 0,
+      "updates": 0,
+      "merging": null,
+      "baseline": {
+        "at": "2026-12-01T21:54:00.000Z",
+        "commit": "04809273e1a22e911f27a78b9dc9573e2e7f8d59",
+        "tree": "0113e84b5f1599b272aed36c18c2f4169923adb5",
+        "passed": true,
+        "checks": [
+          {
+            "name": "test",
+            "command": "node --test --test-reporter=spec",
+            "passed": true,
+            "location": "local"
+          }
+        ],
+        "variables": []
+      },
+      "commit": "2b6acdef04c4e57e09025749aee0960b0da0e298",
+      "notes": [],
+      "buildStartedAt": "2026-12-01T21:54:00.000Z",
+      "buildCommits": [
+        "2b6acdef04c4e57e09025749aee0960b0da0e298"
+      ],
+      "committedTree": "4f82da77ecc66dd94794209a68fb838d7f65bbeb",
+      "why": null,
+      "pr": null,
+      "merge": null,
+      "learned": null,
+      "lastSession": {
+        "client": "rehearsed-model",
+        "id": "build-1001"
+      },
+      "updatedAt": "2026-12-01T21:54:00.000Z",
+      "headless": {
+        "started": "2026-12-01T21:54:00.000Z",
+        "client": "rehearsed-model",
+        "model": "a-script",
+        "steps": {
+          "plan": {
+            "client": "rehearsed-model",
+            "model": "a-script"
+          },
+          "build": {
+            "client": "rehearsed-model",
+            "model": "a-script"
+          },
+          "review": {
+            "client": "rehearsed-model",
+            "model": "a-script"
+          }
+        },
+        "turns": [
+          {
+            "step": "plan",
+            "at": "2026-12-01T21:54:00.000Z",
+            "seconds":1,
+            "tokens": 1,
+            "inputTokens": 1,
+            "recorded": [
+              "plan.checked",
+              "plan.approved"
+            ],
+            "session": {
+              "client": "rehearsed-model",
+              "id": "plan-1002"
+            },
+            "client": "rehearsed-model",
+            "model": "a-script"
+          },
+          {
+            "step": "build",
+            "review": "reserved-8f5f53",
+            "reserves": "rules",
+            "at": "2026-12-01T21:54:00.000Z",
+            "seconds":1,
+            "recorded": [],
+            "tokens": 1,
+            "session": {
+              "client": "rehearsed-model",
+              "id": "reserve-1003"
+            },
+            "client": "rehearsed-model",
+            "model": "another-script"
+          },
+          {
+            "step": "build",
+            "review": "reserved-4f01d0",
+            "reserves": "second look",
+            "at": "2026-12-01T21:54:00.000Z",
+            "seconds":1,
+            "recorded": [],
+            "tokens": 1,
+            "session": {
+              "client": "rehearsed-model",
+              "id": "reserve-1004"
+            },
+            "client": "rehearsed-model",
+            "model": "a-script"
+          },
+          {
+            "step": "build",
+            "at": "2026-12-01T21:54:00.000Z",
+            "seconds":1,
+            "tokens": 1,
+            "inputTokens": 1,
+            "recorded": [
+              "check.recorded"
+            ],
+            "session": {
+              "client": "rehearsed-model",
+              "id": "build-1001"
+            },
+            "client": "rehearsed-model",
+            "model": "a-script"
+          },
+          {
+            "step": "build",
+            "review": "review-0d1abd",
+            "angle": "correctness",
+            "at": "2026-12-01T21:54:00.000Z",
+            "seconds":1,
+            "tokens": 1,
+            "recorded": [],
+            "session": {
+              "client": "rehearsed-model",
+              "id": "angle-1001"
+            },
+            "client": "rehearsed-model",
+            "model": "a-script"
+          },
+          {
+            "step": "build",
+            "at": "2026-12-01T21:54:00.000Z",
+            "seconds":1,
+            "tokens": 1,
+            "inputTokens": 1,
+            "recorded": [
+              "build.committed"
+            ],
+            "session": {
+              "client": "rehearsed-model",
+              "id": "build-1001"
+            },
+            "client": "rehearsed-model",
+            "model": "a-script"
+          },
+          {
+            "step": "pull request",
+            "at": "2026-12-01T21:54:00.000Z",
+            "seconds":1,
+            "tokens": 0,
+            "recorded": [],
+            "refused": true
+          }
+        ],
+        "stop": {
+          "reason": "refused",
+          "message": "The pull request step failed: wl pr exited null",
+          "next": "Fix the cause, then continue with wl run unrecorded-titles.",
+          "step": "pull request"
+        }
+      },
+      "guides": [
+        {
+          "at": "2026-12-01T21:54:00.000Z",
+          "step": "plan",
+          "name": "standard"
+        },
+        {
+          "at": "2026-12-01T21:54:00.000Z",
+          "step": "build",
+          "name": "standard"
+        }
+      ],
+      "policyDecisions": [
+        {
+          "id": "policy-19d1bc",
+          "point": "spec",
+          "heard": "policy",
+          "evidence": "Checked spec bf64501b7cf1b1736f8b6ea09c181241275e95da3c7b1d78b1e93572f0d7f9c2 for tracker item 7.",
+          "at": "2026-12-01T21:54:00.000Z"
+        },
+        {
+          "id": "policy-19d1bc",
+          "point": "result",
+          "heard": "policy",
+          "evidence": "Review by angles 10, minimum 8. No person read the change. Passing attempt 1 for tree 4f82da77ecc66dd94794209a68fb838d7f65bbeb. 1 reserved check passed. A model wrote them, and no person read them.",
+          "angles": [
+            10
+          ],
+          "at": "2026-12-01T21:54:00.000Z"
+        }
+      ],
+      "startChecks": [
+        {
+          "name": "test",
+          "command": "node --test --test-reporter=spec"
+        }
+      ],
+      "gate": {
+        "minimum": 8,
+        "from": "user",
+        "rounds": 3,
+        "angles": [
+          {
+            "angle": "correctness",
+            "minimum": 8
+          }
+        ],
+        "used": 0,
+        "reviews": [
+          {
+            "review": "review-0d1abd",
+            "tree": "4f82da77ecc66dd94794209a68fb838d7f65bbeb",
+            "base": "04809273e1a22e911f27a78b9dc9573e2e7f8d59",
+            "round": 1,
+            "passed": true,
+            "scores": [
+              {
+                "angle": "correctness",
+                "score": 10,
+                "minimum": 8,
+                "client": "rehearsed-model",
+                "model": "a-script"
+              }
+            ],
+            "findings": [],
+            "aside": [],
+            "whole": true,
+            "answers": []
+          }
+        ]
+      },
+      "reservedWritten": {
+        "at": "2026-12-01T21:54:00.000Z",
+        "count": 1,
+        "left": 0,
+        "writer": {
+          "client": "rehearsed-model",
+          "model": "another-script"
+        },
+        "grant": "policy-19d1bc"
+      },
+      "reserved": {
+        "hash": "cdd09da9027163d40f370b35e981fd74aae8519b2063214e18df617d7a83ab4b",
+        "count": 1,
+        "by": "model"
+      },
+      "group": "stopped",
+      "since": "2026-12-01T21:54:00.000Z",
+      "spent": {
+        "turns": 7,
+        "seconds":1,
+        "tokens": 6
+      }
+    }
+  ]
+}

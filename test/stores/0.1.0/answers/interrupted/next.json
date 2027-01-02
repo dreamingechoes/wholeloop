@@ -1,0 +1,11 @@
+{
+  "schema": "wholeloop/next@1",
+  "kind": "build",
+  "slug": "interrupted-titles",
+  "text": "interrupted-titles is being built.",
+  "skill": "wl-build",
+  "args": "interrupted-titles",
+  "command": "/wl-build interrupted-titles",
+  "more": 0,
+  "followNow": true
+}

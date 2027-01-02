@@ -1,0 +1,50 @@
+[
+  {
+    "target": "run:unrecorded-titles",
+    "url": null,
+    "base": "04809273e1a22e911f27a78b9dc9573e2e7f8d59",
+    "head": "d6e381d7ac3aa358c8ae851db721968c738fe57d",
+    "intent": "Approved spec for unrecorded-titles as intent.",
+    "paths": [
+      "titles.js",
+      "titles.test.js"
+    ],
+    "answers": [],
+    "id": "review-0d1abd",
+    "folder": "/home/ada/work/titles-07f677a70c/work/review-0d1abd",
+    "started": "2026-12-01T21:54:00.000Z",
+    "findings": [],
+    "run": "unrecorded-titles-784ce9",
+    "round": 1,
+    "angles": [
+      {
+        "angle": "correctness",
+        "question": "a479b16dd155f588",
+        "client": "rehearsed-model",
+        "model": "a-script",
+        "refuter": {
+          "client": "rehearsed-model",
+          "model": "a-script"
+        },
+        "findings": [],
+        "turns": [
+          {
+            "client": "rehearsed-model",
+            "model": "a-script",
+            "at": "2026-12-01T21:54:00.000Z",
+            "seconds":1,
+            "tokens": 1,
+            "session": {
+              "client": "rehearsed-model",
+              "id": "angle-1001"
+            }
+          }
+        ],
+        "score": 10,
+        "read": true
+      }
+    ],
+    "seconds":1,
+    "finished": "2026-12-01T21:54:00.000Z"
+  }
+]

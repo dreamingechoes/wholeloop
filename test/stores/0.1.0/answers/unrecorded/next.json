@@ -1,0 +1,9 @@
+{
+  "schema": "wholeloop/next@1",
+  "kind": "pr",
+  "slug": "unrecorded-titles",
+  "text": "unrecorded-titles is committed and needs its pull request.",
+  "command": "wl pr unrecorded-titles",
+  "more": 0,
+  "followNow": true
+}

@@ -1,0 +1,15 @@
+{
+  "schema": "wholeloop/log@1",
+  "scope": "repository",
+  "since": "2026-12-01T09:00:00.000Z",
+  "lastLook": null,
+  "entries": [
+    {
+      "at": "2026-12-01T21:15:00.000Z",
+      "run": "waiting-titles-3099d0",
+      "slug": "waiting-titles",
+      "type": "plan.started",
+      "text": "Plan started: Collapse repeated spaces"
+    }
+  ]
+}

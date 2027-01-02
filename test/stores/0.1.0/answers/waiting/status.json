@@ -1,0 +1,59 @@
+{
+  "schema": "wholeloop/status@2",
+  "scope": "repository",
+  "runs": [
+    {
+      "id": "waiting-titles-3099d0",
+      "repo": "/home/ada/waiting/titles",
+      "slug": "waiting-titles",
+      "flow": "light",
+      "workType": "fix",
+      "issue": null,
+      "after": null,
+      "lesson": null,
+      "kind": "change",
+      "planBudget": {
+        "budget": 10000,
+        "spent": null
+      },
+      "slices": null,
+      "partOf": null,
+      "phase": "planning",
+      "specHash": null,
+      "branch": null,
+      "worktree": null,
+      "base": null,
+      "setupCommits": [],
+      "attempts": 0,
+      "limit": null,
+      "approvals": null,
+      "verify": null,
+      "lastCheck": null,
+      "history": [],
+      "followUp": 0,
+      "updates": 0,
+      "merging": null,
+      "baseline": null,
+      "commit": null,
+      "notes": [],
+      "buildStartedAt": null,
+      "buildCommits": [],
+      "committedTree": null,
+      "why": null,
+      "pr": null,
+      "merge": null,
+      "learned": null,
+      "lastSession": null,
+      "updatedAt": "2026-12-01T21:18:00.000Z",
+      "guides": [
+        {
+          "at": "2026-12-01T21:15:00.000Z",
+          "step": "plan",
+          "name": "standard"
+        }
+      ],
+      "group": "other",
+      "since": "2026-12-01T21:18:00.000Z"
+    }
+  ]
+}

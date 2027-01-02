@@ -1,0 +1,4 @@
+{"at":"2026-12-01T21:54:00.000Z","role":"other"}
+{"at":"2026-12-01T21:54:00.000Z","role":"agent","message":"build-1001-1","model":"script","usage":{"input":1,"cacheRead":0,"cacheWrite":0,"output":1}}
+{"at":"2026-12-01T21:54:00.000Z","role":"other"}
+{"at":"2026-12-01T21:54:00.000Z","role":"agent","message":"build-1001-2","model":"script","usage":{"input":1,"cacheRead":0,"cacheWrite":0,"output":1}}
