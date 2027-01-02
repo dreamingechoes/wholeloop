@@ -36,7 +36,8 @@ export function pack(root, to, { env = process.env, files = undefined } = {}) {
     writeFileSync(join(copy, 'README.md'), page)
     // They are for whoever works on wl, and need files that the package does not have. The npm of
     // Node.js 22 runs prepare here even with --ignore-scripts.
-    const { scripts: _, ...published } = manifest
+    // `private` stays in the repository, where npm publish would send its folder and not this file.
+    const { scripts: _, private: _private, ...published } = manifest
     writeFileSync(join(copy, 'package.json'), `${JSON.stringify(published, null, 2)}\n`)
     const [{ filename }] = JSON.parse(
       execFileSync('npm', ['pack', '--json', '--ignore-scripts', '--pack-destination', to], {

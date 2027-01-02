@@ -131,3 +131,4 @@ Every page, in the order in which they can be read. Each one ends with a link to
 
 - [Find your way in the code](contributing/code.md): its layers, and where each decision is made.
 - [Write documentation](contributing/documentation.md): how these pages are written, with a template for each kind.
+- [Publish a version](contributing/publishing.md): the steps of the maintainer, and what to do when one fails.

@@ -99,7 +99,8 @@ try {
     env.npm_config_globalconfig,
   ])
     writeFileSync(file, '')
-  const { file: packed } = pack(root, work, { env })
+  // The publication gives the file that it is about, which can come from npm (#787).
+  const packed = process.argv[2] ? resolve(process.argv[2]) : pack(root, work, { env }).file
   run(
     'npm',
     [

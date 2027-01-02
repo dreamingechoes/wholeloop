@@ -12,6 +12,20 @@ const part = (text, name) =>
 const TRUSTED = ['pull_request_target', 'workflow_run', 'issue_comment']
 const FIXED = /^(?:\.\/|[^@]+@[0-9a-f]{40}$|docker:\/\/[^@]+@sha256:[0-9a-f]{64}$)/
 
+const WRITES = /\bcontents:\s*write\b/
+/**
+ * The only one that writes here: it makes the release of a version (#787). A tag of the maintainer starts it,
+ * or a person by hand, and never the code that somebody sent. Only its own jobs can ask for the permission.
+ */
+const publishes = (file, text, starts) =>
+  file === 'publish.yml' &&
+  /\btags:/.test(starts) &&
+  (starts.match(/^ {2}\w+:/gm) ?? []).every((name) =>
+    /^ {2}(push|workflow_dispatch):/.test(name),
+  ) &&
+  !/\bbranches\b/.test(starts) &&
+  !WRITES.test(part(text, 'permissions'))
+
 /** Why a workflow could not be trusted with the code of somebody else, or to answer for main. */
 export function workflowProblems(file, given) {
   const text = plain(given)
@@ -21,7 +35,8 @@ export function workflowProblems(file, given) {
   const problems = [
     !part(text, 'permissions') &&
       'does not say its permissions, so it gets the ones of the repository.',
-    /\bcontents:\s*write\b|\bwrite-all\b/.test(text) && 'asks for permission to write in the code.',
+    (/\bwrite-all\b/.test(text) || (WRITES.test(text) && !publishes(file, text, starts))) &&
+      'asks for permission to write in the code.',
     ...TRUSTED.filter((name) => new RegExp(`\\b${name}\\b`).test(starts)).map(
       (name) => `starts with ${name}, which gives secrets to the code of a fork.`,
     ),

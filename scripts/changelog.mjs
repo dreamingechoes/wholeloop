@@ -63,7 +63,8 @@ function versionProblems({ title, text }, newest) {
 export function changelogProblems({ changelog, manifest, lock }) {
   const versions = split(changelog, '## ')
   const names = versions.map(({ title }) => title.split(' ')[0])
-  const own = manifest.version
+  // A candidate is tried with the part of the version that it is for.
+  const own = manifest.version.split('-')[0]
   return [
     ...(names[0] === own
       ? []
@@ -71,10 +72,12 @@ export function changelogProblems({ changelog, manifest, lock }) {
           `package.json is ${own}, and the newest part of CHANGELOG.md is ${names[0] ?? 'missing'}.`,
         ]),
     ...[lock.version, lock.packages?.['']?.version]
-      .filter((version, index, all) => version !== own && all.indexOf(version) === index)
+      .filter(
+        (version, index, all) => version !== manifest.version && all.indexOf(version) === index,
+      )
       .map(
         (version) =>
-          `package.json is ${own}, and package-lock.json is ${version}. Run npm install.`,
+          `package.json is ${manifest.version}, and package-lock.json is ${version}. Run npm install.`,
       ),
     ...names
       .slice(1)
@@ -82,6 +85,15 @@ export function changelogProblems({ changelog, manifest, lock }) {
       .map((name) => `CHANGELOG.md: ${name} is not before the version above it.`),
     ...versions.flatMap((version, index) => versionProblems(version, index === 0)),
   ]
+}
+
+/** What the notes say of a version, and its day when it has one. */
+export function notesOf(changelog, version) {
+  const [name] = version.split('-')
+  const found = split(changelog, '## ').find(({ title }) => title.split(' ')[0] === name)
+  if (!found) return null
+  const [date] = /\d{4}-\d\d-\d\d/.exec(found.title) ?? []
+  return { text: found.text, ...(date ? { date } : {}) }
 }
 
 /** The same for the files of a repository. */
