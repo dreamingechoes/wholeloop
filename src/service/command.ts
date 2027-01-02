@@ -1,13 +1,14 @@
 // wl factory service: keep the watch of this repository working after a restart (#548). It shows
 // what it would write first, because work that starts by itself has to be asked for by its name.
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { homedir, userInfo } from 'node:os'
+import { homedir } from 'node:os'
 import { dirname, resolve } from 'node:path'
 import type { factoryServiceReport } from '../contracts/factory.js'
 import type { Value } from '../contracts/schema.js'
 import { factoryReportFor, printFactory } from '../factory/report.js'
 import { factoryClients } from '../factory/work.js'
 import { policySummary } from '../policy/policy.js'
+import { account } from '../shared/account.js'
 import { parse } from '../shared/args.js'
 import { patience, systemClock } from '../shared/clock.js'
 import { CliError, EXIT, usageError } from '../shared/errors.js'
@@ -107,23 +108,20 @@ function programOf(io: Io): string {
   )
 }
 
-const shellOf = () => userInfo().shell || '/bin/sh'
-
 /**
  * Runs wl as the service would: from the person's shell, without a terminal and without what this
  * one has in its environment. What only works here is found before anything is installed.
  */
 async function fromService({ root, store, io }: Place, program: string, args: readonly string[]) {
+  const { name, shell: own } = account()
   const [shell = '/bin/sh', ...rest] = shellCommand({
     ...{ root, program },
-    shell: shellOf(),
+    shell: own,
     args: ['factory', 'service', 'check', ...args, '--json'],
   })
-  const { username } = userInfo()
   const bare: NodeJS.ProcessEnv = {
     HOME: io.env.HOME || homedir(),
-    USER: username,
-    LOGNAME: username,
+    ...(name ? { USER: name, LOGNAME: name } : {}),
     SHELL: shell,
     PATH: BARE_PATH,
   }
@@ -303,7 +301,12 @@ export async function factoryService(
     const { system, services, name, file } = place
     const command = ['factory', '--watch', '--stay', ...given]
     const program = programOf(io)
-    const text = definitionText(system, name, { root, program, shell: shellOf(), args: command })
+    const text = definitionText(system, name, {
+      root,
+      program,
+      shell: account().shell,
+      args: command,
+    })
     const own = given.filter((_, at) =>
       ['--client', '--model'].includes(given[at - (at % 2)] ?? ''),
     )

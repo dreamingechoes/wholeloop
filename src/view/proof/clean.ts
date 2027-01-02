@@ -1,7 +1,8 @@
 // What a proof leaves out (#685). Somebody else reads it, so nothing of it says how this machine is,
 // who works on it or what its network has. Each kind is counted, because a gap that nobody names looks
 // like nothing was there.
-import { homedir, hostname, tmpdir, userInfo } from 'node:os'
+import { homedir, hostname, tmpdir } from 'node:os'
+import { account } from '../../shared/account.js'
 import { git } from '../../shared/git.js'
 import { withoutSecrets } from '../../shared/secrets.js'
 import { projectsRoot, storeRoot } from '../../state/location.js'
@@ -41,14 +42,9 @@ function setting(root: string, key: string): string {
 
 /** A name such as `node` or `runner` is of an account that nobody has, and an ordinary word. */
 function accountName(name: string, email: string): string[] {
-  let account = ''
-  try {
-    account = userInfo().username
-  } catch {
-    // An account without an entry in the system has no name to leave out.
-  }
+  const own = account().name ?? ''
   const known = plain(`${name} ${email}`).toLowerCase()
-  return account.length > 2 && known.includes(account.toLowerCase()) ? [account] : []
+  return own.length > 2 && known.includes(own.toLowerCase()) ? [own] : []
 }
 
 /** What says who and where: the folders, the names and the email of this computer. */

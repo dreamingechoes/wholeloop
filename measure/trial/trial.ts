@@ -1,7 +1,8 @@
 // What a trial is, written before it starts, so that no task can leave the count (#795).
 import { existsSync, readFileSync } from 'node:fs'
-import { hostname, userInfo } from 'node:os'
+import { hostname } from 'node:os'
 import { basename, join } from 'node:path'
+import { account } from '../../src/shared/account.js'
 
 export interface Trial {
   /** The first and the last moment that count. Without the last one, it goes on. */
@@ -65,7 +66,7 @@ export const lettersOf = ({ repositories }: Trial) =>
 
 /** What belongs to this computer and to who uses it, and can be in any text. */
 export const ownNames = (env: NodeJS.ProcessEnv): string[] =>
-  [hostname(), hostname().split('.')[0] ?? '', userInfo().username, env.HOME ?? ''].filter(Boolean)
+  [hostname(), hostname().split('.')[0] ?? '', account().name ?? '', env.HOME ?? ''].filter(Boolean)
 
 /**
  * Stops a text with a real name in it. Short names and numbers are left out, because they are in any text and say
