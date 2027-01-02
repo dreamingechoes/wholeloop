@@ -328,6 +328,8 @@ export function judge(drive: Drive, talk: Talk, turn: Turn, result: Result): Sto
   if (failed) return failed
   // The next turn starts the model above, in a conversation of its own.
   if ('movesUp' in result && result.movesUp) return null
+  // The limits are looked at before the next turn, and say what was reached and when it goes on.
+  if ('spent' in result && result.spent) return null
   if (review)
     return recordReview(context, review)
       ? null

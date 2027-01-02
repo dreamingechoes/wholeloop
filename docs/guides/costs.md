@@ -62,9 +62,23 @@ your repositories and says so. It is not a limit, and `wl cost <slug>` shows it 
 `plan-budget` and `research-budget` say when a session has to stop exploring. A [policy](policy.md) has limits for each
 run and for each day. See [the settings of budgets](../reference/settings/approvals.md).
 
-`wl` looks at the tokens of a policy before each turn. When they are used, no other turn starts, and the ones that
-already work finish. So a run can pass its limit, above all when several readers work at once. Leave room for that when your
-plan has a limit of its own.
+The limits of a policy are not all alike. The grant, `wl policy show`, `wl cost` and the page of `wl view` say which one
+is a wall, with these words:
+
+| Word | It means | Which ones |
+| --- | --- | --- |
+| Held | `wl` prevents more | The tries, the lines, the runs and the time of each turn |
+| Passed by at most | The largest excess is known | The tokens, with Claude Code |
+| Looked at between answers | One answer can pass it, and nobody knows by how much | The tokens, with Codex and OpenCode |
+| Looked at between turns | One turn can pass it, and nobody knows by how much | The tokens, with a client whose records `wl` cannot read |
+
+A client writes down each answer while it works. When a turn has used its part, `wl` ends it, its work stays, and the run goes
+on when there are more tokens. Readers that work at once share what is left. With clients of two kinds, you read the
+weaker word.
+
+- **The input and the cache have no limit**, because each service counts them in its own way. `wl cost <slug>` shows them.
+- **The time is the one of the client.** What it started [ends with it](../reference/turns.md#when-it-ends-suddenly).
+- **Money is a limit of the service.** Put it where your key or your plan is, before you leave anything alone.
 
 ## Situations that you will meet
 

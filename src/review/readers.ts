@@ -82,6 +82,7 @@ export function startReader({
   usage,
   prompt,
   limit,
+  tokens,
   angle,
   started,
   conversation,
@@ -93,6 +94,8 @@ export function startReader({
   usage: string
   prompt: string
   limit: number
+  /** The output tokens that it can use. */
+  tokens?: number | undefined
   angle?: string
   started: NonNullable<Parameters<typeof readOnlyTurn>[0]['started']>
   conversation: (id: string) => void
@@ -108,6 +111,7 @@ export function startReader({
     place: { id, home: `${id}-${name}` },
     marks: { [HEADLESS]: id, [STEP]: angle ? ANGLE : RESERVE, [CHECK]: angle ?? name },
     limit,
+    tokens,
     started,
     conversation,
   })

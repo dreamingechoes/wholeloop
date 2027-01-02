@@ -36,6 +36,9 @@ function bothEnds(path: string, cwd: string | undefined): string[] {
 const toolName = (server: string, tool: string) =>
   `mcp__${server.replace(/[^\w-]/g, '_')}__${tool.replace(/[^\w-]/g, '_')}`
 
+/** What the client gives to a model that it does not know. Said here, it is the same for every model. */
+const LONGEST_ANSWER = 32_000
+
 /** Nothing listens there. A question about the connections must not reach the person's account. */
 const NOWHERE = 'http://127.0.0.1:9'
 
@@ -124,6 +127,7 @@ export const headless: HeadlessClient = {
         ...(model ? ['--model', model] : []),
         ...(session ? ['--resume', session] : []),
       ],
+      env: { CLAUDE_CODE_MAX_OUTPUT_TOKENS: String(LONGEST_ANSWER) },
     }
   },
   problem(error, output) {
@@ -142,6 +146,7 @@ export const headless: HeadlessClient = {
     const found = named ?? problemOfText(error)
     return found?.kind === 'limit' ? { ...found, ...until } : found
   },
+  longestAnswer: LONGEST_ANSWER,
   silence: {
     // It prints each message when it is complete. In 268 recorded turns the longest wait was 41 seconds.
     minutes: 15,

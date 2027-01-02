@@ -122,7 +122,10 @@ interface Writing {
     reserves: Reserves,
     choice: Choice,
     start: (
-      hooks: Pick<Parameters<typeof readOnlyTurn>[0], 'limit' | 'started' | 'conversation'>,
+      hooks: Pick<
+        Parameters<typeof readOnlyTurn>[0],
+        'limit' | 'tokens' | 'started' | 'conversation'
+      >,
     ) => Promise<Read>,
     insteadOf?: Choice,
   ): Promise<Read>
@@ -447,6 +450,7 @@ export async function reserveForRun(
             patience(io.env, 'WHOLELOOP_REVIEW_MS', LIMIT_MS),
             reserved.seconds * 1000,
           ),
+          tokens: reserved.tokens,
           started: ({ pid, process }) =>
             record({ type: 'headless.client', pid, ...(process ? { process } : {}) }),
           conversation: (session) =>

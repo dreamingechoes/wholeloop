@@ -282,7 +282,7 @@ const meters = ({ limits }: Factory) =>
   h(
     'div',
     { class: 'meters' },
-    limits.map(({ name, used, limit }) => {
+    limits.map(({ name, used, limit, held }) => {
       const [label, text] = LIMITS[name]
       return h(
         'div',
@@ -293,7 +293,7 @@ const meters = ({ limits }: Factory) =>
           { class: 'track' },
           wide(h('i'), used === null || !limit ? 0 : (used / limit) * 100),
         ),
-        h('span', { class: 'muted small' }, label),
+        h('span', { class: 'muted small' }, held ? `${label}, ${held}` : label),
       )
     }),
   )

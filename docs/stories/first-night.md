@@ -93,6 +93,8 @@ It ends at draft, on 2026-12-14. Points: spec, result.
 Kinds: fix. Paths: all. Forbidden: none declared.
 For each change: 3 attempts, 300 changed lines, 24000 output tokens and 3600s.
 For each day: 4 runs, 64000 output tokens and 14400s.
+Held: the attempts, the lines, the runs and the time of each turn. The tokens are looked at between
+answers: one answer can pass them, and nobody knows by how much.
 Tasks that it starts: those of ada.
 A review by angles counts for result: 4 angles, minimum 8.
 Nobody reads a change before its draft. Merging it is yours.

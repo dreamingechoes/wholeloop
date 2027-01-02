@@ -11,6 +11,7 @@ import { type ProcessRecord, processStart } from '../shared/processes.js'
 import type { ClientSession } from '../state/events.js'
 import { agentTurn } from './agent-turn.js'
 import { withoutSessions } from './guard.js'
+import { PART_USED, partUsed } from './part.js'
 import { clientProblem, environmentProblem, type ProjectProblem } from './project-problem.js'
 import { silenceOf, silentText } from './silence.js'
 import { turnEntries, usedTokens } from './turn-usage.js'
@@ -31,6 +32,8 @@ interface ReaderTurn {
   /** The one tool that it may use. */
   tool?: TurnTool
   limit: number
+  /** The output tokens that it can use. Without them, only its time ends it. */
+  tokens?: number | undefined
   /** The work that it belongs to, for a turn that runs where run.agent says. Without it, it runs here. */
   place?: { id: string; home: string }
   // A client can write usage before the parent identifies its process. Recovery needs the
@@ -73,7 +76,10 @@ export async function readOnlyTurn(turn: ReaderTurn): Promise<Read> {
   const rest = turn.limit - first.seconds * 1000
   // One connection that never ended says nothing of the client, so it has one more turn in the time left.
   if (!first.silent || first.interrupted || rest < MINUTE) return first
-  const second = await readOnce({ ...turn, limit: rest })
+  // A turn without numbers can have used everything that it had.
+  const left = turn.tokens === undefined ? undefined : turn.tokens - (first.tokens ?? turn.tokens)
+  if (left !== undefined && left < 1) return first
+  const second = await readOnce({ ...turn, limit: rest, tokens: left })
   return {
     ...second,
     at: first.at,
@@ -103,6 +109,8 @@ async function readOnce(turn: ReaderTurn): Promise<Read> {
   const from = Date.now()
   const at = new Date(from).toISOString()
   let told: string | undefined
+  let spent = false
+  const used = partUsed(adapter, context, { from, tokens: turn.tokens })
   const result = await agentTurn(
     environment,
     {
@@ -127,7 +135,8 @@ async function readOnce(turn: ReaderTurn): Promise<Read> {
         if (environment) keepSession(store, adapter.id, session, context.home)
         turn.conversation?.(session)
       }
-      return false
+      spent ||= used(told)
+      return spent
     },
     (pid) => {
       const started = processStart(pid)
@@ -142,19 +151,22 @@ async function readOnce(turn: ReaderTurn): Promise<Read> {
   const project = result.unavailable
     ? environmentProblem(environment)
     : error &&
+      !spent &&
       !result.silent &&
       result.error !== 'client timed out' &&
       clientProblem(adapter, error, result.output)
   const problem =
-    result.error === 'client timed out'
-      ? `It reached its limit of ${duration(Math.round(limit / 1000))}.`
-      : result.silent
-        ? silentText(result.silent.seconds, trace.commands.at(-1)?.command)
-        : error
-          ? `Its client stopped: ${short(error)}`
-          : refused && !trace.message
-            ? `It ended after it asked for ${short(refused.command)}, which it cannot run.`
-            : undefined
+    spent && !trace.message
+      ? PART_USED
+      : result.error === 'client timed out'
+        ? `It reached its limit of ${duration(Math.round(limit / 1000))}.`
+        : result.silent
+          ? silentText(result.silent.seconds, trace.commands.at(-1)?.command)
+          : error
+            ? `Its client stopped: ${short(error)}`
+            : refused && !trace.message
+              ? `It ended after it asked for ${short(refused.command)}, which it cannot run.`
+              : undefined
   return {
     at,
     seconds: Math.max(1, Math.ceil((to - from) / 1000)),
@@ -168,7 +180,7 @@ async function readOnce(turn: ReaderTurn): Promise<Read> {
     ...(trace.session ? { session: { client: adapter.id, id: trace.session } } : {}),
     ...(trace.message ? { message: trace.message } : {}),
     ...(trace.inspectedFile !== undefined ? { inspectedFile: trace.inspectedFile } : {}),
-    interrupted: result.error === 'client interrupted',
+    interrupted: !spent && result.error === 'client interrupted',
     ...(result.silent ? { silent: true as const } : {}),
     ...(problem ? { problem } : {}),
     ...(project ? { project } : {}),

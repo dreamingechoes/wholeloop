@@ -17,6 +17,7 @@ import {
   laterRecordFields,
   policyRecordFields,
   policySummaryFields,
+  policyTokens,
   policyUsage,
   policyVariables,
   reviewEvidence,
@@ -41,6 +42,8 @@ export const factoryOutputs = {
     /** Nothing was granted: this is what the same command would grant. */
     preview: optional(literal(true)),
     usage: policyUsage,
+    /** How the limit of tokens is held, with the clients that are chosen now. */
+    tokens: optional(policyTokens),
     reach: optional(
       object({
         points: array(object({ point: string, delegated: boolean, detail: string })),

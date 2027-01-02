@@ -23,6 +23,7 @@ import { personDecides } from './decision.js'
 import { conditionsOf, proposedPolicy, REVIEWED } from './grant.js'
 import { isolationLines, lastTrial, trialLines, tryLimits } from './isolation.js'
 import { keptLine, keptPoints, mergeRulesOf, mergesToday } from './later.js'
+import { heldLine, shortLines, tokensHeld } from './limits.js'
 import { endOf, laterPoints, type Policy, policySummary, storedPolicy, usageFor } from './policy.js'
 import { specGrantProblem } from './proposal.js'
 import { reachOf } from './reach.js'
@@ -66,6 +67,7 @@ export function show(
     printJson(io, 'wholeloop/policy@1', {
       ...summary,
       usage,
+      ...(policy ? { tokens: tokensHeld({ root, store, env: io.env }, policy) } : {}),
       ...(reach ? { reach } : {}),
       ...(maintenance.length ? { maintenance } : {}),
       ...(signals.length ? { signals } : {}),
@@ -99,6 +101,7 @@ export function show(
             ]
           : []),
         `Today: ${usage.runs}/${policy.runs} runs, ${usage.tokens ?? 'unknown'}/${policy.tokens.day} output tokens and ${usage.seconds}/${policy.seconds.day}s.`,
+        heldLine(tokensHeld({ root, store, env: io.env }, policy)),
         ...reviewLines(policy, root, store, io.env),
         ...checkChangeLines(policy),
         ...reservedLines(policy, { root, store, env: io.env }),
@@ -299,6 +302,8 @@ export const givenLines = (policy: Policy, io: Io, root: string, store: string) 
     `Kinds: ${policy.kinds.join(', ')}. Paths: ${pathsText(policy)}. Forbidden: ${policy.forbid.join(', ') || 'none declared'}.`,
     `For each change: ${policy.attempts} attempts, ${policy.maxDiff} changed lines, ${policy.tokens.run} output tokens and ${policy.seconds.run}s.`,
     `For each day: ${policy.runs} runs, ${policy.tokens.day} output tokens and ${policy.seconds.day}s.`,
+    heldLine(tokensHeld({ root, store, env: io.env }, policy)),
+    ...shortLines({ root, store, env: io.env }, policy),
     ...authorsLine(policy),
     ...reviewLines(policy, root, store, io.env),
     ...checkChangeLines(policy),

@@ -153,25 +153,34 @@ function allowance(
     angles: missing,
     reserved: { tokens: part, seconds: reserved.seconds },
   })
+  const parts = new Map<string, number>()
   return {
     /** Why nothing more could start, when that is what ended the review. */
     limited: () => limited,
-    mayStart() {
+    mayStart(name: string) {
       const used = usage()
       limited = limitProblem(policy, used, now())
       if (limited) throw new CliError(limited.problem, 3, 'wl policy show')
+      // What the others still work with is theirs, so together they cannot use more than what is left.
+      const others = [...parts].reduce((sum, [own, tokens]) => sum + (own === name ? 0 : tokens), 0)
+      const tokens = Math.max(1, Math.min(part, left(used).tokens - others))
+      parts.set(name, tokens)
       return {
+        tokens,
         limit: Math.min(
           patience(io.env, 'WHOLELOOP_REVIEW_MS', LIMIT_MS),
           left(used).seconds * 1000,
         ),
       }
     },
-    ended: (angle: string, turn: AngleTurn) =>
+    ended(angle: string, turn: AngleTurn) {
+      const own = parts.get(angle) ?? part
+      parts.delete(angle)
       appendEvent(store, run.id, root, {
         type: 'headless.turn',
-        turn: turnOfAngle(review, angle, turn, part, step),
-      }),
+        turn: turnOfAngle(review, angle, turn, own, step),
+      })
+    },
   }
 }
 
@@ -225,7 +234,7 @@ export async function reviewSpecFromAngles(
     const { gate, used = 0 } = run.planReviews ?? {}
     const { record } = await reviewPlanRound(context, checked, {
       ...{ io, plan, unattended: true, alone: decidesAlone(policy, context, io.env) },
-      mayStart: () => turns?.mayStart(),
+      mayStart: (name) => turns?.mayStart(name),
       ended: (angle, turn) => turns?.ended(angle, turn),
       starting(opened, missing) {
         turns = allowance(context, policy, io, {

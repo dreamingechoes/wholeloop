@@ -9,6 +9,7 @@ import {
 } from '../factory/escalation.js'
 import { goalUseLine, goalUseOf } from '../goal/grant.js'
 import { tell } from '../log/story.js'
+import { tokensHeld, tokensWord } from '../policy/limits.js'
 import { DAY, endOf, laterPoints, type Policy, policySummary, usageFor } from '../policy/policy.js'
 import type { RunEvent } from '../state/events.js'
 import { factoryStanding } from '../state/factory.js'
@@ -17,12 +18,24 @@ import { serviceLines, serviceStanding } from '../state/service.js'
 import { oneLine } from '../status/attention.js'
 import type { ViewFactory } from './report.js'
 
-function limitsOf(policy: Policy, store: string, env: NodeJS.ProcessEnv, now: number) {
+function limitsOf(
+  policy: Policy,
+  { root, store }: { root: string; store: string },
+  env: NodeJS.ProcessEnv,
+  now: number,
+) {
   const { day } = usageFor(policy, store, env, undefined, now)
+  const tokens = tokensHeld({ root, store, env }, policy)
+  const held = 'held'
   return [
-    { name: 'tasks' as const, used: day.runs, limit: policy.runs },
-    { name: 'output tokens' as const, used: day.tokens, limit: policy.tokens.day },
-    { name: 'seconds' as const, used: day.seconds, limit: policy.seconds.day },
+    { name: 'tasks' as const, used: day.runs, limit: policy.runs, held },
+    {
+      name: 'output tokens' as const,
+      used: day.tokens,
+      limit: policy.tokens.day,
+      held: tokensWord(tokens),
+    },
+    { name: 'seconds' as const, used: day.seconds, limit: policy.seconds.day, held },
   ]
 }
 
@@ -80,7 +93,7 @@ export function factoryOf(
           text: `${oneLine(message, 240).line} (waiting for ${duration(waited)})`,
           next,
         })),
-      limits: policy && active ? limitsOf(policy, store, env, now) : [],
+      limits: policy && active ? limitsOf(policy, { root, store }, env, now) : [],
       ...(policy
         ? {
             policy: {

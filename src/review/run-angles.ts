@@ -49,7 +49,7 @@ export interface AngleRun {
   /** The answers of the build to what an angle found before. */
   earlier?(angle: string): readonly string[]
   /** Asked before each turn. It throws when nothing more should start, such as at a limit. */
-  mayStart?(): { limit: number } | undefined
+  mayStart?(name: string): { limit: number; tokens?: number } | undefined
   /** Told once each turn is recorded. */
   ended?(angle: string, turn: AngleTurn): void
 }
@@ -249,7 +249,7 @@ export async function runAngles(run: AngleRun, id: string): Promise<ReviewSessio
         wanted: Choice,
       ) => {
         if (leaving) throw interrupted()
-        const limit = run.mayStart?.()?.limit ?? readerLimit(io.env)
+        const { limit = readerLimit(io.env), tokens } = run.mayStart?.(name) ?? {}
         const own = ofAngle(current(), name)
         const angle = plan.angles.find((item) => item.angle.name === name)?.angle as Angle
         const mark = refutes ? { refutes: true as const } : {}
@@ -268,8 +268,7 @@ export async function runAngles(run: AngleRun, id: string): Promise<ReviewSessio
           env: io.env,
           id,
           choice,
-          work: dir,
-          limit,
+          ...{ work: dir, limit, tokens },
           usage: 'wl review run <target> [--client <id>]',
           name: `${name}${refutes ? '-second' : ''}`,
           angle: refutes ? `${name}/refute` : name,

@@ -4,6 +4,8 @@ import { homedir } from 'node:os'
 import { missingSessionAdapter } from '../agent/session.js'
 import { loadRun } from '../build/context.js'
 import type { AdapterContext } from '../install/adapter.js'
+import { heldLine, tokensHeld } from '../policy/limits.js'
+import { policySummary } from '../policy/policy.js'
 import { parse } from '../shared/args.js'
 import type { Command } from '../shared/command.js'
 import { count } from '../shared/count.js'
@@ -137,6 +139,8 @@ export const costCommand: Command = {
         )
     } else {
       const reports = runs.map((run) => costReport(run, context, steps, reviews, readings))
+      const { active, policy } = policySummary(store, root)
+      const held = active && policy ? tokensHeld({ root, store, env: io.env }, policy) : undefined
       const total = costTotal(reports.flatMap((report) => report.steps))
       const turns = runs.flatMap(({ headless }) => headless?.turns ?? [])
       const models = modelCosts(
@@ -151,6 +155,7 @@ export const costCommand: Command = {
           runs: reports.map(reportPayload),
           total: costPayload(total),
           ...(models.length ? { models } : {}),
+          ...(held ? { tokens: held } : {}),
         })
       else
         io.out(
@@ -164,6 +169,7 @@ export const costCommand: Command = {
             }),
             `Total: ${total.tokens ? count(total.tokens.output) : '?'} output tokens`,
             ...(models.length ? [modelLine(models)] : []),
+            ...(held ? [`The policy of this project. ${heldLine(held)}`] : []),
           ].join('\n'),
         )
     }
